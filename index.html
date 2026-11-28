@@ -558,7 +558,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v79 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v80 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -748,7 +748,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 79;
+const TEMPO_BUILD = 80;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -925,7 +925,7 @@ function parseWhen(t){
       let diff = (i - new Date().getDay() + 7) % 7; if (diff === 0) diff = 7; date = addDays(diff); break;
     }
   }
-  const tm = n.match(/\b(\d{1,2}) ?h(?:eures?)? ?(\d{2})?\b/);
+  const tm = n.match(/(?<!\bdans\s)\b(\d{1,2}) ?h(?:eures?)? ?(\d{2})?\b/);   // « dans 2 heures » n'est pas « à 2 h »
   if (tm && +tm[1] < 24) time = pad(+tm[1]) + ":" + (tm[2] || "00");
   else if (/\bce matin|demain matin|le matin\b/.test(n)) time = "09:00";
   else if (/\bmidi\b/.test(n)) time = "12:00";
@@ -1175,10 +1175,11 @@ function applyUpdates(ups){
     const snap = JSON.parse(JSON.stringify(it)), idx = S.items.indexOf(it);
     if (u.delete) { S.items.splice(idx, 1); calDel(it); res.undo.push(() => { S.items.splice(idx, 0, snap); calSync(snap); }); res.n++; continue; }
     ["title", "note", "ch", "due", "time"].forEach(k => { if (u[k] !== undefined) it[k] = u[k]; });
+    if (u.noteAjout) it.note = ((it.note ? it.note + " · " : "") + String(u.noteAjout)).slice(-600);   // un message complète la note, il ne l'écrase pas
     if ([1, 2, 3].includes(+u.u)) it.u = +u.u;
     it.notified = false;
     if (u.done && !it.done) { markDone(it); res.done.push(it); } else calSync(it);
-    res.undo.push(() => { Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); });
+    res.undo.push(() => { if (!snap.done && it.done) unDone(it); Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); });
     res.n++;
   }
   return res;
@@ -1246,7 +1247,7 @@ async function capture(text, src, kind, ctx){
   if (ctx && ctx.cr) return captureCR(text, ctx.cr);
   if (!kind && (src === "voix" || src === "texte") && (await alarmIntent(text))) return true;
   if (!kind && (src === "voix" || src === "texte") && colisIntent(text)) return true;
-  if (!kind && (src === "partage" || src === "presse-papier") && isParcel(text) && (await colisIn(text, "", src, Date.now(), src))) { idle(); if (!colisToast()) toast(IC.colis + " ce colis est déjà noté", "voir", () => openColis(), 5000); return true; }
+  if (!kind && (src === "partage" || src === "presse-papier") && isParcel(text) && (await colisIn(text, "", src, Date.now(), src)) === true) { idle(); if (!colisToast()) toast(IC.colis + " ce colis est déjà noté", "voir", () => openColis(), 5000); return true; }
   if (!kind && isReportReq(text)) { openReport(text); return true; }
   /* correction rapide sans Claude : « non, jeudi 14h » juste après une dictée */
   if (!kind && !CFG.key && /^(non|plutot|en fait|attends|corrige|change)\b/.test(norm(text)) && lastItems().length) {
@@ -1271,7 +1272,7 @@ async function capture(text, src, kind, ctx){
   const fond = kind === "phone" || !!(ctx && (ctx.reprise || ctx.fond));
   if (CFG.key) {
     if (!fond) { ringState("think"); hint(kind === "mail" ? "je lis vos mails…" : "je range…"); }
-    try { const r = await aiParseSur(text, kind, ctx); parsed = r.items; U = applyUpdates(kind === "phone" ? (r.updates || []).map(u => ({ id: u.id, note: u.note, due: u.due, time: u.time, u: u.u })) : r.updates); viaAI = true; } catch (e) { parsed = null; aiErr = e; }   // un message peut préciser une tâche, jamais la cocher ni la supprimer
+    try { const r = await aiParseSur(text, kind, ctx); parsed = r.items; U = applyUpdates(kind === "phone" || kind === "mail" ? (r.updates || []).map(u => ({ id: u.id, noteAjout: u.note, due: u.due, time: u.time, u: u.u })) : r.updates); viaAI = true; } catch (e) { parsed = null; aiErr = e; }   // un message peut préciser une tâche, jamais la cocher ni la supprimer
   }
   /* Claude n'a pas répondu : une longue dictée n'est pas découpée phrase par phrase (elle reste entière, Nestor la range dès qu'il répond) */
   if (!viaAI && CFG.key && !kind) {
@@ -1286,7 +1287,7 @@ async function capture(text, src, kind, ctx){
   }
   if (!viaAI) {
     const ld = localDone(text);
-    ld.done.forEach(i => { const snap = JSON.parse(JSON.stringify(i)); markDone(i); U.done.push(i); U.undo.push(() => { Object.assign(i, snap); calSync(i); }); U.n++; });
+    ld.done.forEach(i => { const snap = JSON.parse(JSON.stringify(i)); markDone(i); U.done.push(i); U.undo.push(() => { if (!snap.done && i.done) unDone(i); Object.assign(i, snap); calSync(i); }); U.n++; });
     text = ld.rest;
     parsed = text ? localParse(text) : [];
     if (!parsed.length && text && !U.n) parsed = [{ title: cleanTitle(text), cat: "remarque", ch: "", u: 1, due: null, time: null, note: "" }];
@@ -1331,6 +1332,7 @@ function captureFin(text, src, kind, ctx, parsed, U, viaAI, fond, o){
   else if (ag.length && CFG.agenda !== false) toast((ag[0].cat === "rdv" ? "rendez-vous noté" : parts.join(" · ")) + " · l'ajouter à l'agenda ?", "ajouter", () => addToAgenda(ag[0]), 9000);
   else toast(parts.join(" · ") || (viaAI ? "rien à noter là-dedans · dites ce qu'il faut faire ou ce qui est fait" : "je n'ai pas compris, redites-le"), parts.length ? "annuler" : "", () => {
     if (moved.length) jvRetireIds(versSp, moved.map(m => m.id));
+    S.items.filter(i => ids.includes(i.id)).forEach(a => { try { calDel(a); } catch (e) {} });   // ce qui était parti à l'agenda en repart
     S.items = S.items.filter(i => !ids.includes(i.id)); U.undo.reverse().forEach(f => f()); save(); render();
   });
   if (CFG.key && !viaAI) setTimeout(() => toast("Claude injoignable · rangé par règles"), 2600);
@@ -1363,6 +1365,7 @@ async function captureCR(text, cr){
   const tk = added.filter(a => !isMemo(a)).length;
   const msg = (target ? "✓ réglé · compte rendu rangé" : "compte rendu noté") + (tk ? ` · ${tk} suite${tk > 1 ? "s" : ""} à faire` : "");
   toast(msg, "annuler", () => {
+    added.forEach(a => { try { calDel(a); } catch (e) {} });
     S.items = S.items.filter(i => !added.some(a => a.id === i.id));
     if (target && snap) { if (!snap.done) unDone(target); Object.keys(target).forEach(k => delete target[k]); Object.assign(target, snap); calSync(target); }
     save(); render();
@@ -1458,7 +1461,7 @@ function itHTML(i, fresh, nosw){
     <button class="dot" data-a="done" aria-label="réglé"></button>
     <div class="tx" data-a="edit"><div class="tt">${esc(i.title)}</div>${whenLabel(i) ? `<div class="sub">${richText(whenLabel(i))}</div>` : ""}</div></div>`;
   if (nosw || i.done) return row;
-  return `<div class="sw"><div class="swbg"><span class="r">${actLabel(i)} →</span><span class="l">← supprimer</span></div>${row}</div>`;
+  return `<div class="sw"><div class="swbg"><span class="r">${esc(actLabel(i))} →</span><span class="l">← supprimer</span></div>${row}</div>`;
 }
 /* l'accueil : les compteurs et l'aperçu ne montrent que la journée */
 const APERCU = ["now", "matin", "aprem", "soir", "today"], APERCU_MAX = 3;
@@ -1659,7 +1662,7 @@ async function msPost(params){
   return { ok: r.ok, j: await r.json() };
 }
 async function msTokenReq(params){
-  const { ok, j } = await msPost(params); if (!ok || !j.access_token) throw new Error(j.error_description || "token");
+  const { ok, j } = await msPost(params); if (!ok || !j.access_token) { const er = new Error((j && j.error_description) || "token"); er.code = j && j.error; throw er; }
   MS = { at: j.access_token, rt: j.refresh_token || MS.rt, exp: Date.now() + (j.expires_in - 120) * 1000, user: MS.user }; saveMs();
 }
 async function msHandleRedirect(){
@@ -1685,7 +1688,7 @@ async function msToken(){
   if (MS.at && MS.exp > Date.now()) return MS.at;
   if (!MS.rt) return null;
   try { await msTokenReq({ grant_type: "refresh_token", refresh_token: MS.rt }); return MS.at; }
-  catch (e) { MS = { user: MS.user }; saveMs(); return null; }
+  catch (e) { if (e && e.code === "invalid_grant") { MS = { user: MS.user }; saveMs(); } return null; }   // une coupure réseau ne déconnecte plus Outlook
 }
 let mailBusy = false;
 async function checkMail(manual){
@@ -1757,7 +1760,7 @@ function bookingIn(evs, subject){
     const ex = items.find(i => i.icsUid && (i.icsUid === e.uid || (e.ai && i.icsUid.startsWith("ai:") && i.due === e.start.date)));
     const title = (e.summary || subject || "Réservation").replace(/\s+/g, " ").slice(0, 90);
     const note = [e.place, e.desc.replace(/\s+/g, " ").slice(0, 220)].filter(Boolean).join(" · ");
-    if (e.cancel) { if (ex && !ex.done) { st.items = items.filter(i => i !== ex); BOOK_NEWS.push(`${title} annulé`); } continue; }
+    if (e.cancel) { if (ex && !ex.done) { st.items.splice(st.items.indexOf(ex), 1); BOOK_NEWS.push(`${title} annulé`); } continue; }
     if (e.start.date < today()) continue;
     if (ex) {
       if ((ex.icsSeq || 0) > e.seq) continue;
@@ -1933,8 +1936,8 @@ async function calSync(it){
   const t = await msToken(); if (!t) return;
   let start, end, allDay = !it.time;
   if (allDay) { start = { dateTime: it.due + "T00:00:00", timeZone: "Europe/Paris" }; end = { dateTime: ymd(addDays(1, new Date(it.due + "T12:00"))) + "T00:00:00", timeZone: "Europe/Paris" }; }
-  else { const [H, M] = it.time.split(":").map(Number), e = new Date(2000, 0, 1, H, M + 30);
-    start = { dateTime: `${it.due}T${it.time}:00`, timeZone: "Europe/Paris" }; end = { dateTime: `${it.due}T${pad(e.getHours())}:${pad(e.getMinutes())}:00`, timeZone: "Europe/Paris" }; }
+  else { const e = new Date(`${it.due}T${it.time}:00`); e.setMinutes(e.getMinutes() + 30);   // 23 h 45 finit le lendemain à 0 h 15
+    start = { dateTime: `${it.due}T${it.time}:00`, timeZone: "Europe/Paris" }; end = { dateTime: `${ymd(e)}T${pad(e.getHours())}:${pad(e.getMinutes())}:00`, timeZone: "Europe/Paris" }; }
   const body = {
     subject: (it.done ? "✓ " : "") + (it.ch ? "[" + it.ch + "] " : "") + it.title,
     body: { contentType: "text", content: (it.note ? it.note + "\n\n" : "") + (it.done ? "Fait le " + new Date(it.doneAt).toLocaleString("fr-FR") + "\n" : "") + "— " + jvNom() },
@@ -2247,7 +2250,7 @@ function missedCall(e){
   if (!name && !num) return null;                                   // numéro masqué : rien à rappeler
   const sp = kc ? kc.sp : (isWE() ? "perso" : SPACE), st = spaceState(sp);
   const f = name ? norm(name).split(" ")[0] : "";
-  const ex = st.items.find(i => !i.done && i.cat === "appel" && ((f && norm(i.title).includes(f)) || (num && last9(i.note).includes(last9(num)) && last9(num))));
+  const ex = st.items.find(i => !i.done && i.cat === "appel" && ((f && norm(i.title).includes(f)) || (num && last9(num) && (i.title + " " + (i.note || "")).replace(/\D/g, "").includes(last9(num)))));
   if (ex) { ex.note = ((ex.note ? ex.note + " · " : "") + "t'a appelé à " + hhmm(e.at)).slice(-600); ex.u = Math.max(ex.u, 2); ex.notified = false; putSpace(sp, st); return sp; }
   const label = name || fmtNum(num);
   const it = { id: uid(), created: Date.now(), done: false, doneAt: null, src: "téléphone", raw: "appel manqué " + label, title: "Rappeler " + label, cat: "appel", ch: "", u: 2, due: today(), time: null, note: `appel manqué à ${hhmm(e.at)}${num && name ? " · " + fmtNum(num) : ""}`, orig: null };
@@ -2271,6 +2274,7 @@ async function processInbox(){
   let q = LS.get("tempo_iq", []); if (!q.length) return;
   if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) return;   // on attend un moment calme
   inboxRunning = true;
+  try {
   const q0 = q.slice(), clef = e => [e.kind, e.who, e.num, e.body, e.at].join("|");
   const old = Date.now() - 3 * 86400000;
   q = q.filter(e => Date.parse(e.at) > old);
@@ -2341,7 +2345,7 @@ async function processInbox(){
       setTimeout(() => toast(task ? `appel avec ${who} · « ${task.title} » c'est réglé ?` : `appel avec ${who} · un compte rendu ?`, "dicter", () => startListen({ cr: { id: task ? task.id : null, title: task ? task.title : "", who, sp } }), 12000), nCalls ? 5400 : 300);
     }
   }
-  inboxRunning = false;
+  } finally { inboxRunning = false; }   // une erreur ne bloque plus la file jusqu'au redémarrage
 }
 
 /* ===== COLIS : on lit les SMS / notifications / mails des transporteurs, un colis = une seule ligne ===== */
@@ -2526,7 +2530,7 @@ async function colisIn(text, who, app, at, src){
     const a = await colisAI([who, text].filter(Boolean).join(" — "));
     if (a && a.st) p = Object.assign({}, p, Object.fromEntries(Object.entries(a).filter(([, v]) => v)));
   }
-  if (!p.st) return true;
+  if (!p.st) return "bruit";   // pas un colis suivi : le texte n'est pas perdu (« déposer le colis Vinted demain » reste une tâche)
   const r = colisMerge(COLIS, p, src, at || Date.now());
   if (r.what === "arrive" || r.what === "code" || (r.c && r.c.urgent && !r.c.urgentSaid && r.c.st === "dispo")) { COLIS_NEWS.push(r); if (r.c.urgent) r.c.urgentSaid = true; }
   saveColis(); return true;
@@ -2584,7 +2588,7 @@ $("cBody").onclick = async e => {
 $("cClose").onclick = hide;
 $("cAddGo").onclick = async () => {
   const t = $("cAdd").value.trim(); if (!t) return;
-  const ok = await colisIn(t, "", "collé", Date.now(), "collé");
+  const ok = (await colisIn(t, "", "collé", Date.now(), "collé")) === true;
   if (!ok || !colisToast()) {
     const code = (t.match(/\b[A-Z0-9]{4,10}\b/i) || [])[0];
     if (!ok && code && /\d/.test(code)) { colisMerge(COLIS, { st: "dispo", code: code.toUpperCase(), shop: "", carrier: "", place: "", until: "", ref: "", art: "" }, "collé", Date.now()); saveColis(); render(); schedulePushSync(); toast(IC.colis + " colis ajouté · code " + fmtCode(code.toUpperCase())); }
@@ -2815,11 +2819,12 @@ $("hChips").onclick = e => { const b = e.target.closest("button"); if (b) { hCh 
 $("hClose").onclick = hide;
 function markDone(it){
   it.done = true; it.doneAt = Date.now();
+  if (it.rec === "mois" && !it.recDay && it.due) it.recDay = +it.due.slice(8, 10);   // le 31 reste le 31 (ou le dernier jour du mois)
   if (it.rec && !it.nextId) {
     const nd = nextDue(it);
     if (nd) {
       const nx = JSON.parse(JSON.stringify(it));
-      Object.assign(nx, { id: uid(), created: Date.now(), done: false, doneAt: null, due: nd, notified: false, evId: null, nextId: null });
+      Object.assign(nx, { id: uid(), created: Date.now(), done: false, doneAt: null, due: nd, notified: false, evId: null, nextId: null, gId: null, msId: null, inCal: false });   // l'occurrence suivante a son propre événement
       if (nx.mail) delete nx.mail.sent;
       it.nextId = nx.id; S.items.unshift(nx); calSync(nx);
     }
@@ -3406,7 +3411,7 @@ function startListenSR(opts){
   clearTimeout(nsT);
   if (opts.noSpeech) nsT = setTimeout(() => { if (listening && !finalTxt && !interim) { stopListen(); idle(); } }, opts.noSpeech);
   rec.onresult = e => {
-    clearTimeout(nsT); JV_SR_DER = Date.now();
+    clearTimeout(nsT); JV_SR_DER = Date.now(); srErr = 0;
     kickT = performance.now(); const R = $("ring"); R.classList.add("kick"); clearTimeout(R._k); R._k = setTimeout(() => R.classList.remove("kick"), 160);
     interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -3422,8 +3427,9 @@ function startListenSR(opts){
     clearTimeout(silT);
     if (CFG.silence > 0 && all) silT = setTimeout(() => { if (listening) validate(); }, CFG.silence * 1000);
   };
-  rec.onend = () => { if (listening && micAwake()) { try { rec.start(); } catch (e) {} } else if (listening) { listening = false; idle(); } };
-  rec.onerror = e => { if (e.error === "not-allowed") { listening = false; idle(); toast("autorisez le micro"); } };
+  let srErr = 0;   // hors ligne, la dictée Google ne redémarre plus en boucle
+  rec.onend = () => { if (listening && micAwake() && srErr < 3) { try { rec.start(); } catch (e) {} } else if (listening) { listening = false; idle(); if (srErr >= 3) toast("la dictée ne répond pas · réseau ?"); } };
+  rec.onerror = e => { if (e.error === "not-allowed") { listening = false; idle(); toast("autorisez le micro"); } else if (e.error === "network") srErr++; };
   listening = true; ringState("on"); hint(listenHint(opts)); screenOn(true);
   $("acts").classList.add("show"); $("alt").style.display = "none";
   try { rec.start(); } catch (e) {}
@@ -3434,7 +3440,7 @@ function validate(){
   if (typing) { const t = $("typed").value; idle(); capture(t, "texte"); return; }
   const o = LISTEN_OPTS || {}, ctx = o.cr ? { cr: o.cr } : undefined;
   try { jvEcouteFin(VOICE ? VOICE.lastLoud : JV_SR_DER, VOICE ? "voxtral" : "google"); } catch (e) {}   // lot 34 : le chrono de l'écoute
-  if (VOICE) { listening = false; clearTimeout(silT); $("acts").classList.remove("show"); vib(8); stopRec().then(r => sendVox(r, o)); return; }
+  if (VOICE) { listening = false; clearTimeout(silT); $("acts").classList.remove("show"); vib(8); try { ringState("think"); } catch (e) {} stopRec().then(r => sendVox(r, o)); return; }
   const t = (finalTxt + " " + interim).trim(); stopListen(); $("acts").classList.remove("show"); capture(t, "voix", undefined, ctx);
 }
 
@@ -3616,7 +3622,7 @@ function startType(){
 $("ring").onclick = () => { if (listening || typing) validate(); else { hush(); startListen(); } };
 $("aYes").onclick = validate;
 $("aNo").onclick = () => { stopListen(); idle(); };
-$("bType").onclick = startType;
+$("bType").onclick = () => startType();   // l'enveloppe de startType (préparation du contexte) s'applique aussi
 $("bPaste").onclick = async () => {
   try { const t = await navigator.clipboard.readText(); if (t && t.trim()) capture(t, "presse-papier"); else toast("rien à coller"); }
   catch (e) { startType(); }
@@ -3858,7 +3864,7 @@ ${cand.slice(0, 40).map(({ i, sp }) => `- id=${i.id} [${sp}] u${i.u} ${i.title}$
     <div class="ritH">${hello}</div>
     <p class="ritMsg">${esc(plan.msg || "")}</p>
     <div class="lab">Vos 3 priorités</div>
-    ${RITUAL.plan.length ? RITUAL.plan.map((p, n) => `<div class="it u${p.i.u}" data-rp="${n}"><span class="ritN">${n + 1}</span><div class="tx"><div class="tt">${esc(p.i.title)}</div><div class="sub">${p.time ? p.time.replace(":", "h") : "dès que possible"}${p.why ? " · " + esc(p.why) : ""}${p.sp === "perso" ? " · perso" : ""}</div></div><button class="ritF" data-rf="${n}">focus</button></div>`).join("") : `<p class="small">aucune tâche en attente. vous pouvez dicter ce qui vous passe par la tête.</p>`}
+    ${RITUAL.plan.length ? RITUAL.plan.map((p, n) => `<div class="it u${p.i.u}" data-rp="${n}"><span class="ritN">${n + 1}</span><div class="tx"><div class="tt">${esc(p.i.title)}</div><div class="sub">${p.time && /^\d\d:\d\d$/.test(String(p.time)) ? p.time.replace(":", "h") : "dès que possible"}${p.why ? " · " + esc(p.why) : ""}${p.sp === "perso" ? " · perso" : ""}</div></div><button class="ritF" data-rf="${n}">focus</button></div>`).join("") : `<p class="small">aucune tâche en attente. vous pouvez dicter ce qui vous passe par la tête.</p>`}
     <div class="lab">Votre agenda aujourd'hui</div>${evHtml}
     <div class="foot"><div class="l"><button id="ritLater">plus tard</button></div><button class="ok" id="ritGo">${RITUAL.plan.length ? "c'est parti" : "OK"}</button></div>`;
 }
@@ -3921,9 +3927,9 @@ function applyPlan(){
   if (!RITUAL || RITUAL.kind !== "matin") return;
   const touched = {};
   for (const p of RITUAL.plan) {
-    const st = spaceState(p.sp), it = st.items.find(x => x.id === p.i.id); if (!it) continue;
+    const st = touched[p.sp] || (touched[p.sp] = spaceState(p.sp)), it = st.items.find(x => x.id === p.i.id); if (!it) continue;   // une seule copie par espace
     it.due = today(); if (p.time && /^\d\d:\d\d$/.test(p.time)) it.time = p.time; if (it.u < 2) it.u = 2; it.notified = false; it.prio = today();
-    touched[p.sp] = st; gSync(it).then(() => putSpace(p.sp, st));
+    gSync(it).then(() => putSpace(p.sp, touched[p.sp]));
   }
   for (const sp of Object.keys(touched)) putSpace(sp, touched[sp]);
   render();
@@ -4468,7 +4474,7 @@ async function memForget(ids){
 }
 async function memPin(id){
   const it = MEM.items.get(id); if (!it) return;
-  const o = { t: it.t, d: it.d, p: !it.p, q: it.q, s: it.s }; if (it.g) o.g = it.g;
+  const o = Object.assign({}, it, { p: !it.p }); delete o.id;   // épingler garde la fiche, l'anniversaire et l'idée cadeau
   await rowsPut([await memSeal(id, o)]);
   MEM.items.set(id, Object.assign(o, { id }));
   await memQ(q => { if (!q.w.includes(id)) q.w.push(id); });
@@ -4905,17 +4911,21 @@ async function cvCallFlux(extras, surTexte, effort){
     : { model: R ? R.model : CV_MODEL, max_tokens: R ? 2000 : 4000, system: c.system, tools: jvOutilsRoute(), messages: c.messages, stream: CFG.cvFlux !== false };
   if (niv >= 1 && !fc && !R) body.output_config = { effort: jvEffortMax(JV_ROUTE && JV_ROUTE.effort, effort) };   // lot 35 : le majordome réfléchit plus quand on le lui demande
   if (niv >= 2) body.cache_control = { type: "ephemeral" };
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+  let ac = null; try { ac = new AbortController(); } catch (e) {}
+  let wd = 0; const garde = ms => { clearTimeout(wd); if (ac) wd = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms); };   // lot 40 : une connexion qui se fige n'immobilise plus Nestor
+  garde(body.stream ? 45000 : 120000);
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac ? ac.signal : undefined,
     headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
     body: JSON.stringify(body) });
   if (!r.ok) {
+    clearTimeout(wd);
     let j = null; try { j = await r.json(); } catch (e) {}
     if (niv > 0 && r.status === 400 && /cache_control|output_config|effort|ttl/i.test(JSON.stringify(j || ""))) { if (R) { JV_CACHE_R = cvNivSuivant(niv, j); return cvCallFlux(JV_CACHE_R, surTexte, effort); } JV_CACHE = cvNivSuivant(niv, j); return cvCallFlux(JV_CACHE, surTexte, effort); }
     if (R && r.status !== 401) { try { jvBN("erreur", "réflexion", `${R.nom} ${r.status} → majordome`); } catch (e) {} JV_ROUTE = jvAgent("majordome", "repli"); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; if (JV_CHRONO) { JV_CHRONO.ag = "majordome"; JV_CHRONO.mo = jvModeleCourt(CV_MODEL); } return cvCallFlux(extras, surTexte, effort); }   // le spécialiste ne répond pas : le majordome reprend
     throw { status: r.status, j };
   }
   // pas de flux (réglage, ou réponse déjà entière) : comme avant
-  if (!body.stream || !r.body || !r.body.getReader) { const j = await r.json(); (j.content || []).forEach(b => { if (b.type === "text" && b.text && surTexte) surTexte(b.text); }); return j; }
+  if (!body.stream || !r.body || !r.body.getReader) { const j = await r.json(); clearTimeout(wd); (j.content || []).forEach(b => { if (b.type === "text" && b.text && surTexte) surTexte(b.text); }); return j; }
   const msg = { content: [], stop_reason: null, usage: {} }, json = {};
   const evenement = d => {
     if (d.type === "message_start") Object.assign(msg.usage, (d.message && d.message.usage) || {});
@@ -4935,6 +4945,7 @@ async function cvCallFlux(extras, surTexte, effort){
   const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
   for (;;) {
     const { value, done } = await rd.read();
+    garde(45000);
     if (value) buf += dec.decode(value, { stream: true });
     let k;
     while ((k = buf.indexOf("\n\n")) >= 0) {
@@ -4944,6 +4955,7 @@ async function cvCallFlux(extras, surTexte, effort){
     }
     if (done) break;
   }
+  clearTimeout(wd);
   msg.content = msg.content.filter(Boolean);
   return msg;
 }
@@ -5074,6 +5086,7 @@ async function jvVoixSuite(g){
       return;
     } catch (e) {}
   }
+  if (it.src) return jvSecours(it.t, suite, "voix en ligne muette");   // la synthèse en ligne a échoué : la voix du téléphone, sans redemander
   speak(it.t, suite);
 }
 /* le chronomètre : où passe le temps (Claude, voix) */
@@ -5193,7 +5206,8 @@ async function cvSend(text, opt){
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } }
         else out = /^(proposer_(rappel|rappel_lieu|courses)|noter)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
-        results.push({ type: "tool_result", tool_use_id: t.id, content: JSON.stringify(out).slice(0, 8000) });
+        const js = JSON.stringify(out);
+        results.push({ type: "tool_result", tool_use_id: t.id, content: (js.length > 8000 && out && out.consigne ? JSON.stringify(Object.assign({ consigne: out.consigne }, out)) : js).slice(0, 8000) });   // la consigne passe avant d'être coupée
       }
       JV.msgs.push({ role: "user", content: results });
       cvStatus("je réfléchis…");
@@ -5678,7 +5692,7 @@ function jvAddTask(p){
   if (p.extra) Object.assign(it, p.extra);
   try { it.orig = { cat: it.cat, ch: "", u: 2, slot: bucket(it) }; } catch (e) {}
   if (sp === SPACE) { S.items.unshift(it); save(); try { render([it.id]); } catch (e) {} if (p.rdv) calSync(it); }
-  else { const st = spaceState(sp); st.items = st.items || []; st.items.unshift(it); LS.set(SKEY(sp), st); schedulePushSync(); }
+  else { const st = spaceState(sp); st.items = st.items || []; st.items.unshift(it); LS.set(SKEY(sp), st); schedulePushSync(); if (p.rdv) jvApresDeplacement(it.id, sp); }   // un rendez-vous rangé dans l'autre espace va aussi à l'agenda
   if (p.lieuId) jvGeoSync();
   return it;
 }
@@ -5741,7 +5755,7 @@ async function jvAddLieu(nom, adresse, type, sp, alias){
 }
 const jvKm = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 async function jvPoint(q){
-  const l = jvLieu(q); if (l) return { lat: l.g.lat, lon: l.g.lon, nom: l.g.nom, label: l.g.label };
+  const l = jvLieu(q); if (l) return { lat: l.g.lat, lon: l.g.lon, nom: l.g.nom, label: l.g.type === "maison" ? l.g.nom : l.g.label };   // l'adresse de la maison ne part pas chez Claude
   const g = await jvGeocode(q); return g ? { lat: g.lat, lon: g.lon, nom: q, label: g.label } : null;
 }
 async function toolVoiture(x){
@@ -5827,7 +5841,7 @@ async function jvAlertesState(){
 /* ---------- sorties sans voiture : règle fixée par lui, appliquée sans rien lui demander ----------
    Aller : toujours en bus, de son arrêt habituel vers Nancy. Jarvis choisit le bus et pose le rappel tout seul.
    Retour : toujours en VTC, qu'il gère lui-même : rien à prévoir, rien à proposer. */
-const JV_SANS_VOITURE = /\bsans (?:la |ma |sa |le |mon )?(?:voiture|caisse|bagnole|v[ée]hicule|camionnette|auto)\b|\bpas (?:de|la|ma) (?:voiture|caisse|bagnole)\b|\ben (?:bus|tram|transports?)\b|\b(?:prends?|prendre|prenant|prendrai) le (?:bus|tram)\b/i;
+const JV_SANS_VOITURE = /\bsans (?:la |ma |sa |le |mon )?(?:voiture|caisse|bagnole|v[ée]hicule|camionnette|auto)\b|\bpas (?:de|la|ma) (?:voiture|caisse|bagnole)\b(?! de pr[eê]t)|\ben (?:bus|tram|transports?)\b|\b(?:prends?|prendre|prenant|prendrai) le (?:bus|tram)\b/i;
 const JV_CENTRE = { lat: 48.6936, lon: 6.1832 };   // Nancy, place Stanislas : « en ville » quand le lieu n'est pas connu
 const JV_MARGE = 10;                                // arriver au moins 10 min avant le rendez-vous
 const JV_EN_COURS = new Set();
@@ -5963,7 +5977,7 @@ const jvAutre = () => SPACE === "pro" ? "perso" : "pro";
 const jvPer = (sp, k) => sp === SPACE ? (CFG[k] || "") : ((CFG.sp && CFG.sp[sp] && CFG.sp[sp][k]) || "");
 const jvNomsCh = sp => String(jvPer(sp, "ch")).split("\n").map(l => l.split(":")[0].trim()).filter(Boolean).join(", ");
 function jvTriEspaces(){
-  if (CFG.jvEsp === false) return `${SPACE === "perso" ? "ESPACE : VIE PRIVÉE.\nThèmes" : "ESPACE : TRAVAIL.\nChantiers connus"} : ${chantiers().map(c => c.name).join(", ")}.\n${SPACE === "perso" ? "Proches" : "Équipe / contacts"} : ${CFG.team || (SPACE === "perso" ? jvProches() : "")}.`;
+  if (CFG.jvEsp === false) return `${SPACE === "perso" ? "ESPACE : VIE PRIVÉE.\nThèmes" : "ESPACE : TRAVAIL.\nChantiers connus"} : ${chantiers().map(c => c.name).join(", ")}.\n${SPACE === "perso" ? "Proches" : "Équipe / contacts"} : ${CFG.team || (SPACE === "perso" ? jvProchesTxt() : "")}.`;
   const appr = (CFG.jvSpLearn || []).slice(-20).map(l => `- « ${l.t} » → ${l.sp}`).join("\n");
   return `DEUX ESPACES : il a une vie pro et une vie perso, et il les mélange souvent dans une même phrase. L'espace ouvert dans l'appli est ${SPACE === "perso" ? "PERSO" : "PRO"}. Range CHAQUE élément dans le bon espace avec "sp".
 - "pro" = son travail : chantiers, clients, collègues et équipe, matériel, interventions, devis, dépenses à se faire rembourser.
@@ -5973,7 +5987,7 @@ function jvTriEspaces(){
 Chantiers pro : ${jvNomsCh("pro") || "(aucun)"}.
 Thèmes perso : ${jvNomsCh("perso") || "(aucun)"}.
 Équipe / contacts pro : ${jvPer("pro", "team") || "(aucun)"}.
-Proches (perso) : ${jvPer("perso", "team") || jvProches("perso") || "(aucun)"}.${appr ? "\nSES CORRECTIONS D'ESPACE (respecte-les) :\n" + appr : ""}`;
+Proches (perso) : ${jvPer("perso", "team") || jvProchesTxt("perso") || "(aucun)"}.${appr ? "\nSES CORRECTIONS D'ESPACE (respecte-les) :\n" + appr : ""}`;
 }
 /* après le tri : ce qui va dans l'autre espace y part directement, avec l'agenda et le bus/voiture */
 function jvRanger(added, kind){
@@ -6173,8 +6187,8 @@ async function jvEchMessages(list){
     src.push({ de: e.who || e.num || "SMS", objet: "", texte: b });
   }
   if (!src.length) return;
-  LS.set("copilote_echsms", [...seen].slice(-300));
-  await jvEchExtraire(src.slice(0, 10), "sms");
+  const rx = await jvEchExtraire(src.slice(0, 10), "sms");
+  if (!(typeof rx === "number" && rx < 0)) LS.set("copilote_echsms", [...seen].slice(-300));   // Claude a échoué : les SMS seront relus
 }
 
 /* relances : une tâche qui traîne depuis plus de 7 jours ressort une fois */
@@ -6783,7 +6797,7 @@ function jvTriMemo(text){
     return out.length ? "\nCE QUE TU SAIS AUSSI DE LUI (sa mémoire, à utiliser pour reconnaître ses proches, ses lieux et ses habitudes) :\n" + out.join("\n") + "\n" : "";
   } catch (e) { return ""; }
 }
-function jvProches(sp0){
+function jvProchesTxt(sp0){   // le texte des proches pour les consignes du tri (l'autre jvProches, plus bas, rend la liste des fiches)
   try {
     if (!MEM.key) return "";
     const sp = sp0 || (typeof SPACE !== "undefined" ? SPACE : "pro");
@@ -6910,9 +6924,10 @@ async function jvMailNestor(force){
       vus.add(id); LS.set("copilote_mn_vus", [...vus].slice(-200));
       const sujet = jvHd(m, "subject");
       if (!/^\s*(?:(?:re|tr|fwd?)\s*:\s*)*nestor\b/i.test(sujet)) continue;   // l'objet commence par « Nestor »
-      const exp = (/<([^>]+)>/.exec(jvHd(m, "from")) || [, jvHd(m, "from")])[1].trim().toLowerCase();
+      const exp = (/<([^>]+)>/.exec(jvHd(m, "from")) || [null, jvHd(m, "from")])[1].trim().toLowerCase();
       const moi = (m.labelIds || []).includes("SENT");
-      const auth = /\b(?:dkim|spf)=pass\b/i.test(jvHd(m, "authentication-results") + " " + jvHd(m, "arc-authentication-results"));
+      const ar = jvHd(m, "authentication-results") + " " + jvHd(m, "arc-authentication-results"), dom = (exp.split("@")[1] || "").replace(/[^a-z0-9.-]/g, ""), dx = dom.replace(/\./g, "\\.");
+      const auth = !!dom && (new RegExp(`dmarc=pass[^;]*header\\.from=${dx}\\b`, "i").test(ar) || new RegExp(`dkim=pass[^;]*header\\.(?:i=@|d=)(?:[\\w-]+\\.)*${dx}\\b`, "i").test(ar) || new RegExp(`spf=pass[^;]*smtp\\.mailfrom=(?:[^@\\s;]*@)?(?:[\\w-]+\\.)*${dx}\\b`, "i").test(ar));   // la signature doit être celle du domaine de l'expéditeur
       if (!moi && !(jvMailNestorDe().includes(exp) && auth)) continue;
       // le corps, sans la signature ni le message cité
       let corps = String(jvGmLignes(m.payload) || m.snippet || "").replace(/[ \t\u00a0]+/g, " ").replace(/\n{3,}/g, "\n\n");
@@ -7024,14 +7039,14 @@ async function jvCerveau(text, src){
   try { ringState("think"); hint("un instant…"); } catch (e) {}
   try { await memUnlock(); } catch (e) {}
   const n0 = JV.view.length; let B = null;
-  const phrase = p => { if (!B) { try { idle(); } catch (e) {} B = jvBulle(text); } B.phrase(p); };
+  const phrase = p => { if (!B) { try { idle(); } catch (e) {} B = jvBulle(text, n0); } B.phrase(p); };
   const fc = jvFcOn() || jvFcDemande(text);   // lot 28 : pendant l'entretien, sa réponse ne repart jamais au tri rapide
   const ok = await cvSend(text, { voix: true, phrase, secours: !fc, cercle: true, src });
-  if (!ok && fc && JV.view.length > n0) { try { idle(); } catch (e) {} B = B || jvBulle(text); B.fin(JV.view.slice(n0)); return true; }
+  if (!ok && fc && JV.view.length > n0) { try { idle(); } catch (e) {} B = B || jvBulle(text, n0); B.fin(JV.view.slice(n0)); return true; }
   if (!ok) { if (B) { try { jvBulleFerme(true); } catch (e) {} } return false; }
   try { idle(); } catch (e) {}
   const nv = JV.view.slice(n0);
-  if (!B && nv.some(v => v.r === "p" || v.r === "e")) B = jvBulle(text);   // une proposition ou un souci : la bulle le montre
+  if (!B && nv.some(v => v.r === "p" || v.r === "e")) B = jvBulle(text, n0);   // une proposition ou un souci : la bulle le montre
   if (B) { if (!nv.some(v => v.r === "e")) flashOk(); B.fin(nv); }
   return true;
 }
@@ -7541,7 +7556,7 @@ async function jvProcheApply(x){
   const tel = String(x.telephone || "").replace(/[^\d+]/g, ""); if (tel.length >= 8) pe.tel = tel;
   const a = jvAnnivLit(x.anniversaire); if (a && a.j >= 1 && a.j <= 31 && a.m >= 1 && a.m <= 12) pe.anniv = `${a.j} ${JV_MOIS[a.m - 1]}`;
   const an = a ? { nom: pe.surnom || pe.nom, j: a.j, m: a.m } : old && old.an ? old.an : null;
-  const row = { t: jvProcheTxt(pe), d: x.espace === "pro" || pe.cat === "travail" ? "pro" : "perso", pin: old ? !!old.p : false, pe };
+  const row = { t: jvProcheTxt(pe), d: x.espace === "pro" || pe.cat === "travail" ? "pro" : "perso", pin: old ? !!old.p : !!x.pin, pe };
   if (an) row.an = an;
   if (old) await memForget([old.id]);
   await memRememberMany([row], "proches");
@@ -7568,7 +7583,7 @@ function jvProchesListe(max){
 /* l'entretien : une question à la fois, Haiku, une fiche par personne ; « on arrête » pour finir */
 const JV_FC = { on: false, from: 0, at: 0, n: 0 };
 const jvFcOn = () => JV_FC.on && Date.now() - JV_FC.at < 6 * 60e3;   // six minutes sans réponse : l'entretien se referme tout seul
-const jvFcDemande = t => /\b(?:faisons|on fait|faire|fais) (?:plus ample )?connaissance\b|\bapprends? a me connaitre\b|\bparlons de mes proches\b/.test(cvNorm(t));
+const jvFcDemande = t => { const n = jvNorm34(t); return n.split(" ").length <= 8 && /^(?:(?:nestor|jarvis|bon|alors|allez|ok|et si|si) )*(?:(?:faisons|on fait|on pourrait faire|fais|faire|on va faire) (?:plus ample )?connaissance(?: (?:maintenant|un peu|ensemble))?|apprends? a me connaitre|parlons de mes proches)$/.test(n); };   // « rappelle-moi de faire connaissance avec le voisin » reste une tâche
 function jvFcDebut(){ Object.assign(JV_FC, { on: true, from: JV.msgs.length, at: Date.now(), n: 0 }); }
 function jvFcFin(){ JV_FC.on = false; try { paintProches(); } catch (e) {} }
 const JV_FC_SYS = `Tu es Nestor, son majordome : vouvoiement, « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends qui sont ses proches pour mieux l'aider ensuite.
@@ -7632,7 +7647,8 @@ function paintProches(){
   $("cvPrOk").onclick = async () => {
     const x = { nom: $("cvPrNom").value, surnom: $("cvPrSur").value, lien: $("cvPrLien").value, telephone: $("cvPrTel").value, anniversaire: $("cvPrAn").value, categorie: $("cvPrCat").value };
     if (String(x.nom).trim().length < 2) return toast("il me faut au moins un nom");
-    const ed = JV_PR_EDIT && MEM.items.get(JV_PR_EDIT); if (ed) await memForget([ed.id]);
+    const ed = JV_PR_EDIT && MEM.items.get(JV_PR_EDIT);
+    if (ed) { x.notes = ed.pe && ed.pe.notes; x.espace = ed.d; x.pin = !!ed.p; await memForget([ed.id]); }   // ses notes, son espace et son épingle le suivent
     JV_PR_EDIT = null; const r = await jvProcheApply(x); if (r) toast(r);
   };
 }
@@ -7656,7 +7672,7 @@ async function paintFond(){
   if (!FD_SEL) FD_SEL = (st && st.nom) || CFG.fondNom || "voie-lactee";
   $("fdList").innerHTML = FD_LISTE.map(f => `<div><button data-fd="${f.id}" class="${f.id === FD_SEL ? "on" : ""}" style="background-image:url('${FD_V2}${f.id}-apercu.jpg')" aria-label="${esc(f.nom)}"></button><span>${esc(f.nom)}</span></div>`).join("");
   $("fdList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FD_SEL = b.dataset.fd; paintFond(); });
-  const enPlace = st && st.actif && st.fichier ? FD_LISTE.find(f => f.id === st.nom) : null;
+  const enPlace = st && st.actif && (st.scene || st.fichier) ? FD_LISTE.find(f => f.id === st.nom) : null;
   if (!FD_OCC) $("fdSt").textContent = nv < 18 ? "Il faut la nouvelle appli Android (0.5.0) : elle se propose à l'ouverture, ou « mettre à jour » ci-dessus."
     : enPlace ? `En place : ${enPlace.nom}. Choisissez-en un autre pour le remplacer.` : nv >= 19 ? "Il vit et réagit à Nestor : une étoile d'or par chose réglée aujourd'hui, une lueur avant un rappel, des influx pour les messages en attente. En pause dès que l'écran d'accueil n'est plus visible." : "Une boucle de 12 secondes, en pause dès que l'écran d'accueil n'est plus visible.";
   $("fdGo").disabled = nv < 18 || FD_OCC;
@@ -7922,12 +7938,12 @@ function jvBulleJour(d){
   return new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
 }
 const jvBulleDuree = t => Math.max(1400, Math.min(15000, String(t).length * 62 / (+CFG.jvRate || 1.05)));
-function jvBulle(question){
+function jvBulle(question, n0){
   const vide = { phrase(){}, dire(){}, fin(){} };
   if (typeof document === "undefined" || !document.body) return vide;
   try { jvBulleDom(); } catch (e) { return vide; }
   if (JV_BULLE) { clearTimeout(JV_BULLE.to); clearTimeout(JV_BULLE.lit); clearInterval(JV_BULLE.veille); }
-  const B = JV_BULLE = { ph: [], dit: -1, muet: !(CFG.jvParle !== false && CFG.vSay !== "0"), fini: false, err: false, to: null, lit: null, n0: JV.view.length, q: String(question || "").trim(), suite: false };
+  const B = JV_BULLE = { ph: [], dit: -1, muet: !(CFG.jvParle !== false && CFG.vSay !== "0"), fini: false, err: false, to: null, lit: null, n0: n0 != null ? n0 : JV.view.length, q: String(question || "").trim(), suite: false };
   $("jvBulleNom").textContent = jvEstNestor() ? "N.E.S.T.O.R." : String(jvNom()).toUpperCase();
   $("jvBulle").setAttribute("aria-label", "Réponse de " + jvNom());
   const x = $("jvBulleTxt"); x.className = "b-txt"; x.style.transition = "none"; x.style.fontSize = ""; $("jvHaloFen").classList.remove("fin"); $("jvHalo").classList.remove("fin"); x.innerHTML = `<span class="b-pts" aria-label="un instant"><i></i><i></i><i></i></span>`;
@@ -8117,7 +8133,7 @@ function jvSuiteEcoute(B){
 function jvBulleMicro(){
   const B = JV_BULLE;
   if (listening) { try { validate(); } catch (e) {} return; }   // il a fini de parler
-  try { jvVoixDebut(); JV_VQ.muet = true; } catch (e) {} try { hush(); } catch (e) {}   // Nestor se tait pour l'écouter
+  try { jvVoixDebut(); hush(); } catch (e) {} JV_VQ.muet = true;   // Nestor se tait pour l'écouter (hush relance la file : le silence se pose après)
   if (B) { B.suite = true; clearTimeout(B.to); }
   jvSuiteEcoute(B);
 }
@@ -8126,7 +8142,7 @@ function jvBulleFerme(stop){
   JV_BULLE = null; window.JV_NIV = 0;
   try { document.body.classList.remove("jv-bulle"); $("ring").classList.remove("parle"); } catch (e) {}
   if (stop) {
-    try { jvVoixDebut(); JV_VQ.muet = true; } catch (e) {} try { hush(); } catch (e) {}
+    try { jvVoixDebut(); hush(); } catch (e) {} JV_VQ.muet = true;
     if (jvSuiteOn() && listening) { JV_SUITE = null; try { stopListen(); idle(); } catch (e) {} }
   }
   if (jvBulleAttend(B)) { try { toast("une proposition vous attend", "voir", () => openConv(), 9000); } catch (e) {} }
@@ -8369,7 +8385,7 @@ async function toolCadeaux(x){
 JV_LOCAL.noter_idee_cadeau = toolCadeauNoter; JV_LOCAL.idees_cadeaux = toolCadeaux;
 JV_ATTENTE.noter_idee_cadeau = "je note l'idée…"; JV_ATTENTE.idees_cadeaux = "je regarde vos idées cadeaux…";
 // au cercle, sans « Nestor » : « idée cadeau pour Léo : une montre »
-const JV_CAD_RX = /^\s*(?:id[ée]es?\s+(?:de\s+)?cadeaux?|cadeau)\s+pour\s+([\p{L}][\p{L}'’ -]{0,30}?)\s*[:,–-]\s*(.{2,120}?)[\s.]*$/iu;
+const JV_CAD_RX = /^\s*(?:id[ée]es?\s+(?:de\s+)?cadeaux?|cadeau)\s+pour\s+([\p{L}][\p{L}'’ -]{0,30}?)\s*(?::|\s[–-]\s|,(?=\s*(?:un|une|des|le|la|les|du|de|d'|l')\s?))\s*(.{2,120}?)[\s.]*$/iu;   // « Marie-Claire » reste un prénom ; « cadeau pour Sacha, commander avant vendredi » reste une tâche
 
 /* ---------- aller chercher quelqu'un : lieu demandé une fois, départ calculé, adresse dans l'agenda ---------- */
 const JV_CHERCHE_RX = /\b(?:cherch\w*|r[ée]cup[ée]r\w*|d[ée]pos\w*|emmen\w*|ramen\w*)\s+([\p{L}][\p{L}'’-]*)\s+(à la|à l['’]|au|aux|à|chez)\s+([^,.;!?]{2,60})/iu;
@@ -8397,7 +8413,10 @@ function jvLieuInconnu(it){
 // un lieu vient d'être ajouté : les rendez-vous qui l'attendaient ont leur heure de départ (et l'adresse dans l'agenda)
 function jvSortieRescan(){
   const tod = ymd(new Date());
-  for (const it of S.items.slice()) if (!it.done && it.cat === "rdv" && it.due && it.due >= tod && !it.jvBus && jvSortieMode(it)) { try { calSync(it); } catch (e) {} }
+  for (const it of S.items.slice()) {
+    if (it.jvBus && /^(?:maison|arret)$/.test(it.jvBus.err || "")) delete it.jvBus;   // la maison ou l'arrêt est connu depuis : on recalcule
+    if (!it.done && it.cat === "rdv" && it.due && it.due >= tod && !it.jvBus && jvSortieMode(it)) { try { calSync(it); } catch (e) {} }
+  }
 }
 
 
@@ -8768,7 +8787,7 @@ function jvNomDom(){
   document.querySelectorAll("[data-jvtitre]").forEach(e => { if (e.textContent !== T) e.textContent = T; });
   if (document.title !== T) document.title = T;
   /* on ne remplace que les anciens noms : réécrire un texte identique relancerait l'observateur sans fin */
-  const old = [...new Set(["Jarvis", "Nestor", JV_NOM_AFF])].filter(x => x && x !== n);
+  const old = [...new Set(["Jarvis", "Nestor", JV_NOM_AFF])].filter(x => x && x !== n && !n.includes(x));   // « Nestor 2 » ne boucle plus
   JV_NOM_AFF = n;
   if (!old.length) return;
   const src = `(?<![\\p{L}])(?:${old.map(jvEscRx).join("|")})(?![\\p{L}])`, has = new RegExp(src, "u"), rx = new RegExp(src, "gu");
@@ -8780,7 +8799,7 @@ function jvNomDom(){
 }
 /* ce qui change ensuite (bandeaux, listes, bulles) : on ne relit que les nœuds ajoutés ou modifiés, pas toute la page */
 function jvNomNoeuds(recs){
-  const n = jvNom(), old = [...new Set(["Jarvis", "Nestor", JV_NOM_AFF])].filter(x => x && x !== n);
+  const n = jvNom(), old = [...new Set(["Jarvis", "Nestor", JV_NOM_AFF])].filter(x => x && x !== n && !n.includes(x));
   if (!old.length) return;
   const rx = new RegExp(`(?<![\\p{L}])(?:${old.map(jvEscRx).join("|")})(?![\\p{L}])`, "gu");
   const fix = t => { const p = t.parentNode && t.parentNode.nodeName; if (p === "SCRIPT" || p === "STYLE" || p === "TEXTAREA") return; rx.lastIndex = 0; const v = t.nodeValue.replace(rx, n); if (v !== t.nodeValue) t.nodeValue = v; };
@@ -8980,7 +8999,7 @@ async function jvAssistant(d){
   if ((await jvNative()) >= 14) { try { const r = await tn("micCasque", { on: true }); a.mic = !!(r && r.ok); } catch (e) {} }
   if (a.mic) await new Promise(r => setTimeout(r, 600));   // le temps que le micro des écouteurs s'ouvre
   jvBip();
-  for (let k = 0; k < 8 && !listening; k++) { try { startListen({ auto: true, noSpeech: 8000 }); } catch (e) {} if (!listening) await new Promise(r => setTimeout(r, 400)); }
+  for (let k = 0; k < 8 && !listening; k++) { const g0 = MIC_GEN; try { startListen({ auto: true, noSpeech: 8000 }); } catch (e) {} if (MIC_GEN !== g0) break; if (!listening) await new Promise(r => setTimeout(r, 400)); }   // une écoute lancée n'est plus relancée par-dessus
   jvAssistSuivi(a);
 }
 async function jvAssistSuivi(a){
@@ -9243,7 +9262,8 @@ function jvConteste(text){   // « c'est faux », « tu as mal compris »… san
     if (jvRateDemande(t, false)) return jvRate(opt && opt.voix ? "voix" : "texte", t);
     jvConteste(t);
   }
-  return f.apply(this, arguments);
+  try { return await f.apply(this, arguments); }
+  catch (e) { if (JV.busy) { JV.busy = false; try { cvStatus(""); cvPaint(); } catch (e2) {} } throw e; }   // une erreur avant la réponse ne laisse plus Nestor « occupé »
 }; }
 
 /* ---------- le rapport technique : un .txt chaque dimanche soir, à envoyer à Claude (rien de ses dictées par défaut) ---------- */
@@ -9419,7 +9439,6 @@ const jvVeilOn = () => CFG.jvVeilleur !== false && !!CFG.key;
 function jvVeil(){ const v = LS.get(JV_VEIL_LS, null) || {}; v.w = v.w || {}; v.hist = Array.isArray(v.hist) ? v.hist : []; return v; }
 const jvVeilJour = () => { const v = jvVeil(), j = ymd(new Date()); return v.hist.slice().reverse().find(h => h.j === j) || null; };
 const jvVeilCle = t => jvNorm34(t).split(" ").filter(w => w.length > 2 && !/^(?:les|des|une|pour|avec|dans|sur|chez|aux|est|pas)$/.test(w)).slice(0, 3).join(" ");
-const jvVeilH = t => { const d = new Date(t); return d.getHours() + " h" + (d.getMinutes() ? " " + pad(d.getMinutes()) : ""); };
 async function jvVeilleurSignaux(){
   const now = new Date(), auj = ymd(now), wd = now.getDay(), S = [], j7 = Date.now() - 7 * 864e5, j14 = Date.now() - 14 * 864e5;
   const items = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i)).map(i => Object.assign({ sp }, i)));
@@ -9443,15 +9462,15 @@ async function jvVeilleurSignaux(){
   let ev = [];
   try { if (typeof gOn === "function" && gOn()) { const r = await jvAuPlus(toolAgenda({ du: auj, au: jvAjoute(auj, 1) }), 8000); ev = (r && r.evenements) || []; } } catch (e) {}
   if (ev.length) S.push({ k: "agenda", p: 2, t: "agenda : " + ev.slice(0, 8).join(" ; ") });
-  if (duJour.length + ev.filter(e => /aujourd/i.test(e)).length >= 6) S.push({ k: "charge", p: 2.5, t: `journée chargée : ${duJour.length} tâches prévues aujourd'hui et ${ev.filter(e => /aujourd/i.test(e)).length} rendez-vous` });
+  const evAuj = ev.filter(e => String(e).startsWith(jvJourTxt(auj)) || /aujourd/i.test(e));
+  if (duJour.length + evAuj.length >= 6) S.push({ k: "charge", p: 2.5, t: `journée chargée : ${duJour.length} tâches prévues aujourd'hui et ${evAuj.length} rendez-vous` });
   else if (duJour.length) S.push({ k: "charge", p: .8, t: `prévu aujourd'hui : ${duJour.slice(0, 4).map(i => "« " + i.title + " »" + (i.time ? " à " + i.time : "")).join(", ")}` });
   // son sommeil (seulement s'il a branché sa montre)
   try {
     if (typeof jvSanteOn === "function" && jvSanteOn() && JV_SANTE_MEM && JV_SANTE_MEM.d) {
       const N = jvSanteNuits(JV_SANTE_MEM.d), n = N.find(x => x.jour === auj), med = jvQuant(N.filter(x => x.jour !== auj).slice(-14).map(x => x.dort), .5);
-      const hm = m => Math.floor(m / 60) + " h " + pad(Math.round(m % 60));
-      if (n && med && n.dort < med - 60) S.push({ k: "sommeil", p: 3, t: `nuit courte : ${hm(n.dort)} de sommeil (d'habitude ${hm(med)})` });
-      else if (n && med && n.dort > med + 60) S.push({ k: "sommeil", p: 1, t: `longue nuit : ${hm(n.dort)} (d'habitude ${hm(med)})` });
+      if (n && med && n.dort < med - 60) S.push({ k: "sommeil", p: 3, t: "nuit nettement plus courte que d'habitude" });   // une tendance, sans chiffre de santé
+      else if (n && med && n.dort > med + 60) S.push({ k: "sommeil", p: 1, t: "nuit nettement plus longue que d'habitude" });
     }
   } catch (e) {}
   // ses lieux du jour de la semaine (journal de bord, lieux connus seulement)
@@ -9518,7 +9537,8 @@ function jvVeilleurLivre(force){
   if (cvVisible()) { JV.view.push(card); try { cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {} return true; }
   let B = null; try { B = jvBulle(""); } catch (e) {}   // la bulle d'abord : ses boutons sont ceux des cartes ajoutées après elle
   JV.view.push(card); try { cvSave(); } catch (e) {}
-  if (B && B.fin) { B.suite = true; B.dire(h.t); B.fin([card]); }   // il répond aux boutons, le micro reste fermé else toast("Un pressentiment, monsieur", "voir", () => openConv(), 12000);
+  if (B && B.fin) { B.suite = true; B.dire(h.t); B.fin([card]); }   // il répond aux boutons, le micro reste fermé
+  else toast("Un pressentiment, monsieur", "voir", () => openConv(), 12000);
   return true;
 }
 function jvVeilleurAvis(avis, j){
@@ -9560,7 +9580,7 @@ function jvAvisRepond(avis, text, src){
 }; }
 /* Nestor sait ce qu'il a pressenti ce matin (s'il en parle) */
 { const f = cvContexte; cvContexte = async function(){
-  const c = await f.apply(this, arguments);
+  let c = ""; try { c = await f.apply(this, arguments); } catch (e) { c = ""; }
   try { const h = jvVeilJour(); if (h && h.t && h.livre) return c + `\nTon pressentiment de ce matin (le veilleur, n'y reviens que s'il en parle) : « ${h.t} »${h.avis ? " — son avis : " + (h.avis === "bien" ? "bien vu" : "à côté") : ""}`; } catch (e) {}
   return c;
 }; }
@@ -9582,7 +9602,7 @@ $("cvVeilGo").onclick = async () => { const b = $("cvVeilGo"); b.textContent = "
   const t = await f.apply(this, arguments), v = jvVeil(), dep = ymd(new Date(Date.now() - 7 * 864e5)), H = v.hist.filter(h => h.j >= dep);
   const L = ["", "5. LE VEILLEUR", `- ${H.filter(h => h.t).length} pressentiment(s), ${H.filter(h => h.rien).length} matin(s) sans · bien vu ${H.filter(h => h.avis === "bien").length} · à côté ${H.filter(h => h.avis === "cote").length} · sans avis ${H.filter(h => h.t && !h.avis).length}`,
     `- poids appris : ${Object.entries(v.w).map(([k, w]) => `${k} ${String(w).replace(".", ",")}`).join(" · ") || "aucun"}`];
-  H.forEach(h => L.push(`  ${h.j} · ${h.t ? "[" + h.k + "]" : "rien"} · signaux : ${h.sig || "-"}${h.avis ? " · " + (h.avis === "bien" ? "bien vu" : "à côté") : ""}${CFG.jvRapportExtraits === true && h.t ? "\n      « " + h.t + " »" : ""}`));
+  H.forEach(h => L.push(`  ${h.j} · ${h.t ? "[" + h.k + "]" : "rien"} · signaux : ${(CFG.jvRapportExtraits === true ? h.sig : String(h.sig || "").replace(/\bsommeil\b/g, "santé")) || "-"}${h.avis ? " · " + (h.avis === "bien" ? "bien vu" : "à côté") : ""}${CFG.jvRapportExtraits === true && h.t ? "\n      « " + h.t + " »" : ""}`));
   return t.replace("\n\n6. POUR LA SÉANCE", "\n" + L.join("\n") + "\n\n6. POUR LA SÉANCE");
 }; }
 
