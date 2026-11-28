@@ -11,3 +11,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test19.py` couvre les spécialistes (lot 35) : documentaliste, intendant, majordome qui réfléchit plus, une seule voix.
 - `test20.py` couvre le veilleur (lot 36) : signaux de la nuit, une requête par jour, pressentiment, « bien vu » / « à côté ».
 - `test21.py` couvre la vitesse des spécialistes (lot 37) : préchauffe de Haiku, mémoire des consignes, mode diagnostic, rapport.
+- `test22.py` couvre le lot 38 : réponse du petit modèle toujours lue, voix Mistral dès la première phrase, silence de 1,5 s.
