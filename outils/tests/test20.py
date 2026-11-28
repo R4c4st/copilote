@@ -69,7 +69,7 @@ async def main():
         r["rien"] = [h2.get("rien") if h2 else None, await pg.evaluate("jvVeilleurLivre(true)")]
         # rapport et réglages
         rap = await pg.evaluate("jvRapportTech(7)")
-        r["rapport"] = "6. LE VEILLEUR" in rap and rap.index("6. LE VEILLEUR") < rap.index("5. POUR LA SÉANCE")
+        r["rapport"] = "\n\n5. LE VEILLEUR" in rap and rap.index("5. LE VEILLEUR") < rap.index("6. POUR LA SÉANCE")
         await pg.evaluate("openReglages('nestor')"); await pg.wait_for_timeout(700)
         r["reglages"] = await pg.evaluate("[$('cvVeilChk').checked, $('cvVeilSt').textContent.slice(0, 60)]")
         await pg.evaluate("$('cvVeilChk').scrollIntoView()"); await pg.wait_for_timeout(200); await pg.screenshot(path="/tmp/nt/veilleur_reglages.png")
