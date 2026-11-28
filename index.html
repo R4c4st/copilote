@@ -558,7 +558,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v78 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v79 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -748,7 +748,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 78;
+const TEMPO_BUILD = 79;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -9684,6 +9684,29 @@ function jvTriLettre(brut){
 }
 /* une seule fois : le silence de fin passe de 2 s à 1,5 s (il peut revenir à 2 s dans Voix et dictée) */
 try { if (!LS.get("copilote_sil15", "") && +CFG.silence === 2) { CFG.silence = 1.5; saveCfg(); } LS.set("copilote_sil15", "1"); } catch (e) {}
+
+/* ======================================================================
+   lot 39 · ce qui se rattache à autre chose va au majordome ; la date dite n'est jamais perdue
+   « passer chercher à manger demain alors que je serai à l'Intermarché » : il faut retrouver le passage déjà prévu et l'y relier,
+   un travail pour le modèle fort. Et si un spécialiste range une tâche sans date alors que la phrase en donne une, le téléphone la complète.
+   ====================================================================== */
+const JV_LIEN_RX = /\b(?:alors que je (?:serai|suis|vais|passe|passerai)|quand je (?:serai|passerai|vais|irai|suis|passe)|lorsque je|pendant que je|en passant (?:a|au|aux|chez|par)|au passage|en meme temps que|profites? en|profite de|ajoute (?:le |la |les |ca |cela |le tout )?(?:a|au|aux|dans) (?:la |le |ma |mon |mes |les )?(?:tache|liste|rendez vous|rdv|passage|course)|ajoute .{1,60} (?:a|au|dans) (?:la |le |ma |mon )?(?:tache|rendez vous|rdv|passage)\b|rattache|relie|dans la meme course|sur le chemin d|une fois (?:a|au|chez) )/;
+{ const f = jvTriLocal; jvTriLocal = function(text){ const T = f.apply(this, arguments); try { if (JV_LIEN_RX.test(T.n || "") && !T.sig.includes("lien")) T.sig.push("lien"); } catch (e) {} return T; }; }
+{ const f = jvTriDecide; jvTriDecide = function(T){ if (T && T.sig && T.sig.includes("lien")) return { ag: "majordome", sur: .9 }; return f.apply(this, arguments); }; }
+{ const f = jvNoterApply; jvNoterApply = function(x, text, src, dejaDit){
+  try {
+    const R = JV_ROUTE;
+    if (R && R.ag !== "majordome" && x && Array.isArray(x.items) && x.items.length) {
+      const w = parseWhen(String(text || ""));
+      const sans = x.items.filter(i => i && !i.due && !/^(?:memo|remarque)$/.test(String(i.cat || "")));
+      if (w && w.due && sans.length && (x.items.length === 1 || x.items.every(i => !i.due))) {
+        sans.forEach(i => { i.due = w.due; if (!i.time && w.time) i.time = w.time; });
+        jvBN("correction", "rangement", "date complétée sur le téléphone", { ag: R.ag });
+      }
+    }
+  } catch (e) {}
+  return f.apply(this, arguments);
+}; }
 </script>
 </body>
 </html>

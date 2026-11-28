@@ -99,7 +99,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 28;
+    static final int NATIVE_BUILD = 29;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
