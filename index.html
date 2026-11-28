@@ -389,6 +389,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
     <label class="small" id="cvExprBox" style="display:none;gap:10px;align-items:center;margin-top:6px">sobre <input type="range" id="cvExpr" min="1" max="5" step="0.1" style="flex:1"> expressif</label>
     <div class="foot" style="margin-top:10px"><p class="small" id="cvVoixSt" style="margin:0;flex:1;min-width:0;overflow-wrap:anywhere"></p><button class="ok" id="cvVoixTest">écouter</button></div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvParleChk" style="width:auto"> il me répond à voix haute quand je lui parle</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvViteChk" style="width:auto"> il commence à parler dès la première phrase (plus vif ; décochez si sa voix change de ton en cours de réponse)</label>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvDiscretChk" style="width:auto"> mode discret : il ne parle plus du tout (ou dites-lui « mode discret » / « tu peux parler »)</label>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvDiscretAutoChk" style="width:auto"> se taire tout seul quand le téléphone est en silencieux, vibreur ou « ne pas déranger » (sauf casque ou Bluetooth)</label>
   <div class="lab">Nestor me répond à voix haute</div>
@@ -402,7 +403,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
     <p class="small" id="vUse"></p>
   </div>
   <div class="lab">Fin de dictée</div>
-  <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
+  <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="1.5">après 1,5 s de silence</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
   <p class="small">Vous pouvez aussi finir en disant « c'est tout ».</p>
   <div class="lab">Visuel d'écoute</div>
   <select id="sVis"><option value="const">la constellation</option><option value="rond">le rond (pulsar)</option></select>
@@ -557,7 +558,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v77 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v78 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -747,7 +748,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 77;
+const TEMPO_BUILD = 78;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4949,10 +4950,11 @@ async function cvCallFlux(extras, surTexte, effort){
 /* découpe le texte qui arrive en phrases à dire (pas après « M. », « Dr. »…) */
 function jvDecoupe(voix){
   let tampon = "", nb = 0;
-  const prise = () => nb === 0 && voix && typeof jvVoixMistral === "function" && jvVoixMistral();   // v64 : une seule prise tant que la réponse est courte
+  const vite = () => nb === 0 && voix && typeof jvVoixMistral === "function" && jvVoixMistral() && CFG.jvVoixVite !== false;   // lot 38 : il parle dès la première phrase
+  const prise = () => nb === 0 && voix && typeof jvVoixMistral === "function" && jvVoixMistral() && !vite();   // v64 : une seule prise tant que la réponse est courte
   const vm = () => nb > 0 && typeof jvVoixMistral === "function" && jvVoixMistral();
-  const mini = () => vm() ? 220 : 25;   // lot 26 : David lit par blocs, sans changer de voix à chaque phrase
-  const reste = () => vm() ? 70 : 0;    // v60 : jamais de petit bout de fin tout seul (Voxtral déraille sur un texte trop court) : il reste collé au bloc d'avant
+  const mini = () => vite() ? 60 : vm() ? 220 : 25;   // lot 26 : David lit par blocs, sans changer de voix à chaque phrase
+  const reste = () => vite() || vm() ? 70 : 0;    // v60 : jamais de petit bout de fin tout seul (Voxtral déraille sur un texte trop court) : il reste collé au bloc d'avant
   const sortir = fin => {
     const out = [];
     for (;;) {
@@ -8835,7 +8837,7 @@ async function jvVoixListe(){
 }
 function jvVoixSave(){ CFG.jvVoix = $("cvVoix").value; CFG.jvPitch = +$("cvPitch").value || 1; CFG.jvRate = +$("cvRate").value || 1.05; CFG.jvExpr = +$("cvExpr").value || 2.8; CFG.jvStyle = $("cvStyleChk").checked; CFG.jvStyleTxt = $("cvStyleTxt").value.trim() || JV_STYLE_DEF; saveCfg(); $("cvStyleBox").style.display = jvVoixGoogle() ? "" : "none"; $("cvExprBox").style.display = jvVoixMistral() ? "flex" : "none"; $("cvPitch").parentElement.style.display = jvVoixMistral() ? "none" : "flex"; try { jvVoixListe(); } catch (e) {} }
 function paintVoix(){
-  $("cvNom").value = jvNom(); $("cvPitch").value = CFG.jvPitch || 1; $("cvRate").value = CFG.jvRate || 1.05; $("cvParleChk").checked = CFG.jvParle !== false;
+  $("cvNom").value = jvNom(); $("cvPitch").value = CFG.jvPitch || 1; $("cvRate").value = CFG.jvRate || 1.05; $("cvParleChk").checked = CFG.jvParle !== false; $("cvViteChk").checked = CFG.jvVoixVite !== false;
   $("cvDiscretChk").checked = !!CFG.jvDiscret; $("cvDiscretAutoChk").checked = CFG.jvDiscretAuto !== false;
   $("cvStyleChk").checked = !!CFG.jvStyle; $("cvStyleTxt").value = CFG.jvStyleTxt || JV_STYLE_DEF; $("cvStyleBox").style.display = jvVoixGoogle() ? "" : "none";
   $("cvExpr").value = jvExpr(); $("cvExprBox").style.display = jvVoixMistral() ? "flex" : "none"; $("cvPitch").parentElement.style.display = jvVoixMistral() ? "none" : "flex";
@@ -8844,6 +8846,7 @@ function paintVoix(){
 $("cvNom").onchange = () => { CFG.jvNom = $("cvNom").value.trim() || "Nestor"; saveCfg(); jvNomDom(); toast(`désormais, je m'appelle ${jvNom()}`); };
 ["cvVoix", "cvPitch", "cvRate", "cvExpr", "cvStyleChk", "cvStyleTxt"].forEach(id => $(id).onchange = jvVoixSave);
 $("cvParleChk").onchange = () => { CFG.jvParle = $("cvParleChk").checked; saveCfg(); };
+$("cvViteChk").onchange = () => { CFG.jvVoixVite = $("cvViteChk").checked; saveCfg(); };   // lot 38
 $("cvVoixTest").onclick = () => { jvVoixSave(); jvVcVide(); try { hush(); } catch (e) {} jvDire(`Bonsoir monsieur. Ici ${jvNom()}. Votre bus passe à 18 heures 45 : je vous laisse le temps de retrouver vos clés.`); };
 const _jvOpenEdit = openEdit;
 openEdit = function(it){ const r = _jvOpenEdit.apply(this, arguments); const b = $("eSpace"); if (b) b.textContent = "→ " + jvAutre(); return r; };
@@ -9083,6 +9086,7 @@ function jvTriSuite(){
 const JV_TRI_SYS = () => "Tu tries une demande dictée à un assistant personnel. Réponds par une seule lettre, sans rien d'autre :\n"
   + "S : une chose à noter ou à gérer dans ses listes (tâche, rappel, rendez-vous, agenda, courses, mémo, « c'est fait », correction d'une tâche, ce qu'il a de prévu)\n"
   + Object.keys(JV_TRI_PLUS).filter(jvAgentActif).map(k => JV_TRI_PLUS[k].lettre + " : " + JV_TRI_PLUS[k].sys + "\n").join("")
+  + "Réponds seulement la lettre majuscule, sans ponctuation ni mot autour.\n"
   + "M : tout le reste (question, conversation, conseil, émotion, action immédiate sur le téléphone, message à écrire)";
 async function jvTriModele(text){
   let ctl = null; try { ctl = new AbortController(); } catch (e) {}
@@ -9090,11 +9094,13 @@ async function jvTriModele(text){
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ctl ? ctl.signal : undefined,
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 3, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });
+      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 8, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });
     if (!r.ok) { jvBN("erreur", "tri", "petit modèle " + r.status, { ag: "aiguilleur" }); return null; }
     const j = await r.json();
     try { cvCount(j.usage, "aiguilleur", CV_PRIX_HAIKU); } catch (e) {}
-    const c = ((/^\W*([SMDI])\b/i.exec(String(((j.content || []).find(b => b.type === "text") || {}).text || "")) || [])[1] || "").toUpperCase();   // une lettre, rien d'autre
+    const brut = String(((j.content || []).find(b => b.type === "text") || {}).text || "").trim();
+    const c = jvTriLettre(brut);   // lot 38 : « S », « **S** », « Réponse : S », « Secrétaire »… tout se lit
+    if (!c) jvBN("incompris", "tri", "petit modèle : « " + brut.replace(/\s+/g, " ").slice(0, 24) + " »", { ag: "aiguilleur" });
     if (c === "S") return "secretaire";
     if (c === "M") return "majordome";
     return Object.keys(JV_TRI_PLUS).find(k => JV_TRI_PLUS[k].lettre === c) || null;
@@ -9665,6 +9671,19 @@ $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg
     return t.replace("\n\n3. BOÎTE NOIRE", "\n" + L.join("\n") + "\n\n3. BOÎTE NOIRE");
   } catch (e) { return t; }
 }; }
+
+/* ======================================================================
+   lot 38 · la réponse du petit modèle toujours comprise ; la voix dès la première phrase ; 1,5 s de silence
+   ====================================================================== */
+function jvTriLettre(brut){
+  const t = String(brut || "");
+  let m = /^\W*([SMDI])(?![A-Za-zÀ-ÿ'’])/.exec(t) || /(?:^|[^A-Za-zÀ-ÿ'’])([SMDI])(?![A-Za-zÀ-ÿ'’])/.exec(t);   // pas le « D » de « D'accord »
+  if (m) return m[1];
+  const n = jvNorm34(t);
+  return /\b(?:secretaire|taches?|rappels?)\b/.test(n) ? "S" : /\bmajordome\b/.test(n) ? "M" : /\b(?:documentaliste|recherche)\b/.test(n) ? "D" : /\b(?:intendant|maison)\b/.test(n) ? "I" : /^[smdi]$/.test(n) ? n.toUpperCase() : "";
+}
+/* une seule fois : le silence de fin passe de 2 s à 1,5 s (il peut revenir à 2 s dans Voix et dictée) */
+try { if (!LS.get("copilote_sil15", "") && +CFG.silence === 2) { CFG.silence = 1.5; saveCfg(); } LS.set("copilote_sil15", "1"); } catch (e) {}
 </script>
 </body>
 </html>
