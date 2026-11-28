@@ -13,3 +13,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test21.py` couvre la vitesse des spécialistes (lot 37) : préchauffe de Haiku, mémoire des consignes, mode diagnostic, rapport.
 - `test22.py` couvre le lot 38 : réponse du petit modèle toujours lue, voix Mistral dès la première phrase, silence de 1,5 s.
 - `test23.py` couvre le lot 39 : ce qui se rattache à une autre tâche va au majordome ; la date dite complétée si un spécialiste l'oublie.
+- `test24.py` couvre la grande inspection (lot 40) : proches, épingle, entretien, idées cadeaux, dates, récurrences, notes, bulle.

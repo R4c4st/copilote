@@ -99,12 +99,13 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 29;
+    static final int NATIVE_BUILD = 30;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
+    private volatile boolean ttsInitDone = false;
     private final List<Runnable> ttsWaiting = new ArrayList<>();
-    private final Map<String, PluginCall> speakCalls = new HashMap<>();
+    private final Map<String, PluginCall> speakCalls = new java.util.concurrent.ConcurrentHashMap<>();   // touché par plusieurs fils
     private SpeechRecognizer sr;
 
     private SharedPreferences prefs() {
@@ -767,9 +768,12 @@ public class TempoNativePlugin extends Plugin {
     private void ttsInit(Runnable then) {
         synchronized (ttsWaiting) {
             if (tts != null && ttsReady) { then.run(); return; }
+            if (tts != null && ttsInitDone && !ttsReady) { try { tts.shutdown(); } catch (Exception e) {} tts = null; }   // un démarrage raté : on réessaie au lieu d'attendre pour toujours
             ttsWaiting.add(then);
             if (tts != null) return;
+            ttsInitDone = false;
             tts = new TextToSpeech(getContext().getApplicationContext(), status -> {
+                ttsInitDone = true;
                 ttsReady = status == TextToSpeech.SUCCESS;
                 if (ttsReady) {
                     tts.setLanguage(Locale.FRANCE);
@@ -779,13 +783,19 @@ public class TempoNativePlugin extends Plugin {
 
                         @Override
                         public void onDone(String id) {
-                            PluginCall c = speakCalls.remove(id);
+                            PluginCall c = id == null ? null : speakCalls.remove(id);   // la table concurrente refuse une clé nulle
                             if (c != null) c.resolve();
                         }
 
                         @Override
                         public void onError(String id) {
-                            PluginCall c = speakCalls.remove(id);
+                            PluginCall c = id == null ? null : speakCalls.remove(id);   // la table concurrente refuse une clé nulle
+                            if (c != null) c.resolve();
+                        }
+
+                        @Override
+                        public void onStop(String id, boolean interrupted) {   // une phrase coupée par la suivante est aussi rendue
+                            PluginCall c = id == null ? null : speakCalls.remove(id);   // la table concurrente refuse une clé nulle
                             if (c != null) c.resolve();
                         }
                     });

@@ -106,7 +106,7 @@ public class GeoReceiver extends BroadcastReceiver {
                 c = (HttpURLConnection) new URL(h.optString("url")).openConnection();
                 c.setRequestMethod("POST");
                 c.setConnectTimeout(7000);
-                c.setReadTimeout(7000);
+                c.setReadTimeout(20000);   // le serveur peut mettre ~17 s (deux essais) : plus de fausse alerte
                 c.setDoOutput(true);
                 c.setRequestProperty("content-type", "application/json");
                 c.setRequestProperty("Authorization", "Bearer " + h.optString("key"));
