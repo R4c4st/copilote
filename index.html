@@ -527,6 +527,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
     <div class="lab">Ses spécialistes</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="couAigChk" style="width:auto"> l'aiguilleur confie tâches, rappels et agenda au secrétaire, les recherches au documentaliste, la maison et les trajets à l'intendant, le reste au majordome · même voix, mêmes souvenirs</label>
     <p class="small" id="couAigSt" style="margin-top:6px"></p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="couDiagChk" style="width:auto"> mode diagnostic : sous chaque réponse, en petit, qui a répondu et en combien de temps</label>
     <div class="lab">Le chrono</div>
     <div id="couChrono"></div>
     <div class="lab">La boîte noire</div>
@@ -556,7 +557,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v76 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v77 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -746,7 +747,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 76;
+const TEMPO_BUILD = 77;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3385,6 +3386,7 @@ function idle(){
 let LISTEN_OPTS = {}, nsT = null;
 const listenHint = o => o.cr ? "compte rendu · je t'écoute" : o.follow ? "une correction ? sinon je me tais" : "je t'écoute";
 function startListen(opts){
+  try { if (typeof jvChauffeHaiku === "function") jvChauffeHaiku(); } catch (e) {}   // lot 37 : Haiku se prépare pendant qu'il parle
   opts = opts || {};
   if ($("ring").classList.contains("think") || !micAwake()) return;
   opts._gen = ++MIC_GEN;
@@ -5082,11 +5084,13 @@ function jvChrono(x){
   const c = JV_CHRONO, s = v => v == null ? null : Math.round((v - c.t0) / 100) / 10, now = Date.now();
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
-    ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false };
+    ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
+    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn };   // lot 37 : la mémoire des consignes
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));
   try { if (e.ok) jvLenteur(e, c); } catch (er) {}
+  try { jvDiagMaj(e); } catch (er) {}
 }
 function jvChronoTxt(){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.total != null); if (!L.length) return "";
@@ -5170,6 +5174,7 @@ async function cvSend(text, opt){
     for (let step = 0; step < 6; step++) {
       etapes = step + 1;
       const j = await cvCallFlux(undefined, surTexte, effort);
+      try { jvCacheNote(j.usage, step); } catch (e) {}   // lot 37
       usd += fcm ? cvCount(j.usage, "faire connaissance", CV_PRIX_HAIKU) : jvRouteAutre() ? cvCount(j.usage, JV_ROUTE.nom, CV_PRIX_HAIKU) : cvCount(j.usage, /^Mon brief du jour/.test(text) ? "brief" : /\bcheck\b/i.test(text) ? "check" : opt && opt.cercle ? "rond (dictées)" : "conversation");
       const content = j.content || [];
       const t1 = content.filter(b => b.type === "text").map(b => b.text).join("\n").trim(); if (t1) texts.push(t1);
@@ -5196,7 +5201,7 @@ async function cvSend(text, opt){
     const txt = texts.join("\n\n").trim();
     const aMsg = { role: "assistant", content: txt || "(je vous propose quelque chose ci-dessous)" };
     JV.msgs.push(aMsg);
-    if (txt) { if (vivant) { vivant.t = txt; delete vivant.live; vivant.usd = usd; } else JV.view.push({ r: "a", t: txt, usd }); }
+    if (txt) { if (vivant) { vivant.t = txt; delete vivant.live; vivant.usd = usd; vivant.ch = JV_CHRONO && JV_CHRONO.id; } else JV.view.push({ r: "a", t: txt, usd, ch: JV_CHRONO && JV_CHRONO.id }); }
     else if (vivant) JV.view.splice(JV.view.indexOf(vivant), 1);
     if (voix || bul) dire(dec.fin());
     JV_CHRONO.etapes = etapes; JV_CHRONO.usd = usd; jvChrono({ fin: jvNow() });
@@ -5229,7 +5234,7 @@ async function cvSend(text, opt){
     // (souvenirs, oublis et lieux habituels attendent toujours son accord : c'est sa mémoire)
     for (let i = v0; i < JV.view.length; i++) { const p = JV.view[i]; if (p.r === "p" && JV_AUTO.has(p.k)) { p.auto = true; try { await cvDecide(i, true); } catch (e) {} } }
     // une dictée simplement rangée : la conversation garde une trace lisible (« noté : … »), pour la suite de l'échange
-    if (!txt && notes.length) { aMsg.content = "(noté : " + notes.join(" ; ") + ")"; JV.view.push({ r: "a", t: "Noté : " + notes.join(" · "), usd, note: 1 }); }
+    if (!txt && notes.length) { aMsg.content = "(noté : " + notes.join(" ; ") + ")"; JV.view.push({ r: "a", t: "Noté : " + notes.join(" · "), usd, note: 1, ch: JV_CHRONO && JV_CHRONO.id }); }
     JV.at = Date.now(); reussi = true;
   } catch (e) {
     const parlait = !!vivant;
@@ -8158,7 +8163,7 @@ function cvPaint(){
   if (!JV.view.length) L.innerHTML = (JV.prev && Date.now() - JV.prev.at < CV_GARDE && (JV.prev.view || []).length ? `<button class="cv-new" id="cvReprendre" style="align-self:flex-start;margin:0 0 12px">reprendre la conversation précédente</button>` : "") + `<p class="small" style="margin:0">Parlez-moi de ce que vous voulez : une idée à creuser, une décision, votre journée… Je m'appuie sur votre mémoire et je vous dis franchement ce que j'en pense. Touchez le rond pour dicter.</p>`;
   else L.innerHTML = JV.view.map((v, i) => {
     if (v.r === "u") return `<div class="cv-m u">${esc(v.t)}</div>`;
-    if (v.r === "a") return `<div class="cv-m a">${cvHtml(jvSansEmo(v.t))}</div>`;
+    if (v.r === "a") return `<div class="cv-m a">${cvHtml(jvSansEmo(v.t))}${CFG.jvDiag && v.ch && typeof jvDiagTxt === "function" && jvDiagTxt(v.ch) ? `<div style="font-size:11px;opacity:.6;margin-top:6px">${esc(jvDiagTxt(v.ch))}</div>` : ""}</div>`;
     if (v.r === "e") return `<div class="cv-m a cv-e">${esc(v.t)}${v.retry ? ` <button data-retry="${i}">réessayer</button>` : ""}</div>`;
     if (v.k === "pressent") {   // lot 36 : le pressentiment du veilleur
       const act = v.st === "ok" ? `<div class="act">bien vu, noté ✓</div>` : v.st === "non" ? `<div class="act">à côté, noté</div>` : `<div class="act"><button data-no="${i}">à côté</button><button class="y" data-ok="${i}">bien vu</button></div>`;
@@ -9249,7 +9254,7 @@ async function jvRapportTech(jours){
     `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""}`,
     "Mesures prises sur le téléphone. " + (ext ? "EXTRAITS INCLUS : ses phrases et les réponses des ratés figurent ci-dessous." : "Sans texte de dictée ni donnée de santé."), "");
   // 1. volume
-  const parAg = jvCompte(C, e => e.ag || "majordome"), usdAg = {}; C.forEach(e => { usdAg[e.ag || "majordome"] = (usdAg[e.ag || "majordome"] || 0) + (e.usd || 0); });
+  const agK = e => e.ag || "avant le lot 34", parAg = jvCompte(C, agK), usdAg = {}; C.forEach(e => { usdAg[agK(e)] = (usdAg[agK(e)] || 0) + (e.usd || 0); });
   const pq = jvCompte(C.filter(e => e.ag !== "entretien"), e => e.pq || "avant le lot 34");
   L.push("1. VOLUME", `- ${C.length} réponse${C.length > 1 ? "s" : ""} de Claude` + (C.length ? " · " + Object.entries(parAg).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(JV_AGENTS[k] || {}).nom || k} ${v} (${jvPct(v, C.length)})`).join(" · ") : ""));
   if (C.length) {
@@ -9267,9 +9272,9 @@ async function jvRapportTech(jours){
       ligne("réflexion (envoi → premier mot)", e => e.premier), ligne("outils (pendant la réflexion)", e => e.ou || 0), ligne("voix (premier mot → premier son)", jvVoixPure),
       ligne("réponse complète (envoi → dernier mot)", e => e.total), ligne("PERÇU (fin de sa phrase → premier son)", e => e.pe));
     const dic = jvCompte(C.filter(e => e.dic), e => e.dic); if (Object.keys(dic).length) L.push("- dictée : " + Object.entries(dic).map(([k, v]) => `${k} ${v}`).join(" · ") + ` · silence de fin réglé à ${jvS(+CFG.silence || 0)} s`);
-    for (const k of Object.keys(parAg)) { const F = C.filter(e => (e.ag || "majordome") === k); L.push(`- ${(JV_AGENTS[k] || {}).nom || k} : perçu ${jvS(jvQuant(F.map(e => e.pe), .5))} · réflexion ${jvS(jvQuant(F.map(e => e.premier), .5))} · complète ${jvS(jvQuant(F.map(e => e.total), .5))}`); }
+    for (const k of Object.keys(parAg)) { const F = C.filter(e => agK(e) === k); L.push(`- ${(JV_AGENTS[k] || {}).nom || k} : perçu ${jvS(jvQuant(F.map(e => e.pe), .5))} · réflexion ${jvS(jvQuant(F.map(e => e.premier), .5))} · complète ${jvS(jvQuant(F.map(e => e.total), .5))}`); }
     const lents = C.filter(e => e.pe != null || e.total != null).sort((a, b) => (b.pe || b.total || 0) - (a.pe || a.total || 0)).slice(0, 6);
-    if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${(JV_AGENTS[e.ag] || {}).nom || e.ag || "?"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
+    if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${e.ag ? (JV_AGENTS[e.ag] || {}).nom || e.ag : "avant le lot 34"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
   } else L.push("- aucune mesure sur la période");
   // 3. boîte noire
   L.push("", "3. BOÎTE NOIRE");
@@ -9288,7 +9293,7 @@ async function jvRapportTech(jours){
     `- aiguilleur ${CFG.jvAiguille === false ? "coupé" : "actif"} · flux ${CFG.cvFlux === false ? "non" : "oui"} · effort ${CFG.cvEffort || "auto"} · dictée ${CFG.vMode || "google"} · voix ${typeof jvVoixMistral === "function" && jvVoixMistral() ? "Mistral" : "téléphone"} · un seul Nestor ${CFG.jvUnique === false ? "non" : "oui"}`,
     `- Claude ce mois : ${cvMoney(m.usd)} sur ${cvMoney(cvCap())}${m.haiku ? " · dictées Haiku " + cvMoney(m.haiku) : ""}`,
     `- seuils de lenteur : écoute ${JV_SEUILS["écoute"]} s · réflexion ${JV_SEUILS["réflexion"]} s · voix ${JV_SEUILS.voix} s`);
-  L.push("", "5. POUR LA SÉANCE DE RÉGLAGES", "- Fichier à analyser avec Claude : en tirer les corrections par lot, à faire valider avant toute modification de Nestor.");
+  L.push("", "6. POUR LA SÉANCE DE RÉGLAGES", "- Fichier à analyser avec Claude : en tirer les corrections par lot, à faire valider avant toute modification de Nestor.");
   return L.join("\n");
 }
 async function jvRapportEnvoi(jours){
@@ -9334,8 +9339,8 @@ function jvCoulissesPeins(){
     h += `<p class="small" style="margin:6px 0 0">${seg.map(s => `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s[2]};margin-right:4px"></span>${s[0]} ${jvS(s[1])} s`).join(" · ")}${d.pe != null ? ` · <b>perçu ${jvS(d.pe)} s</b>` : ` · complète ${jvS(d.total)} s`}</p>`;
     const pe = C.map(e => e.pe);
     h += `<p class="small" style="margin:8px 0 0">Sur 7 jours (${C.length} réponse${C.length > 1 ? "s" : ""}) : perçu médian ${jvS(jvQuant(pe, .5))} s, 90 % sous ${jvS(jvQuant(pe, .9))} s · réflexion ${jvS(jvQuant(C.map(e => e.premier), .5))} s · voix ${jvS(jvQuant(C.map(jvVoixPure), .5))} s</p>`;
-    const ags = Object.keys(jvCompte(C, e => e.ag || "majordome"));
-    if (ags.length > 1) h += `<p class="small" style="margin:4px 0 0">${ags.map(k => `${esc((JV_AGENTS[k] || {}).nom || k)} ${jvS(jvQuant(C.filter(e => (e.ag || "majordome") === k).map(e => e.pe != null ? e.pe : e.total), .5))} s`).join(" · ")}</p>`;
+    const ags = Object.keys(jvCompte(C, e => e.ag || "avant le lot 34"));
+    if (ags.length > 1) h += `<p class="small" style="margin:4px 0 0">${ags.map(k => `${esc((JV_AGENTS[k] || {}).nom || k)} ${jvS(jvQuant(C.filter(e => (e.ag || "avant le lot 34") === k).map(e => e.pe != null ? e.pe : e.total), .5))} s`).join(" · ")}</p>`;
   } else h = `<p class="small" style="margin:4px 0 0">Aucune réponse chronométrée pour l'instant.</p>`;
   $("couChrono").innerHTML = h;
   // boîte noire
@@ -9569,10 +9574,96 @@ $("cvVeilChk").onchange = () => { CFG.jvVeilleur = $("cvVeilChk").checked; saveC
 $("cvVeilGo").onclick = async () => { const b = $("cvVeilGo"); b.textContent = "il réfléchit…"; try { const h = await jvVeilleurNuit(true); if (h && h.t) { try { hide(); } catch (e) {} setTimeout(() => jvVeilleurLivre(true), 350); } else toast("rien qui vaille un pressentiment pour l'instant, monsieur"); } catch (e) {} b.textContent = "un pressentiment maintenant"; jvVeilleurPeins(); };
 { const f = jvRapportTech; jvRapportTech = async function(){
   const t = await f.apply(this, arguments), v = jvVeil(), dep = ymd(new Date(Date.now() - 7 * 864e5)), H = v.hist.filter(h => h.j >= dep);
-  const L = ["", "6. LE VEILLEUR", `- ${H.filter(h => h.t).length} pressentiment(s), ${H.filter(h => h.rien).length} matin(s) sans · bien vu ${H.filter(h => h.avis === "bien").length} · à côté ${H.filter(h => h.avis === "cote").length} · sans avis ${H.filter(h => h.t && !h.avis).length}`,
+  const L = ["", "5. LE VEILLEUR", `- ${H.filter(h => h.t).length} pressentiment(s), ${H.filter(h => h.rien).length} matin(s) sans · bien vu ${H.filter(h => h.avis === "bien").length} · à côté ${H.filter(h => h.avis === "cote").length} · sans avis ${H.filter(h => h.t && !h.avis).length}`,
     `- poids appris : ${Object.entries(v.w).map(([k, w]) => `${k} ${String(w).replace(".", ",")}`).join(" · ") || "aucun"}`];
   H.forEach(h => L.push(`  ${h.j} · ${h.t ? "[" + h.k + "]" : "rien"} · signaux : ${h.sig || "-"}${h.avis ? " · " + (h.avis === "bien" ? "bien vu" : "à côté") : ""}${CFG.jvRapportExtraits === true && h.t ? "\n      « " + h.t + " »" : ""}`));
-  return t.replace("\n\n5. POUR LA SÉANCE", L.join("\n") + "\n\n5. POUR LA SÉANCE");
+  return t.replace("\n\n6. POUR LA SÉANCE", "\n" + L.join("\n") + "\n\n6. POUR LA SÉANCE");
+}; }
+
+/* ======================================================================
+   lot 37 · la vitesse des spécialistes
+   1. Les trois spécialistes Haiku partagent la même boîte à outils : une seule mémoire des consignes (cache) pour les trois.
+      À l'ouverture du micro, une mini-requête la réveille (au plus une fois toutes les 50 min) : pendant qu'il parle, Haiku se prépare.
+   2. Le chrono note la mémoire des consignes à chaque réponse (lue, écrite, chaude ou froide au premier appel).
+   3. Le mode diagnostic (Coulisses, coupé par défaut) écrit en petit, sous chaque réponse, qui a répondu et en combien de temps.
+   ====================================================================== */
+var JV_CHAUD_H = 0, JV_DIAG_M = null;
+const JV_OUTILS_HAIKU = [...new Set(["secretaire", "documentaliste", "intendant"].flatMap(k => JV_AGENTS[k].outils))];
+["secretaire", "documentaliste", "intendant"].forEach(k => { JV_AGENTS[k].outils = JV_OUTILS_HAIKU; });
+async function jvChauffeHaiku(){
+  try {
+    if (CFG.jvAiguille === false || !CFG.key || navigator.onLine === false || JV_CACHE_R < 1 || JV.busy || jvFcOn()) return false;
+    if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
+    JV_CHAUD_H = Date.now();
+    const S = new Set(JV_OUTILS_HAIKU), tools = jvOutils().filter(t => S.has(t.name));   // exactement le préfixe d'un spécialiste : outils, puis consignes
+    const body = { model: JV_HAIKU, max_tokens: 1, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };
+    const t0 = Date.now();
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})), u = j.usage || {};
+    const L = LS.get("copilote_chauffe", null) || [];
+    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0 });
+    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
+    if (r.ok) { try { cvCount(u, "préchauffe", CV_PRIX_HAIKU); } catch (e) {} }
+    else jvBN("erreur", "préchauffe", "Haiku " + r.status, { ag: "aiguilleur" });
+    return r.ok;
+  } catch (e) { return false; }
+}
+/* la mémoire des consignes, réponse par réponse */
+function jvCacheNote(u, step){
+  if (!JV_CHRONO || !u) return;
+  const c = JV_CHRONO;
+  c.cr = (c.cr || 0) + (u.cache_read_input_tokens || 0); c.cw = (c.cw || 0) + (u.cache_creation_input_tokens || 0); c.ci = (c.ci || 0) + (u.input_tokens || 0);
+  if (step === 0) c.c1 = (u.cache_read_input_tokens || 0) > 0 ? 1 : 0;
+  c.cn = jvRouteAutre() ? JV_CACHE_R : JV_CACHE;
+}
+/* le mode diagnostic */
+const jvAgNom = e => e && e.ag ? ((JV_AGENTS[e.ag] || {}).nom || e.ag) : "avant le lot 34";
+function jvDiagLib(e){
+  if (!e) return "";
+  const t = e.pe != null ? e.pe : e.total;
+  return `${jvAgNom(e)} · ${e.mo || "?"}${t != null ? " · perçu " + jvS(t) + " s" : ""}${e.c1 === 1 ? " · cache chaud" : e.c1 === 0 ? " · cache froid" : ""}`;
+}
+function jvDiagTxt(id){
+  if (!JV_DIAG_M) { JV_DIAG_M = new Map(); (LS.get(JV_CHR_LS, null) || []).forEach(e => JV_DIAG_M.set(e.id, jvDiagLib(e))); }
+  return JV_DIAG_M.get(id) || "";
+}
+function jvDiagMaj(e){
+  if (!JV_DIAG_M) jvDiagTxt(0);
+  const lib = jvDiagLib(e); JV_DIAG_M.set(e.id, lib);
+  if (!CFG.jvDiag) return;
+  try {
+    if (JV_BULLE && $("jvHaloBas") && /^rond/.test(e.src || "")) {
+      let d = $("jvBulleDiag");
+      if (!d) { d = document.createElement("p"); d.id = "jvBulleDiag"; d.style.cssText = "font-size:11px;color:var(--mut);text-align:center;margin:0 0 6px;opacity:.85"; $("jvHaloBas").prepend(d); }
+      d.textContent = lib;
+      const fl = $("jvDiagFlot"); if (fl) fl.style.opacity = "0";
+    } else if (/^rond/.test(e.src || "")) {   // une note rangée sans un mot : pas de bulle, une étiquette discrète qui s'efface
+      let d = $("jvDiagFlot");
+      if (!d) { d = document.createElement("div"); d.id = "jvDiagFlot"; d.style.cssText = "position:fixed;left:50%;bottom:110px;transform:translateX(-50%);font-size:11px;padding:4px 10px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;z-index:9999;pointer-events:none;transition:opacity .4s;white-space:nowrap"; document.body.appendChild(d); }
+      d.textContent = lib; d.style.opacity = "1"; clearTimeout(d._t); d._t = setTimeout(() => { d.style.opacity = "0"; }, 6000);
+    }
+  } catch (er) {}
+  try { if (cvVisible()) cvPaint(); } catch (er) {}
+}
+$("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg(); try { cvPaint(); } catch (e) {} };
+{ const f = jvCoulissesPeins; jvCoulissesPeins = function(){ const r = f.apply(this, arguments); try { $("couDiagChk").checked = CFG.jvDiag === true; } catch (e) {} return r; }; }
+/* le rapport : la mémoire des consignes par spécialiste, et les préchauffes */
+{ const f = jvRapportTech; jvRapportTech = async function(jours){
+  const t = await f.apply(this, arguments);
+  try {
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep);
+    const L = ["- mémoire des consignes (cache) :"];
+    const ags = [...new Set(C.map(e => e.ag || ""))];
+    if (!ags.length) L.push("  aucune mesure encore (arrive avec le lot 37)");
+    ags.forEach(k => {
+      const F = C.filter(e => (e.ag || "") === k), ch = F.filter(e => e.c1 === 1), fr = F.filter(e => e.c1 === 0);
+      const cr = F.reduce((a, e) => a + (e.cr || 0), 0), cw = F.reduce((a, e) => a + (e.cw || 0), 0), ci = F.reduce((a, e) => a + (e.ci || 0), 0);
+      L.push(`  ${jvAgNom(F[0])} : chaud au 1er appel ${ch.length}/${F.length} · lu ${jvPct(cr, cr + cw + ci)} des jetons d'entrée · niveau ${F[F.length - 1].cn == null ? "?" : F[F.length - 1].cn} · réflexion chaud ${jvS(jvQuant(ch.map(e => e.premier != null ? e.premier : e.total), .5))} s / froid ${jvS(jvQuant(fr.map(e => e.premier != null ? e.premier : e.total), .5))} s`);
+    });
+    L.push(`- préchauffes Haiku : ${P.length}${P.length ? ` (réussies ${P.filter(x => x.ok).length}, déjà chaudes ${P.filter(x => x.cr > 0).length}, durée médiane ${jvS(jvQuant(P.map(x => x.ms / 1000), .5))} s)` : ""} · coût ce mois ${cvMoney((cvMonth().par || {})["préchauffe"] || 0)}`);
+    return t.replace("\n\n3. BOÎTE NOIRE", "\n" + L.join("\n") + "\n\n3. BOÎTE NOIRE");
+  } catch (e) { return t; }
 }; }
 </script>
 </body>

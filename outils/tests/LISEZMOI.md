@@ -10,3 +10,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test18.py` couvre les coulisses (lot 34) : aiguilleur, secrétaire, boîte noire, chrono, rapport technique, « ça c'est raté ».
 - `test19.py` couvre les spécialistes (lot 35) : documentaliste, intendant, majordome qui réfléchit plus, une seule voix.
 - `test20.py` couvre le veilleur (lot 36) : signaux de la nuit, une requête par jour, pressentiment, « bien vu » / « à côté ».
+- `test21.py` couvre la vitesse des spécialistes (lot 37) : préchauffe de Haiku, mémoire des consignes, mode diagnostic, rapport.
