@@ -12,8 +12,17 @@
   --sat:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
   --bg:#f7fbfc;--fg:#0f2229;--mut:#8aa3ac;--faint:#e1edf0;--sheet:#ffffff;
   --u3:#ec5f5f;--u2:#eea64c;--u1:#c3d3d8;--glow:46,184,196;--ok:#36c08f;
-  --air1:#e6f6f7;--air2:#f7fbfc;
+  --air1:#e6f6f7;--air2:#f7fbfc;--air3:#e6f6f7;
 }
+@property --bg{syntax:"<color>";inherits:true;initial-value:#f7fbfc}
+@property --fg{syntax:"<color>";inherits:true;initial-value:#0f2229}
+@property --mut{syntax:"<color>";inherits:true;initial-value:#8aa3ac}
+@property --faint{syntax:"<color>";inherits:true;initial-value:#e1edf0}
+@property --sheet{syntax:"<color>";inherits:true;initial-value:#ffffff}
+@property --u1{syntax:"<color>";inherits:true;initial-value:#c3d3d8}
+@property --air1{syntax:"<color>";inherits:true;initial-value:#e6f6f7}
+@property --air2{syntax:"<color>";inherits:true;initial-value:#f7fbfc}
+@property --air3{syntax:"<color>";inherits:true;initial-value:#e6f6f7}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
 html,body{background:var(--bg);color:var(--fg);font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:300;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
 body{padding:var(--sat) 0 0;min-height:100vh}   /* le bas de l'accueil est réservé au tiroir (.apercu) */
@@ -25,8 +34,14 @@ select{appearance:none}
 .top{display:flex;justify-content:space-between;align-items:center;padding:22px 26px 0;font-size:13px;letter-spacing:.4px;color:var(--mut)}
 .top button{font-size:20px;letter-spacing:2px;color:var(--mut);padding:4px 0 4px 12px}
 
-body[data-space=perso]{--glow:96,140,232;--air1:#ecf1fc}
-body{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),.10),transparent 70%),linear-gradient(180deg,var(--air1) 0%,var(--air2) 45%,var(--air1) 100%);background-attachment:fixed;min-height:100vh}
+body[data-space=perso]{--glow:96,140,232;--air1:#ecf1fc;--air3:#ecf1fc}
+/* lot 44 · la nuit étoilée : bleu-vert de nuit en pro, bleu marine en perso ; texte clair mais doux */
+body.nuit{--air1:#020d12;--air2:#061b22;--air3:#0b2a30;--bg:#061a1f;--sheet:#0a2228;--faint:#163238;--mut:#86a5ab;--fg:#e2ecee;--u1:#36565c}
+body.nuit[data-space=perso]{--air1:#030817;--air2:#08122a;--air3:#132147;--bg:#091530;--sheet:#0d1a36;--faint:#1c2a4a;--mut:#8b9bba;--fg:#e4e9f5;--u1:#3b4d72}
+body.fondu{transition:--bg 2.6s ease,--fg 2.6s ease,--mut 2.6s ease,--faint 2.6s ease,--sheet 2.6s ease,--u1 2.6s ease,--air1 2.6s ease,--air2 2.6s ease,--air3 2.6s ease}
+body.nuit,body.fondu{isolation:isolate}   /* le ciel passe sous le texte mais au-dessus du dégradé */
+html.nuit{background:#040a16;color-scheme:dark}
+body{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),.10),transparent 70%),linear-gradient(180deg,var(--air1) 0%,var(--air2) 45%,var(--air3) 100%);background-attachment:fixed;min-height:100vh}
 .spc{display:flex;gap:4px;margin-left:auto;margin-right:6px;border:1px solid var(--faint);border-radius:999px;padding:3px}
 .spc button{font-size:12px;letter-spacing:1px;padding:5px 12px;border-radius:999px;color:var(--mut)}
 .spc button.on{background:var(--fg);color:var(--bg)}
@@ -274,6 +289,32 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
 .cv-go{font-size:14px;color:var(--fg);font-weight:500;padding:12px 0;flex:none}
 #cvStat{min-height:18px;margin-top:0}
 #bConv{display:none!important}
+/* lot 44 · le ciel : trois voiles d'étoiles qui scintillent chacun à son rythme, une étoile filante de temps en temps */
+#ciel{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 2.6s ease;overflow:hidden}
+#ciel canvas{position:absolute;inset:0;width:100%;height:100%}
+body.nuit #ciel{opacity:1}
+body.nuit #ciel canvas:nth-child(2){animation:scint 7.3s ease-in-out infinite}
+body.nuit #ciel canvas:nth-child(3){animation:scint 11.9s ease-in-out -4s infinite}
+@keyframes scint{0%,100%{opacity:1}50%{opacity:.22}}
+#ciel .filante{position:absolute;width:110px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.85));opacity:0;transform-origin:right center}
+#ciel .filante.va{animation:filante 1.1s ease-out forwards}
+@keyframes filante{0%{opacity:0;transform:rotate(var(--a)) translateX(0)}12%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(260px)}}
+@media (prefers-reduced-motion:reduce){#ciel canvas{animation:none!important}#ciel .filante{display:none}}
+body.nuit .tiroir::before{background:var(--sheet)}
+body.nuit .tiroir{border-top-color:rgba(255,255,255,.12);box-shadow:0 -8px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)}
+body.nuit .tiroir-fond{background:rgba(0,0,0,.35)}
+body.nuit .t-barre{background:var(--u1)}
+body.nuit .t-res{color:var(--mut)}
+body.nuit #focus{background:linear-gradient(180deg,var(--air1),var(--air3))}
+body.nuit #jvBulleVoile{background:rgba(3,8,20,.84)}
+body.nuit[data-space=pro] #jvBulleVoile{background:rgba(2,13,17,.84)}
+body.nuit #jvBulle .h-q,body.nuit #jvBulle .h-nom,body.nuit #jvBulle .b-chip.non,body.nuit #jvBulle .b-prop small,body.nuit #jvBulle .b-l button{color:var(--mut)}
+body.nuit #jvBulle .b-txt{color:#a3b2cb}
+body.nuit #jvBulle .b-txt.err .dit{color:#ff9d9d}
+body.nuit #jvBulle .b-chip{color:var(--fg)}
+body.nuit #jvBulle .b-l button.g{border-color:var(--faint);background:rgba(255,255,255,.05)}
+body.nuit #jvBulle .h-sym button{color:var(--fg);background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,.92),rgba(5,11,26,.7) 55%,rgba(5,11,26,0) 100%)}
 </style>
 </head>
 <body>
@@ -355,7 +396,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
     <button data-p="moi">Moi<span class="regSub" id="regSub-moi">qui je suis, signature, chantiers ou thèmes, contacts</span></button>
     <button data-p="connexions">Connexions<span class="regSub" id="regSub-connexions">Claude, Google, Outlook, Gmail, téléphone, chauffage, santé</span></button>
     <button data-p="coulisses">Coulisses<span class="regSub" id="regSub-coulisses">ses spécialistes, le chrono, la boîte noire, le rapport du dimanche</span></button>
-    <button data-p="appli">Appli<span class="regSub" id="regSub-appli">mise à jour, widget, sauvegarde</span></button>
+    <button data-p="appli">Appli<span class="regSub" id="regSub-appli">nuit étoilée, mise à jour, widget, sauvegarde</span></button>
   </div>
   <div class="regP" id="regP-nestor" style="display:none">
     <div class="lab">Son caractère</div>
@@ -548,6 +589,9 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
     <div class="foot" style="margin-top:10px"><div class="l"><button id="couRapGo" style="color:var(--fg)">envoyer le rapport de la semaine</button></div></div>
   </div>
   <div class="regP" id="regP-appli" style="display:none">
+  <div class="lab">Nuit étoilée</div>
+  <div class="sl" id="nuitSl"><button data-v="off">jamais</button><button data-v="auto">automatique</button><button data-v="on">toujours</button></div>
+  <p class="small" id="nuitSt"></p>
   <div id="appBox">
     <div class="lab">Appli Android</div>
     <p class="small" id="appState"></p>
@@ -563,7 +607,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v85 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v86 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -753,7 +797,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 85;
+const TEMPO_BUILD = 86;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1496,7 +1540,7 @@ function render(fresh){
   $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
-  paintPoint(); scheduleBrief(); refreshStars(); if (NATIVE) fondSync();
+  paintPoint(); scheduleBrief(); refreshStars(); try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".it[style]").forEach((e, n) => setTimeout(() => e.removeAttribute("style"), n * 70))));
   if (!listening && !typing) idleHint();
 }
@@ -9696,6 +9740,107 @@ const JV_LIEN_RX = /\b(?:alors que je (?:serai|suis|vais|passe|passerai)|quand j
   } catch (e) {}
   return f.apply(this, arguments);
 }; }
+/* ---------- lot 44 · la nuit étoilée ----------
+   Jamais, toujours, ou automatique : la nuit tombe au coucher du soleil et se lève avec lui (calculé ici, sur la maison ou Nancy).
+   Le passage se fait en fondu ; les barres d'Android suivent (icônes claires la nuit). */
+var NUIT_LS = "copilote_nuit", NUIT_ON = null, NUIT_FIL = null, NUIT_PRET = false;   // pas avant la fin du chargement
+function nuitMode(){ const m = LS.get(NUIT_LS, "auto"); return m === "on" || m === "off" ? m : "auto"; }
+/* lever et coucher du soleil (équation du lever du soleil, précise à la minute près) */
+function soleil(d, lat, lon){
+  const rad = Math.PI / 180, midi = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+  const n = Math.round(midi.getTime() / 864e5 + 2440587.5 - 2451545.0 + 0.0008);
+  const Js = n - lon / 360, M = (357.5291 + 0.98560028 * Js) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jt = 2451545.0 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const sd = Math.sin(L * rad) * Math.sin(23.4397 * rad), cd = Math.cos(Math.asin(sd));
+  const cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * sd) / (Math.cos(lat * rad) * cd);
+  if (cw > 1) return { lever: null, coucher: null, nuitPolaire: true };
+  if (cw < -1) return { lever: null, coucher: null, jourPolaire: true };
+  const w = Math.acos(cw) / rad / 360, ms = j => new Date((j - 2440587.5) * 864e5);
+  return { lever: ms(Jt - w), coucher: ms(Jt + w) };
+}
+function nuitLieu(){ try { const h = jvMaisonLieu(); if (h) return h.g; } catch (e) {} return JV_CENTRE; }
+function nuitAuto(d){
+  d = d || new Date(); const g = nuitLieu(), S0 = soleil(d, g.lat, g.lon);
+  if (S0.nuitPolaire) return true; if (S0.jourPolaire) return false;
+  return d < S0.lever || d >= S0.coucher;
+}
+const nuitVoulue = d => { const m = nuitMode(); return m === "on" ? true : m === "off" ? false : nuitAuto(d); };
+/* le ciel : des étoiles tirées toujours au même endroit, sur trois voiles ; une voie lactée très discrète */
+function cielAlea(g){ return () => { g = (g + 0x6D2B79F5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function cielMonte(){
+  if ($("ciel")) return;
+  const d = document.createElement("div"); d.id = "ciel"; d.setAttribute("aria-hidden", "true");
+  d.innerHTML = "<canvas></canvas><canvas></canvas><canvas></canvas><i class=\"filante\"></i>";
+  document.body.prepend(d); cielDessine();
+  let tm = 0; addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(cielDessine, 300); });
+}
+function cielDessine(){
+  const c = $("ciel"); if (!c) return;
+  const w = innerWidth || 400, h = innerHeight || 800, dpr = Math.min(2, devicePixelRatio || 1), A = cielAlea(1976);
+  const T = ["255,255,255", "255,255,255", "255,255,255", "214,226,255", "255,236,206"];
+  [...c.querySelectorAll("canvas")].forEach((cv, k) => {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    if (k === 0) {   // la voie lactée : une bande en biais, à peine visible
+      const ang = -0.52, cx = w * 0.5, cy = h * 0.34, ux = Math.cos(ang), uy = Math.sin(ang);
+      for (let i = 0; i < 6; i++) { const t = (i / 5 - .5) * w * 1.3, bx = cx + ux * t, by = cy + uy * t, r = w * (.22 + A() * .12);
+        const gr = x.createRadialGradient(bx, by, 0, bx, by, r); gr.addColorStop(0, "rgba(170,190,255,.035)"); gr.addColorStop(1, "rgba(170,190,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h); }
+      for (let i = 0; i < 420; i++) { const t = (A() - .5) * w * 1.5, o = ((A() + A() + A()) / 3 - .5) * w * .34;
+        const px = cx + ux * t - uy * o, py = cy + uy * t + ux * o; if (px < 0 || py < 0 || px > w || py > h) continue;
+        x.fillStyle = `rgba(225,232,255,${(.05 + A() * .22).toFixed(2)})`; x.beginPath(); x.arc(px, py, .35 + A() * .35, 0, 6.283); x.fill(); }
+    }
+    const nb = Math.round(w * h / (k === 0 ? 2600 : 4200));
+    for (let i = 0; i < nb; i++) {
+      const px = A() * w, py = A() * h * (A() < .8 ? .78 : 1), r = A() < .06 ? 1.1 + A() * .7 : .3 + A() * .65, al = .3 + A() * .65, col = T[Math.floor(A() * T.length)];
+      if (r > 1) { const gr = x.createRadialGradient(px, py, 0, px, py, r * 5); gr.addColorStop(0, `rgba(${col},${(al * .35).toFixed(2)})`); gr.addColorStop(1, `rgba(${col},0)`); x.fillStyle = gr; x.fillRect(px - r * 5, py - r * 5, r * 10, r * 10); }
+      x.fillStyle = `rgba(${col},${al.toFixed(2)})`; x.beginPath(); x.arc(px, py, r, 0, 6.283); x.fill();
+    }
+  });
+}
+/* une étoile filante de temps en temps (toutes les 1 à 3 minutes), seulement si l'appli est à l'écran */
+function cielFilante(){
+  clearTimeout(NUIT_FIL); if (!NUIT_ON) return;
+  NUIT_FIL = setTimeout(() => {
+    const f = document.querySelector("#ciel .filante");
+    if (f && NUIT_ON && !document.hidden && !(matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      const w = innerWidth || 400, h = innerHeight || 800;
+      f.style.left = Math.round(w * (.15 + Math.random() * .5)) + "px"; f.style.top = Math.round(h * (.06 + Math.random() * .3)) + "px";
+      f.style.setProperty("--a", (18 + Math.random() * 22).toFixed(0) + "deg");
+      f.classList.remove("va"); void f.offsetWidth; f.classList.add("va");
+    }
+    cielFilante();
+  }, 60e3 + Math.random() * 120e3);
+}
+function nuitBarres(on){
+  try { const sb = CAP && CAP.Plugins && CAP.Plugins.SystemBars; if (sb && sb.setStyle) sb.setStyle({ style: on ? "DARK" : "LIGHT" }).catch(() => {}); } catch (e) {}
+}
+function nuitApplique(on, fondu){
+  if (on === NUIT_ON) return; const avant = NUIT_ON; NUIT_ON = on;
+  if (on) cielMonte();
+  const b = document.body;
+  if (fondu && avant !== null) { b.classList.add("fondu"); clearTimeout(b._fondu); b._fondu = setTimeout(() => b.classList.remove("fondu"), 2900); }
+  b.classList.toggle("nuit", on); document.documentElement.classList.toggle("nuit", on);
+  nuitBarres(on); cielFilante();
+}
+function nuitMaj(fondu){ if (!NUIT_PRET) return; nuitApplique(nuitVoulue(), fondu !== false); nuitPeint(); }
+const nuitH = d => d ? `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}` : "";
+function nuitPeint(){
+  const sl = $("nuitSl"); if (!sl) return; const m = nuitMode();
+  [...sl.children].forEach(x => x.classList.toggle("on", x.dataset.v === m));
+  const st = $("nuitSt"); if (!st) return;
+  if (m !== "auto") { st.textContent = m === "on" ? "Le ciel étoilé reste affiché jour et nuit." : "L'appli reste claire, même la nuit."; return; }
+  const g = nuitLieu(), S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === JV_CENTRE ? "à Nancy" : "chez vous";
+  if (!S0.lever) { st.textContent = "La nuit suit le soleil."; return; }
+  const dem = soleil(new Date(n.getTime() + 864e5), g.lat, g.lon);
+  st.textContent = n < S0.lever ? `La nuit est là ; le jour se lève à ${nuitH(S0.lever)} ${lieu}.`
+    : n < S0.coucher ? `La nuit tombera à ${nuitH(S0.coucher)} ${lieu}, et se lèvera à ${nuitH(dem.lever)}.`
+    : `La nuit est là ; le jour se lève à ${nuitH(dem.lever)} ${lieu}.`;
+}
+$("nuitSl").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(NUIT_LS, b.dataset.v); nuitMaj(true); vib(8); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { nuitMaj(true); } catch (e) {} } });
+NUIT_PRET = true; nuitMaj(false);   // au démarrage : directement le bon ciel, sans fondu
 </script>
 </body>
 </html>
