@@ -563,7 +563,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v82 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v83 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -753,7 +753,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 82;
+const TEMPO_BUILD = 83;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4098,8 +4098,7 @@ function switchSpace(sp){
   CATS = sp === "perso" ? CATS_PERSO : CATS_PRO;
   S = LS.get(SKEY(sp), null) || { items: [], doneDays: [] };
   showFar = false; showDone = false; showListe = false;
-  paintSpace(); applyVisual(); render(); vib(10);
-  toast(sp === "perso" ? "vie perso" : "pro");
+  paintSpace(); applyVisual(); render(); vib(10);   // pas de pastille : le bouton et la couleur du fond suffisent
 }
 $("spc").onclick = e => { const b = e.target.closest("button"); if (b) switchSpace(b.dataset.sp); };
 
