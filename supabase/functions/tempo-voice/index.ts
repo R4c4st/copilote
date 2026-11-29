@@ -30,7 +30,7 @@ async function spent(kh: string) {
   for (const r of data ?? []) { usd += +r.cost_usd; sec += +r.seconds; n++; }
   return { usd, sec, n };
 }
-const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim() || "?";
+const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "?";   // l'adresse vue par Cloudflare d'abord : X-Forwarded-For se falsifie
 // limite de débit (anti-abus) : en cas de souci de base, on laisse passer plutôt que de bloquer l'appli
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }

@@ -7,7 +7,7 @@ const SEC = Deno.env.get("GOOGLE_CLIENT_SECRET") ?? "";
 const ORIGINS = ["https://r4c4st.github.io", "https://localhost", "http://localhost", "capacitor://localhost"];
 const REDIRECT_PREFIX = "https://r4c4st.github.io/copilote/";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim() || "?";
+const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "?";   // l'adresse vue par Cloudflare d'abord : X-Forwarded-For se falsifie
 // limite de débit (anti-abus) : en cas de souci de base, on laisse passer plutôt que de bloquer l'appli
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }

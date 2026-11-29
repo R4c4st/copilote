@@ -16,9 +16,16 @@ const AGENT = "https://api.perplexity.ai/v1/agent";
 const CONSIGNE = "Tu réponds en français, pour un assistant vocal qui relira ta réponse à voix haute. Va droit au fait : la réponse d'abord (le chiffre, l'horaire, le nom, la règle), en deux à quatre phrases au plus. Donne la date des informations qui peuvent changer (horaires, prix, règles). Si les sources ne permettent pas de répondre avec certitude, dis-le en une phrase plutôt que de deviner. Pas de liste, pas de titre, pas de mise en forme. Le lecteur est en France.";
 const cle = () => Deno.env.get("PERPLEXITY_API_KEY") ?? "";
 
-const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim() || "?";
+const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "?";   // l'adresse vue par Cloudflare d'abord : X-Forwarded-For se falsifie
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
+}
+async function plafondOk(k: string, max: number, win: number) {   // pour un plafond de dépense : en cas de panne, on refuse
+  try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return !error && data !== false; } catch (_e) { return false; }
+}
+async function bloque(k: string, max: number) {   // trop d'échecs dans l'heure : on ne vérifie même plus
+  const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
+  return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
 }
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
@@ -76,7 +83,7 @@ async function repondre(q: string, o: { recence?: string; approfondi?: boolean; 
     if (avecFiltres) body.tools = [{ type: "web_search", filters: filtres }];
     let r = await appel(body), j = await r.json().catch(() => ({}));
     if (!r.ok && avecFiltres && r.status === 400) { delete body.tools; r = await appel(body); j = await r.json().catch(() => ({})); }
-    if (!r.ok) { console.log("agent : refus " + r.status + " " + JSON.stringify(j).slice(0, 400)); return { erreur: "perplexity " + r.status, detail: net(j?.error?.message ?? j?.detail ?? JSON.stringify(j), 160) }; }
+    if (!r.ok) { console.log("agent : refus " + r.status); return { erreur: "perplexity " + r.status, detail: net(j?.error?.message ?? j?.detail ?? JSON.stringify(j), 160) }; }
     let txt = typeof j.output_text === "string" ? j.output_text : "";
     const sources: Src[] = [];
     for (const it of Array.isArray(j.output) ? j.output : []) {
@@ -106,9 +113,8 @@ Deno.serve(async (req: Request) => {
     const { data: c } = await db.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
     if (!c) return json({ error: "pas_init" }, 404);
     if (!okTok(b.jeton)) return json({ error: "bad_request" }, 400);
-    const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", "mem:fail:" + ip).maybeSingle();
-    if (f && f.n >= 10 && Date.parse(f.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
-    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
+    if ((await bloque("mem:fail:" + ip, 10)) || (await bloque("mem:fail:tous", 60))) return json({ error: "rate" }, 429);
+    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
 
     if (b.action === "etat") return json({ ok: true, pret: !!cle(), mois: await utilise(), plafond: PLAFOND });
 
@@ -120,7 +126,7 @@ Deno.serve(async (req: Request) => {
       const o = { type, max: Math.max(1, Math.min(8, Math.round(+b.max || 5))), car: b.long ? 1500 : 700,
         recence: RECENCE[String(b.recence ?? "")], sites: (Array.isArray(b.sites) ? b.sites : []).filter(okSite).slice(0, 10) };
       const ok: string[] = [];
-      for (const q of qs) { if (await allow(kMois(), PLAFOND, 40 * 86400)) ok.push(q); }
+      for (const q of qs) { if (await plafondOk(kMois(), PLAFOND, 40 * 86400)) ok.push(q); }
       if (!ok.length) return json({ error: "plafond", mois: PLAFOND, plafond: PLAFOND }, 402);
       const t0 = Date.now();
       const resultats = await Promise.all(ok.map(q => une(q, o)));
@@ -133,7 +139,7 @@ Deno.serve(async (req: Request) => {
       if (!cle()) return json({ error: "config" }, 503);
       const q = net(b.question, 400);
       if (q.length < 3) return json({ error: "bad_request" }, 400);
-      if (!(await allow(kMois(), PLAFOND, 40 * 86400))) return json({ error: "plafond", mois: PLAFOND, plafond: PLAFOND }, 402);
+      if (!(await plafondOk(kMois(), PLAFOND, 40 * 86400))) return json({ error: "plafond", mois: PLAFOND, plafond: PLAFOND }, 402);
       const t0 = Date.now();
       const r = await repondre(q, { recence: RECENCE[String(b.recence ?? "")], approfondi: !!b.approfondi, sites: (Array.isArray(b.sites) ? b.sites : []).filter(okSite).slice(0, 10) });
       if ("erreur" in r && r.erreur === "perplexity 403") return json({ error: "credits", detail: "l'Agent API de Perplexity demande des crédits payants" }, 402);

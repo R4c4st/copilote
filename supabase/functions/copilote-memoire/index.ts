@@ -10,9 +10,13 @@ const MAX_ITEMS = 200;          // par écriture
 const MAX_CT = 24000;           // caractères de chiffré par souvenir (~16 ko de texte)
 const MAX_LIST = 2000;          // par lecture
 
-const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim() || "?";
+const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "?";   // l'adresse vue par Cloudflare d'abord : X-Forwarded-For se falsifie
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
+}
+async function bloque(k: string, max: number) {   // trop d'échecs dans l'heure : on ne vérifie même plus
+  const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
+  return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
 }
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
@@ -62,10 +66,9 @@ Deno.serve(async (req: Request) => {
     if (!c) return json({ error: "pas_init" }, 404);
     if (!okTok(b.jeton)) return json({ error: "bad_request" }, 400);
     // après 10 échecs en une heure depuis la même adresse, on ne vérifie même plus (même la bonne phrase attend)
-    const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", "mem:fail:" + ip).maybeSingle();
-    if (f && f.n >= 10 && Date.parse(f.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
+    if ((await bloque("mem:fail:" + ip, 10)) || (await bloque("mem:fail:tous", 60))) return json({ error: "rate" }, 429);
     if (!same(await sha(b.jeton), c.jeton_hash)) {
-      await allow("mem:fail:" + ip, 10, 3600);
+      await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600);
       return json({ error: "phrase" }, 403);
     }
 

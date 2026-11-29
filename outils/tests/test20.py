@@ -40,7 +40,7 @@ async def main():
         r["requete"] = {"model": v["model"], "petite": v["max_tokens"] <= 250, "pas_d_outils": "tools" not in v, "signaux_envoyes": "[report]" in v["messages"][0]["content"] and "[habitude]" in v["messages"][0]["content"]}
         r["pressentiment"] = {"k": h["k"], "t": h["t"][:40]}
         r["pas_deux_fois"] = await pg.evaluate("(async () => { const n = (await jvVeilleurNuit()) === null; return n; })()")
-        r["livre_deja"] = await pg.evaluate("!!jvVeilJour().livre")
+        r["livre_deja"] = await pg.evaluate("!!jvVeilJour().livre === (new Date().getHours() >= 6)")   # avant 6 h, rien ne part tout seul
         r["livre_force_sans_doublon"] = await pg.evaluate("jvVeilleurLivre(true)")
         await pg.wait_for_timeout(3500)
         r["carte"] = await pg.evaluate("JV.view.filter(v => v.k === 'pressent').map(v => v.t.slice(0, 30))")
