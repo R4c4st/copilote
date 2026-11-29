@@ -26,7 +26,7 @@ select{appearance:none}
 .top button{font-size:20px;letter-spacing:2px;color:var(--mut);padding:4px 0 4px 12px}
 
 body[data-space=perso]{--glow:96,140,232;--air1:#ecf1fc}
-body{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),.10),transparent 70%),linear-gradient(180deg,var(--air1) 0%,var(--air2) 45%,var(--air1) 100%);background-attachment:fixed;min-height:100vh}
+body{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),var(--glowA,.10)),transparent 70%),linear-gradient(180deg,var(--air1) 0%,var(--air2) 45%,var(--air1) 100%);background-attachment:fixed;min-height:100vh}
 .spc{display:flex;gap:4px;margin-left:auto;margin-right:6px;border:1px solid var(--faint);border-radius:999px;padding:3px}
 .spc button{font-size:12px;letter-spacing:1px;padding:5px 12px;border-radius:999px;color:var(--mut)}
 .spc button.on{background:var(--fg);color:var(--bg)}
@@ -563,7 +563,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v83 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v84 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -753,7 +753,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 83;
+const TEMPO_BUILD = 84;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1496,7 +1496,7 @@ function render(fresh){
   $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
-  paintPoint(); scheduleBrief(); refreshStars(); if (NATIVE) fondSync();
+  paintPoint(); scheduleBrief(); refreshStars(); try { teinteMaj(); } catch (e) {} if (NATIVE) fondSync();
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".it[style]").forEach((e, n) => setTimeout(() => e.removeAttribute("style"), n * 70))));
   if (!listening && !typing) idleHint();
 }
@@ -3286,6 +3286,21 @@ function spawnPulse(strong){
 const CV = $("constel"), CX = CV.getContext("2d"), CW = 320, CC = CW / 2;
 let PTS = [], kickT = -1e9, glowRGB = "46,184,196", cvDpr = 0;
 const isConst = () => CFG.visual !== "rond";
+/* la couleur se gagne : pâle le matin, le fond prend sa couleur à chaque chose réglée dans la journée (les deux espaces), et repart pâle le lendemain */
+const TEINTE = { pro: { a1: [230, 246, 247], a1f: [204, 237, 240], a2: [247, 251, 252], a2f: [232, 246, 248] }, perso: { a1: [236, 241, 252], a1f: [212, 225, 250], a2: [247, 251, 252], a2f: [234, 240, 252] } };
+let TEINTE_T = 0;
+function teinteN(){
+  const t = today(), compte = L => (L || []).filter(i => i.done && i.doneAt && !isList(i) && !isMemo(i) && ymd(new Date(i.doneAt)) === t).length;
+  const autre = SPACE === "perso" ? "pro" : "perso", A = LS.get(SKEY(autre), null);
+  return compte(S.items) + compte(A && A.items);
+}
+function teinteMaj(){
+  const n = teinteN(), t = 1 - Math.exp(-n / 5), c = TEINTE[SPACE] || TEINTE.pro;   // 3 choses : à moitié ; 10 : presque au plus fort
+  const mix = (a, b) => "#" + a.map((v, k) => Math.round(v + (b[k] - v) * t).toString(16).padStart(2, "0")).join("");
+  TEINTE_T = t;
+  const st = document.body.style;
+  st.setProperty("--air1", mix(c.a1, c.a1f)); st.setProperty("--air2", mix(c.a2, c.a2f)); st.setProperty("--glowA", (.10 + t * .16).toFixed(3));
+}
 function applyVisual(){ document.body.classList.toggle("const", isConst()); glowRGB = getComputedStyle(document.body).getPropertyValue("--glow").trim() || glowRGB; }
 function cvInit(){
   const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -3304,7 +3319,7 @@ function cvFrame(t){
   CX.clearRect(0, 0, CW, CW);
   // lueur centrale
   const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, st === "idle" ? 70 : 95);
-  gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
+  gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 + TEINTE_T * .08 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
   CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW);
   for (const p of PTS) {
     p.a += p.sp * (st === "think" ? 7 : st === "on" ? 2.2 : st === "parle" ? 1.8 : 1);
