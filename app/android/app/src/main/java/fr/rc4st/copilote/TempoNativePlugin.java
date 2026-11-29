@@ -99,7 +99,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 32;
+    static final int NATIVE_BUILD = 33;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -269,10 +269,37 @@ public class TempoNativePlugin extends Plugin {
         });
     }
 
+    /** lot 50 : les écouteurs rendus quoi qu'il arrive — à la demande, quand l'appli passe derrière, ou au bout de 2 minutes */
+    private boolean micTenu = false;
+    private final android.os.Handler micH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable micGarde = this::micLibere;
+
+    private void micLibere() {
+        micH.removeCallbacks(micGarde);
+        micTenu = false;
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= 31) {
+                am.clearCommunicationDevice();
+            } else {
+                am.setBluetoothScoOn(false);
+                am.stopBluetoothSco();
+            }
+        } catch (Exception ignored) {}
+    }
+
     /** le micro des écouteurs Bluetooth pour la dictée (sinon c'est celui du téléphone) */
     @PluginMethod
     public void micCasque(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)), ok = false;
+        if (!on) {
+            micLibere();
+            JSObject r0 = new JSObject();
+            r0.put("ok", true);
+            call.resolve(r0);
+            return;
+        }
         try {
             android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
             if (am != null) {
@@ -301,6 +328,11 @@ public class TempoNativePlugin extends Plugin {
                 }
             }
         } catch (Exception ignored) {}
+        if (ok) {   // tenu : au plus 2 minutes sans nouvelle demande
+            micTenu = true;
+            micH.removeCallbacks(micGarde);
+            micH.postDelayed(micGarde, 120000);
+        }
         JSObject r = new JSObject();
         r.put("ok", ok);
         call.resolve(r);
@@ -1617,11 +1649,13 @@ public class TempoNativePlugin extends Plugin {
             for (PluginCall c : speakCalls.values()) c.resolve();
             speakCalls.clear();
         } catch (Exception ignored) {}
+        if (micTenu) micLibere();   // lot 50 : l'appli passe derrière, les écouteurs quittent le mode appel
         super.handleOnPause();
     }
 
     @Override
     protected void handleOnDestroy() {
+        micLibere();
         try {
             if (tts != null) tts.shutdown();
             if (sr != null) sr.destroy();

@@ -615,7 +615,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v92 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v93 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -805,7 +805,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 92;
+const TEMPO_BUILD = 93;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -9022,27 +9022,30 @@ async function jvAssistant(d){
   }
   try { document.querySelectorAll(".sheet.show").forEach(s => s.classList.remove("show")); } catch (e) {}
   try { hush(); } catch (e) {}
-  if ((await jvNative()) >= 14) { try { const r = await tn("micCasque", { on: true }); a.mic = !!(r && r.ok); } catch (e) {} }
+  if ((await jvNative()) >= 14) { try { const r = await tn("micCasque", { on: true }); a.mic = a.micOuvert = !!(r && r.ok); } catch (e) {} }   // lot 50 : a.mic = les écouteurs ont un micro ; a.micOuvert = ils sont en mode appel
   if (a.mic) await new Promise(r => setTimeout(r, 600));   // le temps que le micro des écouteurs s'ouvre
   jvBip();
   for (let k = 0; k < 8 && !listening; k++) { const g0 = MIC_GEN; try { startListen({ auto: true, noSpeech: 8000 }); } catch (e) {} if (MIC_GEN !== g0) break; if (!listening) await new Promise(r => setTimeout(r, 400)); }   // une écoute lancée n'est plus relancée par-dessus
   jvAssistSuivi(a);
 }
 async function jvAssistSuivi(a){
-  let calme = 0, tick = 0;
-  while (JV_ASSIST === a && Date.now() - a.t0 < 150000) {
+  let calme = 0, tick = 0, sansEcoute = 0;
+  try { while (JV_ASSIST === a && Date.now() - a.t0 < 150000) {
     await new Promise(r => setTimeout(r, 500)); tick++;
-    const occ = jvAssistOccupe();
+    // lot 50 : sa phrase est captée → les écouteurs quittent le mode appel (Nestor parle et la musique revient en bonne qualité)
+    sansEcoute = listening ? 0 : sansEcoute + 1;
+    if (a.micOuvert && !a.ouvrant && sansEcoute >= 2) { a.micOuvert = false; try { await tn("micCasque", { on: false }); } catch (e) {} }
+    const occ = jvAssistOccupe() || (a.ouvrant && Date.now() - a.ouvrant < 3000);
     const s = $("jvVoileS"); if (s) s.textContent = listening ? "je vous écoute…" : $("ring").classList.contains("think") || (JV && JV.busy) ? "un instant…" : occ ? "…" : "";
     if (a.verrou && tick % 3 === 0 && NATIVE) { try { const v = await tn("verrou"); if (v && v.verrou === false) { a.verrou = false; jvVoile(false); } } catch (e) {} }   // déverrouillé entre-temps : il voit tout
     calme = occ ? 0 : calme + 1;
     if (calme >= 5 && Date.now() - a.t0 > 2500) break;
-  }
+  } } catch (e) {}   // lot 50 : quoi qu'il arrive, la fin de l'échange rend les écouteurs
   await jvAssistFin(a);
 }
 async function jvAssistFin(a){
   if (JV_ASSIST !== a) return;
-  if (a.mic) { try { await tn("micCasque", { on: false }); } catch (e) {} }
+  if (a.mic) { a.micOuvert = false; try { await tn("micCasque", { on: false }); } catch (e) {} }
   if (a.verrou) {
     // une proposition à valider (message, mail…) : elle attend qu'il déverrouille
     const attend = JV.view.slice(a.vues).some(v => v.r === "p" && !v.st && !JV_AUTO.has(v.k));
@@ -9986,6 +9989,17 @@ $("ecouteVide").onclick = async () => { LS.set(JV_ECOUTE_LS, []); try { await tn
 document.addEventListener("click", e => { if (e.target.closest("#regHome button[data-p=moi]")) setTimeout(jvEcoutePeint, 50); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => jvEcouteSync().catch(() => {}), 4000); });
 setTimeout(() => jvEcouteSync().catch(() => {}), 7000);
+/* ---------- lot 50 · les écouteurs ne restent pas en mode appel ----------
+   Le micro des écouteurs n'est tenu que pendant qu'il parle ; quand Nestor lui pose une question, on le rouvre avant d'écouter. */
+{ const f = jvSuiteEcoute; jvSuiteEcoute = function(B){
+  const a = JV_ASSIST;
+  if (a && a.mic && !a.micOuvert && !a.ouvrant && !(typeof listening !== "undefined" && listening)) {
+    a.ouvrant = Date.now();
+    tn("micCasque", { on: true }).then(r => { a.micOuvert = !!(r && r.ok); }).catch(() => {}).finally(() => setTimeout(() => { a.ouvrant = 0; if (JV_ASSIST === a) { try { f(null); } catch (e) {} } }, 600));
+    return true;
+  }
+  return f.apply(this, arguments);
+}; }
 </script>
 </body>
 </html>
