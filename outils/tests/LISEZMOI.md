@@ -15,3 +15,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test23.py` couvre le lot 39 : ce qui se rattache à une autre tâche va au majordome ; la date dite complétée si un spécialiste l'oublie.
 - `test24.py` couvre la grande inspection (lot 40) : proches, épingle, entretien, idées cadeaux, dates, récurrences, notes, bulle.
 - `test25.py` couvre la liste (lot 42) : tout en haut du tiroir, repliée, dépliée d'un appui, pastille « liste », et plus de pastille au changement d'espace (lot 43).
+- `test26.py` couvre la nuit étoilée (lot 44) : jamais / automatique / toujours, lever et coucher du soleil, fondu, ciel, barres Android, lisibilité de nuit, jour inchangé.
