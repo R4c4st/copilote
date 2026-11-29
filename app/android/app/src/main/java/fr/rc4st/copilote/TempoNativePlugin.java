@@ -99,7 +99,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 31;
+    static final int NATIVE_BUILD = 32;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -346,6 +346,66 @@ public class TempoNativePlugin extends Plugin {
         JSONArray b = new JSONArray();
         for (int i = Math.max(0, a.length() - 200); i < a.length(); i++) b.put(a.opt(i));
         p.edit().putString("inbox", b.toString()).apply();
+    }
+
+    /** lot 49 : le carnet d'écoutes (400 au plus) ; le même morceau qui se met à jour n'est compté qu'une fois */
+    static synchronized void ecouteAdd(Context c, String pkg, String app, String t, String a, String al, long d) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        String cle = pkg + "|" + t + "|" + a;
+        if (cle.equals(p.getString("ecouteDer", "")) && now - p.getLong("ecouteDerAt", 0) < 30 * 60000L) {
+            p.edit().putLong("ecouteDerAt", now).apply();   // toujours le même : la fenêtre glisse
+            return;
+        }
+        JSONArray arr;
+        try {
+            arr = new JSONArray(p.getString("ecoutes", "[]"));
+        } catch (JSONException e) {
+            arr = new JSONArray();
+        }
+        try {
+            JSONObject o = new JSONObject();
+            o.put("at", now);
+            o.put("pkg", pkg);
+            o.put("app", app);
+            o.put("t", t.length() > 200 ? t.substring(0, 200) : t);
+            o.put("a", a.length() > 200 ? a.substring(0, 200) : a);
+            o.put("al", al.length() > 200 ? al.substring(0, 200) : al);
+            if (d > 0) o.put("d", d);
+            arr.put(o);
+        } catch (JSONException ignored) {}
+        JSONArray b = new JSONArray();
+        for (int i = Math.max(0, arr.length() - 400); i < arr.length(); i++) b.put(arr.opt(i));
+        p.edit().putString("ecoutes", b.toString()).putString("ecouteDer", cle).putLong("ecouteDerAt", now).apply();
+    }
+
+    static synchronized String ecoutesTake(Context c, boolean vider) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = p.getString("ecoutes", "[]");
+        if (vider) p.edit().putString("ecoutes", "[]").apply();
+        return s;
+    }
+
+    @PluginMethod
+    public void ecoute(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ecoute", on).apply();
+        JSObject r = new JSObject();
+        r.put("ok", true);
+        r.put("notifAccess", notifAccessOk());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void ecoutes(PluginCall call) {
+        String s = ecoutesTake(getContext(), !Boolean.FALSE.equals(call.getBoolean("vider", true)));
+        JSObject r = new JSObject();
+        try {
+            r.put("items", new JSArray(s));
+        } catch (JSONException e) {
+            r.put("items", new JSArray());
+        }
+        call.resolve(r);
     }
 
     static synchronized String inboxTake(Context c) {
