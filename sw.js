@@ -1,4 +1,4 @@
-const C = "copilote-v80-1";
+const C = "copilote-v81-1";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -12,16 +12,4 @@ self.addEventListener("fetch", e => {
     fetch(e.request, { cache: "no-cache" }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === "navigate" ? caches.match("index.html") : Response.error())))
   );
-});
-self.addEventListener("push", e => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { title: "Tempo", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Tempo", { body: d.body || "", tag: d.tag || undefined, renotify: true, icon: "icon-192.png", badge: "icon-192.png", vibrate: [120, 80, 120], data: { url: d.url || "./" } }));
-});
-self.addEventListener("notificationclick", e => {
-  e.notification.close();
-  const u0 = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href, url = u0.startsWith(self.registration.scope) ? u0 : self.registration.scope;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
-    for (const c of cs) { if (c.url.startsWith(self.registration.scope)) { return c.navigate(url).then(w => (w || c).focus()).catch(() => c.focus()); } }
-    return self.clients.openWindow(url);
-  }));
 });

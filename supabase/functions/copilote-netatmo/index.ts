@@ -13,7 +13,7 @@ const API = "https://api.netatmo.com";
 const SCOPE = "read_thermostat write_thermostat";
 const CID = () => Deno.env.get("NETATMO_CLIENT_ID") ?? "", CSEC = () => Deno.env.get("NETATMO_CLIENT_SECRET") ?? "";
 
-const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0].trim() || "?";
+const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "?";   // l'adresse vue par Cloudflare d'abord : X-Forwarded-For se falsifie
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
 }
@@ -40,7 +40,7 @@ async function jetonsDe(j: Record<string, unknown>, extra: Record<string, unknow
   await db.from("copilote_netatmo").upsert(row);
 }
 async function tokenPost(params: Record<string, string>) {
-  const r = await fetch(API + "/oauth2/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: new URLSearchParams(params) });
+  const r = await fetch(API + "/oauth2/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: new URLSearchParams(params), signal: AbortSignal.timeout(8000) });
   return { ok: r.ok, j: await r.json().catch(() => ({})) as Record<string, unknown> };
 }
 /* jeton d'accès valide ; renouvelé ici, et une seule fois même si deux appels arrivent ensemble */
@@ -48,12 +48,13 @@ async function acces(): Promise<string | null> {
   let r = await ligne();
   if (!r || !r.refresh) return null;
   if (r.access && (r.exp ?? 0) > Date.now()) return r.access;
+  const ancien = r.refresh;
   const t = await tokenPost({ grant_type: "refresh_token", refresh_token: r.refresh, client_id: CID(), client_secret: CSEC() });
   if (t.j.access_token && t.j.refresh_token) { await jetonsDe(t.j); return String(t.j.access_token); }
   // un autre appel vient peut-être de renouveler : on relit avant de conclure
   r = await ligne();
   if (r && r.access && (r.exp ?? 0) > Date.now()) return r.access;
-  if (t.j.error === "invalid_grant") await db.from("copilote_netatmo").update({ refresh: null, access: null, exp: null }).eq("id", 1);
+  if (t.j.error === "invalid_grant") await db.from("copilote_netatmo").update({ refresh: null, access: null, exp: null }).eq("id", 1).eq("refresh", ancien);   // seulement si personne ne l'a renouvelé entre-temps
   return null;
 }
 async function api(path: string, params: Record<string, string> = {}, post = false) {
@@ -116,6 +117,8 @@ Deno.serve(async (req: Request) => {
     const b = await req.json();
     const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:" + ip).maybeSingle();
     if (f && f.n >= 10 && Date.parse(f.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
+    const { data: g } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:tous").maybeSingle();
+    if (g && g.n >= 60 && Date.parse(g.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
     const row = await ligne();
 
     // qui parle : le jeton de la mémoire (connexion) ou la clé maison (pilotage)
@@ -125,7 +128,7 @@ Deno.serve(async (req: Request) => {
       viaJeton = !!c && same(await sha(b.jeton), c.jeton_hash);
     }
     if (!viaJeton && okTok(b.cle) && row?.cle_hash) viaCle = same(await sha(b.cle, "copilote-netatmo:"), row.cle_hash);
-    if (!viaJeton && !viaCle) { await allow("net:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
+    if (!viaJeton && !viaCle) { await allow("net:fail:" + ip, 10, 3600); await allow("net:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
 
     const pret = !!CID() && !!CSEC();
     if (b.action === "etat") return json({ ok: true, pret, connecte: !!row?.refresh });

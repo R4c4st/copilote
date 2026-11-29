@@ -558,7 +558,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v80 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v81 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -748,7 +748,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 80;
+const TEMPO_BUILD = 81;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3194,7 +3194,6 @@ $("rTry3").onclick = () => { hide(); setTimeout(() => openRitual("semaine"), 150
 $("sForget").onclick = () => { CFG.learn = []; saveCfg(); $("sLearn").textContent = "Corrections oubliées."; };
 $("sNotif").onclick = async () => {
   if (NATIVE) { lnReady = false; LS.set("tempo_push", false); return enablePush(); }
-  if (pushOn()) { const t = await pFn({ action: "test" }); if (!t.ok) { LS.set("tempo_push", false); return enablePush(); } toast("notification de test envoyée"); return; }
   enablePush();
 };
 $("sExp").onclick = () => {
@@ -3654,15 +3653,9 @@ async function checkReminders(){
 }
 
 /* ===== A. RAPPELS QUI SONNENT (Web Push via Supabase) ===== */
-const P_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/tempo-push";
-let DEVICE = LS.get("tempo_dev", "");
+let DEVICE = LS.get("tempo_dev", "");   // identifiant de l'appareil (dictée Voxtral)
 if (!DEVICE) { DEVICE = b64u(crypto.getRandomValues(new Uint8Array(18))); LS.set("tempo_dev", DEVICE); }
-async function pFn(body){
-  const r = await fetch(P_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(Object.assign({ device: DEVICE }, body)) });
-  let j = {}; try { j = await r.json(); } catch (e) {} return j;
-}
 function pushOn(){ return !!LS.get("tempo_push", false); }
-function u8(b64){ const p = "=".repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); }
 /* appli : les rappels sont des notifications programmées dans le téléphone (alarmes exactes, sans réseau) */
 let lnReady = false;
 async function lnSetup(){
@@ -3697,44 +3690,15 @@ async function enablePush(){
     toast("rappels activés ✓ — une notification de test arrive", "", null, 6000);
     return;
   }
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return toast("notifications impossibles ici");
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") return toast("autorisez les notifications pour Nestor dans Android", "", null, 7000);
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const { key } = await pFn({ action: "key" });
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
-    const sr = await pFn({ action: "subscribe", sub: sub.toJSON() });
-    if (!sr.ok) { toast("abonnement refusé : " + (sr.error || "?"), "", null, 8000); return; }
-    LS.set("tempo_push", true); await syncReminders(true);
-    const t = await pFn({ action: "test" });
-    toast(t.ok ? "rappels activés ✓ — une notification de test arrive" : "test échoué : " + (t.why || "?") + " " + (t.detail || "").slice(0, 60), "", null, 9000);
-    paintPush();
-  } catch (e) { toast("échec de l'activation des rappels"); }
-}
-/* l'abonnement aux notifications peut mourir côté Google (c'est arrivé le 20/11) : Jarvis le vérifie et le refait seul */
-async function pushHeal(force, renew){
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || Notification.permission !== "granted") return;
-  const k = renew ? "tempo_pushrenew" : "tempo_pushheal", last = LS.get(k, 0);
-  if (Date.now() - last < (renew ? 10 * 60000 : force ? 0 : 3 * 3600000)) return;
-  LS.set(k, Date.now());
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (sub && renew) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
-    if (!sub) { const { key } = await pFn({ action: "key" }); if (!key) return; sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }); }
-    const r = await pFn({ action: "subscribe", sub: sub.toJSON() });
-    if (r.ok) { if (!pushOn()) LS.set("tempo_push", true); paintPush(); if (renew || force) syncReminders(true); }
-  } catch (e) {}
+  toast("les rappels sonnent dans l'appli Android de Nestor");   // lot 41 : plus de notifications par le navigateur
 }
 function spaceState(sp){ return sp === SPACE ? S : (LS.get(SKEY(sp), null) || { items: [], doneDays: [] }); }
 function putSpace(sp, st){ if (sp === SPACE) { S = st; save(); } else { LS.set(SKEY(sp), st); schedulePushSync(); } }   // l'autre espace aussi : les rappels du téléphone suivent (plus de rappel fantôme)
 const RIT = () => Object.assign({ on: true, matin: "08:00", soir: "18:30", semaine: "19:00" }, LS.get("tempo_ritcfg", {}));
 var pushT = null;
-function schedulePushSync(){ if (!pushOn() && !NATIVE) return; clearTimeout(pushT); pushT = setTimeout(() => syncReminders(), 2500); }
-async function syncReminders(healed){
-  if (!pushOn() && !NATIVE) return;
+function schedulePushSync(){ if (!NATIVE) return; clearTimeout(pushT); pushT = setTimeout(() => syncReminders(), 2500); }
+async function syncReminders(){
+  if (!NATIVE) return;
   const list = [], now = Date.now(), dt = (d, t) => new Date(`${d}T${t}:00`);
   for (const sp of ["pro", "perso"]) {
     for (const i of spaceState(sp).items || []) {
@@ -3771,11 +3735,7 @@ async function syncReminders(healed){
   }
   const F = LS.get("tempo_focus", null);
   if (F && F.end > now) list.push({ at: new Date(F.end).toISOString(), title: "Focus terminé", body: F.title, url: "./?focus=end", tag: "focus" });
-  if (NATIVE) return nativeSchedule(list);
-  try {
-    const j = await pFn({ action: "sync", reminders: list.filter(r => Date.parse(r.at) > now - 30000) });
-    if (j && j.sub === false && !healed) pushHeal(true, true);   // le serveur n'a plus d'abonnement : on en refait un
-  } catch (e) {}
+  return nativeSchedule(list);
 }
 function paintPush(){
   const b = $("sNotif"); if (!b) return;
@@ -4213,7 +4173,7 @@ msHandleRedirect().then(was => {
     const had = handleShare(); autoMail();
     if (!had) { const F = LS.get("tempo_focus", null); if (F && F.end > Date.now()) startFocus(F.id, F.sp); else if (autoListenOK()) setTimeout(() => { if (autoListenOK()) startListen({ auto: true, noSpeech: 7000 }); }, 350); else setTimeout(autoRitual, 900); }
   }
-  paintMailBtn(); if (pushOn() || NATIVE) syncReminders(); pushHeal();
+  paintMailBtn(); if (NATIVE) syncReminders();
   pullInbox();
 });
 checkReminders();
@@ -4230,7 +4190,7 @@ function onHidden(){
 function onVisible(){
   if (!isAway) return; isAway = false;
   const away = hiddenAt ? Date.now() - hiddenAt : 0, wantAuto = away > 45000 && autoListenOK();
-  autoSpace(); render(); checkReminders(); autoMail(); askAck(); pushHeal(); pullInbox(); if (CFG.gmail) gmailColis(false);
+  autoSpace(); render(); checkReminders(); autoMail(); askAck(); pullInbox(); if (CFG.gmail) gmailColis(false);
   if (wantAuto) setTimeout(() => { if (autoListenOK()) startListen({ auto: true, noSpeech: 7000 }); }, 300);
   else setTimeout(autoRitual, 700);
 }
@@ -4250,7 +4210,7 @@ async function paintApp(){
 $("appGet").onclick = () => { location.href = APK_URL; toast("téléchargement de Nestor… ouvrez-le depuis la notification", "", null, 8000); };
 $("appUpd").onclick = async () => {
   if (NATIVE) { webUpdate(true); return; }
-  LS.set("tempo_push", false); paintPush(); try { await pFn({ action: "sync", reminders: [] }); } catch (e) {}
+  LS.set("tempo_push", false); paintPush();
   toast("rappels coupés dans Chrome · l'appli prend le relais");
 };
 /* l'intérieur de l'appli se met à jour tout seul (version.json), l'appli elle-même quand il faut */
@@ -7659,9 +7619,9 @@ async function jvFcLance(){
   setTimeout(async () => { try { const ok = await jvCerveau("Faisons connaissance.", "voix"); if (!ok) { openConv(); setTimeout(() => cvSend("Faisons connaissance."), 300); } } catch (e) {} }, 120);
 }
 /* ---------- lot 29 · le fond d'écran animé (appli Android ≥ 18) ----------
-   Une boucle de 12 s hébergée avec l'appli (dossier fonds/), rangée dans le téléphone, jouée par le fond d'écran « Nestor » d'Android.
+   Un décor et une scène (dossier fonds/v2/), rangés dans le téléphone, dessinés en direct par le fond d'écran « Nestor » d'Android.
    La place du widget reste libre ; en pause dès que l'écran d'accueil n'est plus visible. */
-const FD_BASE = PWA_URL + "fonds/", FD_V2 = PWA_URL + "fonds/v2/";
+const FD_V2 = PWA_URL + "fonds/v2/";
 const FD_LISTE = [{ id: "voie-lactee", nom: "Voie lactée" }, { id: "reseau-neuronal", nom: "Réseau neuronal" }, { id: "nuit", nom: "Nuit de Nestor" }, { id: "art-deco", nom: "Art déco" }];
 let FD_SEL = null, FD_OCC = false;
 async function paintFond(){
@@ -7684,7 +7644,8 @@ async function fondPoser(){
   FD_OCC = true; $("fdGo").disabled = true; $("fdSt").textContent = `Je télécharge « ${f.nom} »…`;
   try {
     const v2 = (await jvNative()) >= 19;   // lot 30 : le fond qui se dessine en direct ; avant, la boucle vidéo
-    const r = !TN ? null : v2 ? await TN.fondScene({ decor: FD_V2 + f.id + ".jpg", scene: FD_V2 + f.id + ".json", nom: f.id }) : await TN.fondInstaller({ url: FD_BASE + f.id + ".mp4", nom: f.id });   // directement : tn() avalerait l'erreur
+    if (!v2) throw new Error("mettez l'appli à jour pour ce fond");   // lot 41 : la boucle vidéo des premières versions est retirée
+    const r = !TN ? null : await TN.fondScene({ decor: FD_V2 + f.id + ".jpg", scene: FD_V2 + f.id + ".json", nom: f.id });   // directement : tn() avalerait l'erreur
     if (v2) fondSync(true);
     if (!r || !r.ok) throw new Error("le téléchargement n'a pas abouti");
     CFG.fondNom = f.id; saveCfg();

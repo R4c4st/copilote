@@ -99,7 +99,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 30;
+    static final int NATIVE_BUILD = 31;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -1503,45 +1503,6 @@ public class TempoNativePlugin extends Plugin {
         if (rappels != null) e.putString("fond_rappels", rappels.toString());
         e.apply();
         call.resolve();
-    }
-
-    /** Télécharge la boucle choisie (hébergée avec l'appli) et la range pour le fond d'écran : files/fond/actuel.mp4 */
-    @PluginMethod
-    public void fondInstaller(PluginCall call) {
-        final String url = call.getString("url", ""), nom = call.getString("nom", "");
-        if (!url.startsWith("https://")) { call.reject("adresse invalide"); return; }
-        new Thread(() -> {
-            HttpURLConnection cx = null;
-            try {
-                File dir = new File(getContext().getFilesDir(), "fond");
-                if (!dir.exists() && !dir.mkdirs()) throw new Exception("dossier impossible");
-                File tmp = new File(dir, "nouveau.part"), fin = NestorFond.fichier(getContext());
-                cx = (HttpURLConnection) new URL(url).openConnection();
-                cx.setConnectTimeout(15000);
-                cx.setReadTimeout(30000);
-                cx.setInstanceFollowRedirects(true);
-                int code = cx.getResponseCode();
-                if (code != 200) throw new Exception("HTTP " + code);
-                long total = 0;
-                try (InputStream in = cx.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
-                    byte[] b = new byte[65536];
-                    int n;
-                    while ((n = in.read(b)) > 0) { out.write(b, 0, n); total += n; }
-                }
-                if (total < 100000) throw new Exception("fichier incomplet");
-                // le remplacement est d'un seul coup : le fond en cours garde l'ancienne boucle jusqu'au retour sur l'accueil
-                if (!tmp.renameTo(fin)) throw new Exception("rangement impossible");
-                prefs().edit().putString("fond_nom", nom).apply();
-                JSObject r = new JSObject();
-                r.put("ok", true);
-                r.put("taille", total);
-                call.resolve(r);
-            } catch (Exception e) {
-                call.reject("téléchargement : " + e.getMessage());
-            } finally {
-                if (cx != null) cx.disconnect();
-            }
-        }).start();
     }
 
     /** Ouvre l'écran d'Android qui applique le fond animé de Nestor (« Appliquer ») */
