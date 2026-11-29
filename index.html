@@ -37,7 +37,8 @@ select{appearance:none}
 body[data-space=perso]{--glow:96,140,232;--air1:#ecf1fc;--air3:#ecf1fc}
 /* lot 44 · la nuit étoilée : bleu-vert de nuit en pro, bleu marine en perso ; texte clair mais doux */
 body.nuit{--air1:#020d12;--air2:#061b22;--air3:#0b2a30;--bg:#061a1f;--sheet:#0a2228;--faint:#163238;--mut:#86a5ab;--fg:#e2ecee;--u1:#36565c}
-body.nuit[data-space=perso]{--air1:#030817;--air2:#08122a;--air3:#132147;--bg:#091530;--sheet:#0d1a36;--faint:#1c2a4a;--mut:#8b9bba;--fg:#e4e9f5;--u1:#3b4d72}
+body.nuit[data-space=perso]{--air1:#010309;--air2:#030713;--air3:#08102a;--bg:#040918;--sheet:#070d1f;--faint:#141b30;--mut:#8a95ad;--fg:#e4e8f2;--u1:#323d5a}
+body.nuit[data-space=perso]{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),.05),transparent 70%),linear-gradient(180deg,var(--air1) 0%,var(--air2) 45%,var(--air3) 100%);background-attachment:fixed}   /* perso : un bleu très profond, presque noir */
 body.fondu{transition:--bg 2.6s ease,--fg 2.6s ease,--mut 2.6s ease,--faint 2.6s ease,--sheet 2.6s ease,--u1 2.6s ease,--air1 2.6s ease,--air2 2.6s ease,--air3 2.6s ease}
 body.nuit,body.fondu{isolation:isolate}   /* le ciel passe sous le texte mais au-dessus du dégradé */
 html.nuit{background:#040a16;color-scheme:dark}
@@ -306,7 +307,7 @@ body.nuit .tiroir-fond{background:rgba(0,0,0,.35)}
 body.nuit .t-barre{background:var(--u1)}
 body.nuit .t-res{color:var(--mut)}
 body.nuit #focus{background:linear-gradient(180deg,var(--air1),var(--air3))}
-body.nuit #jvBulleVoile{background:rgba(3,8,20,.84)}
+body.nuit #jvBulleVoile{background:rgba(2,5,13,.86)}
 body.nuit[data-space=pro] #jvBulleVoile{background:rgba(2,13,17,.84)}
 body.nuit #jvBulle .h-q,body.nuit #jvBulle .h-nom,body.nuit #jvBulle .b-chip.non,body.nuit #jvBulle .b-prop small,body.nuit #jvBulle .b-l button{color:var(--mut)}
 body.nuit #jvBulle .b-txt{color:#a3b2cb}
@@ -607,7 +608,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v86 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v87 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -797,7 +798,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 86;
+const TEMPO_BUILD = 87;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
