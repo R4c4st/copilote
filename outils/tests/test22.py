@@ -11,7 +11,7 @@ async def main():
             u = r.request.url
             if "api.anthropic.com" in u:
                 body = json.loads(r.request.post_data); calls.append(body)
-                txt = TRI["r"] if body.get("max_tokens") in (8, 16) else "Bien, monsieur."
+                txt = TRI["r"] if body.get("max_tokens") in (8, 16, 160) else "Bien, monsieur."
                 return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": txt}], "stop_reason": "end_turn", "usage": {"input_tokens": 50, "output_tokens": 2}}))
             if u.startswith("file://"): return await r.continue_()
             return await r.fulfill(status=200, content_type="application/json", body="{}")

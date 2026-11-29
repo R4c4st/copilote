@@ -615,7 +615,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v94 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v95 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -805,7 +805,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 94;
+const TEMPO_BUILD = 95;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4933,6 +4933,7 @@ async function cvCallFlux(extras, surTexte, effort){
   const body = fc ? { model: JV_FC_MODEL, max_tokens: 900, system: niv >= 1 ? [{ type: "text", text: JV_FC_SYS, cache_control: { type: "ephemeral" } }] : JV_FC_SYS, tools: JV_FC_TOOLS, messages: c.messages, stream: CFG.cvFlux !== false }
     : { model: R ? R.model : CV_MODEL, max_tokens: R ? 2000 : 4000, system: c.system, tools: jvOutilsRoute(), messages: c.messages, stream: CFG.cvFlux !== false };
   if (niv >= 1 && !fc && !R) body.output_config = { effort: jvEffortMax(JV_ROUTE && JV_ROUTE.effort, effort) };   // lot 35 : le majordome réfléchit plus quand on le lui demande
+  else if (niv >= 1 && !fc && R && R.model === JV_HAIKU) body.output_config = { effort: "low" };   // lot 53 : le secrétaire, le documentaliste, l'intendant
   if (niv >= 2) body.cache_control = { type: "ephemeral" };
   let ac = null; try { ac = new AbortController(); } catch (e) {}
   let wd = 0; const garde = ms => { clearTimeout(wd); if (ac) wd = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms); };   // lot 40 : une connexion qui se fige n'immobilise plus Nestor
@@ -5227,7 +5228,7 @@ async function cvSend(text, opt){
       const results = [];
       for (const t of uses) {
         let out;
-        if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } }
+        if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
         else out = /^(proposer_(rappel|rappel_lieu|courses)|noter)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
         const js = JSON.stringify(out);
         if (t.name === "recherche_web" && out && !out.erreur) rech.push({ q: (t.input || {}).requete || "", o: out });
@@ -9143,7 +9144,7 @@ async function jvTriModele(text){
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ctl ? ctl.signal : undefined,
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 16, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });
+      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 160, output_config: { effort: "low" }, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });   // lot 53 : sans réflexion, la lettre tout de suite
     if (!r.ok) { jvBN("erreur", "tri", "petit modèle " + r.status, { ag: "aiguilleur" }); return null; }
     const j = await r.json();
     try { cvCount(j.usage, "aiguilleur", CV_PRIX_HAIKU); } catch (e) {}
@@ -9166,7 +9167,8 @@ async function jvAiguillage(text, opt){
     else {
       const T = jvTriLocal(text), d = jvTriDecide(T);
       if (d.ag) { k = d.ag; pq = "local"; }
-      else if (CFG.key && navigator.onLine !== false) { k = await jvTriModele(text); pq = k ? "petit modèle" : "repli"; }
+      else if (CFG.key && navigator.onLine !== false) { k = await jvTriModele(text); pq = k ? "petit modèle" : "repli";
+        if (!k) { const g = T.spe || (T.s > T.q ? "secretaire" : null); if (g && jvAgentActif(g)) { k = g; pq = "repli local"; } } }   // lot 53
     }
   }
   if (!k || !jvAgentActif(k)) { k = "majordome"; pq = pq || "repli"; }
@@ -9340,7 +9342,7 @@ async function jvRapportTech(jours){
   B.slice(-80).forEach(e => {
     let l = `  ${jvDt34(e.at)} · ${e.k}${e.n > 1 ? " ×" + e.n : ""} · ${e.e || "-"}${e.d ? " · " + e.d : ""}${e.ag ? " · " + ((JV_AGENTS[e.ag] || {}).nom || e.ag) : ""} · v${e.v || "?"}`;
     if (e.k === "raté") l += ext ? `\n      il a dit : « ${e.q || "—"} »\n      Nestor : « ${e.r || "—"} »\n      attendu : « ${e.att || "—"} »` : ` · attendu ${e.att ? "renseigné" : "non précisé"} (extraits désactivés)`;
-    else if (ext && e.x) l += `\n      « ${e.x} »`;
+    else if ((ext || (e.k === "erreur" && e.e === "outil")) && e.x) l += `\n      « ${e.x} »`;   // lot 53 : la raison d'une panne d'outil (pas sa dictée)
     L.push(l);
   });
   // 4. réglages
@@ -9654,7 +9656,7 @@ async function jvChauffeHaiku(){
     if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
     JV_CHAUD_H = Date.now();
     const S = new Set(JV_OUTILS_HAIKU), tools = jvOutils().filter(t => S.has(t.name));   // exactement le préfixe d'un spécialiste : outils, puis consignes
-    const body = { model: JV_HAIKU, max_tokens: 1, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };
+    const body = { model: JV_HAIKU, max_tokens: 1, output_config: { effort: "low" }, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };   // lot 53 : même effort que les vraies réponses, la mémoire reste valable
     const t0 = Date.now();
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });

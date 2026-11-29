@@ -1,11 +1,12 @@
 import asyncio, json
 from playwright.async_api import async_playwright
 # Lot 47 : Nestor chef d'orchestre — il sait qui a répondu, garde l'essentiel des recherches, retrouve le fil après une pause ;
-# le tri dit pourquoi il n'a rien répondu ; le rapport donne les temps par version et les dépenses par usage
+# le tri dit pourquoi il n'a rien répondu ; le rapport donne les temps par version et les dépenses par usage ;
+# lot 53 : le tri et les spécialistes en effort « low », la raison des pannes d'outils
 U = {"input_tokens": 1000, "output_tokens": 30}
 def rep(body):
     msgs = body["messages"]; last = msgs[-1]["content"]
-    if body.get("max_tokens") in (8, 16):   # le petit modèle de l'aiguilleur
+    if body.get("max_tokens") in (8, 16, 160):   # le petit modèle de l'aiguilleur
         if "vide" in last: return {"content": [], "stop_reason": "end_turn", "usage": {"input_tokens": 100, "output_tokens": 0}}
         return {"content": [{"type": "text", "text": "D" if ("fiche" in last or "cherche" in last) else "M"}], "stop_reason": "end_turn", "usage": {"input_tokens": 100, "output_tokens": 1}}
     if "haiku" in body.get("model", "") and body.get("tools") and isinstance(last, str):
@@ -36,7 +37,7 @@ async def main():
         r = {}
         async def envoi(t):
             n0 = len(calls); await pg.evaluate("t => cvSend(t, {})", t); await pg.wait_for_timeout(1200)
-            return [c for c in calls[n0:] if c.get("max_tokens") not in (8, 16)]
+            return [c for c in calls[n0:] if c.get("max_tokens") not in (8, 16, 160)]
         # 1. une recherche confiée au documentaliste
         L = await envoi("cherche sur internet la fiche technique de l'Optima Eden")
         r["documentaliste"] = [c["model"] for c in L]
@@ -69,6 +70,14 @@ async def main():
         rap = await pg.evaluate("jvRapportTech(7)")
         r["rapport"] = ["- par version (médianes) :" in rap, "avant v90" in rap, "v%s ·" % await pg.evaluate("TEMPO_BUILD") in rap, "- dépenses du mois par usage :" in rap]
         r["depenses"] = await pg.evaluate("jvRapportDepenses({ par: { majordome: 0.5, brief: 1.2, presque_rien: 0.001 } })")
+        # lot 53 : le tri sans réflexion, les spécialistes en effort « low », la raison des pannes d'outils dans le rapport
+        tri = [c for c in calls if c.get("max_tokens") in (8, 16, 160) and not c.get("tools")]
+        r["tri_effort"] = [tri[-1].get("max_tokens"), (tri[-1].get("output_config") or {}).get("effort")] if tri else None
+        spe = [c for c in calls if "haiku" in c.get("model", "") and c.get("tools")]
+        r["effort_specialiste"] = (spe[0].get("output_config") or {}).get("effort") if spe else None
+        await pg.evaluate("jvBN('erreur', 'outil', 'horaires_bus', { x: 'arrêt introuvable : Gare' })")
+        rap = await pg.evaluate("jvRapportTech(7)")
+        r["panne_outil_expliquee"] = "« arrêt introuvable : Gare »" in rap
         r["errors"] = errors[:5]
         print(json.dumps(r, ensure_ascii=False, indent=1)); await b.close()
 asyncio.run(main())

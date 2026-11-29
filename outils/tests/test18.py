@@ -5,7 +5,7 @@ U = {"input_tokens": 1200, "output_tokens": 40}
 def rep(body):
     m = body.get("model", ""); msgs = body.get("messages", []); last = msgs[-1]["content"] if msgs else ""
     txt = last.rsplit("\n", 1)[-1] if isinstance(last, str) else ""   # sa phrase, sans le contexte
-    if body.get("max_tokens") in (8, 16):   # le petit modèle de l'aiguilleur
+    if body.get("max_tokens") in (8, 16, 160):   # le petit modèle de l'aiguilleur
         return 200, {"content": [{"type": "text", "text": "S"}], "stop_reason": "end_turn", "usage": {"input_tokens": 120, "output_tokens": 1}}
     if "PANNE529" in txt: return 529, {"error": {"type": "overloaded_error", "message": "Overloaded"}}
     if "haiku" in m and "PANNEHAIKU" in txt: return 400, {"error": {"type": "invalid_request_error", "message": "boom"}}
@@ -60,7 +60,7 @@ async def main():
         # 4. un doute : le petit modèle tranche
         n0 = len(calls)
         await pg.evaluate("cvSend('la pharmacie en rentrant si possible', {})"); await pg.wait_for_timeout(1200)
-        r["doute"] = {"tri": calls[n0]["max_tokens"] in (8, 16) and "haiku" in calls[n0]["model"], "puis": calls[n0 + 1]["model"] if len(calls) > n0 + 1 else None}
+        r["doute"] = {"tri": calls[n0]["max_tokens"] in (8, 16, 160) and "haiku" in calls[n0]["model"], "puis": calls[n0 + 1]["model"] if len(calls) > n0 + 1 else None}
         r["chrono_doute"] = await pg.evaluate("LS.get('copilote_chrono', []).slice(-1)[0].pq")
         # 5. le secrétaire tombe en panne : le majordome reprend
         n0 = len(calls)
