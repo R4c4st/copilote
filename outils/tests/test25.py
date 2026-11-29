@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-# Lot 42 : la liste tout en haut du tiroir, repliée ; la pastille « liste » ; « pro » au lieu de « boulot »
+# Lot 42 : la liste tout en haut du tiroir, repliée ; la pastille « liste » ; plus de pastille au changement d'espace
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -47,11 +47,11 @@ async def main():
         await pg.evaluate("jvAddCourses({ art: [{ a: 'Beurre', r: 'frais' }] })"); await pg.wait_for_timeout(300)
         r["ajout_deplie"] = await pg.evaluate("document.querySelector('#g-liste').classList.contains('ouverte')")
         # l'espace pro : la pastille dit « pro », la liste se replie
-        await pg.evaluate("switchSpace('pro')"); await pg.wait_for_timeout(300)
-        r["toast_pro"] = await pg.evaluate("$('tTxt').textContent")
+        await pg.evaluate("$('toast').classList.remove('show'); switchSpace('pro')"); await pg.wait_for_timeout(300)
+        r["pas_de_pastille_pro"] = await pg.evaluate("!$('toast').classList.contains('show')")
         r["pro_sans_liste"] = await pg.evaluate("[!!$('g-liste'), !!document.querySelector('#glance .gl[data-g=\"liste\"]'), showListe]")
-        await pg.evaluate("switchSpace('perso')"); await pg.wait_for_timeout(300)
-        r["toast_perso"] = await pg.evaluate("$('tTxt').textContent")
+        await pg.evaluate("$('toast').classList.remove('show'); switchSpace('perso')"); await pg.wait_for_timeout(300)
+        r["pas_de_pastille_perso"] = await pg.evaluate("!$('toast').classList.contains('show')")
         r["vide"] = await pg.evaluate("(() => { S.items.filter(i => i.cat === 'courses').forEach(i => i.done = true); render(); return [!!$('g-liste'), !!document.querySelector('#glance .gl[data-g=\"liste\"]')]; })()")
         r["errors"] = errors[:5]
         print(json.dumps(r, ensure_ascii=False, indent=1)); await b.close()
