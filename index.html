@@ -615,7 +615,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v93 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v94 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -805,7 +805,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 93;
+const TEMPO_BUILD = 94;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5693,7 +5693,7 @@ const JV_BETA_TOOLS = [
 ];
 const jvOutils = () => { let t = (jvNetOn() ? CV_TOOLS.concat(JV_NET_TOOLS) : CV_TOOLS).concat(JV_CADEAU_TOOLS, JV_HORLOGE_TOOLS, JV_MEM_TOOLS); if (jvBetaMatchOn()) t = t.concat(JV_BETA_TOOLS); if (jvSanteOn()) t = t.concat(JV_SANTE_TOOLS); if (jvWebOn()) t = t.concat(JV_WEB_TOOLS); t = t.concat(JV_CURSEUR_TOOLS, JV_PARTAGE_TOOLS, JV_EVOL_TOOLS, JV_REGLE_TOOLS, JV_JOURNAL_TOOLS, JV_PROCHE_TOOLS); if (NATIVE) t = t.concat(JV_TEL_TOOLS); if (jvUniqueOn()) t = t.concat(jvNoterTool()); if (typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE) t = t.concat(JV_ECOUTE_TOOLS); return t; };
 /* zones de la maison pour le chauffage selon la présence (l'appli Android les déclenche, même fermée) */
-const jvMaisonLieu = () => jvLieux().find(l => l.g.type === "maison");
+const jvMaisonLieu = () => { const L = jvLieux(); return L.find(l => l.g.type === "maison") || L.find(l => /^(ma )?maison$|domicile|chez moi|^home$/i.test(String(l.g.nom || "").trim())) || null; };   // lot 52 : aussi « Domicile », « Chez moi »
 const jvChauffeAuto = () => jvNetOn() && CFG.jvChauffe !== false && !!jvMaisonLieu();
 function jvChauffeFences(){
   const h = jvMaisonLieu(); if (!h || !jvNetOn()) return [];
@@ -5965,8 +5965,8 @@ async function jvSortieFaire(it, m){
 function jvSortieApplique(it, m, x, muet){
   const sig = m.sig, info = msg => setTimeout(() => toast(msg, "", null, 6000), 4300);
   if (m.mode === "voiture") {
-    const home = jvLieux().find(l => l.g.type === "maison"), n = new Date(), orig = x && x.orig;
-    if (!home && !orig) { it.jvBus = { sig, err: "maison" }; save(); info("rendez-vous noté · ajoutez votre maison dans Mes lieux (onglet mémoire de Nestor) et je calcule l'heure de départ"); return; }
+    const home = jvMaisonLieu(), n = new Date(), orig = x && x.orig;
+    if (!home && !orig) { it.jvBus = { sig, err: "maison" }; save(); jvMaisonManque(); return; }
     const r = jvRoute(orig || home.g, m.l.g), part = tMin(it.time) - r.min - JV_MARGE, rap = Math.max(0, part - 5), heure = jvHeure(rap).slice(0, 5);
     const nom = m.l.g.nom, placed = !it.place;
     if (placed) it.place = nom;
@@ -6278,7 +6278,7 @@ function jvMeteoAlerte(d, hhmm){
 async function jvBriefPrep(){
   if (!jvBriefOn() || !CFG.jvMeteo) return;
   const c = LS.get("copilote_meteo", null); if (c && Date.now() - c.at < 3 * 3600e3) return;
-  const home = jvLieux().find(l => l.g.type === "maison"), p = home ? home.g : JV_CENTRE;
+  const home = jvMaisonLieu(), p = home ? home.g : JV_CENTRE;
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=8`);
     const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly });
@@ -10000,6 +10000,16 @@ setTimeout(() => jvEcouteSync().catch(() => {}), 7000);
   }
   return f.apply(this, arguments);
 }; }
+/* ---------- lot 52 · la maison pour les heures de départ ----------
+   Nestor connaît souvent l'adresse en texte ; le calcul a besoin d'un lieu localisé. Un bouton la fait enregistrer, une fois. */
+function jvMaisonManque(){
+  if (jvMaisonLieu()) return;
+  const j = today(); if (LS.get("copilote_maison_dem", "") === j) return;   // au plus une fois par jour
+  LS.set("copilote_maison_dem", j);
+  setTimeout(() => toast("rendez-vous noté · je n'ai pas encore votre maison dans vos lieux pour calculer le départ", "l'enregistrer", () => {
+    try { openConv(); cvSend("Enregistre mon adresse comme lieu habituel « maison » (type maison) avec proposer_lieu, pour calculer mes heures de départ.", {}); } catch (e) {}
+  }, 9000), 4300);
+}
 </script>
 </body>
 </html>
