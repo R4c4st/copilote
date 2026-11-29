@@ -188,6 +188,8 @@ body.tiroir-ouvert .t-res{display:none}
 .liste .listebar{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--faint);font-size:12px;letter-spacing:2.2px;text-transform:uppercase;color:var(--mut);text-align:left}
 .liste .listebar .chev{margin-left:auto;font-size:16px;letter-spacing:0;transition:transform .25s ease}
 .liste.ouverte .listebar .chev{transform:rotate(90deg)}
+.liste .listebar .ap{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none;letter-spacing:.2px;font-size:13.5px;color:var(--mut)}   /* repliée : les premiers articles plutôt qu'un nombre */
+.liste.ouverte .listebar .ap{visibility:hidden}
 .liste .listecorps{display:none}
 .liste.ouverte .listecorps{display:block}
 .farbar{display:block;width:100%;margin-top:34px;padding:14px 0;border-top:1px solid var(--faint);border-bottom:1px solid var(--faint);font-size:12px;letter-spacing:2.2px;text-transform:uppercase;color:var(--mut);text-align:left}
@@ -609,7 +611,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v88 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v89 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -799,7 +801,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 88;
+const TEMPO_BUILD = 89;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1536,7 +1538,7 @@ function render(fresh){
   if (doneT.length) h += `<button class="donebar" id="doneBar" style="width:100%">${doneT.length} réglé${doneT.length > 1 ? "s" : ""} aujourd'hui${streak() > 1 ? " · " + streak() + " jours d'affilée" : ""}</button><div class="donelist${showDone ? " show" : ""}">${doneT.map(i => itHTML(i)).join("")}</div>`;
   if (SPACE === "perso") h = colisSection() + h;
   if (shop.some(i => fresh.includes(i.id))) showListe = true;   // ce qu'on vient d'y ajouter se voit
-  if (shop.length) h = `<section class="grp liste${showListe ? " ouverte" : ""}" id="g-liste"><button class="listebar" id="listeBar" aria-expanded="${showListe}">liste · ${shop.length}<span class="chev" aria-hidden="true">›</span></button><div class="listecorps">${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</div></section>` + h;
+  if (shop.length) h = `<section class="grp liste${showListe ? " ouverte" : ""}" id="g-liste"><button class="listebar" id="listeBar" aria-expanded="${showListe}">liste<span class="ap">${esc(shop.map(i => { const t = i.title.replace(/\s*\([^)]*\)/g, "").trim(); return t.charAt(0).toLowerCase() + t.slice(1); }).join(", "))}</span><span class="chev" aria-hidden="true">›</span></button><div class="listecorps">${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</div></section>` + h;
   $("list").innerHTML = h;
   const GL = { now: "mnt", matin: "mat", aprem: "aprm", soir: "soir", today: "auj", demain: "dem", semaine: "sem", tard: "+tard" };
   $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");

@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-# Lot 42 : la liste tout en haut du tiroir, repliée ; la pastille « liste » ; plus de pastille au changement d'espace
+# Lot 42 : la liste tout en haut du tiroir, repliée (lot 46 : l'aperçu des articles à la place du nombre) ; la pastille « liste » ; plus de pastille au changement d'espace
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -23,7 +23,7 @@ async def main():
           showListe = false; render(); })()""")
         await pg.wait_for_timeout(400)
         r["premier_du_tiroir"] = await pg.evaluate("(() => { const f = document.querySelector('#list > section, #list > button'); return f ? f.id || f.className : null; })()")
-        r["entete"] = await pg.evaluate("$('listeBar').textContent.replace('›', '').trim()")
+        r["entete"] = await pg.evaluate("[$('listeBar').firstChild.textContent, document.querySelector('#listeBar .ap').textContent, /\\d/.test($('listeBar').textContent)]")   # « liste », l'aperçu des articles, aucun nombre
         r["repliee"] = await pg.evaluate("getComputedStyle(document.querySelector('#g-liste .listecorps')).display")
         r["pastille"] = await pg.evaluate("(() => { const g = document.querySelector('#glance .gl[data-g=\"liste\"]'); return g ? g.textContent : null; })()")
         r["resume_tiroir"] = await pg.evaluate("(() => { const g = document.querySelector('#tirRes .t-g[data-g=\"liste\"]'); return g ? g.textContent : null; })()")
@@ -42,7 +42,7 @@ async def main():
         r["fermer_replie"] = await pg.evaluate("[showListe, document.querySelector('#g-liste').classList.contains('ouverte')]")
         # cocher un article (« pris ») garde la liste à sa place
         await pg.evaluate("(() => { const i = S.items.find(x => x.title === 'Pain'); markDone(i); render(); })()"); await pg.wait_for_timeout(300)
-        r["apres_pris"] = await pg.evaluate("[$('listeBar').textContent.replace('›', '').trim(), document.querySelector('#glance .gl[data-g=\"liste\"]').textContent]")
+        r["apres_pris"] = await pg.evaluate("[document.querySelector('#listeBar .ap').textContent, document.querySelector('#glance .gl[data-g=\"liste\"]').textContent]")
         # un article ajouté déplie la liste pour qu'on le voie
         await pg.evaluate("jvAddCourses({ art: [{ a: 'Beurre', r: 'frais' }] })"); await pg.wait_for_timeout(300)
         r["ajout_deplie"] = await pg.evaluate("document.querySelector('#g-liste').classList.contains('ouverte')")
