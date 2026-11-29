@@ -169,6 +169,11 @@ body.tiroir-ouvert .t-res{display:none}
 .sw.goR .swbg .r{color:var(--ok)} .sw.goL .swbg .l{color:var(--u3)}
 .sw{-webkit-touch-callout:none}
 .it.press{opacity:.55;transition:opacity .4s}
+.liste .listebar{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--faint);font-size:12px;letter-spacing:2.2px;text-transform:uppercase;color:var(--mut);text-align:left}
+.liste .listebar .chev{margin-left:auto;font-size:16px;letter-spacing:0;transition:transform .25s ease}
+.liste.ouverte .listebar .chev{transform:rotate(90deg)}
+.liste .listecorps{display:none}
+.liste.ouverte .listecorps{display:block}
 .farbar{display:block;width:100%;margin-top:34px;padding:14px 0;border-top:1px solid var(--faint);border-bottom:1px solid var(--faint);font-size:12px;letter-spacing:2.2px;text-transform:uppercase;color:var(--mut);text-align:left}
 .far{display:none}.far.show{display:block}
 .menu{display:flex;flex-direction:column}
@@ -558,7 +563,7 @@ input[type=range]{accent-color:rgb(var(--glow));border:0;padding:14px 0 6px}
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v81 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v82 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -748,7 +753,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 81;
+const TEMPO_BUILD = 82;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1452,7 +1457,7 @@ function whenLabel(i){
 }
 
 /* ===== render ===== */
-let showDone = false, showFar = false;
+let showDone = false, showFar = false, showListe = false;   // la liste reste repliée tant qu'on ne la touche pas
 const FAR = ["semaine", "tard"];
 const sortIn = (a, b) => (b.u - a.u) || ((a.due || "9") + (a.time || "99")).localeCompare((b.due || "9") + (b.time || "99")) || (b.created - a.created);
 function actLabel(i){ return i.cat === "rdv" && gOn() ? "ouvrir" : i.cat === "rdv" && !i.inCal ? "agenda" : isList(i) ? "pris" : i.cat === "message" && i.mail && i.mail.via && i.mail.via !== "sms" ? viaName(i.mail.via) : i.cat === "message" && i.mail && !i.mail.body ? "répondre" : i.cat === "appel" ? "appeler" : i.mail ? "envoyer" : (i.cat === "mail" || i.cat === "message") ? "rédiger" : "ouvrir"; }
@@ -1477,7 +1482,6 @@ function render(fresh){
   const farN = open.filter(i => FAR.includes(bucket(i))).length;
   if (fresh.some(id => { const i = S.items.find(x => x.id === id); return i && FAR.includes(bucket(i)); })) showFar = true;
   for (const [k, lab] of SLOTS) {
-    if (k === "semaine" && shop.length) h += `<section class="grp courses" id="g-courses"><h3>liste de courses · ${shop.length}</h3>${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</section>`;
     if (k === "semaine" && farN) h += `<button class="farbar" id="farBar">${showFar ? "replier" : "plus loin"} · ${farN}</button><div class="far${showFar ? " show" : ""}">`;
     const arr = open.filter(i => bucket(i) === k).sort(k === "matin" || k === "aprem" || k === "soir" ? (a, b) => (a.time || "").localeCompare(b.time || "") || b.u - a.u : (a, b) => ((a.due || "9") + (a.time || "")).localeCompare((b.due || "9") + (b.time || "")) || sortIn(a, b));
     if (arr.length) h += `<section class="grp ${k}" id="g-${k}"><h3>${lab}</h3>${arr.map(i => itHTML(i, fresh.includes(i.id))).join("")}</section>`;
@@ -1485,9 +1489,11 @@ function render(fresh){
   }
   if (doneT.length) h += `<button class="donebar" id="doneBar" style="width:100%">${doneT.length} réglé${doneT.length > 1 ? "s" : ""} aujourd'hui${streak() > 1 ? " · " + streak() + " jours d'affilée" : ""}</button><div class="donelist${showDone ? " show" : ""}">${doneT.map(i => itHTML(i)).join("")}</div>`;
   if (SPACE === "perso") h = colisSection() + h;
+  if (shop.some(i => fresh.includes(i.id))) showListe = true;   // ce qu'on vient d'y ajouter se voit
+  if (shop.length) h = `<section class="grp liste${showListe ? " ouverte" : ""}" id="g-liste"><button class="listebar" id="listeBar" aria-expanded="${showListe}">liste · ${shop.length}<span class="chev" aria-hidden="true">›</span></button><div class="listecorps">${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</div></section>` + h;
   $("list").innerHTML = h;
   const GL = { now: "mnt", matin: "mat", aprem: "aprm", soir: "soir", today: "auj", demain: "dem", semaine: "sem", tard: "+tard" };
-  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");
+  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
   paintPoint(); scheduleBrief(); refreshStars(); if (NATIVE) fondSync();
@@ -1512,11 +1518,11 @@ function tiroirMaj(open, fresh){
   // le tiroir : combien il reste, par moment
   const reste = open.filter(i => !vus.includes(i.id)), par = {};
   reste.forEach(i => { const b = bucket(i); par[b] = (par[b] || 0) + 1; });
-  const autre = !!document.querySelector("#list #g-courses, #list .colis, #list .cl, #doneBar");
+  const autre = !!document.querySelector("#list #g-liste, #list .colis, #list .cl, #doneBar");
   $("tiroir").classList.toggle("vide", !reste.length && !autre);
   $("tirTxt").textContent = reste.length ? `tout voir · ${reste.length} de plus` : "tout voir";
-  const nC = document.querySelectorAll("#list #g-courses .it").length;
-  $("tirRes").innerHTML = SLOTS.filter(([k]) => par[k]).map(([k]) => `<button class="t-g" data-g="${k}">${TIR_COURT[k]} ${par[k]}</button>`).concat(nC ? [`<button class="t-g" data-g="courses">courses ${nC}</button>`] : []).join(" · ");
+  const nC = document.querySelectorAll("#list #g-liste .it").length;
+  $("tirRes").innerHTML = SLOTS.filter(([k]) => par[k]).map(([k]) => `<button class="t-g" data-g="${k}">${TIR_COURT[k]} ${par[k]}</button>`).concat(nC ? [`<button class="t-g" data-g="liste">liste ${nC}</button>`] : []).join(" · ");
   requestAnimationFrame(tiroirAjuste);
 }
 /* sur un petit écran, l'aperçu rétrécit pour que le tiroir reste visible sans rien couper */
@@ -1550,7 +1556,8 @@ function tiroirOuvre(groupe){
   if (groupe) { const s = $("g-" + groupe); if (s) setTimeout(() => c.scrollTo({ top: s.offsetTop - 8, behavior: "smooth" }), 60); }
   else c.scrollTop = 0;
 }
-function tiroirFerme(){ document.body.classList.remove("tiroir-ouvert"); $("tiroir").style.transform = ""; $("tiroir").style.removeProperty("--tp"); setTimeout(tiroirAjuste, 450); }
+function listeMontre(on){ showListe = !!on; const g = $("g-liste"); if (g) { g.classList.toggle("ouverte", showListe); const b = $("listeBar"); if (b) b.setAttribute("aria-expanded", showListe); } }
+function tiroirFerme(){ listeMontre(false); document.body.classList.remove("tiroir-ouvert"); $("tiroir").style.transform = ""; $("tiroir").style.removeProperty("--tp"); setTimeout(tiroirAjuste, 450); }
 $("tirTxt").onclick = () => { if (Date.now() - (TIR.fin || 0) < 350) return; document.body.classList.contains("tiroir-ouvert") ? tiroirFerme() : tiroirOuvre(); };
 $("tirFond").onclick = tiroirFerme;
 /* la poignée suit le doigt : vers le haut il s'ouvre, vers le bas il se referme */
@@ -1967,6 +1974,8 @@ document.addEventListener("click", e => {
   if (g && g.classList.contains("t-g") && Date.now() - (TIR.fin || 0) < 350) return;   // fin d'un glissé du tiroir, pas un appui
   if (g && g.dataset.g === "memos") { openMemos(); return; }
   if (g && g.dataset.g === "colis") { openColis(); return; }
+  if (g && g.dataset.g === "liste") { listeMontre(true); tiroirOuvre("liste"); return; }
+  if (e.target.closest("#listeBar")) { listeMontre(!showListe); return; }
   const cl = e.target.closest(".cl[data-cid]"); if (cl) { openColis(cl.dataset.cid); return; }
   if (g) { if (FAR.includes(g.dataset.g) && !showFar) { showFar = true; render(); } tiroirOuvre(g.dataset.g); return; }
   if (e.target.closest("#doneBar")) { showDone = !showDone; render(); return; }
@@ -3879,7 +3888,7 @@ $("ritual").addEventListener("click", e => {
     for (const { i, sp } of RITUAL.left) { i.due = sp === "pro" ? ymd(nextWorkDay()) : tm; i.notified = false; touched[sp] = true; }
     for (const sp of Object.keys(touched)) { const st = spaceState(sp); st.items = st.items.map(x => (RITUAL.left.find(l => l.i.id === x.id) || { i: x }).i); putSpace(sp, st); }
     RITUAL.left.forEach(({ i }) => gSync(i));
-    toast(RITUAL.left.some(x => x.sp === "pro") && isWE(addDays(1)) ? "perso demain, boulot lundi · bonne soirée" : "tout glisse à demain · bonne soirée");
+    toast(RITUAL.left.some(x => x.sp === "pro") && isWE(addDays(1)) ? "perso demain, pro lundi · bonne soirée" : "tout glisse à demain · bonne soirée");
   }
   ritDone(k); hide(); render();
 });
@@ -4088,9 +4097,9 @@ function switchSpace(sp){
   Object.assign(CFG, CFG.sp[sp] || PERSO_DEFAULTS);
   CATS = sp === "perso" ? CATS_PERSO : CATS_PRO;
   S = LS.get(SKEY(sp), null) || { items: [], doneDays: [] };
-  showFar = false; showDone = false;
+  showFar = false; showDone = false; showListe = false;
   paintSpace(); applyVisual(); render(); vib(10);
-  toast(sp === "perso" ? "vie perso" : "boulot");
+  toast(sp === "perso" ? "vie perso" : "pro");
 }
 $("spc").onclick = e => { const b = e.target.closest("button"); if (b) switchSpace(b.dataset.sp); };
 
