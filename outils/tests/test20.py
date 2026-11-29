@@ -33,6 +33,7 @@ async def main():
         r["rythme"] = next((s["t"] for s in S if s["k"] == "rythme"), None)
         await pg.evaluate("hide()"); await pg.wait_for_timeout(300)
         n0 = len(calls)
+        await pg.evaluate("LS.set('copilote_brief', ymd(new Date()))")   # le brief du matin est passé : seule l'heure compte
         h = await pg.evaluate("jvVeilleurNuit(true)")
         r["une_requete"] = len(calls) - n0
         r["anniv"] = "anniversaire de Léo dans 2 jours" in calls[-1]["messages"][0]["content"] if r["une_requete"] else None

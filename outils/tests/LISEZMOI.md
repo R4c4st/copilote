@@ -14,3 +14,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test22.py` couvre le lot 38 : réponse du petit modèle toujours lue, voix Mistral dès la première phrase, silence de 1,5 s.
 - `test23.py` couvre le lot 39 : ce qui se rattache à une autre tâche va au majordome ; la date dite complétée si un spécialiste l'oublie.
 - `test24.py` couvre la grande inspection (lot 40) : proches, épingle, entretien, idées cadeaux, dates, récurrences, notes, bulle.
+- `test25.py` couvre la liste (lot 42) : tout en haut du tiroir, repliée, dépliée d'un appui, pastille « liste », et « pro » au changement d'espace.
