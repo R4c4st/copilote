@@ -19,3 +19,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test27.py` couvre Nestor chef d'orchestre (lot 47) : qui a préparé chaque réponse, l'essentiel des recherches gardé, le fil après une pause, le tri qui dit pourquoi il est vide, le rapport par version et par usage.
 - `test28.py` couvre ce qu'il écoute (lot 49) : relevé natif simulé, musique / podcasts / vidéos, outil mes_ecoutes, réglage page Moi, coupure, effacement, appli trop ancienne.
 - `test29.py` couvre les écouteurs (lot 50) : rendus dès que sa phrase est captée, rouverts pour répondre à une question de Nestor, toujours rendus à la fin, même après un incident.
+- `test30.py` couvre la maison pour les heures de départ (lot 52) : reconnue sous « Domicile » ou « Chez moi », un bouton pour la faire enregistrer par Nestor, au plus un message par jour.
