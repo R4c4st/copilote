@@ -28,6 +28,7 @@ async def main():
         r["pastille"] = await pg.evaluate("(() => { const g = document.querySelector('#glance .gl[data-g=\"liste\"]'); return g ? g.textContent : null; })()")
         r["resume_tiroir"] = await pg.evaluate("(() => { const g = document.querySelector('#tirRes .t-g[data-g=\"liste\"]'); return g ? g.textContent : null; })()")
         # la pastille ouvre le tiroir sur la liste dépliée
+        await pg.evaluate("hide()"); await pg.wait_for_timeout(400)   # le rituel du matin peut s'ouvrir selon l'heure du test
         await pg.click("#glance .gl[data-g='liste']"); await pg.wait_for_timeout(600)
         r["pastille_ouvre"] = await pg.evaluate("[document.body.classList.contains('tiroir-ouvert'), getComputedStyle(document.querySelector('#g-liste .listecorps')).display, document.querySelectorAll('#g-liste .listecorps .it').length]")
         # un appui sur l'en-tête la replie, sans rien bouger d'autre
