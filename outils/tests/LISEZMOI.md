@@ -16,3 +16,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test24.py` couvre la grande inspection (lot 40) : proches, épingle, entretien, idées cadeaux, dates, récurrences, notes, bulle.
 - `test25.py` couvre la liste (lots 42 et 46) : tout en haut du tiroir, repliée avec l'aperçu des articles, dépliée d'un appui, pastille « liste », et plus de pastille au changement d'espace (lot 43).
 - `test26.py` couvre la nuit étoilée (lot 44) : jamais / automatique / toujours, lever et coucher du soleil, fondu, ciel, barres Android, lisibilité de nuit, jour inchangé.
+- `test27.py` couvre Nestor chef d'orchestre (lot 47) : qui a préparé chaque réponse, l'essentiel des recherches gardé, le fil après une pause, le tri qui dit pourquoi il est vide, le rapport par version et par usage.

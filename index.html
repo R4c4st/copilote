@@ -611,7 +611,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v89 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v90 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -801,7 +801,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 89;
+const TEMPO_BUILD = 90;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4892,6 +4892,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
+  + jvSysEquipe()
   + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
   + (jvSanteOn() ? "\n\nSa santé (sa montre et sa balance)\n- Pour un bilan santé, son sommeil, son poids, son pouls ou son activité, appelle sante_bilan (jours : 7 par défaut, 30 pour le mois, davantage pour suivre le poids).\n- Le bilan : court et parlé, quelques chiffres seulement. Compare sa période à ses propres habitudes (la référence), pas à des normes générales. Termine par un point positif et un point à surveiller.\n- Tu commentes des tendances, jamais de diagnostic. Si un signal dure (pouls au repos haut plusieurs jours, poids qui baisse sans qu'il le cherche, nuits très courtes en série), conseille-lui simplement d'en parler à son médecin.\n- N'en parle jamais de toi-même : seulement quand il le demande." : "");
 /* début de la fenêtre envoyée à Claude, fixé pour toute une réponse : si on le décale pendant qu'il utilise ses outils,
@@ -4908,7 +4909,9 @@ const cvSansBlocs = t => String(t).replace(/<proches>[\s\S]*?<\/proches>\n?/, ""
 function cvCorps(from, niv){
   const M = JV.msgs.slice(from); let last = -1;
   M.forEach((m, i) => { if (m.role === "user" && typeof m.content === "string") last = i; });
-  const messages = M.map((m, i) => i !== last && m.role === "user" && typeof m.content === "string" ? { role: "user", content: cvSansBlocs(m.content) || "(…)" } : m);
+  let fil = ""; try { fil = jvFil(M, last); } catch (e) { fil = ""; }   // lot 47 : qui a répondu, ce qu'on a trouvé, ce qui s'est dit avant la pause
+  const messages = M.map((m, i) => i !== last && m.role === "user" && typeof m.content === "string" ? { role: "user", content: cvSansBlocs(m.content) || "(…)" }
+    : i === last && fil ? { role: "user", content: fil + m.content } : m.ag || m.rech ? { role: m.role, content: m.content } : m);
   const sys = jvSys();
   return { system: niv >= 1 ? [{ type: "text", text: sys, cache_control: { type: "ephemeral", ttl: "1h" } }] : sys, messages };
 }
@@ -5116,7 +5119,7 @@ function jvChrono(x){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
     ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
-    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn };   // lot 37 : la mémoire des consignes
+    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));
@@ -5201,7 +5204,7 @@ async function cvSend(text, opt){
     const n = jvNow(); if (n - peint > 120) { peint = n; cvPaint(); }
   };
   try {
-    let usd = 0; const texts = [], tools = [], seen = new Set();
+    let usd = 0; const texts = [], tools = [], seen = new Set(), rech = [];   // lot 47 : ce que les recherches ont trouvé
     for (let step = 0; step < 6; step++) {
       etapes = step + 1;
       const j = await cvCallFlux(undefined, surTexte, effort);
@@ -5223,6 +5226,7 @@ async function cvSend(text, opt){
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } }
         else out = /^(proposer_(rappel|rappel_lieu|courses)|noter)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
         const js = JSON.stringify(out);
+        if (t.name === "recherche_web" && out && !out.erreur) rech.push({ q: (t.input || {}).requete || "", o: out });
         results.push({ type: "tool_result", tool_use_id: t.id, content: (js.length > 8000 && out && out.consigne ? JSON.stringify(Object.assign({ consigne: out.consigne }, out)) : js).slice(0, 8000) });   // la consigne passe avant d'être coupée
       }
       JV.msgs.push({ role: "user", content: results });
@@ -5232,6 +5236,7 @@ async function cvSend(text, opt){
     JV.msgs.splice(base + 1);
     const txt = texts.join("\n\n").trim();
     const aMsg = { role: "assistant", content: txt || "(je vous propose quelque chose ci-dessous)" };
+    try { aMsg.ag = fcm ? "entretien" : (JV_ROUTE && JV_ROUTE.ag) || "majordome"; const n = jvRechNote(rech); if (n) aMsg.rech = n; } catch (e) {}   // lot 47 : pour le chef d'orchestre
     JV.msgs.push(aMsg);
     if (txt) { if (vivant) { vivant.t = txt; delete vivant.live; vivant.usd = usd; vivant.ch = JV_CHRONO && JV_CHRONO.id; } else JV.view.push({ r: "a", t: txt, usd, ch: JV_CHRONO && JV_CHRONO.id }); }
     else if (vivant) JV.view.splice(JV.view.indexOf(vivant), 1);
@@ -9130,13 +9135,13 @@ async function jvTriModele(text){
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ctl ? ctl.signal : undefined,
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 8, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });
+      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 16, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });
     if (!r.ok) { jvBN("erreur", "tri", "petit modèle " + r.status, { ag: "aiguilleur" }); return null; }
     const j = await r.json();
     try { cvCount(j.usage, "aiguilleur", CV_PRIX_HAIKU); } catch (e) {}
     const brut = String(((j.content || []).find(b => b.type === "text") || {}).text || "").trim();
     const c = jvTriLettre(brut);   // lot 38 : « S », « **S** », « Réponse : S », « Secrétaire »… tout se lit
-    if (!c) jvBN("incompris", "tri", "petit modèle : « " + brut.replace(/\s+/g, " ").slice(0, 24) + " »", { ag: "aiguilleur" });
+    if (!c) jvBN("incompris", "tri", "petit modèle : « " + brut.replace(/\s+/g, " ").slice(0, 24) + " »" + (brut ? "" : ` · arrêt ${j.stop_reason || "?"} · blocs ${(j.content || []).map(b => b.type).join("+") || "aucun"} · ${String(text).length} car.`), { ag: "aiguilleur" });   // lot 47 : pourquoi rien
     if (c === "S") return "secretaire";
     if (c === "M") return "majordome";
     return Object.keys(JV_TRI_PLUS).find(k => JV_TRI_PLUS[k].lettre === c) || null;
@@ -9316,6 +9321,7 @@ async function jvRapportTech(jours){
       ligne("réponse complète (envoi → dernier mot)", e => e.total), ligne("PERÇU (fin de sa phrase → premier son)", e => e.pe));
     const dic = jvCompte(C.filter(e => e.dic), e => e.dic); if (Object.keys(dic).length) L.push("- dictée : " + Object.entries(dic).map(([k, v]) => `${k} ${v}`).join(" · ") + ` · silence de fin réglé à ${jvS(+CFG.silence || 0)} s`);
     for (const k of Object.keys(parAg)) { const F = C.filter(e => agK(e) === k); L.push(`- ${(JV_AGENTS[k] || {}).nom || k} : perçu ${jvS(jvQuant(F.map(e => e.pe), .5))} · réflexion ${jvS(jvQuant(F.map(e => e.premier), .5))} · complète ${jvS(jvQuant(F.map(e => e.total), .5))}`); }
+    try { jvRapportVersions(C, L); } catch (e) {}   // lot 47
     const lents = C.filter(e => e.pe != null || e.total != null).sort((a, b) => (b.pe || b.total || 0) - (a.pe || a.total || 0)).slice(0, 6);
     if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${e.ag ? (JV_AGENTS[e.ag] || {}).nom || e.ag : "avant le lot 34"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
   } else L.push("- aucune mesure sur la période");
@@ -9335,6 +9341,7 @@ async function jvRapportTech(jours){
     `- modèles : majordome ${CV_MODEL} · ` + Object.keys(JV_AGENTS).filter(k => k !== "majordome").map(k => `${JV_AGENTS[k].nom} ${JV_AGENTS[k].model}${jvAgentActif(k) ? "" : " (inactif)"}`).join(" · ") + ` · tri ${JV_HAIKU}`,
     `- aiguilleur ${CFG.jvAiguille === false ? "coupé" : "actif"} · flux ${CFG.cvFlux === false ? "non" : "oui"} · effort ${CFG.cvEffort || "auto"} · dictée ${CFG.vMode || "google"} · voix ${typeof jvVoixMistral === "function" && jvVoixMistral() ? "Mistral" : "téléphone"} · un seul Nestor ${CFG.jvUnique === false ? "non" : "oui"}`,
     `- Claude ce mois : ${cvMoney(m.usd)} sur ${cvMoney(cvCap())}${m.haiku ? " · dictées Haiku " + cvMoney(m.haiku) : ""}`,
+    jvRapportDepenses(m),
     `- seuils de lenteur : écoute ${JV_SEUILS["écoute"]} s · réflexion ${JV_SEUILS["réflexion"]} s · voix ${JV_SEUILS.voix} s`);
   L.push("", "6. POUR LA SÉANCE DE RÉGLAGES", "- Fichier à analyser avec Claude : en tirer les corrections par lot, à faire valider avant toute modification de Nestor.");
   return L.join("\n");
@@ -9845,6 +9852,70 @@ function nuitPeint(){
 $("nuitSl").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(NUIT_LS, b.dataset.v); nuitMaj(true); vib(8); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { nuitMaj(true); } catch (e) {} } });
 NUIT_PRET = true; nuitMaj(false);   // au démarrage : directement le bon ciel, sans fondu
+/* ---------- lot 47 · Nestor chef d'orchestre ----------
+   Les spécialistes répondent avec sa voix ; lui sait qui a préparé quoi, garde l'essentiel des recherches,
+   et retrouve le fil quand la conversation reprend après une pause. Rien de tout ça ne s'affiche : c'est pour lui. */
+function jvSysEquipe(){
+  return "\n\nTon équipe (tu es le chef d'orchestre)"
+    + "\n- Pour aller plus vite, certaines de ses demandes sont confiées à tes spécialistes, qui répondent à ta place et avec ta voix : le secrétaire (tâches, rappels, agenda), le documentaliste (recherches sur le web), l'intendant (maison, chauffage, colis, trajets, météo). Pour lui, c'est toujours toi, Nestor, qui réponds."
+    + "\n- Leurs réponses dans ce fil sont donc les tiennes : assume-les. Si l'une est fausse, incomplète ou à côté de sa question, corrige-la simplement (« je reprends ce que je vous ai dit tout à l'heure… ») ; ne dis jamais que ce n'est pas toi, et ne parle ni de spécialistes ni de cloisonnement, sauf s'il t'interroge sur ton fonctionnement."
+    + "\n- Le bloc <fil>, joint à sa dernière question, te dit qui a préparé quelle réponse, ce que les recherches avaient trouvé, et ce qui s'est dit plus tôt quand la conversation reprend après une pause. Sers-t'en sans le citer ; tu n'as pas à refaire une recherche dont le résultat y figure, sauf s'il le demande.";
+}
+/* l'essentiel d'une recherche : la réponse trouvée (raccourcie) et les sites, pour quelques échanges */
+function jvRechNote(L){
+  if (!L || !L.length) return "";
+  return L.slice(-2).map(x => {
+    const o = x.o || {}, rep = String(o.reponse || (Array.isArray(o.resultats) ? o.resultats.map(r => (r.titre || "") + " : " + (r.extrait || r.texte || "")).join(" · ") : "") || "").replace(/\s+/g, " ").trim();
+    const src = (Array.isArray(o.sources) ? o.sources : Array.isArray(o.resultats) ? o.resultats : []).map(p => p.site || p.url || "").filter(Boolean).slice(0, 4);
+    if (!rep && !src.length) return "";
+    return `recherche « ${String(x.q).slice(0, 90)} » : ${rep.slice(0, 900)}${rep.length > 900 ? "…" : ""}${src.length ? " (sources : " + src.join(", ") + ")" : ""}`;
+  }).filter(Boolean).join("\n");
+}
+const JV_AG_TXT = { secretaire: "ton secrétaire", documentaliste: "ton documentaliste", intendant: "ton intendant", entretien: "l'entretien « faisons connaissance »" };
+const jvFilQ = c => cvSansBlocs(String(c || "")).replace(/\s+/g, " ").trim();
+/* le bloc <fil> : seulement s'il y a quelque chose à savoir */
+function jvFil(M, last){
+  const L = [];
+  // dans ce fil : les réponses préparées par un spécialiste, et ce que les recherches ont trouvé (les deux dernières)
+  let q = ""; const rechs = [];
+  for (let i = 0; i < M.length; i++) {
+    const m = M[i];
+    if (m.role === "user" && typeof m.content === "string") { if (i !== last) q = jvFilQ(m.content); continue; }
+    if (m.role !== "assistant" || i > last || !(m.ag || m.rech)) continue;
+    const qui = JV_AG_TXT[m.ag];
+    if (qui) L.push(`- ta réponse à « ${q.slice(0, 80)}${q.length > 80 ? "…" : ""} » : préparée par ${qui}${m.rech ? " (recherche sur le web)" : ""}`);
+    if (m.rech) rechs.push(m.rech);
+  }
+  rechs.slice(-2).forEach(x => L.push("- ce que tu avais trouvé, " + x));
+  // la conversation a repris après une pause : ce qui s'est dit plus tôt (dernières 24 h), tant que la nouvelle est courte
+  const p = JV.prev, dejaRep = M.filter((m, i) => i < last && m.role === "assistant" && typeof m.content === "string").length;
+  if (p && Array.isArray(p.msgs) && p.msgs.length && Date.now() - (p.at || 0) < CV_GARDE && dejaRep < 2) {
+    const E = []; let qq = null;
+    for (const m of p.msgs) {
+      if (m.role === "user" && typeof m.content === "string") qq = jvFilQ(m.content);
+      else if (m.role === "assistant" && typeof m.content === "string" && qq != null) { E.push({ q: qq, r: m.content.replace(/\s+/g, " ").trim(), ag: m.ag, rech: m.rech }); qq = null; }
+    }
+    if (E.length) {
+      const min = Math.round((Date.now() - (p.at || Date.now())) / 60000), quand = min < 60 ? `il y a ${Math.max(1, min)} min` : `il y a ${Math.round(min / 60)} h`;
+      L.push(`Plus tôt (conversation précédente, ${quand}) :`);
+      E.slice(-4).forEach(e => L.push(`- il a dit « ${e.q.slice(0, 120)}${e.q.length > 120 ? "…" : ""} » ; tu as répondu « ${e.r.slice(0, 240)}${e.r.length > 240 ? "…" : ""} »${JV_AG_TXT[e.ag] ? " (préparée par " + JV_AG_TXT[e.ag] + ")" : ""}`));
+      const r1 = E.slice(-4).map(e => e.rech).filter(Boolean).slice(-1)[0]; if (r1) L.push("- ce que tu avais trouvé, " + r1);
+    }
+  }
+  return L.length ? `<fil>\n${L.join("\n")}\n</fil>\n` : "";
+}
+/* le rapport : les temps par version (pour juger chaque lot), les dépenses du mois par usage */
+function jvRapportVersions(C, L){
+  const V = {}; C.forEach(e => { const k = e.v ? "v" + e.v : "avant v90"; (V[k] = V[k] || []).push(e); });
+  const K = Object.keys(V); if (K.length < 2 && K[0] === "avant v90") return;
+  L.push("- par version (médianes) :");
+  K.sort((a, b) => (+a.slice(1) || 0) - (+b.slice(1) || 0)).forEach(k => { const F = V[k];
+    L.push(`  ${k} · ${F.length} réponse${F.length > 1 ? "s" : ""} · perçu ${jvS(jvQuant(F.map(e => e.pe), .5))} · écoute ${jvS(jvQuant(F.map(e => e.ec), .5))} · réflexion ${jvS(jvQuant(F.map(e => e.premier), .5))} · voix ${jvS(jvQuant(F.map(jvVoixPure), .5))}`); });
+}
+function jvRapportDepenses(m){
+  const par = Object.entries((m && m.par) || {}).filter(([, v]) => v >= 0.005).sort((a, b) => b[1] - a[1]);
+  return "- dépenses du mois par usage : " + (par.length ? par.map(([k, v]) => `${k} ${cvMoney(v)}`).join(" · ") : "pas encore de détail");
+}
 </script>
 </body>
 </html>
