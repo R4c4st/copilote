@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-# Lot 42 : la liste tout en haut du tiroir, repliée (lot 46 : l'aperçu des articles à la place du nombre) ; la pastille « liste » ; plus de pastille au changement d'espace
+# Lot 42 : la liste tout en haut du tiroir, repliée (lot 46 : l'aperçu des articles à la place du nombre ; lot 48 : l'accueil après un échange écran éteint) ; la pastille « liste » ; plus de pastille au changement d'espace
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -54,6 +54,9 @@ async def main():
         await pg.evaluate("$('toast').classList.remove('show'); switchSpace('perso')"); await pg.wait_for_timeout(300)
         r["pas_de_pastille_perso"] = await pg.evaluate("!$('toast').classList.contains('show')")
         r["vide"] = await pg.evaluate("(() => { S.items.filter(i => i.cat === 'courses').forEach(i => i.done = true); render(); return [!!$('g-liste'), !!document.querySelector('#glance .gl[data-g=\"liste\"]')]; })()")
+        # lot 48 : après un échange écran éteint, l'appli rouvre sur l'accueil, pas sur la conversation
+        r["ecran_eteint_accueil"] = await pg.evaluate("""(async () => { show('conv'); await new Promise(r => setTimeout(r, 300)); const a = JV_ASSIST = { verrou: true, t0: Date.now(), mic: false, vues: JV.view.length };
+          await jvAssistFin(a); return [!!document.querySelector('.sheet.show'), document.body.classList.contains('tiroir-ouvert'), JV_ASSIST]; })()""")
         r["errors"] = errors[:5]
         print(json.dumps(r, ensure_ascii=False, indent=1)); await b.close()
 asyncio.run(main())
