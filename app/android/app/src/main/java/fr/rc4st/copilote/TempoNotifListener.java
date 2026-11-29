@@ -5,6 +5,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.NotificationListenerService;
@@ -108,6 +112,42 @@ public class TempoNotifListener extends NotificationListenerService {
         }
     }
 
+    /** lot 49 : une notification de lecture (musique, podcast, vidéo) porte une session média */
+    static boolean estMedia(Bundle ex) {
+        if (ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) return true;
+        String t = ex.getString(Notification.EXTRA_TEMPLATE);
+        return t != null && t.contains("MediaStyle");
+    }
+
+    /** lot 49 : ce qu'il écoute — titre, artiste (ou émission), album, durée ; seulement pendant la lecture, seulement s'il l'a permis */
+    static void ecouteNote(Context c, String pkg, Bundle ex) {
+        if (!c.getSharedPreferences(TempoNativePlugin.PREFS, Context.MODE_PRIVATE).getBoolean("ecoute", false)) return;
+        String t = "", a = "", al = "";
+        long d = 0;
+        boolean joue = true;
+        try {
+            Object tok = ex.getParcelable(Notification.EXTRA_MEDIA_SESSION);
+            if (tok instanceof MediaSession.Token) {
+                MediaController mc = new MediaController(c, (MediaSession.Token) tok);
+                MediaMetadata md = mc.getMetadata();
+                if (md != null) {
+                    t = s(md.getString(MediaMetadata.METADATA_KEY_TITLE));
+                    a = s(md.getString(MediaMetadata.METADATA_KEY_ARTIST));
+                    if (a.isEmpty()) a = s(md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST));
+                    al = s(md.getString(MediaMetadata.METADATA_KEY_ALBUM));
+                    d = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                }
+                PlaybackState ps = mc.getPlaybackState();
+                if (ps != null) joue = ps.getState() == PlaybackState.STATE_PLAYING || ps.getState() == PlaybackState.STATE_BUFFERING;
+            }
+        } catch (Exception ignored) {}
+        if (t.isEmpty()) t = s(ex.getCharSequence(Notification.EXTRA_TITLE));
+        if (a.isEmpty()) a = s(ex.getCharSequence(Notification.EXTRA_TEXT));
+        if (al.isEmpty()) al = s(ex.getCharSequence(Notification.EXTRA_SUB_TEXT));
+        if (!joue || t.isEmpty()) return;
+        TempoNativePlugin.ecouteAdd(c, pkg, labelOf(c, pkg, ex), t, a, al, d);
+    }
+
     @Override
     public void onListenerConnected() { INSTANCE = this; }
 
@@ -122,6 +162,7 @@ public class TempoNotifListener extends NotificationListenerService {
             Notification n = sbn.getNotification();
             if (n == null) return;
             Bundle ex = n.extras;
+            if (ex != null && estMedia(ex)) { ecouteNote(getApplicationContext(), pkg, ex); return; }   // lot 49 : une lecture, pas un message
             String app = appOf(pkg);
             boolean fixed = app != null && !"Snapchat".equals(app);
             if (!fixed && !watched(getApplicationContext()).contains(pkg)) {
