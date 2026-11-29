@@ -121,9 +121,9 @@ body.const .ring.on{transform:none}
 .tiroir-fond{position:fixed;inset:0;z-index:21;background:rgba(15,34,41,.14);opacity:0;pointer-events:none;transition:opacity .35s}
 body.tiroir-ouvert .tiroir-fond{opacity:1;pointer-events:auto}
 body.tiroir-ouvert{overflow:hidden}
-.tiroir{--tp:0;position:fixed;left:0;right:0;bottom:0;z-index:22;height:calc(100vh - var(--sat) - 64px);display:flex;flex-direction:column;background:rgba(255,255,255,.02);-webkit-backdrop-filter:blur(calc(3px + 6px * var(--tp))) saturate(1.3);backdrop-filter:blur(calc(3px + 6px * var(--tp))) saturate(1.3);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.75);box-shadow:0 -8px 26px rgba(var(--glow),.10),inset 0 1px 0 rgba(255,255,255,.5);transform:translateY(calc(100% - 82px - var(--sab)));transition:transform .42s cubic-bezier(.2,.8,.2,1)}
+.tiroir{--tp:0;position:fixed;left:0;right:0;bottom:0;z-index:22;height:calc(100vh - var(--sat) - 64px);display:flex;flex-direction:column;background:rgba(255,255,255,.02);-webkit-backdrop-filter:blur(calc(3px + 12px * var(--tp))) saturate(1.3);backdrop-filter:blur(calc(3px + 12px * var(--tp))) saturate(1.3);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.75);box-shadow:0 -8px 26px rgba(var(--glow),.10),inset 0 1px 0 rgba(255,255,255,.5);transform:translateY(calc(100% - 82px - var(--sab)));transition:transform .42s cubic-bezier(.2,.8,.2,1)}
 /* le verre : presque transparent fermé, il se voile en montant sans devenir opaque */
-.tiroir::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:calc(.03 + .55 * var(--tp));transition:opacity .42s;z-index:-1;pointer-events:none}
+.tiroir::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:calc(.03 + .34 * var(--tp));transition:opacity .42s;z-index:-1;pointer-events:none}
 .tiroir.glisse::before{transition:none}
 body.tiroir-ouvert .tiroir{transform:none;--tp:1}
 .tiroir.vide{display:none}
@@ -301,7 +301,8 @@ body.nuit #ciel canvas:nth-child(3){animation:scint 11.9s ease-in-out -4s infini
 #ciel .filante.va{animation:filante 1.1s ease-out forwards}
 @keyframes filante{0%{opacity:0;transform:rotate(var(--a)) translateX(0)}12%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(260px)}}
 @media (prefers-reduced-motion:reduce){#ciel canvas{animation:none!important}#ciel .filante{display:none}}
-body.nuit .tiroir::before{background:var(--sheet)}
+body.nuit .tiroir::before{background:var(--sheet);opacity:calc(.03 + .30 * var(--tp))}
+body.nuit .tiroir{-webkit-backdrop-filter:blur(calc(2px + 6px * var(--tp))) saturate(1.25);backdrop-filter:blur(calc(2px + 6px * var(--tp))) saturate(1.25)}   /* la nuit, un verre plus fin : le ciel se devine à travers */
 body.nuit .tiroir{border-top-color:rgba(255,255,255,.12);box-shadow:0 -8px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)}
 body.nuit .tiroir-fond{background:rgba(0,0,0,.35)}
 body.nuit .t-barre{background:var(--u1)}
@@ -608,7 +609,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v87 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v88 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -798,7 +799,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 87;
+const TEMPO_BUILD = 88;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
