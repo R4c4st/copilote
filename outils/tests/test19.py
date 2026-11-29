@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 # Lot 35 : le majordome (réflexion poussée), le documentaliste (web), l'intendant (maison, trajets) — une seule voix
 U = {"input_tokens": 1000, "output_tokens": 30}
 def rep(body):
-    if body.get("max_tokens") in (8, 16):
+    if body.get("max_tokens") in (8, 16, 160):
         last = body["messages"][-1]["content"]
         return {"content": [{"type": "text", "text": "D" if "tarifs" in last else "I" if "gel" in last else "M"}], "stop_reason": "end_turn", "usage": {"input_tokens": 100, "output_tokens": 1}}
     return {"content": [{"type": "text", "text": "Bien, monsieur."}], "stop_reason": "end_turn", "usage": U}
@@ -47,7 +47,7 @@ async def main():
         c = await envoi("comment ça va aujourd'hui ?")
         r["majordome_simple"] = (c.get("output_config") or {}).get("effort")
         n0 = len(calls); c = await envoi("les tarifs du nouveau magasin bricolage")
-        r["doute_doc"] = [calls[n0]["max_tokens"] in (8, 16) and "D :" in json.dumps(calls[n0]["system"], ensure_ascii=False), c["model"] if c else None, "recherche_web" in [t["name"] for t in c["tools"]] if c else None]
+        r["doute_doc"] = [calls[n0]["max_tokens"] in (8, 16, 160) and "D :" in json.dumps(calls[n0]["system"], ensure_ascii=False), c["model"] if c else None, "recherche_web" in [t["name"] for t in c["tools"]] if c else None]
         # une seule voix : tous les spécialistes reçoivent les mêmes consignes que Nestor
         sy = [json.dumps(x["system"], ensure_ascii=False) for x in calls if "tools" in x]
         r["une_voix"] = len(set(sy)) == 1
