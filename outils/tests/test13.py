@@ -34,7 +34,7 @@ async def main():
         r["demande"]=await pg.evaluate("[jvFcDemande('Faisons connaissance.'), jvFcDemande('Nestor, apprends à me connaître'), jvFcDemande('on fait connaissance ?'), jvFcDemande('je connais ce resto')]")
         await pg.evaluate("cvSend('Faisons connaissance.', {})"); await pg.wait_for_timeout(1500)
         c1=calls[0]
-        r["appel1"]={"model":c1["model"],"outils":[t["name"] for t in c1["tools"]],"consigne":"Faisons connaissance" in json.dumps(c1["system"],ensure_ascii=False),"proches_pistes":"<pistes>" in c1["messages"][-1]["content"] and "Julie Martin" in c1["messages"][-1]["content"],"sans_contexte":"<contexte>" not in c1["messages"][-1]["content"],"pas_effort":"output_config" not in c1}
+        r["appel1"]={"model":c1["model"],"outils":[t["name"] for t in c1["tools"]],"consigne":"Faisons connaissance" in json.dumps(c1["system"],ensure_ascii=False),"proches_pistes":"<pistes>" in c1["messages"][-1]["content"] and "Julie Martin" in c1["messages"][-1]["content"],"sans_contexte":"<contexte>" not in c1["messages"][-1]["content"],"effort_low":(c1.get("output_config") or {}).get("effort")=="low"}
         r["appel2_resultat_contact"]=json.dumps(calls[1]["messages"][-1],ensure_ascii=False)[:160]
         r["fc_on"]=await pg.evaluate("jvFcOn()")
         await pg.evaluate("cvSend('Julie c est ma grande soeur, je l appelle Juju, son anniversaire c est le 12 mars', {})"); await pg.wait_for_timeout(1500)
