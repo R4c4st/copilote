@@ -21,3 +21,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test29.py` couvre les écouteurs (lot 50) : rendus dès que sa phrase est captée, rouverts pour répondre à une question de Nestor, toujours rendus à la fin, même après un incident.
 - `test30.py` couvre la maison pour les heures de départ (lot 52) : reconnue sous « Domicile » ou « Chez moi », un bouton pour la faire enregistrer par Nestor, au plus un message par jour.
 - `test31.py` couvre la réduction de bruit (lot 51) : fin de phrase simulée chez lui, avec une hésitation, dans un magasin, dans la rue (comparée à l'ancien seuil), micro des écouteurs dans l'appli, consigne, fil, rapport, et la vraie captation avec un micro simulé.
+- `test32.py` couvre le lot 54 : l'entretien en effort « low », le veilleur avec de la place et la raison s'il ne dit rien, les petits appels, la boîte noire (modification / correction / filet de la date), les bus du week-end par un arrêt voisin.
