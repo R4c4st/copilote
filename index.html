@@ -816,7 +816,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 98;
+const TEMPO_BUILD = 99;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5261,7 +5261,9 @@ async function cvSend(text, opt){
       const uses = content.filter(b => b.type === "tool_use");
       if (JV_CHRONO && uses.length) (JV_CHRONO.on = JV_CHRONO.on || []).push(...uses.map(u => u.name));
       for (const t of uses) if (!JV_LOCAL[t.name]) { const k = t.name + JSON.stringify(t.input || {}); if (!seen.has(k)) { seen.add(k); tools.push(t); } }
-      if (j.stop_reason !== "tool_use" || !uses.some(t => JV_LOCAL[t.name]) && !(fcm && !t1 && uses.length)) break;   // l'entretien : une fiche rangée sans question, on lui laisse enchaîner
+      // lot 57 : l'entretien — une fiche rangée (même avec « c'est noté ») sans question au bout : on lui rend la main pour la question suivante, sauf s'il vient de refermer
+      const fcSuite = fcm && uses.length > 0 && !uses.some(t => t.name === "fin_entretien") && !/\?\s*[»"']?\s*$/.test(t1);
+      if (j.stop_reason !== "tool_use" || !uses.some(t => JV_LOCAL[t.name]) && !fcSuite) break;
       if (t1 && vivant) vivant.t += "\n\n";
       if (voix || bul) dire(dec.fin());   // la phrase d'attente (« je regarde ton agenda ») se dit tout de suite
       // il a besoin d'une info (bus, météo) : on la calcule ici et on la lui rend
