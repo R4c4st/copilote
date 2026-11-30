@@ -455,6 +455,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="lab">Fin de dictée</div>
   <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="1.5">après 1,5 s de silence</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
   <p class="small">Vous pouvez aussi finir en disant « c'est tout ».</p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="casqueChk" style="width:auto"> Micro des écouteurs Bluetooth quand ils sont connectés (bien meilleur dans le bruit)</label>
   <div class="lab">Visuel d'écoute</div>
   <select id="sVis"><option value="const">la constellation</option><option value="rond">le rond (pulsar)</option></select>
   </div>
@@ -615,7 +616,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
   </div>
-  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v95 · Rc4st</p>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v96 · Rc4st</p>
 </div>
 
 <div class="sheet" id="menu">
@@ -805,7 +806,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 95;
+const TEMPO_BUILD = 96;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3499,7 +3500,7 @@ function stopListen(){ listening = false; clearTimeout(silT); clearTimeout(nsT);
 function validate(){
   if (typing) { const t = $("typed").value; idle(); capture(t, "texte"); return; }
   const o = LISTEN_OPTS || {}, ctx = o.cr ? { cr: o.cr } : undefined;
-  try { jvEcouteFin(VOICE ? VOICE.lastLoud : JV_SR_DER, VOICE ? "voxtral" : "google"); } catch (e) {}   // lot 34 : le chrono de l'écoute
+  try { jvEcouteFin(VOICE ? VOICE.lastLoud : JV_SR_DER, VOICE ? "voxtral" : "google"); if (VOICE && JV_ECOUTE) { JV_ECOUTE.br = jvBruitDb(VOICE); JV_BRUIT = { db: JV_ECOUTE.br, at: Date.now(), casque: !!VOICE.casque }; } } catch (e) {}   // lot 34 : le chrono de l'écoute ; lot 51 : le bruit
   if (VOICE) { listening = false; clearTimeout(silT); $("acts").classList.remove("show"); vib(8); try { ringState("think"); } catch (e) {} stopRec().then(r => sendVox(r, o)); return; }
   const t = (finalTxt + " " + interim).trim(); stopListen(); $("acts").classList.remove("show"); capture(t, "voix", undefined, ctx);
 }
@@ -3527,51 +3528,80 @@ function voxWhy(j){
 let VOICE = null, LAST_AUDIO = null;
 const fmtSec = s => Math.floor(s / 60) + ":" + pad(Math.floor(s % 60));
 async function startRec(opts){
-  let stream;
+  let stream, casque = false;
   const gen = opts && opts._gen;
+  casque = await jvCasqueOuvre();   // lot 51 : le micro des écouteurs, collé à la bouche, s'ils sont là
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
-  catch (e) { idle(); toast("autorisez le micro pour Nestor"); return; }
-  if (!micAwake() || gen !== MIC_GEN) { stream.getTracks().forEach(t => t.stop()); return; }   // tu as quitté Jarvis pendant que le micro s'ouvrait
-  const V = VOICE = { stream, chunks: [], pcm: [], pcmLen: 0, t0: Date.now(), spoke: false, loud: 0, lastLoud: Date.now(), floor: null, max: 0, opts };
+  catch (e) { jvCasqueRend(casque); idle(); toast("autorisez le micro pour Nestor"); return; }
+  if (!micAwake() || gen !== MIC_GEN) { stream.getTracks().forEach(t => t.stop()); jvCasqueRend(casque); return; }   // tu as quitté Jarvis pendant que le micro s'ouvrait
+  const V = VOICE = { stream, chunks: [], pcm: [], pcmLen: 0, t0: Date.now(), spoke: false, loud: 0, lastLoud: Date.now(), floor: null, max: 0, opts, casque };
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
-  try {
-    V.mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
-    V.mime = V.mr.mimeType || mime || "audio/webm";
-    V.mr.ondataavailable = e => { if (e.data && e.data.size) V.chunks.push(e.data); };
-    V.mr.start(1000);
-  } catch (e) { V.mr = null; }
-  /* niveau du micro : anime la constellation, détecte la fin par silence, et garde une copie WAV 16 kHz (repli) */
+  /* lot 51 : le graphe d'abord — un filtre de voix pour l'enregistrement, une mesure dans la bande de la voix pour la fin de phrase */
+  let enreg = stream;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; V.ac = new AC();
     if (V.ac.state === "suspended") { try { await V.ac.resume(); } catch (e) {} }
-    const src = V.ac.createMediaStreamSource(stream), proc = V.ac.createScriptProcessor(4096, 1, 1), mute = V.ac.createGain();
+    const src = V.ac.createMediaStreamSource(stream);
+    const hp = V.ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90; hp.Q.value = .7;    // grondements, basses de la musique
+    const lp = V.ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7600; lp.Q.value = .7;   // souffle, chocs aigus
+    const bv = V.ac.createBiquadFilter(); bv.type = "bandpass"; bv.frequency.value = 1000; bv.Q.value = .55; // la bande de la voix (~300–3400 Hz) pour la mesure
+    const an = V.ac.createAnalyser(); an.fftSize = 2048; V.an = an; V.anBuf = new Float32Array(an.fftSize);
+    src.connect(hp); hp.connect(lp); lp.connect(bv); bv.connect(an);
+    if (V.ac.state === "running" && V.ac.createMediaStreamDestination) { const d = V.ac.createMediaStreamDestination(); lp.connect(d); enreg = d.stream; V.filtre = true; }
+    V.src = lp;
+  } catch (e) { V.an = null; }
+  try {
+    V.mr = new MediaRecorder(enreg, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+    V.mime = V.mr.mimeType || mime || "audio/webm";
+    V.mr.ondataavailable = e => { if (e.data && e.data.size) V.chunks.push(e.data); };
+    V.mr.start(1000);
+  } catch (e) {
+    V.filtre = false;
+    try { V.mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined); V.mime = V.mr.mimeType || mime || "audio/webm"; V.mr.ondataavailable = e2 => { if (e2.data && e2.data.size) V.chunks.push(e2.data); }; V.mr.start(1000); } catch (e2) { V.mr = null; }
+  }
+  /* niveau du micro : anime la constellation, détecte la fin de phrase, et garde une copie WAV 16 kHz (repli) */
+  try {
+    if (!V.ac) { const AC = window.AudioContext || window.webkitAudioContext; V.ac = new AC(); if (V.ac.state === "suspended") { try { await V.ac.resume(); } catch (e) {} } }
+    const src = V.src || V.ac.createMediaStreamSource(stream), proc = V.ac.createScriptProcessor(4096, 1, 1), mute = V.ac.createGain();
     const ratio = V.ac.sampleRate / 16000; V.proc = proc; mute.gain.value = 0;
     proc.onaudioprocess = ev => {
       if (VOICE !== V) return;
       const x = ev.inputBuffer.getChannelData(0);
       let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
-      levelTick(V, Math.sqrt(s / x.length));
+      let sv = null; if (V.an) { try { V.an.getFloatTimeDomainData(V.anBuf); let q = 0; for (let i = 0; i < V.anBuf.length; i++) q += V.anBuf[i] * V.anBuf[i]; sv = Math.sqrt(q / V.anBuf.length); } catch (e) {} }
+      levelTick(V, Math.sqrt(s / x.length), sv);
       const n = Math.floor(x.length / ratio), out = new Int16Array(n);
       for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.min(x.length, Math.floor((i + 1) * ratio)); let m = 0; for (let k = a; k < b; k++) m += x[k]; m /= Math.max(1, b - a); out[i] = Math.max(-1, Math.min(1, m)) * 0x7fff; }
       V.pcm.push(out); V.pcmLen += n;
     };
     src.connect(proc); proc.connect(mute); mute.connect(V.ac.destination);
   } catch (e) { V.proc = null; }
-  if (!V.mr && !V.proc) { stream.getTracks().forEach(t => t.stop()); VOICE = null; startListenSR(opts); return; }
+  if (!V.mr && !V.proc) { stream.getTracks().forEach(t => t.stop()); VOICE = null; jvCasqueRend(casque); startListenSR(opts); return; }
   if (!micAwake() || gen !== MIC_GEN || VOICE !== V) { if (VOICE === V) stopRec(); else { try { stream.getTracks().forEach(t => t.stop()); V.ac && V.ac.close(); } catch (e) {} } return; }
   listening = true; ringState("on"); hint(listenHint(opts)); $("live").innerHTML = ""; screenOn(true);
   $("acts").classList.add("show"); $("alt").style.display = "none";
   vib(12);
   V.tick = setInterval(() => recTick(V), 250);
 }
-function levelTick(V, rms){
-  /* bruit de fond : descend vite, monte lentement et reste plafonné, pour que ta voix passe toujours au-dessus */
+function levelTick(V, rms, sv){
+  /* lot 51 : la fin de phrase se cale sur l'ambiance (mesurée quand il ne parle pas) et sur le niveau de sa voix,
+     mesurés dans la bande de la voix ; plus de seuil plafonné, qui ne voyait jamais le « silence » d'un magasin.
+     Le niveau lissé monte lentement (une pointe de musique ne compte pas) et redescend vite (sa fin de phrase se voit tout de suite). */
   V.max = Math.max(V.max || 0, rms);
-  if (V.floor == null) V.floor = .006;
-  if (rms < V.floor) V.floor = V.floor * .6 + rms * .4; else V.floor = Math.min(.03, V.floor * .995 + rms * .005);
-  const thr = Math.max(.014, V.floor * 3);
-  if (rms > thr) {
-    V.loud++; V.lastLoud = Date.now(); if (V.loud >= 2) V.spoke = true;
+  const v = sv == null ? rms : sv, n = Date.now();
+  if (V.amb == null) { V.amb = v; V.lis = v; V.voix = 0; V.lastFort = n; V.dans = 0; }
+  V.lis = v < V.lis ? V.lis * .5 + v * .5 : V.lis * .85 + v * .15;
+  const thrOn = Math.max(.012, V.amb * 1.6);                           // il parle
+  const r = V.spoke ? .03 : .2;   // l'ambiance se mesure vite avant qu'il parle, puis lentement (~3 s)
+  if (V.lis < thrOn && v < thrOn) V.amb = v < V.amb * .5 ? V.amb * .6 + v * .4 : Math.min(.3, V.amb * (1 - r) + v * r);   // son niveau habituel (musique comprise), vite vers le bas si tout se calme, jamais pendant sa voix
+  else if (!V.voix || V.lis > V.voix * .7) V.voix = V.voix ? V.voix * .9 + V.lis * .1 : V.lis;   // le niveau de sa voix (pas celui d'une pointe de musique)
+  const haut = Math.max(V.voix, thrOn), thrOff = Math.max(.011, V.amb * 1.8, V.amb + (haut - V.amb) * .35), thrFort = Math.max(V.amb * 2.2, V.amb + (haut - V.amb) * .6);
+  V.floor = V.amb; V.thrOff = thrOff;
+  if (V.voix && V.lis > thrFort) V.lastFort = n;
+  if (V.lis > thrOff) V.lastLoud = n;
+  V.dans = V.lis > thrOn ? V.dans + 1 : 0; if (V.dans >= 3) V.spoke = true;
+  if (v > thrOn) {
+    V.loud++;
     const t = performance.now(); if (t - kickT > 110) { kickT = t; const R = $("ring"); R.classList.add("kick"); clearTimeout(R._k); R._k = setTimeout(() => R.classList.remove("kick"), 140); }
   }
 }
@@ -3581,11 +3611,11 @@ function recTick(V){
   hint(listenHint(V.opts) + " · " + fmtSec(el) + (el > max - 15 ? " · fin dans " + Math.max(0, Math.ceil(max - el)) + " s" : ""));
   if (el >= max) { vib([30, 60, 30]); toast("dictée max atteinte · j'envoie"); validate(); return; }
   if (V.proc && !V.spoke && V.opts.noSpeech && Date.now() - V.t0 > V.opts.noSpeech) { stopRec(); idle(); return; }
-  if (V.proc && V.spoke && CFG.silence > 0 && Date.now() - V.lastLoud > CFG.silence * 1000) validate();
+  if (V.proc && V.spoke && CFG.silence > 0 && (Date.now() - V.lastLoud > CFG.silence * 1000 || Date.now() - (V.lastFort || V.t0) > CFG.silence * 1000 + 1500)) validate();   // lot 51 : ou plus rien qui ressemble à sa voix depuis un moment
 }
 function stopRec(){
   const V = VOICE; if (!V) return Promise.resolve(null);
-  VOICE = null; clearInterval(V.tick);
+  VOICE = null; clearInterval(V.tick); jvCasqueRend(V.casque);   // lot 51
   const dur = (Date.now() - V.t0) / 1000;
   try { V.proc && V.proc.disconnect(); V.ac && V.ac.close(); } catch (e) {}
   return new Promise(res => {
@@ -4896,7 +4926,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
-  + jvSysEquipe() + jvSysEcoute()
+  + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
   + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
   + (jvSanteOn() ? "\n\nSa santé (sa montre et sa balance)\n- Pour un bilan santé, son sommeil, son poids, son pouls ou son activité, appelle sante_bilan (jours : 7 par défaut, 30 pour le mois, davantage pour suivre le poids).\n- Le bilan : court et parlé, quelques chiffres seulement. Compare sa période à ses propres habitudes (la référence), pas à des normes générales. Termine par un point positif et un point à surveiller.\n- Tu commentes des tendances, jamais de diagnostic. Si un signal dure (pouls au repos haut plusieurs jours, poids qui baisse sans qu'il le cherche, nuits très courtes en série), conseille-lui simplement d'en parler à son médecin.\n- N'en parle jamais de toi-même : seulement quand il le demande." : "");
 /* début de la fenêtre envoyée à Claude, fixé pour toute une réponse : si on le décale pendant qu'il utilise ses outils,
@@ -5123,7 +5153,7 @@ function jvChrono(x){
   const c = JV_CHRONO, s = v => v == null ? null : Math.round((v - c.t0) / 100) / 10, now = Date.now();
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
-    ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
+    ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, br: c.br == null ? null : c.br, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
     cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
@@ -9184,7 +9214,7 @@ function jvChronoDebut(opt, fcm){
   const R = JV_ROUTE, e = JV_ECOUTE, n = Date.now();
   const o = { ag: fcm ? "entretien" : R ? R.ag : "majordome", pq: fcm ? "" : R ? R.pq : "", mo: jvModeleCourt(fcm ? JV_FC_MODEL : R && R.model || CV_MODEL), tri: R ? R.tri || 0 : 0,
     src: opt && (opt.cercle || opt.phrase) ? (opt.src === "texte" ? "rond (tapé)" : "rond") : opt && opt.voix ? "conversation (voix)" : "conversation" };
-  if (e && e.pret && n - e.pret < 20000) { o.ec = Math.round((e.pret - e.fin) / 100) / 10; o.av = Math.round((n - e.pret) / 100) / 10; o.dic = e.mode; JV_ECOUTE = null; }
+  if (e && e.pret && n - e.pret < 20000) { o.ec = Math.round((e.pret - e.fin) / 100) / 10; o.av = Math.round((n - e.pret) / 100) / 10; o.dic = e.mode; if (e.br != null) o.br = e.br; JV_ECOUTE = null; }
   return o;
 }
 const JV_SEUILS = { "écoute": 5, "réflexion": 6, "voix": 4 };
@@ -9332,6 +9362,7 @@ async function jvRapportTech(jours){
     const dic = jvCompte(C.filter(e => e.dic), e => e.dic); if (Object.keys(dic).length) L.push("- dictée : " + Object.entries(dic).map(([k, v]) => `${k} ${v}`).join(" · ") + ` · silence de fin réglé à ${jvS(+CFG.silence || 0)} s`);
     for (const k of Object.keys(parAg)) { const F = C.filter(e => agK(e) === k); L.push(`- ${(JV_AGENTS[k] || {}).nom || k} : perçu ${jvS(jvQuant(F.map(e => e.pe), .5))} · réflexion ${jvS(jvQuant(F.map(e => e.premier), .5))} · complète ${jvS(jvQuant(F.map(e => e.total), .5))}`); }
     try { jvRapportVersions(C, L); } catch (e) {}   // lot 47
+    try { jvRapportBruit(C, L); } catch (e) {}   // lot 51
     const lents = C.filter(e => e.pe != null || e.total != null).sort((a, b) => (b.pe || b.total || 0) - (a.pe || a.total || 0)).slice(0, 6);
     if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${e.ag ? (JV_AGENTS[e.ag] || {}).nom || e.ag : "avant le lot 34"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
   } else L.push("- aucune mesure sur la période");
@@ -9897,6 +9928,7 @@ function jvFil(M, last){
     if (m.rech) rechs.push(m.rech);
   }
   rechs.slice(-2).forEach(x => L.push("- ce que tu avais trouvé, " + x));
+  if (typeof JV_BRUIT !== "undefined" && JV_BRUIT && JV_BRUIT.db >= JV_BRUIT_FORT && Date.now() - JV_BRUIT.at < 90000) L.push("- sa dernière phrase a été dictée dans un endroit bruyant : des mots peuvent manquer, être déformés ou venir d'ailleurs (musique, annonce, voisins)");   // lot 51
   // la conversation a repris après une pause : ce qui s'est dit plus tôt (dernières 24 h), tant que la nouvelle est courte
   const p = JV.prev, dejaRep = M.filter((m, i) => i < last && m.role === "assistant" && typeof m.content === "string").length;
   if (p && Array.isArray(p.msgs) && p.msgs.length && Date.now() - (p.at || 0) < CV_GARDE && dejaRep < 2) {
@@ -10012,6 +10044,36 @@ function jvMaisonManque(){
     try { openConv(); cvSend("Enregistre mon adresse comme lieu habituel « maison » (type maison) avec proposer_lieu, pour calculer mes heures de départ.", {}); } catch (e) {}
   }, 9000), 4300);
 }
+/* ---------- lot 51 · la réduction de bruit ----------
+   Le micro des écouteurs dans l'appli, rendu dès la phrase captée ; le bruit de chaque dictée au chrono et au rapport ;
+   une consigne pour ne pas tourner en rond quand la dictée a pris des mots d'ailleurs. */
+var JV_BRUIT = null;
+const JV_BRUIT_FORT = -32, JV_BRUIT_CALME = -45;   // en dB : en dessous de -45 c'est calme, au-dessus de -32 c'est un magasin ou une rue
+const jvBruitDb = V => { const a = V && V.amb != null ? V.amb : V && V.floor; return a > 0 ? Math.round(20 * Math.log10(a)) : null; };
+async function jvCasqueOuvre(){
+  if (!NATIVE || CFG.casqueMic === false || JV_ASSIST) return false;   // l'échange écran éteint gère déjà les écouteurs
+  try {
+    if ((await jvNative()) < 14) return false;
+    const r = await tn("micCasque", { on: true });
+    if (r && r.ok) { await new Promise(res => setTimeout(res, 600)); return true; }   // le temps que les écouteurs basculent
+  } catch (e) {}
+  return false;
+}
+function jvCasqueRend(c){ if (c && !JV_ASSIST) tn("micCasque", { on: false }).catch(() => {}); }
+function jvSysBruit(){
+  return "\n\nQuand il dicte dans le bruit"
+    + "\n- Il te parle souvent à la voix, parfois dans un magasin ou dans la rue : la dictée peut contenir des mots qui ne viennent pas de lui (paroles d'une chanson, annonce, conversation voisine) ou des mots déformés. Ignore ce qui n'a manifestement rien à voir avec sa demande."
+    + "\n- Si tu ne comprends pas ce qu'il veut, pose une seule question courte au lieu de deviner, de proposer plusieurs choses ou de tourner autour.";
+}
+function jvRapportBruit(C, L){
+  const F = C.filter(e => e.br != null); if (!F.length) return;
+  const cl = e => e.br >= JV_BRUIT_FORT ? "bruyant" : e.br > JV_BRUIT_CALME ? "moyen" : "calme";
+  const G = { calme: [], moyen: [], bruyant: [] }; F.forEach(e => G[cl(e)].push(e));
+  L.push("- bruit pendant la dictée (médianes) :");
+  Object.entries(G).filter(([, X]) => X.length).forEach(([k, X]) => L.push(`  ${k} · ${X.length} dictée${X.length > 1 ? "s" : ""} · bruit ${jvQuant(X.map(e => e.br), .5)} dB · écoute ${jvS(jvQuant(X.map(e => e.ec), .5))} · perçu ${jvS(jvQuant(X.map(e => e.pe), .5))}`));
+}
+{ const ck = $("casqueChk"); if (ck) { ck.checked = CFG.casqueMic !== false; ck.onchange = () => { CFG.casqueMic = ck.checked; saveCfg(); }; }
+  document.addEventListener("click", e => { if (e.target.closest("#regHome button")) setTimeout(() => { const c = $("casqueChk"); if (c) c.checked = CFG.casqueMic !== false; }, 50); }); }
 </script>
 </body>
 </html>
