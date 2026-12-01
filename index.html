@@ -211,6 +211,29 @@ body.tiroir-ouvert .t-res{display:none}
 .hubMn .o i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .hubMn .ch{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px 8px 52px}
 .hubV .hubMn .ch button{min-height:36px;padding:0 13px;border-radius:18px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+/* lot 68 : sources du Hub, réponses préparées */
+.hubV .hubReg{margin:0 2px 0 0;width:40px;color:#8a95ad}
+.hubMn.hubPan{max-height:72vh;overflow:auto;padding:8px 14px}
+.hubSrcR{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.hubSrcR:last-child{border-bottom:0}
+.hubSrcR .tx{flex:1;min-width:0}
+.hubSrcR b{display:block;font-weight:500;font-size:15.5px}
+.hubSrcR small{display:block;color:#8a95ad;font-size:12.5px;line-height:1.4;margin-top:3px}
+.hubSrcR .ok{color:#7fd3a6}
+.hubV .hubSw{flex:none;width:46px;height:28px;border-radius:14px;background:rgba(255,255,255,.12);position:relative;margin-top:2px;transition:background .2s}
+.hubSw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#a9b2c6;transition:left .2s,background .2s}
+.hubV .hubSw.on{background:#c9a24e}
+.hubSw.on::after{left:21px;background:#fff}
+.hubV .hubSw:disabled{opacity:.35}
+.hubV .hubB{min-height:36px;padding:0 15px;border-radius:18px;font-size:13.5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);margin-top:8px}
+.hubV .hubB.ok{background:#e4e8f2;color:#040918;border-color:transparent;font-weight:500}
+.hubV .hubIn{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:40px;border-radius:14px;padding:0 13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e4e8f2;font:inherit;font-size:14px}
+.hubIn::placeholder{color:#6d7790}
+.hubRpQ{color:#8a95ad;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hubV .hubRb{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 13px;border-radius:18px 18px 6px 18px;background:rgba(127,160,240,.16);border:1px solid rgba(160,190,255,.18);font-size:14.5px;line-height:1.35;color:#e9edf8}
+.hubRb.non{opacity:.45}
+.hubRpA{display:flex;gap:8px;justify-content:flex-end;padding:10px 2px 4px}
+.hubRpA .hubB{margin-top:0}
 #repSh.verre{background:rgba(10,15,34,.62);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);border-top:1px solid rgba(255,255,255,.08)}
 .rpG{margin:16px 0 4px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
 .sejB{display:block;margin:12px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -914,7 +937,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 106;
+const TEMPO_BUILD = 107;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -11215,7 +11238,7 @@ const hubJour = t => { const j = ymd(new Date(t)); return j === today() ? "aujou
 async function hubPrepare(){
   if (HUB.prep || !CFG.key || !repOn()) return; HUB.prep = true;
   try {
-    const L = (REP.convs || []).filter(c => !c.g && c.der && !c.der.moi && Date.now() - c.der.t < 3 * 864e5 && !(hubAna(c) && "attend" in hubAna(c))).slice(0, 4);
+    const L = (REP.convs || []).filter(c => !c.g && c.der && !c.der.moi && Date.now() - c.der.t < 3 * 864e5 && hubNonLu(c) && !(hubAna(c) && "attend" in hubAna(c))).slice(0, 4);
     for (const c of L) {
       let f = null; try { f = await tn("fil", { id: c.id }); } catch (e) {}
       const m = (f && f.m) || []; if (!m.length) continue;
@@ -11279,6 +11302,135 @@ function hubGlance(){
 document.addEventListener("click", e => { const bt = e.target && e.target.closest && e.target.closest('[data-g="hub"]'); if (bt) { e.stopPropagation(); hubOuvre(); } }, true);
 (() => { const m = document.querySelector("#menu .menu"); if (!m || $("mHub")) return; const bt = document.createElement("button"); bt.id = "mHub"; bt.textContent = "messages"; m.insertBefore(bt, m.firstChild); bt.onclick = () => { hide(); setTimeout(hubOuvre, 250); }; })();
 { const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "hub") { hubOuvre(); return; } return f.apply(this, arguments); }; }
+
+/* ======================================================================
+   lot 68 · le Hub avec l'appli 0.9.15 : tous les textos du téléphone (lus sur place, envoyés directement),
+   Snapchat limité aux prénoms choisis, une notification unique avec « envoyer les réponses »,
+   la deuxième icône « Messages ». Rien ne part sans un geste de monsieur.
+   ====================================================================== */
+const hub37 = () => REP.nv >= 37;
+/* lu ailleurs (WhatsApp, Messages) ou expéditeur automatique (codes, banques) : rien n'attend */
+{ const f = hubNonLu; hubNonLu = function(c){ if (!c || c.auto) return false; if (!f(c)) return false; return !(c.vu && c.der && c.der.t <= c.vu); }; }
+/* le Hub regardé : l'appli efface sa notification groupée */
+{ const f = hubPeint; hubPeint = function(){ const r = f.apply(this, arguments); if (HUB.ouvert && !document.hidden && hub37() && Date.now() - (HUB.vuT || 0) > 5000) { HUB.vuT = Date.now(); tn("hubVu").catch(() => {}); } return r; }; }
+const HUB_IC_REG = '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+{ const f = hubMonte; hubMonte = function(){
+    const neuf = !$("hub"), r = f.apply(this, arguments);
+    if (neuf && $("hub") && !$("hubReg")) {
+      const b = document.createElement("button"); b.className = "hubRet hubReg"; b.id = "hubReg"; b.setAttribute("aria-label", "sources des messages"); b.innerHTML = HUB_IC_REG;
+      $("hub").querySelector(".hubT").after(b);
+      b.addEventListener("click", e => { e.stopPropagation(); hubSources(); });
+    }
+    return r;
+  }; }
+/* le retour du téléphone ferme d'abord un panneau du Hub (sources, réponses, menu), puis le Hub */
+{ const f = hide; hide = function(){
+    const o = HUB.ouvert && (document.getElementById("hubRepV") || document.getElementById("hubSrcV") || document.getElementById("hubMV"));
+    const reel = [...document.querySelectorAll(".sheet.show")].some(x => x.id !== "hubDum");
+    if (o && !reel) { o.remove(); return; }
+    return f.apply(this, arguments);
+  }; }
+
+/* ---------- les sources : textos, WhatsApp, Snapchat, mails (bientôt), la notification ---------- */
+async function hubSources(){
+  const old = $("hubSrcV"); if (old) old.remove();
+  const v = document.createElement("div"); v.className = "hubMV"; v.id = "hubSrcV"; $("hub").appendChild(v);
+  let st = null, refus = false;
+  const lire = async () => { if (!hub37()) return; try { st = await tn("hubReglage"); } catch (e) { st = null; } };
+  const sw = (a, on, dis) => `<button class="hubSw${on ? " on" : ""}" data-a="${a}" role="switch" aria-checked="${on ? "true" : "false"}"${dis ? " disabled" : ""}></button>`;
+  const peindre = () => {
+    const ok = !!st, sms = (st && st.sms) || {};
+    let tx;
+    if (!ok) tx = `<small>Tout l'historique et l'envoi direct demandent l'appli 0.9.15, monsieur. En attendant : ceux qui arrivent en notification.</small>`;
+    else if (sms.telephonie === false) tx = `<small>Ce téléphone n'envoie pas de textos.</small>`;
+    else if (sms.lecture && sms.envoi) tx = `<small><span class="ok">✓</span> Tout l'historique, et les réponses partent directement d'ici.</small>`;
+    else tx = `<small>Pour l'instant, seulement ceux qui arrivent en notification.</small><button class="hubB" data-a="sms">Autoriser l'accès aux textos</button>${refus ? `<small>Android bloque les textos des applis installées hors Play Store. Dans les réglages de Nestor : menu ⋮ › Autoriser les paramètres restreints, puis Autorisations › SMS › Autoriser.</small><button class="hubB" data-a="app">Ouvrir les réglages de Nestor</button>` : ""}`;
+    const wa = st && st.notifAccess === false ? `<small>Nestor ne lit plus les notifications.</small><button class="hubB" data-a="acces">Rétablir l'accès</button>` : `<small>Par leurs notifications : la réponse part tant que la notification est affichée.</small>`;
+    const snapOn = !!(st && st.snapOn), noms = (st && st.snapNoms) || "";
+    v.innerHTML = `<div class="hubMQ">Sources, monsieur<small>Ce que le Hub rassemble.</small></div><div class="hubMn hubPan">
+      <div class="hubSrcR"><div class="tx"><b>Textos</b>${tx}</div></div>
+      <div class="hubSrcR"><div class="tx"><b>WhatsApp</b>${wa}</div></div>
+      <div class="hubSrcR"><div class="tx"><b>Snapchat</b><small>${ok ? "Seulement les prénoms ci-dessous, rien d'autre." : "Demande l'appli 0.9.15."}</small>${ok && snapOn ? `<input class="hubIn" id="hubSnapN" placeholder="prénoms, séparés par des virgules" value="${esc(noms)}" autocomplete="off">${noms.trim() ? "" : "<small>Aucun prénom : rien n'est relevé pour l'instant.</small>"}` : ""}</div>${sw("snap", snapOn, !ok)}</div>
+      <div class="hubSrcR"><div class="tx"><b>Mails</b><small>Bientôt : seulement ceux qui vous sont adressés, sans la publicité.</small></div>${sw("mail", false, true)}</div>
+      <div class="hubSrcR"><div class="tx"><b>Le Hub me prévient</b><small>Une seule notification pour tout, avec « envoyer les réponses ». Rendez alors WhatsApp et Messages silencieux dans Android, sans les désactiver : Nestor lit leurs notifications.</small></div>${sw("alerte", !!(st && st.hubAlerte), !ok)}</div>
+    </div>`;
+    const inp = $("hubSnapN");
+    if (inp) inp.addEventListener("change", async () => { try { st = await tn("hubReglage", { snapNoms: inp.value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean).join(", ") }); } catch (e) {} peindre(); });
+  };
+  await lire(); peindre();
+  v.addEventListener("click", async e => {
+    if (e.target === v) { v.remove(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled) return;
+    const a = bt.dataset.a;
+    if (a === "sms") {
+      let r = null; try { r = await tn("smsDemander"); } catch (er) {}
+      refus = !(r && r.lecture && r.envoi);
+      await lire(); peindre();
+      if (!refus) { toast("textos : tout l'historique est là"); REP.at = 0; await repConvs(); hubPeint(); }
+    } else if (a === "app") { tn("openAppSettings").catch(() => {}); }
+    else if (a === "acces") { tn("openNotifAccess").catch(() => {}); }
+    else if (a === "snap") { try { st = await tn("hubReglage", { snapOn: !bt.classList.contains("on") }); } catch (er) {} peindre(); if (st && st.snapOn) setTimeout(() => { const i = $("hubSnapN"); if (i && !i.value) i.focus(); }, 100); }
+    else if (a === "alerte") { try { st = await tn("hubReglage", { hubAlerte: !bt.classList.contains("on") }); } catch (er) {} peindre(); if (st && st.hubAlerte) toast("le Hub vous préviendra, monsieur"); }
+  });
+}
+
+/* ---------- les réponses préparées, toutes ensemble : rien ne part sans « envoyer » ---------- */
+const hubAttend = c => !!(c && c.der && !c.der.moi && (c.moi || 0) < c.der.t && (c.env || 0) < c.der.t);
+const hubPretes = () => hubListe().filter(c => hubPrete(c) && hubAttend(c) && !c.auto && !(c.vu && c.der.t <= c.vu));
+async function hubReponses(attendre){
+  if (!HUB.ouvert) await hubOuvre();
+  if (!HUB.ouvert) return;
+  if (attendre) {
+    for (let i = 0; i < 40 && HUB.prep; i++) await new Promise(r => setTimeout(r, 300));
+    try { await hubPrepare(); } catch (e) {}
+  }
+  const L = hubPretes();
+  if (!L.length) { toast("Aucune réponse prête pour l'instant, monsieur."); return; }
+  const old = $("hubRepV"); if (old) old.remove();
+  const v = document.createElement("div"); v.className = "hubMV"; v.id = "hubRepV"; $("hub").appendChild(v);
+  const coche = {}; L.forEach(c => { coche[c.id] = !!c.peut; });
+  const peindre = () => {
+    const n = L.filter(c => coche[c.id]).length;
+    v.innerHTML = `<div class="hubMQ">Réponses préparées, monsieur<small>Rien ne part sans votre accord. Touchez une réponse pour la changer.</small></div><div class="hubMn hubPan">
+      ${L.map(c => { const a = hubAna(c), sug = a.suggestions[0]; return `<div class="hubSrcR" data-id="${esc(c.id)}"><div class="tx"><b>${esc((c.nom || "").split(" ")[0] || c.nom || "")}</b><div class="hubRpQ">« ${esc(c.der.x || "")} »</div><button class="hubRb${coche[c.id] ? "" : " non"}" data-a="ouvrir">${esc(sug)}</button>${c.peut ? "" : `<small>${c.app === "SMS" ? "à envoyer depuis la conversation" : "la notification " + esc(c.app) + " est partie : à envoyer depuis la conversation"}</small>`}</div>${sw2(c)}</div>`; }).join("")}
+      <div class="hubRpA"><button class="hubB" data-a="non">plus tard</button><button class="hubB ok" data-a="env"${n ? "" : " disabled"}>${n ? (n === 1 ? "Envoyer la réponse" : `Envoyer les ${n}`) : "Rien de coché"}</button></div>
+    </div>`;
+  };
+  const sw2 = c => `<button class="hubSw${coche[c.id] ? " on" : ""}" data-a="coche" role="switch" aria-checked="${coche[c.id] ? "true" : "false"}"${c.peut ? "" : " disabled"}></button>`;
+  peindre();
+  let part = false;
+  v.addEventListener("click", async e => {
+    if (e.target === v) { v.remove(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled || part) return;
+    const a = bt.dataset.a, row = bt.closest("[data-id]"), id = row && row.dataset.id;
+    if (a === "non") { v.remove(); return; }
+    if (a === "coche") { coche[id] = !coche[id]; peindre(); return; }
+    if (a === "ouvrir") { v.remove(); hubOuvreConv(id); return; }
+    if (a === "env") {
+      part = true; bt.textContent = "envoi…";
+      let ok = 0; const rate = [];
+      for (const c of L) {
+        if (!coche[c.id]) continue;
+        const sug = (hubAna(c) || {}).suggestions; const tx = sug && sug[0]; if (!tx) continue;
+        let r = null; try { r = await tn("repondre", { id: c.id, texte: tx }); } catch (er) {}
+        if (r && r.ok) { ok++; hubLu(c.id); repEnvoye(c.id); }
+        else rate.push((c.nom || "").split(" ")[0]);
+      }
+      v.remove();
+      toast(ok ? `${ok === 1 ? "réponse envoyée" : ok + " réponses envoyées"}${rate.length ? " · à reprendre : " + rate.join(", ") : ""}` : "rien n'est parti : " + rate.join(", "));
+      REP.at = 0; await repConvs(); hubPeint();
+    }
+  });
+}
+/* « ✦ N prêtes » : une seule, sa conversation ; plusieurs, la revue d'ensemble */
+document.addEventListener("click", e => { const p = e.target && e.target.closest && e.target.closest("#hubPil"); if (!p || !HUB.ouvert || hubPretes().length < 2) return; e.stopPropagation(); hubReponses(false); }, true);
+/* la notification groupée : « envoyer les réponses » ouvre la revue (copilote://hub?rep=1) */
+{ const f = appUrl; appUrl = function(url){
+    let u = null; try { u = new URL(url); } catch (e) {}
+    const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : "";
+    if (what === "hub" && u.searchParams.get("rep") === "1") { if (Date.now() - (HUB.repT || 0) < 3000) return; HUB.repT = Date.now(); hubReponses(true); return; }
+    return f.apply(this, arguments);
+  }; }
 </script>
 </body>
 </html>

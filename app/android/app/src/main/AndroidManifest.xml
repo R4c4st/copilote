@@ -52,6 +52,20 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- lot 68 : la deuxième icône « Messages » ouvre Nestor directement sur le Hub -->
+        <activity-alias
+            android:name=".Messages"
+            android:targetActivity=".MainActivity"
+            android:label="@string/hub_nom"
+            android:icon="@mipmap/ic_messages"
+            android:roundIcon="@mipmap/ic_messages_round"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- lot 56 : la fenêtre de la bulle ronde (répondre à un message sans ouvrir WhatsApp) -->
         <activity
             android:name=".BulleActivity"
@@ -130,6 +144,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- lot 68 : le Hub lit l'historique des textos et y répond directement (rien ne part sans un geste) -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -165,6 +183,7 @@
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.whatsapp" />
+        <package android:name="com.snapchat.android" />
         <package android:name="com.microsoft.office.outlook" />
     </queries>
 </manifest>

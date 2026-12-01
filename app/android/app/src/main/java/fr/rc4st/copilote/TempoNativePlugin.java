@@ -81,6 +81,7 @@ import org.json.JSONObject;
     permissions = {
         @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "mic"),
         @Permission(strings = { Manifest.permission.READ_CONTACTS }, alias = "contacts"),
+        @Permission(strings = { Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS }, alias = "sms"),
         @Permission(strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, alias = "loc"),
         @Permission(
             strings = {
@@ -99,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 36;
+    static final int NATIVE_BUILD = 37;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -470,7 +471,71 @@ public class TempoNativePlugin extends Plugin {
             r.put("items", new JSArray());
         }
         r.put("notifAccess", notifAccessOk());
+        r.put("smsLecture", Textos.lecture(getContext()));
+        r.put("smsEnvoi", Textos.envoi(getContext()));
         call.resolve(r);
+    }
+
+    // ------------------------------------------------------------------ lot 68 : le Hub (textos, Snapchat, notification groupée)
+
+    private JSObject smsEtatObj() {
+        JSObject r = new JSObject();
+        Context c = getContext();
+        r.put("lecture", Textos.lecture(c));
+        r.put("envoi", Textos.envoi(c));
+        r.put("etat", getPermissionState("sms").toString());
+        r.put("telephonie", Textos.telephonie(c));
+        return r;
+    }
+
+    @PluginMethod
+    public void smsEtat(PluginCall call) { call.resolve(smsEtatObj()); }
+
+    /** demande à Android de laisser Nestor lire et envoyer les textos (refusée deux fois : il faut passer par les réglages de l'appli) */
+    @PluginMethod
+    public void smsDemander(PluginCall call) {
+        if (getPermissionState("sms") == PermissionState.GRANTED) { call.resolve(smsEtatObj()); return; }
+        requestPermissionForAlias("sms", call, "smsPerm");
+    }
+
+    @PermissionCallback
+    private void smsPerm(PluginCall call) { call.resolve(smsEtatObj()); }
+
+    private JSObject hubEtatObj() {
+        Context c = getContext();
+        JSObject r = new JSObject();
+        r.put("snapOn", Conversations.snapOn(c));
+        r.put("snapNoms", Conversations.snapNoms(c));
+        r.put("hubAlerte", Conversations.hubAlerte(c));
+        r.put("hubVu", prefs().getLong("hubVu", 0));
+        r.put("notifs", NotificationManagerCompat.from(c).areNotificationsEnabled());
+        r.put("notifAccess", notifAccessOk());
+        r.put("sms", smsEtatObj());
+        return r;
+    }
+
+    /** réglages du Hub : Snapchat (et ses prénoms), la notification groupée ; sans argument, les lit seulement */
+    @PluginMethod
+    public void hubReglage(PluginCall call) {
+        SharedPreferences.Editor e = prefs().edit();
+        Boolean snap = call.getBoolean("snapOn"), alerte = call.getBoolean("hubAlerte");
+        String noms = call.getString("snapNoms");
+        if (snap != null) e.putBoolean("snapOn", snap);
+        if (noms != null) e.putString("snapNoms", noms.length() > 300 ? noms.substring(0, 300) : noms);
+        if (alerte != null) e.putBoolean("hubAlerte", alerte);
+        e.apply();
+        if (alerte != null && !alerte) {
+            try { NotificationManagerCompat.from(getContext()).cancel(Conversations.TAG_HUB, Conversations.ID_HUB); } catch (Exception ignored) {}
+        }
+        if (snap != null && snap) { try { Conversations.rafraichir(getContext()); } catch (Exception ignored) {} }
+        call.resolve(hubEtatObj());
+    }
+
+    /** le Hub est ouvert : ce qui attendait est vu, la notification groupée s'en va */
+    @PluginMethod
+    public void hubVu(PluginCall call) {
+        Conversations.hubVu(getContext());
+        call.resolve();
     }
 
     @PluginMethod
@@ -485,12 +550,16 @@ public class TempoNativePlugin extends Plugin {
 
     @PluginMethod
     public void repondre(PluginCall call) {
-        String id = call.getString("id", ""), texte = call.getString("texte", "");
-        try {
-            call.resolve(new JSObject(Conversations.repondre(getContext(), id, texte).toString()));
-        } catch (JSONException e) {
-            call.reject("repondre");
-        }
+        final String id = call.getString("id", ""), texte = call.getString("texte", "");
+        final Context c = getContext();
+        // lot 68 : un texto attend l'accusé du réseau ; on ne bloque pas les autres appels de la page pendant ce temps
+        new Thread(() -> {
+            try {
+                call.resolve(new JSObject(Conversations.repondre(c, id, texte).toString()));
+            } catch (Exception e) {
+                call.reject("repondre");
+            }
+        }, "nestor-repondre").start();
     }
 
     @PluginMethod
