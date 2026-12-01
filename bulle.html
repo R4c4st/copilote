@@ -324,6 +324,7 @@ async function envoyer(){
     return;
   }
   if (r && r.err === "notif") { FIL.peut = false; bouton(); info(`La notification de ${FIL.app || "l'appli"} n'est plus affichée : je ne peux plus répondre d'ici. « ouvrir » copie votre texte et vous emmène dans la conversation.`, "notif"); return; }
+  if (r && r.err === "reseau") { info("Pas de réseau pour le texto, monsieur. Votre texte est toujours là.", "err"); return; }
   info("L'envoi n'a pas marché. Votre texte est toujours là.", "err");
 }
 

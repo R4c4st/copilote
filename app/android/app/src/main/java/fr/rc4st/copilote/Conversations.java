@@ -80,6 +80,38 @@ final class Conversations {
     static boolean bullesOn(Context c) { return prefs(c).getBoolean("bulles", true); }
     static boolean groupesOn(Context c) { return prefs(c).getBoolean("bullesGrp", false); }
 
+    // lot 68 : Snapchat (seulement les prénoms choisis), la notification du Hub
+    static final String SNAP = "com.snapchat.android";
+    static boolean snapOn(Context c) { return prefs(c).getBoolean("snapOn", false); }
+    static String snapNoms(Context c) { return prefs(c).getString("snapNoms", ""); }
+    static boolean hubAlerte(Context c) { return prefs(c).getBoolean("hubAlerte", false); }
+
+    /** les paquets dont Nestor tient les fils */
+    static boolean suivi(Context c, String pkg) {
+        if (pkg == null) return false;
+        if (TempoNotifListener.SMS.contains(pkg) || TempoNotifListener.WA.contains(pkg)) return true;
+        return SNAP.equals(pkg) && snapOn(c);
+    }
+
+    static String appDe(String pkg) {
+        if (TempoNotifListener.WA.contains(pkg)) return "WhatsApp";
+        if (SNAP.equals(pkg)) return "Snapchat";
+        return "SMS";
+    }
+
+    /** un des prénoms choisis pour Snapchat (« Sacha », « Sacha 🦊 », « sacha_c54 » ; la liste vide n'en laisse passer aucun) */
+    static boolean snapPermis(Context c, String nom) {
+        String n = " " + norm(nom) + " ";
+        for (String p : snapNoms(c).split("[,;\\n]")) {
+            String q = norm(p);
+            if (!q.isEmpty() && n.contains(" " + q + " ")) return true;
+        }
+        return false;
+    }
+
+    private static final java.util.regex.Pattern FRAPPE = java.util.regex.Pattern.compile(
+        "(?i)(en train d.?[ée]crire|is typing|[ée]crit\\s*(\\.\\.\\.|…)$)");
+
     // ------------------------------------------------------------------ outils
 
     private static String s(CharSequence c) { return c == null ? "" : c.toString().trim(); }
@@ -200,6 +232,8 @@ final class Conversations {
         CharSequence ct = ex.getCharSequence("android.conversationTitle");
         boolean g = ex.containsKey("android.isGroupConversation") ? ex.getBoolean("android.isGroupConversation", false) : ct != null;
         String nom = g && ct != null ? nomPropre(s(ct)) : titre;
+        boolean snap = SNAP.equals(pkg);
+        if (snap && !snapOn(c)) return;
 
         String moiNom = s(ex.getCharSequence("android.selfDisplayName")), moiCle = "";
         if (Build.VERSION.SDK_INT >= 28) {
@@ -217,6 +251,7 @@ final class Conversations {
                 Bundle b = (Bundle) p;
                 String x = s(b.getCharSequence("text"));
                 if (x.isEmpty()) continue;
+                if (snap && FRAPPE.matcher(x).find()) continue;   // « est en train d'écrire… » n'est pas un message
                 long t = b.getLong("time", sbn.getPostTime());
                 Object sp = Build.VERSION.SDK_INT >= 28 ? b.getParcelable("sender_person") : null;
                 String de = nomPersonne(sp);
@@ -237,6 +272,7 @@ final class Conversations {
             String x = s(ex.getCharSequence(Notification.EXTRA_BIG_TEXT));
             if (x.isEmpty()) x = s(ex.getCharSequence(Notification.EXTRA_TEXT));
             if (x.isEmpty() || titre.isEmpty()) return;
+            if (snap && FRAPPE.matcher(x).find()) return;
             try {
                 JSONObject m = new JSONObject();
                 m.put("t", sbn.getPostTime());
@@ -259,6 +295,11 @@ final class Conversations {
         }
         if (nom.isEmpty()) for (JSONObject m : lus) if (!m.optBoolean("moi")) nom = m.optString("de", "");
         if (nom.isEmpty()) return;
+        if (snap) {   // lot 68 : seulement les prénoms choisis (le nom du fil ou l'expéditeur)
+            boolean ok = snapPermis(c, nom);
+            for (JSONObject m : lus) if (!ok && !m.optBoolean("moi")) ok = snapPermis(c, m.optString("de", ""));
+            if (!ok) return;
+        }
 
         String id = idDe(pkg, nom);
         Notification.Action rep = actionReponse(n);
@@ -285,7 +326,7 @@ final class Conversations {
             }
             cv.put("nom", nom);
             cv.put("pkg", pkg);
-            cv.put("app", TempoNotifListener.WA.contains(pkg) ? "WhatsApp" : "SMS");
+            cv.put("app", appDe(pkg));
             cv.put("g", g);
             JSONArray m = cv.optJSONArray("m");
             if (m == null) { m = new JSONArray(); cv.put("m", m); }
@@ -305,7 +346,7 @@ final class Conversations {
                 m.put(o);
                 deja.add(k);
                 if (o.optBoolean("moi")) cv.put("moi", Math.max(cv.optLong("moi", 0), o.optLong("t")));
-                else { nouveaux++; dernierLui = Math.max(dernierLui, o.optLong("t")); }
+                else { nouveaux++; dernierLui = Math.max(dernierLui, o.optLong("t")); cv.remove("vuN"); }   // lot 68 : un nouveau message efface « lu ailleurs »
             }
             trier(m);
             while (m.length() > MAX_MSG) m.remove(0);
@@ -315,6 +356,9 @@ final class Conversations {
         ecrire(c);
         if (bulle && nouveaux > 0 && rep != null && System.currentTimeMillis() - dernierLui < 10 * 60000L) {
             try { bulle(c, id, false); } catch (Exception ignored) {}
+        }
+        if (bulle && nouveaux > 0 && System.currentTimeMillis() - dernierLui < 10 * 60000L) {
+            try { hubNotif(c, true); } catch (Exception ignored) {}
         }
     }
 
@@ -341,7 +385,7 @@ final class Conversations {
             if (a == null) return;
             for (StatusBarNotification sbn : a) {
                 String p = sbn.getPackageName();
-                if (p != null && (TempoNotifListener.SMS.contains(p) || TempoNotifListener.WA.contains(p))) note(c, sbn, false);
+                if (suivi(c, p)) note(c, sbn, false);
             }
         } catch (Exception ignored) {}
     }
@@ -366,70 +410,258 @@ final class Conversations {
     /** la notification d'origine est partie (lue dans WhatsApp…) : la bulle de Nestor s'en va aussi, sauf si on vient d'y répondre */
     static synchronized void retire(Context c, StatusBarNotification sbn) {
         String cle = sbn.getKey();
+        boolean vu = false;
         for (Map.Entry<String, Act> e : ACTIONS.entrySet()) {
             if (!cle.equals(e.getValue().cle)) continue;
             String id = e.getKey();
             JSONObject cv = fils(c).optJSONObject(id);
+            if (cv != null) { try { cv.put("vuN", System.currentTimeMillis()); vu = true; } catch (Exception ignored) {} }   // lot 68 : lue dans WhatsApp, Messages…
             long env = cv == null ? 0 : cv.optLong("env", 0);
             if (System.currentTimeMillis() - env > 120000L && !id.equals(BulleActivity.VISIBLE)) {
                 try { NotificationManagerCompat.from(c).cancel(TAG, id.hashCode()); } catch (Exception ignored) {}
             }
         }
+        if (vu) { ecrire(c); try { hubNotif(c, false); } catch (Exception ignored) {} }
     }
 
     // ------------------------------------------------------------------ ce que la page lit
 
+    private static JSONObject resume(JSONObject cv, boolean peutRep) throws Exception {
+        JSONObject o = new JSONObject();
+        String id = cv.optString("id");
+        o.put("id", id);
+        o.put("nom", cv.optString("nom"));
+        o.put("app", cv.optString("app"));
+        o.put("pkg", cv.optString("pkg"));
+        o.put("g", cv.optBoolean("g"));
+        o.put("maj", cv.optLong("maj"));
+        o.put("env", cv.optLong("env"));
+        o.put("moi", cv.optLong("moi"));
+        o.put("vu", cv.optLong("vuN"));
+        o.put("auto", estAuto(cv));
+        o.put("peut", peutRep);
+        JSONArray m = cv.optJSONArray("m");
+        if (m != null && m.length() > 0) {
+            JSONObject d = m.optJSONObject(m.length() - 1), der = new JSONObject();
+            der.put("t", d.optLong("t"));
+            der.put("moi", d.optBoolean("moi"));
+            String x = d.optString("x");
+            der.put("x", x.length() > 160 ? x.substring(0, 160) : x);
+            o.put("der", der);
+        }
+        return o;
+    }
+
+    /** un expéditeur automatique (AMELI, 38015…) : un texto sans personne derrière */
+    static boolean estAuto(JSONObject cv) {
+        if (!"SMS".equals(cv.optString("app"))) return false;
+        String nom = cv.optString("nom"), num = cv.optString("num", "");
+        return !nomHumain(nom) && Textos.auto(num.isEmpty() ? nom : num);
+    }
+
+    /** la conversation captée (notifications) rattachée à un fil de textos, ou null */
+    private static String capteDe(Context c, long th) {
+        JSONObject all = fils(c);
+        for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+            JSONObject cv = all.optJSONObject(it.next());
+            if (cv != null && "SMS".equals(cv.optString("app")) && cv.optLong("th", -1) == th) return cv.optString("id");
+        }
+        return null;
+    }
+
+    private static long thDe(String id) {
+        try { return id != null && id.startsWith("s") ? Long.parseLong(id.substring(1)) : -1; } catch (Exception e) { return -1; }
+    }
+
+    /**
+     * Lot 68 : les conversations captées (WhatsApp, Snapchat, SMS/RCS), et, si Nestor peut lire les textos, tout l'historique
+     * des textos des 60 derniers jours. Une conversation SMS captée et son fil de textos ne font qu'une (identifiant « s » + fil).
+     */
     static synchronized JSONArray liste(Context c) {
         JSONArray r = new JSONArray();
         if (ACTIONS.isEmpty()) rafraichir(c);
         JSONObject all = fils(c);
         List<JSONObject> l = new ArrayList<>();
         for (Iterator<String> it = all.keys(); it.hasNext(); ) { JSONObject cv = all.optJSONObject(it.next()); if (cv != null) l.add(cv); }
-        java.util.Collections.sort(l, (a, b) -> Long.compare(b.optLong("maj"), a.optLong("maj")));
+        List<JSONObject> out = new ArrayList<>();
+        Map<String, JSONObject> parId = new java.util.HashMap<>();
         for (JSONObject cv : l) {
-            try {
-                JSONObject o = new JSONObject();
-                String id = cv.optString("id");
-                o.put("id", id);
-                o.put("nom", cv.optString("nom"));
-                o.put("app", cv.optString("app"));
-                o.put("pkg", cv.optString("pkg"));
-                o.put("g", cv.optBoolean("g"));
-                o.put("maj", cv.optLong("maj"));
-                o.put("env", cv.optLong("env"));
-                o.put("moi", cv.optLong("moi"));
-                o.put("peut", peut(id));
-                JSONArray m = cv.optJSONArray("m");
-                if (m != null && m.length() > 0) {
-                    JSONObject d = m.optJSONObject(m.length() - 1), der = new JSONObject();
-                    der.put("t", d.optLong("t"));
-                    der.put("moi", d.optBoolean("moi"));
-                    String x = d.optString("x");
-                    der.put("x", x.length() > 160 ? x.substring(0, 160) : x);
-                    o.put("der", der);
-                }
-                r.put(o);
-            } catch (Exception ignored) {}
+            try { JSONObject o = resume(cv, peut(cv.optString("id"))); out.add(o); parId.put(cv.optString("id"), o); } catch (Exception ignored) {}
         }
+        if (Textos.lecture(c)) {
+            boolean envoi = Textos.envoi(c), change = false;
+            for (JSONObject f : Textos.fils(c)) {
+                try {
+                    long th = f.optLong("th");
+                    String num = f.optString("num"), nomT = f.optString("nom");
+                    JSONObject cv = null;
+                    for (JSONObject x : l) {
+                        if (!"SMS".equals(x.optString("app")) || x.optBoolean("g")) continue;
+                        long xth = x.optLong("th", -1);
+                        if (xth == th) { cv = x; break; }
+                        if (xth < 0 && (norm(x.optString("nom")).equals(norm(nomT)) || Textos.memeNumero(x.optString("nom"), num))) { cv = x; break; }
+                    }
+                    if (cv != null && cv.optLong("th", -1) != th) { cv.put("th", th); cv.put("num", num); change = true; }
+                    JSONObject o = cv != null ? parId.get(cv.optString("id")) : null;
+                    boolean auto = f.optBoolean("auto");
+                    if (o == null) {
+                        o = new JSONObject();
+                        o.put("nom", nomT);
+                        o.put("app", "SMS");
+                        o.put("pkg", "sms");
+                        o.put("g", false);
+                        o.put("env", 0L);
+                        o.put("moi", 0L);
+                        o.put("vu", 0L);
+                        o.put("peut", false);
+                        out.add(o);
+                    }
+                    o.put("id", "s" + th);
+                    o.put("num", num);
+                    o.put("auto", auto);
+                    o.put("maj", Math.max(o.optLong("maj"), f.optLong("maj")));
+                    o.put("moi", Math.max(o.optLong("moi"), f.optLong("moi")));
+                    o.put("vu", Math.max(o.optLong("vu"), f.optLong("vu")));
+                    o.put("nl", f.optInt("nl"));
+                    o.put("peut", o.optBoolean("peut") || (envoi && !auto));
+                    JSONObject dT = f.optJSONObject("der"), dN = o.optJSONObject("der");
+                    if (dT != null && (dN == null || dT.optLong("t") > dN.optLong("t"))) o.put("der", dT);
+                } catch (Exception ignored) {}
+            }
+            if (change) ecrire(c);
+        }
+        java.util.Collections.sort(out, (a, b) -> Long.compare(b.optLong("maj"), a.optLong("maj")));
+        for (JSONObject o : out) r.put(o);
         return r;
     }
 
+    /** les messages captés et ceux du fil de textos, sans doublon (même sens, même texte, à moins de 6 h) */
+    private static JSONArray unir(JSONArray capte, JSONArray textos) {
+        List<JSONObject> l = new ArrayList<>();
+        if (capte != null) for (int i = 0; i < capte.length(); i++) { JSONObject o = capte.optJSONObject(i); if (o != null) l.add(o); }
+        int n = l.size();
+        if (textos != null) for (int i = 0; i < textos.length(); i++) {
+            JSONObject o = textos.optJSONObject(i);
+            if (o == null) continue;
+            boolean double_ = false;
+            for (int j = 0; j < n && !double_; j++) {
+                JSONObject p = l.get(j);
+                if (p.optBoolean("moi") == o.optBoolean("moi") && p.optString("x").trim().equals(o.optString("x").trim())
+                    && Math.abs(p.optLong("t") - o.optLong("t")) < 6 * 3600000L) double_ = true;
+            }
+            if (!double_) l.add(o);
+        }
+        java.util.Collections.sort(l, (a, b) -> Long.compare(a.optLong("t"), b.optLong("t")));
+        JSONArray m = new JSONArray();
+        for (int i = Math.max(0, l.size() - Textos.MAX_MSG); i < l.size(); i++) m.put(l.get(i));
+        return m;
+    }
+
     static synchronized JSONObject fil(Context c, String id) {
-        if (!ACTIONS.containsKey(id)) rafraichir(c);
-        JSONObject cv = fils(c).optJSONObject(id);
         JSONObject r = new JSONObject();
         try {
+            long th = thDe(id);
+            if (th >= 0) {   // lot 68 : un fil de textos (et la conversation captée qui lui est rattachée)
+                String capte = capteDe(c, th);
+                if (capte != null && !ACTIONS.containsKey(capte)) rafraichir(c);
+                JSONObject cv = capte != null ? fils(c).optJSONObject(capte) : null;
+                String num = cv != null && !cv.optString("num").isEmpty() ? cv.optString("num") : Textos.adresse(c, th);
+                r.put("id", id);
+                r.put("nom", cv != null ? cv.optString("nom") : Textos.nom(c, num));
+                r.put("app", "SMS");
+                r.put("pkg", cv != null ? cv.optString("pkg") : "sms");
+                r.put("g", false);
+                r.put("num", num);
+                r.put("env", cv != null ? cv.optLong("env") : 0L);
+                r.put("moi", cv != null ? cv.optLong("moi") : 0L);
+                r.put("maj", cv != null ? cv.optLong("maj") : 0L);
+                r.put("m", unir(cv != null ? cv.optJSONArray("m") : null, Textos.messages(c, th)));
+                r.put("peut", (capte != null && peut(capte)) || (Textos.envoi(c) && !Textos.auto(num)));
+                return r;
+            }
+            if (!ACTIONS.containsKey(id)) rafraichir(c);
+            JSONObject cv = fils(c).optJSONObject(id);
             if (cv == null) { r.put("id", id); r.put("nom", ""); r.put("m", new JSONArray()); r.put("peut", false); return r; }
             r = new JSONObject(cv.toString());
-            r.put("peut", peut(id));
+            boolean p = peut(id);
+            long cth = cv.optLong("th", -1);
+            if ("SMS".equals(cv.optString("app")) && cth >= 0 && Textos.lecture(c)) {
+                r.put("m", unir(cv.optJSONArray("m"), Textos.messages(c, cth)));
+                p = p || (Textos.envoi(c) && !Textos.auto(cv.optString("num")));
+            }
+            r.put("peut", p);
         } catch (Exception ignored) {}
         return r;
     }
 
     // ------------------------------------------------------------------ répondre
 
+    /**
+     * Lot 68 : par le bouton « Répondre » de la notification quand elle est encore là (WhatsApp, Snapchat, RCS…),
+     * sinon, pour un texto, directement par le réseau du téléphone. Jamais un WhatsApp par texto.
+     * L'envoi d'un texto attend l'accusé du réseau : il se fait hors du verrou, pour ne pas retenir les notifications.
+     */
+    static JSONObject repondre(Context c, String id, String texte) {
+        String capte, num = "";
+        long th;
+        synchronized (Conversations.class) {
+            th = thDe(id);
+            capte = th >= 0 ? capteDe(c, th) : id;
+            JSONObject cv = capte != null ? fils(c).optJSONObject(capte) : null;
+            if (capte != null) {
+                if (!ACTIONS.containsKey(capte)) rafraichir(c);
+                if (peut(capte) || (cv != null && !"SMS".equals(cv.optString("app")))) return repondreNotif(c, capte, texte);
+            }
+            if (cv != null) {
+                num = cv.optString("num", "");
+                if (th < 0) th = cv.optLong("th", -1);
+                if (num.isEmpty() && th < 0 && Textos.lecture(c)) {   // pas encore rattachée : on cherche son fil de textos
+                    th = Textos.filDe(c, nomHumain(cv.optString("nom")) ? null : cv.optString("nom"), cv.optString("nom"));
+                    if (th >= 0) { try { cv.put("th", th); cv.put("num", Textos.adresse(c, th)); ecrire(c); } catch (Exception ignored) {} }
+                }
+                if (num.isEmpty()) num = cv.optString("num", "");
+            }
+        }
+        JSONObject r = new JSONObject();
+        try {
+            if (num.isEmpty() && th >= 0) num = Textos.adresse(c, th);
+            if (num.isEmpty() || !Textos.envoi(c)) { r.put("ok", false); r.put("err", "notif"); return r; }
+            r = Textos.envoyer(c, num, texte);
+            if (r.optBoolean("ok")) {
+                long now = System.currentTimeMillis();
+                r.put("t", now);
+                r.put("par", "sms");
+                synchronized (Conversations.class) {
+                    JSONObject cv = capte != null ? fils(c).optJSONObject(capte) : null;
+                    if (cv != null) noteEnvoi(c, cv, texte.trim(), now);
+                }
+                if (capte != null) { try { bulle(c, capte, true); } catch (Exception ignored) {} }
+            }
+        } catch (Exception e) {
+            try { r.put("ok", false); r.put("err", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+        }
+        return r;
+    }
+
+    private static void noteEnvoi(Context c, JSONObject cv, String tx, long now) throws Exception {
+        JSONArray m = cv.optJSONArray("m");
+        if (m == null) { m = new JSONArray(); cv.put("m", m); }
+        JSONObject o = new JSONObject();
+        o.put("t", now);
+        o.put("moi", true);
+        o.put("x", tx);
+        o.put("nestor", true);
+        m.put(o);
+        while (m.length() > MAX_MSG) m.remove(0);
+        cv.put("env", now);
+        cv.put("moi", now);
+        cv.put("maj", now);
+        ecrire(c);
+        try { hubNotif(c, false); } catch (Exception ignored) {}
+    }
+
     /** envoie le texte par le bouton « Répondre » de la notification d'origine ; le fil garde la réponse */
-    static synchronized JSONObject repondre(Context c, String id, String texte) {
+    static synchronized JSONObject repondreNotif(Context c, String id, String texte) {
         JSONObject r = new JSONObject();
         try {
             String tx = texte == null ? "" : texte.trim();
@@ -446,21 +678,7 @@ final class Conversations {
             a.reponse.actionIntent.send(c, 0, i);
             long now = System.currentTimeMillis();
             JSONObject cv = fils(c).optJSONObject(id);
-            if (cv != null) {
-                JSONArray m = cv.optJSONArray("m");
-                if (m == null) { m = new JSONArray(); cv.put("m", m); }
-                JSONObject o = new JSONObject();
-                o.put("t", now);
-                o.put("moi", true);
-                o.put("x", tx);
-                o.put("nestor", true);
-                m.put(o);
-                while (m.length() > MAX_MSG) m.remove(0);
-                cv.put("env", now);
-                cv.put("moi", now);
-                cv.put("maj", now);
-                ecrire(c);
-            }
+            if (cv != null) noteEnvoi(c, cv, tx, now);
             try { bulle(c, id, true); } catch (Exception ignored) {}
             r.put("ok", true);
             r.put("t", now);
@@ -472,6 +690,97 @@ final class Conversations {
         return r;
     }
 
+    // ------------------------------------------------------------------ lot 68 : la notification du Hub
+
+    static final String CANAL_HUB = "nestor_hub";
+    static final String TAG_HUB = "hub";
+    static final int ID_HUB = 6801;
+
+    private static void canalHub(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel(CANAL_HUB) != null) return;
+        NotificationChannel ch = new NotificationChannel(CANAL_HUB, "Messages (le Hub)", NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("Une seule notification pour les messages qui attendent (textos, WhatsApp, Snapchat), avec les réponses préparées par Nestor");
+        ch.setShowBadge(true);
+        nm.createNotificationChannel(ch);
+    }
+
+    private static long dernierLui(JSONArray m) {
+        long t = 0;
+        if (m != null) for (int i = 0; i < m.length(); i++) { JSONObject o = m.optJSONObject(i); if (o != null && !o.optBoolean("moi")) t = Math.max(t, o.optLong("t")); }
+        return t;
+    }
+
+    /** les conversations qui attendent depuis la dernière visite du Hub (les plus récentes d'abord) */
+    static synchronized List<JSONObject> enAttente(Context c) {
+        long vu = prefs(c).getLong("hubVu", 0);
+        List<JSONObject> l = new ArrayList<>();
+        JSONObject all = fils(c);
+        for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+            JSONObject cv = all.optJSONObject(it.next());
+            if (cv == null) continue;
+            JSONArray m = cv.optJSONArray("m");
+            long t = dernierLui(m);
+            if (t <= Math.max(Math.max(vu, cv.optLong("vuN")), Math.max(cv.optLong("moi"), cv.optLong("env")))) continue;
+            if (m == null || m.length() == 0 || m.optJSONObject(m.length() - 1).optBoolean("moi")) continue;
+            if (cv.optBoolean("g") && !groupesOn(c)) continue;   // les groupes, comme pour les bulles : seulement si on les veut
+            if (estAuto(cv)) continue;   // codes, banques, livreurs : rien n'« attend »
+            l.add(cv);
+        }
+        java.util.Collections.sort(l, (a, b) -> Long.compare(dernierLui(b.optJSONArray("m")), dernierLui(a.optJSONArray("m"))));
+        return l;
+    }
+
+    /** la notification groupée : seulement si elle est activée dans le Hub ; son = un nouveau message, sinon mise à jour discrète */
+    static void hubNotif(Context c, boolean nouveau) {
+        NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
+        if (!hubAlerte(c)) return;
+        List<JSONObject> l = enAttente(c);
+        if (l.isEmpty()) { try { nmc.cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {} return; }
+        if (!nmc.areNotificationsEnabled()) return;
+        canalHub(c);
+        int n = l.size();
+        String titre = n == 1 ? "Un message attend, monsieur" : n + " messages attendent, monsieur";
+        NotificationCompat.InboxStyle st = new NotificationCompat.InboxStyle();
+        StringBuilder qui = new StringBuilder();
+        for (int i = 0; i < l.size() && i < 6; i++) {
+            JSONObject cv = l.get(i);
+            JSONArray m = cv.optJSONArray("m");
+            String x = m != null && m.length() > 0 ? m.optJSONObject(m.length() - 1).optString("x") : "";
+            if (x.length() > 70) x = x.substring(0, 69) + "…";
+            String nom = cv.optString("nom");
+            String app = "SMS".equals(cv.optString("app")) ? "" : " (" + cv.optString("app") + ")";
+            st.addLine(nom + app + " · " + x);
+            if (i < 3) qui.append(qui.length() > 0 ? ", " : "").append(nom.split(" ")[0]);
+        }
+        if (n > 6) st.setSummaryText("et " + (n - 6) + " autre" + (n - 6 > 1 ? "s" : ""));
+        st.setBigContentTitle(titre);
+        Intent vue = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("copilote://hub")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pv = PendingIntent.getActivity(c, 6801, vue, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent rep = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("copilote://hub?rep=1")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pr = PendingIntent.getActivity(c, 6802, rep, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CANAL_HUB)
+            .setSmallIcon(R.drawable.ic_stat_tempo)
+            .setContentTitle(titre)
+            .setContentText(qui.toString())
+            .setStyle(st)
+            .setNumber(n)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentIntent(pv)
+            .addAction(0, "Envoyer les réponses", pr)
+            .setOnlyAlertOnce(!nouveau)
+            .setAutoCancel(true)
+            .setShowWhen(true);
+        try { nmc.notify(TAG_HUB, ID_HUB, nb.build()); } catch (SecurityException ignored) {}
+    }
+
+    /** le Hub a été ouvert : tout ce qui est arrivé avant est vu, la notification s'en va */
+    static void hubVu(Context c) {
+        prefs(c).edit().putLong("hubVu", System.currentTimeMillis()).apply();
+        try { NotificationManagerCompat.from(c).cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {}
+    }
+
     /** « ouvrir » : la conversation dans WhatsApp / Messages, avec le texte déjà copié */
     static boolean ouvrir(Activity act, String id, String texte) {
         Context c = act.getApplicationContext();
@@ -480,6 +789,25 @@ final class Conversations {
                 ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("Nestor", texte.trim()));
             } catch (Exception ignored) {}
+        }
+        long th = thDe(id);   // lot 68 : un fil de textos → sa conversation captée, sinon Messages sur ce numéro
+        if (th >= 0) {
+            String capte = capteDe(c, th);
+            if (capte != null && peut(capte)) id = capte;
+            else {
+                JSONObject cv = capte != null ? fils(c).optJSONObject(capte) : null;
+                String num = cv != null && !cv.optString("num").isEmpty() ? cv.optString("num") : Textos.adresse(c, th);
+                if (num.isEmpty()) return false;
+                try {
+                    Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num)));
+                    if (texte != null && !texte.trim().isEmpty()) i.putExtra("sms_body", texte.trim());
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
+            }
         }
         Act a = ACTIONS.get(id);
         if (a != null && a.ouvrir != null && actif(a.cle)) {

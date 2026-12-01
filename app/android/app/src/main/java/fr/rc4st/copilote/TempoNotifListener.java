@@ -159,7 +159,7 @@ public class TempoNotifListener extends NotificationListenerService {
     public void onNotificationRemoved(StatusBarNotification sbn) {
         try {
             String p = sbn.getPackageName();
-            if (p != null && (SMS.contains(p) || WA.contains(p))) Conversations.retire(getApplicationContext(), sbn);
+            if (Conversations.suivi(getApplicationContext(), p)) Conversations.retire(getApplicationContext(), sbn);
         } catch (Exception ignored) {}
     }
 
@@ -175,7 +175,7 @@ public class TempoNotifListener extends NotificationListenerService {
             if (n == null) return;
             Bundle ex = n.extras;
             if (ex != null && estMedia(ex)) { ecouteNote(getApplicationContext(), pkg, ex); return; }   // lot 49 : une lecture, pas un message
-            if (SMS.contains(pkg) || WA.contains(pkg)) {   // lot 56 : le fil de la conversation, le bouton « Répondre », la bulle
+            if (Conversations.suivi(getApplicationContext(), pkg)) {   // lot 56 : le fil, le bouton « Répondre », la bulle ; lot 68 : Snapchat choisi
                 try { Conversations.note(getApplicationContext(), sbn, true); } catch (Exception ignored) {}
             }
             String app = appOf(pkg);
