@@ -847,7 +847,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 103;
+const TEMPO_BUILD = 104;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1689,47 +1689,85 @@ const halfDay = () => today() + (new Date().getHours() < 12 ? "am" : "pm");
 const openSig = () => halfDay() + "|" + S.items.filter(i => !i.done && !isMemo(i)).map(i => i.id + i.u + (i.due || "") + (i.time || "")).join(",");
 /* la phrase du jour : une ligne qui résume, sans recopier les tâches (elles s'affichent juste en dessous) */
 const NB_F = ["aucune", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+/* lot 65 : les comptes viennent de Nestor, jamais du modèle. Haiku ne fait que tourner la phrase ; elle n'est gardée
+   que si elle dit exactement les mêmes nombres (sinon la phrase de Nestor reste). Plus de réflexion à voix haute affichée. */
+const hhFr = t => t ? t.replace(/^0/, "").replace(":", "h").replace(/h00$/, "h") : "";
+function pointFaits(){
+  const open = S.items.filter(i => !i.done && !isMemo(i) && !isList(i)), auj = today(), h = nowHM();
+  const jour = open.filter(i => APERCU.includes(bucket(i))), enRetard = i => !!(i.due && i.due < auj), avenir = i => !!(i.time && i.due === auj && i.time > h);
+  const heures = L => L.map(i => i.time).sort()[0] || "";
+  return { total: open.length, n: jour.length, retard: jour.filter(enRetard).length, urg: jour.filter(i => +i.u >= 3 && !enRetard(i)).length,
+    rdv: heures(jour.filter(i => i.cat === "rdv" && avenir(i))), premier: heures(jour.filter(avenir)),
+    seulHeures: jour.length > 0 && jour.every(avenir), dem: open.filter(i => bucket(i) === "demain").length };
+}
 function localPoint(){
-  const open = S.items.filter(i => !i.done && !isMemo(i) && !isList(i));
-  if (!open.length) return "";
-  const jour = open.filter(i => APERCU.includes(bucket(i))), n = jour.length, retard = jour.filter(i => i.due && i.due < today()).length;
-  const nb = k => k <= 10 ? NB_F[k] : String(k), dem = open.filter(i => bucket(i) === "demain").length;
-  if (!n) return dem ? `Rien aujourd'hui, ${nb(dem)} chose${dem > 1 ? "s" : ""} demain.` : "Journée dégagée, monsieur.";
-  const N = nb(n).charAt(0).toUpperCase() + nb(n).slice(1);
-  if (retard === n) return `${N} chose${n > 1 ? "s" : ""} en retard.`;
-  let t = n === 1 ? "Une seule chose aujourd'hui" : `${N} choses aujourd'hui`;
-  if (retard) t += `, ${nb(retard)} en retard`;
-  else if (jour.every(i => i.time && i.due === today() && i.time > nowHM())) {   // que des rendez-vous à venir : l'heure du premier
-    const h = jour.map(i => i.time).sort()[0].replace(":", "h");
-    t += n === 1 ? `, à ${h}` : `, dès ${h}`;
-  }
+  const F = pointFaits(); if (!F.total) return "";
+  const nb = k => k <= 10 ? NB_F[k] : String(k), s = k => k > 1 ? "s" : "";
+  if (!F.n) return F.dem ? `Rien aujourd'hui, ${nb(F.dem)} chose${s(F.dem)} demain.` : "Journée dégagée, monsieur.";
+  if (F.retard === F.n) return `${nb(F.n).charAt(0).toUpperCase() + nb(F.n).slice(1)} chose${s(F.n)} en retard.`;
+  let t = F.n === 1 ? "Une seule chose aujourd'hui" : `${nb(F.n).charAt(0).toUpperCase() + nb(F.n).slice(1)} choses aujourd'hui`;
+  if (F.n === 1) { if (F.urg) t += ", urgente"; }
+  else { const plus = []; if (F.retard) plus.push(`${nb(F.retard)} en retard`); if (F.urg) plus.push(`${nb(F.urg)} urgente${s(F.urg)}`); if (plus.length) t += ", dont " + plus.join(" et "); }
+  if (F.seulHeures) t += F.n === 1 ? `, à ${hhFr(F.premier)}` : `, dès ${hhFr(F.premier)}`;
+  else if (F.rdv) t += `, premier rendez-vous à ${hhFr(F.rdv)}`;
   return t + ".";
 }
+/* la phrase de Haiku ne passe que si : une phrase courte, aucun signe de réflexion, aucun nombre qui ne soit pas dans les faits,
+   le bon nombre devant « en retard » et « urgente(s) », pas de retard, d'urgence ou de rendez-vous inventés */
+const PT_NB = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20 };
+function pointValide(t, F){
+  t = String(t || "").trim();
+  if (!t || /\n/.test(t) || t.length > 120 || t.split(/\s+/).length > 16) return false;
+  if (/hmm|corrig|je dois|en fait|attend|recompt|erreur|[?«»:"]/i.test(t)) return false;
+  const k = " " + busKey(t).replace(/dix[ -]sept/g, "17").replace(/dix[ -]huit/g, "18").replace(/dix[ -]neuf/g, "19") + " ";
+  const ok = new Set([0, F.n, F.retard, F.urg, F.dem, F.total]);
+  [F.rdv, F.premier].filter(Boolean).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
+  const vus = [...k.matchAll(/\d+/g)].map(m => +m[0]);
+  for (const w of k.split(/[^a-z0-9]+/)) if (w in PT_NB && w !== "un" && w !== "une") vus.push(PT_NB[w]);
+  if (vus.some(v => !ok.has(v))) return false;
+  if (F.n > 1 && !vus.includes(F.n)) return false;
+  const W = k.trim().split(/\s+/);
+  const nAvant = mot => { const i = W.findIndex(w => w.startsWith(mot)); if (i < 0) return null;
+    for (const j of [i - 1, i - 2, i - 3]) { const w = W[j]; if (!w) continue; if (/^\d+$/.test(w)) return +w; if (w in PT_NB) return PT_NB[w]; if (/^(aucune?|rien|pas)$/.test(w)) return 0; }
+    return NaN; };
+  const dit = (mot, vrai) => { const v = nAvant(mot); if (v === null) return true; return isNaN(v) ? vrai > 0 : v === vrai; };
+  if (!dit("retard", F.retard) || (F.retard && !/retard/.test(k))) return false;
+  if (!dit("urgen", F.urg)) return false;
+  if (!F.rdv && !F.premier && /rendez|rdv|\d+ ?h/.test(k)) return false;
+  return true;
+}
 function paintPoint(){
-  const ok = S.brief && S.brief.v === 2 && S.brief.sig === openSig() && S.brief.text;
+  const ok = S.brief && S.brief.v === 3 && S.brief.sig === openSig() && S.brief.text && pointValide(S.brief.text, pointFaits());
   $("point").textContent = ok ? S.brief.text : localPoint();
 }
 let briefT = null, briefBusy = false;
 function scheduleBrief(){
   if (!CFG.key || briefBusy) return;
-  if (S.brief && S.brief.v === 2 && S.brief.sig === openSig()) return;
+  if (S.brief && S.brief.v === 3 && S.brief.sig === openSig()) return;
   if (!S.items.some(i => !i.done && !isMemo(i))) return;
   clearTimeout(briefT); briefT = setTimeout(makeBrief, 1800);
 }
 async function makeBrief(){
-  const sig = openSig(); if (S.brief && S.brief.v === 2 && S.brief.sig === sig) return;
-  briefBusy = true; $("point").classList.add("load");
-  const lab = Object.fromEntries(SLOTS), d = new Date();
-  const list = S.items.filter(i => !i.done && !isMemo(i)).map(i => `- [${lab[bucket(i)]}] urgence ${i.u} : ${i.title}${i.ch ? " (" + i.ch + ")" : ""}${i.time ? " à " + i.time : ""}${i.mail ? " — mail prêt" : ""}`).join("\n");
+  const sig = openSig(); if (S.brief && S.brief.v === 3 && S.brief.sig === sig) return;
+  const F = pointFaits(), ref = localPoint();
+  if (!F.n && !F.dem) { S.brief = { v: 3, sig, text: "" }; save(); paintPoint(); return; }
+  briefBusy = true; const d = new Date();
+  const faits = `Faits exacts : aujourd'hui ${F.n} chose${F.n > 1 ? "s" : ""} ; en retard ${F.retard} ; urgentes ${F.urg} ; premier rendez-vous ${F.rdv ? hhFr(F.rdv) : "aucun"} ; demain ${F.dem}.\nPhrase de Nestor : ${ref}`;
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 300, output_config: { effort: "low" },   // lot 54 : 80 jetons, c'était souvent vide
-        system: `Tu fais le point pour ${myName()}, en un coup d'œil.\n\nQUI IL EST\n${CFG.profile}\n\nIl est ${WD[d.getDay()]} ${nowHM()}. En UNE seule phrase de 12 mots maximum, résume sa journée : combien de choses, ce qui presse ou ce qui est en retard. Ne recopie jamais l'intitulé d'une tâche : elles s'affichent juste en dessous. Exemple de ton : « Trois choses aujourd'hui, dont une en retard. » Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark (« monsieur » au plus une fois, jamais son prénom, pas d'exclamation), ton direct et calme, pas de liste, pas d'emoji, pas de formule d'introduction. Texte brut uniquement.`,
-        messages: [{ role: "user", content: list }] })
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 120, output_config: { effort: "low" },
+        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase de 12 mots au plus, nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, une pointe d'ironie à froid permise, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
+        messages: [{ role: "user", content: faits }] })
     });
-    if (r.ok) { const jb = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jb.usage); } catch (e) {} const t = (jb.content || []).map(c => c.text || "").join("").trim(); if (t) { S.brief = { v: 2, sig, text: t }; save(); } }
+    if (r.ok) {
+      const jb = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jb.usage); } catch (e) {}
+      const t = (jb.content || []).map(c => c.text || "").join("").replace(/\s+/g, " ").trim().replace(/^[«"]\s*|\s*[»"]$/g, "");
+      const bon = pointValide(t, F);
+      if (t && !bon) { try { jvBN("incompris", "phrase du jour", "écartée : « " + t.slice(0, 70) + " »"); } catch (e) {} }
+      S.brief = { v: 3, sig, text: bon ? t : "" }; save();
+    }
   } catch (e) {}
   briefBusy = false; $("point").classList.remove("load"); paintPoint();
 }
