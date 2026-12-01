@@ -59,7 +59,7 @@ async def main():
         await pg.evaluate("openReglages('memoire')"); await pg.wait_for_timeout(400)
         await pg.evaluate("regMemOpen && regMemOpen()") if await pg.evaluate("typeof regMemOpen==='function'") else None
         await pg.wait_for_timeout(400)
-        r["page"]=await pg.evaluate("$('cvProches').innerText.slice(0,300)")
+        r["page"]=await pg.evaluate("(() => { const d = $('cvProches').closest('details'); if (d) d.open = true; return $('cvProches').innerText.slice(0,300); })()")
         await pg.evaluate("$('cvProches').scrollIntoView()"); await pg.screenshot(path="/tmp/nt/proches.png")
         await pg.evaluate("$('cvPrNom').value='Marc Durand'; $('cvPrSur').value='Marco'; $('cvPrLien').value='ami du golf'; $('cvPrCat').value='golf'; $('cvPrAn').value='05/07'; $('cvPrOk').click()"); await pg.wait_for_timeout(500)
         r["ajout_main"]=await pg.evaluate("jvProches().map(i=>i.pe.nom+'|'+(i.pe.cat||'')+'|'+(i.pe.anniv||''))")
