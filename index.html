@@ -145,6 +145,7 @@ body.tiroir-ouvert .t-res{display:none}
 .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--u1);transition:.3s}
 .u3 .dot::after{background:var(--u3);box-shadow:0 0 10px var(--u3)} .u2 .dot::after{background:var(--u2)}
 .tx{flex:1;min-width:0}
+.rpG{margin:16px 0 4px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
 .sejB{display:block;margin:12px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sejB[hidden]{display:none}
 .sejB .ic{width:14px;height:14px;margin-right:4px}
@@ -846,7 +847,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 102;
+const TEMPO_BUILD = 103;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1568,7 +1569,7 @@ function render(fresh){
   const d = new Date();
   $("date").textContent = WD[d.getDay()] + " " + d.getDate() + " " + MO[d.getMonth()];
   const open = S.items.filter(i => !i.done && !isList(i) && !isMemo(i)), shop = S.items.filter(i => !i.done && isList(i)).sort((a, b) => a.created - b.created);
-  const memoN = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length, toPay = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).reduce((a, i) => a + (+i.amount || 0), 0);
+  const memoN = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length, fraisN = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).length;   // lot 64 : le nombre, pas la somme
   const doneT = S.items.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
   let h = "";
   if (!open.length && !shop.length) h = `<p class="empty">${doneT.length ? "tout est réglé." : "rien en tête. touchez le rond et parlez."}</p>`;
@@ -1586,7 +1587,7 @@ function render(fresh){
   if (shop.length) h = `<section class="grp liste${showListe ? " ouverte" : ""}" id="g-liste"><button class="listebar" id="listeBar" aria-expanded="${showListe}">liste<span class="ap">${esc(shop.map(i => { const t = i.title.replace(/\s*\([^)]*\)/g, "").trim(); return t.charAt(0).toLowerCase() + t.slice(1); }).join(", "))}</span><span class="chev" aria-hidden="true">›</span></button><div class="listecorps">${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</div></section>` + h;
   $("list").innerHTML = h;
   const GL = { now: "mnt", matin: "mat", aprem: "aprm", soir: "soir", today: "auj", demain: "dem", semaine: "sem", tard: "+tard" };
-  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${toPay ? eur(toPay).replace(",00", "") : memoN}</b>${toPay ? "frais" : "mem"}</button>` : "");
+  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${fraisN || memoN}</b>${fraisN ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
   paintPoint(); scheduleBrief(); refreshStars(); try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
@@ -3198,7 +3199,7 @@ function paintMemos(){
   $("mList").innerHTML = list.length ? list.map(i => {
     const d = i.due ? new Date(i.due + "T12:00") : null;
     const MA = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-    const sub = [d ? d.getDate() + " " + MA[d.getMonth()] : "", i.ch, i.note].filter(Boolean).join(" · ");
+    const sub = [d ? d.getDate() + " " + MA[d.getMonth()] : "", ...(i.rb === "depense" && typeof sejFraisSub === "function" ? sejFraisSub(i) : [i.ch]), i.note].filter(Boolean).join(" · ");
     return `<div class="it${i.done ? " done" : ""}" data-id="${i.id}">${i.rb === "depense" ? `<button class="dot" data-a="done" aria-label="remboursé"></button>` : `<span class="dot" style="opacity:.5"></span>`}
       <div class="tx" data-a="edit"><div class="tt">${esc(i.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${i.rb === "depense" ? `<div style="font-size:17px;font-weight:300;white-space:nowrap">${eur(i.amount)}</div>` : ""}</div>`;
@@ -3207,7 +3208,7 @@ function paintMemos(){
 function noteDeFrais(){
   const open = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).sort((a, b) => (a.due || "").localeCompare(b.due || ""));
   const tot = open.reduce((a, i) => a + (+i.amount || 0), 0);
-  const lines = open.map(i => { const d = new Date((i.due || today()) + "T12:00"); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${i.title}${i.ch ? " · " + i.ch : ""}${i.note ? " (" + i.note + ")" : ""} · ${eur(i.amount)}`; });
+  const lines = open.map(i => { const d = new Date((i.due || today()) + "T12:00"); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${i.title}${typeof sejFraisLieu === "function" ? sejFraisLieu(i) : i.ch ? " · " + i.ch : ""}${i.note ? " (" + i.note + ")" : ""} · ${eur(i.amount)}`; });
   const d = new Date();
   return { subject: `Note de frais — ${fullName()} — ${MO[d.getMonth()]} ${d.getFullYear()}`,
     body: `Bonjour,\n\nVoici mes frais à rembourser :\n\n${lines.join("\n")}\n\nTotal : ${eur(tot)}\n\nLes justificatifs suivent.\n\nMerci,\n${myName()}` };
@@ -4134,11 +4135,12 @@ async function openReport(text){
   if (CFG.key) {
     ringState("think"); hint("je prépare le rapport…");
     try {
-      const raw = await claudeText(`Tu transformes une demande de rapport de ${myName()} en filtre JSON. Aujourd'hui : ${ymd(new Date())}. Chantiers/thèmes connus : ${chantiers().map(c => c.name).join(", ")}.
+      const raw = await claudeText(`Tu transformes une demande de rapport de ${myName()} en filtre JSON. Aujourd'hui : ${ymd(new Date())}. Chantiers/thèmes connus : ${chantiers().map(c => c.name).join(", ")}.${typeof sejPourRapport === "function" ? sejPourRapport() : ""}
 Réponds UNIQUEMENT en JSON : {"ch":"nom exact d'un chantier connu ou \\"\\"","kw":["mots-clés à chercher (ex. sav, nom de client inconnu)"],"cats":["appel|mail|message|rdv|materiel|memo:depense"],"from":"YYYY-MM-DD","to":"YYYY-MM-DD","what":"sujet court du rapport"}. Période par défaut : le dernier mois.`, text, 300);
       const j = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
       const f = new Date(j.from + "T00:00:00"), t = new Date(j.to + "T23:59:59");
       if (!isNaN(f) && !isNaN(t)) R = { ch: chantiers().find(c => c.name === j.ch) ? j.ch : "", kw: (j.kw || []).filter(Boolean).slice(0, 3), cats: (j.cats || []).filter(Boolean), from: f, to: t, plabel: "", what: j.what || R.what };
+      if (j.dep && typeof sejRapport === "function") R = sejRapport(R, j.dep) || R;   // lot 64 : la période d'un déplacement
     } catch (e) {}
   }
   const items = S.items.filter(i => inRange(i, R) && matchReport(i, R));
@@ -4169,7 +4171,7 @@ function reportText(){
   if (X.mails.length) { L.push("MAILS ET MESSAGES"); X.mails.forEach(i => { L.push(`${fdt(i.mail.sent || i.doneAt || i.created)}  À ${i.mail.to || "?"} — ${i.mail.subject || i.title}`, ...i.mail.body.split("\n").map(l => "    " + l), ""); }); }
   if (X.open.length) { L.push("EN COURS / À VENIR"); X.open.forEach(i => L.push(`${i.due ? fdt(Date.parse(i.due + "T12:00")) : "  —   "}  ${i.title}${i.ch ? " [" + i.ch + "]" : ""}`)); L.push(""); }
   if (X.notes.length) { L.push("NOTES, INFOS ET IDÉES"); X.notes.forEach(i => L.push(`${fdt(i.created)}  ${i.title}${i.note ? " — " + i.note : ""}`)); L.push(""); }
-  if (X.frais.length) { L.push("FRAIS"); X.frais.forEach(i => L.push(`${fdt(Date.parse((i.due || today()) + "T12:00"))}  ${i.title}${i.ch ? " [" + i.ch + "]" : ""}  ${eur(i.amount)}${i.done ? " (remboursé)" : ""}`)); L.push(`TOTAL : ${eur(X.totF)}`, ""); }
+  if (X.frais.length) { L.push("FRAIS"); sejFraisGroupes(X.frais).forEach(g => { if (g.titre) L.push(`— ${g.titre} : ${eur(g.tot)}`); g.items.forEach(i => L.push(`${fdt(Date.parse((i.due || today()) + "T12:00"))}  ${i.title}${i.ch ? " [" + i.ch + "]" : ""}  ${eur(i.amount)}${i.done ? " (remboursé)" : ""}`)); }); L.push(`TOTAL : ${eur(X.totF)}`, ""); }
   if (!X.done.length && !X.open.length && !X.notes.length && !X.frais.length) L.push("Aucune action trouvée sur cette période.");
   L.push("— " + jvNom());
   return L.join("\n");
@@ -4187,7 +4189,7 @@ function paintReport(){
     ${sec("Mails et messages", X.mails.map(i => `<div class="rpR"><span class="rpD">${fdt(i.mail.sent || i.doneAt || i.created)}</span><div><div>À ${esc(i.mail.to || "?")} — ${esc(i.mail.subject || i.title)}</div><pre class="rpM">${esc(i.mail.body)}</pre></div></div>`).join(""))}
     ${sec("En cours / à venir", X.open.map(i => row(i.due ? fdt(Date.parse(i.due + "T12:00")) : "—", i.title, i.ch || "")).join(""))}
     ${sec("Notes, infos et idées", X.notes.map(i => row(fdt(i.created), i.title, i.note || "")).join(""))}
-    ${sec("Frais", X.frais.length ? X.frais.map(i => row(fdt(Date.parse((i.due || today()) + "T12:00")), i.title + " — " + eur(i.amount), [i.ch, i.done ? "remboursé" : ""].filter(Boolean).join(" · "))).join("") + `<div class="rpR"><span class="rpD"></span><div><b>Total : ${eur(X.totF)}</b></div></div>` : "")}
+    ${sec("Frais", X.frais.length ? sejFraisGroupes(X.frais).map(g => (g.titre ? `<div class="rpG">${esc(g.titre)} · ${eur(g.tot)}</div>` : "") + g.items.map(i => row(fdt(Date.parse((i.due || today()) + "T12:00")), i.title + " — " + eur(i.amount), [i.ch, i.done ? "remboursé" : ""].filter(Boolean).join(" · "))).join("")).join("") + `<div class="rpR"><span class="rpD"></span><div><b>Total : ${eur(X.totF)}</b></div></div>` : "")}
     ${!X.done.length && !X.open.length && !X.notes.length && !X.frais.length ? `<p class="empty" style="margin-top:30px">Aucune action trouvée sur cette période.</p>` : ""}
     <div class="rpBtns noprint"><button id="rpPdf" class="ok">PDF</button><button id="rpTxt">texte</button><button id="rpMail">envoyer</button><button id="rpClose">fermer</button></div>`;
 }
@@ -10857,6 +10859,35 @@ function jvFcNoteQ(txt){
   for (const v of (CFG.jvLexique || []).map(z => String(z).trim()).concat(plus, L.slice(1))) { const k = v.toLowerCase(); if (v && !vus.has(k)) { vus.add(k); out.push(v); } }
   return [L[0]].concat(out.slice(0, 79));
 }; }
+
+/* ---------- lot 64 · les frais pendant un déplacement : rattachés par la date (aussi ceux d'avant), regroupés au bilan */
+function sejDuFrais(i){ const d = sejJourOk(i.due) ? i.due : ymd(new Date(i.created || Date.now())); return sejDuJour(d); }
+const sejMoisC = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function sejPeriode(x){
+  const j = d => +d.slice(8, 10), m = d => sejMoisC[+d.slice(5, 7) - 1];
+  return x.du === x.au ? `${j(x.du)} ${m(x.du)}` : x.du.slice(0, 7) === x.au.slice(0, 7) ? `du ${j(x.du)} au ${j(x.au)} ${m(x.au)}` : `du ${j(x.du)} ${m(x.du)} au ${j(x.au)} ${m(x.au)}`;
+}
+const sejChDouble = (i, x) => !!(i.ch && busKey(sejNom(x)).includes(busKey(i.ch)));
+function sejFraisSub(i){ const x = sejDuFrais(i); return x ? [sejChDouble(i, x) ? "" : i.ch, "pendant " + sejNom(x)] : [i.ch]; }
+function sejFraisLieu(i){ const x = sejDuFrais(i); if (!x) return i.ch ? " · " + i.ch : ""; return (i.ch && !sejChDouble(i, x) ? " · " + i.ch : "") + " · " + sejNom(x); }
+function sejFraisGroupes(F){
+  const G = new Map(), hors = [], tot = L => L.reduce((a, i) => a + (+i.amount || 0), 0);
+  for (const i of F) { const x = sejDuFrais(i); if (x) { if (!G.has(x.id)) G.set(x.id, { x, items: [] }); G.get(x.id).items.push(i); } else hors.push(i); }
+  const out = [...G.values()].sort((a, b) => a.x.du.localeCompare(b.x.du)).map(g => ({ titre: `${sejNom(g.x)}, ${sejPeriode(g.x)}`, items: g.items, tot: tot(g.items) }));
+  if (hors.length) out.push({ titre: out.length ? "Hors déplacement" : "", items: hors, tot: tot(hors) });
+  return out;
+}
+function sejPourRapport(){
+  const L = sejTous().filter(x => x.au >= jvAjoute(today(), -120)).sort((a, b) => b.du.localeCompare(a.du)).slice(0, 12);
+  return L.length ? `\nDéplacements notés : ${L.map(x => `${x.id} = ${sejNom(x)}, du ${x.du} au ${x.au}`).join(" ; ")}.\nS'il demande le bilan (ou les frais) d'un déplacement, ajoute "dep":"son identifiant", avec from et to à ses dates, ch et kw vides.` : "";
+}
+/* un frais compte à sa date (celle de la dépense), pas au jour où il a été dicté */
+{ const f = inRange; inRange = function(i, R){ if (isMemo(i) && i.rb === "depense" && sejJourOk(i.due)) { const t = Date.parse(i.due + "T12:00"); return t >= R.from.getTime() && t <= R.to.getTime(); } return f.apply(this, arguments); }; }
+function sejRapport(R, id){
+  const L = sejTous(), k = busKey(id), x = L.find(z => z.id === id) || L.filter(z => busKey(sejNom(z)).includes(k)).sort((a, b) => b.du.localeCompare(a.du))[0];
+  if (!x) return null;
+  return Object.assign({}, R, { from: new Date(x.du + "T00:00:00"), to: new Date(x.au + "T23:59:59"), ch: "", kw: [], plabel: "", what: R.what || "déplacement " + sejNom(x), dep: x.id });
+}
 </script>
 </body>
 </html>
