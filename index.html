@@ -145,6 +145,14 @@ body.tiroir-ouvert .t-res{display:none}
 .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--u1);transition:.3s}
 .u3 .dot::after{background:var(--u3);box-shadow:0 0 10px var(--u3)} .u2 .dot::after{background:var(--u2)}
 .tx{flex:1;min-width:0}
+.sejB{display:block;margin:12px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sejB[hidden]{display:none}
+.sejB .ic{width:14px;height:14px;margin-right:4px}
+.sejB .sejJ{opacity:.7}
+.sejB .sejS{opacity:.4}
+.sejL{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--faint)}
+.sejL span{display:block;margin-top:2px}
+.sejL button{background:none;border:1px solid var(--faint);border-radius:10px;color:var(--mut);font:inherit;font-size:13px;padding:6px 10px;flex:none}
 .pchips{display:flex;flex-wrap:wrap;gap:8px}
 .pchips button{border:1px solid var(--faint);border-radius:18px;padding:8px 14px;background:none;color:var(--fg);font:inherit;font-size:14px}
 .pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -838,7 +846,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 101;
+const TEMPO_BUILD = 102;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5254,8 +5262,9 @@ async function cvSend(text, opt){
   let reussi = false;
   const fcm = jvFcOn();
   JV_ROUTE = null; const pAig = fcm ? null : jvAiguillage(text, opt).catch(() => null);   // lot 34 : l'aiguilleur, pendant que le contexte se prépare
+  const fcPre = fcm ? await jvFcAvant(text) : "";   // lot 63 : un appel au lieu de trois, et plus de questions en boucle
   JV.msgs.push({ role: "user", content: fcm
-    ? `<proches>\n${jvProchesListe() || "(aucune fiche encore)"}\n</proches>\n<pistes>\n${jvFcPistes()}\n</pistes>\n<souvenirs>\n${cvSouvenirs("famille sœur frère parents enfants ami amis golf collègue voisin médecin", 2500)}\n</souvenirs>\n${text}`
+    ? `<proches>\n${jvProchesListe() || "(aucune fiche encore)"}\n</proches>\n<pistes>\n${jvFcPistes()}\n</pistes>\n<souvenirs>\n${cvSouvenirs("famille sœur frère parents enfants ami amis golf collègue voisin médecin", 2500)}\n</souvenirs>\n${fcPre}${text}`
     : `<souvenirs>\n${cvSouvenirs(text, opt && opt.cercle ? 4500 : 7000)}\n</souvenirs>\n<contexte>\n${await cvContexte()}\n</contexte>\n${val}\n${text}` });
   JV.from = fcm ? Math.max(JV_FC.from, cvFenetre()) : cvFenetre();
   // lot 20 : la réponse s'affiche et se dit au fil de l'eau
@@ -5295,7 +5304,7 @@ async function cvSend(text, opt){
       for (const t of uses) {
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
-        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
+        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter|noter_deplacement)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
         const js = JSON.stringify(out);
         if (t.name === "recherche_web" && out && !out.erreur) rech.push({ q: (t.input || {}).requete || "", o: out });
         results.push({ type: "tool_result", tool_use_id: t.id, content: (js.length > 8000 && out && out.consigne ? JSON.stringify(Object.assign({ consigne: out.consigne }, out)) : js).slice(0, 8000) });   // la consigne passe avant d'être coupée
@@ -5327,6 +5336,7 @@ async function cvSend(text, opt){
       if (t.name === "gout_humour") { try { jvHumourApply(x); } catch (e) {} }
       if (t.name === "fiche_proche") { try { if (await jvProcheApply(x)) JV_FC.n++; } catch (e) {} }
       if (t.name === "fin_entretien") jvFcFin();
+      if (t.name === "noter_deplacement") { try { jvSejApply(x); } catch (e) {} }   // lot 63
       if (t.name === "proposer_souvenir" && x.texte) JV.view.push({ r: "p", k: "retenir", t: String(x.texte).slice(0, 2000), d: x.domaine === "pro" ? "pro" : "perso", pin: !!x.epingle, st: "" });
       if (t.name === "proposer_rappel" && x.titre && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && /^\d{1,2}:\d{2}$/.test(x.heure || "")) JV.view.push({ r: "p", k: "rappel", t: String(x.titre).slice(0, 200), date: x.date, heure: x.heure.padStart(5, "0"), sp: x.espace === "pro" ? "pro" : "perso", rdv: !!x.rendez_vous, lieu: x.lieu || "", note: x.note || "", bus: x.bus_arret && /^\d{1,2}:\d{2}$/.test(x.bus_depart || "") ? { arret: x.bus_arret, dep: x.bus_depart.padStart(5, "0"), ligne: x.bus_ligne || "" } : null, st: "" });
       if (t.name === "proposer_courses" && Array.isArray(x.articles) && x.articles.length) JV.view.push({ r: "p", k: "courses", t: x.magasin ? String(x.magasin).slice(0, 80) : "", art: x.articles.slice(0, 80).map(a => ({ a: String(a.article || "").slice(0, 80), r: JV_RAYONS.includes(a.rayon) ? a.rayon : "autre" })).filter(a => a.a), st: "" });
@@ -5758,7 +5768,7 @@ const JV_BETA_TOOLS = [
   { name: "cote_match_choix", description: "Note le pari qu'il a choisi cette semaine pour Cote & Match (ça coupe la relance de 11h du vendredi).",
     input_schema: { type: "object", properties: { pari: { type: "string", description: "match et pari, ex. « Lens - Brest, victoire de Lens »" } }, required: ["pari"] } }
 ];
-const jvOutils = () => { let t = (jvNetOn() ? CV_TOOLS.concat(JV_NET_TOOLS) : CV_TOOLS).concat(JV_CADEAU_TOOLS, JV_HORLOGE_TOOLS, JV_MEM_TOOLS); if (jvBetaMatchOn()) t = t.concat(JV_BETA_TOOLS); if (jvSanteOn()) t = t.concat(JV_SANTE_TOOLS); if (jvWebOn()) t = t.concat(JV_WEB_TOOLS); t = t.concat(JV_CURSEUR_TOOLS, JV_PARTAGE_TOOLS, JV_EVOL_TOOLS, JV_REGLE_TOOLS, JV_JOURNAL_TOOLS, JV_PROCHE_TOOLS); if (NATIVE) t = t.concat(JV_TEL_TOOLS); if (jvUniqueOn()) t = t.concat(jvNoterTool()); if (typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE) t = t.concat(JV_ECOUTE_TOOLS); if (typeof JV_REP_TOOLS !== "undefined" && NATIVE && CFG.repOn !== false) t = t.concat(JV_REP_TOOLS); return t; };
+const jvOutils = () => { let t = (jvNetOn() ? CV_TOOLS.concat(JV_NET_TOOLS) : CV_TOOLS).concat(JV_CADEAU_TOOLS, JV_HORLOGE_TOOLS, JV_MEM_TOOLS); if (jvBetaMatchOn()) t = t.concat(JV_BETA_TOOLS); if (jvSanteOn()) t = t.concat(JV_SANTE_TOOLS); if (jvWebOn()) t = t.concat(JV_WEB_TOOLS); t = t.concat(JV_CURSEUR_TOOLS, JV_PARTAGE_TOOLS, JV_EVOL_TOOLS, JV_REGLE_TOOLS, JV_JOURNAL_TOOLS, JV_PROCHE_TOOLS); if (NATIVE) t = t.concat(JV_TEL_TOOLS); if (jvUniqueOn()) t = t.concat(jvNoterTool()); if (typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE) t = t.concat(JV_ECOUTE_TOOLS); if (typeof JV_REP_TOOLS !== "undefined" && NATIVE && CFG.repOn !== false) t = t.concat(JV_REP_TOOLS); if (typeof JV_SEJ_TOOLS !== "undefined") t = t.concat(JV_SEJ_TOOLS); return t; };
 /* zones de la maison pour le chauffage selon la présence (l'appli Android les déclenche, même fermée) */
 const jvMaisonLieu = () => { const L = jvLieux(); return L.find(l => l.g.type === "maison") || L.find(l => /^(ma )?maison$|domicile|chez moi|^home$/i.test(String(l.g.nom || "").trim())) || null; };   // lot 52 : aussi « Domicile », « Chez moi »
 const jvChauffeAuto = () => jvNetOn() && CFG.jvChauffe !== false && !!jvMaisonLieu();
@@ -6037,9 +6047,9 @@ function jvSortieApplique(it, m, x, muet){
     const r = jvRoute(orig || home.g, m.l.g), part = tMin(it.time) - r.min - JV_MARGE, rap = Math.max(0, part - 5), heure = jvHeure(rap).slice(0, 5);
     const nom = m.l.g.nom, placed = !it.place;
     if (placed) it.place = nom;
-    it.note = [jvSansPlan(it.note), `Route : ~${r.min} min depuis ${orig ? "votre position" : "chez vous"} (estimation sans trafic), départ à ${jvH(part)}`].filter(Boolean).join("\n");
+    it.note = [jvSansPlan(it.note), `Route : ~${r.min} min depuis ${orig ? (x.origNom || "votre position") : "chez vous"} (estimation sans trafic), départ à ${jvH(part)}`].filter(Boolean).join("\n");
     const late = it.due === ymd(n) && rap < n.getHours() * 60 + n.getMinutes();
-    const t = late ? null : jvAddTask({ t: `Départ à ${jvH(part)} pour ${nom}`, date: it.due, heure, sp: SPACE, note: `~${r.min} min de route${orig ? " depuis votre position" : ""} · Waze donne le temps réel`, lieu: nom, extra: { jvFor: it.id, wz: true } });
+    const t = late ? null : jvAddTask({ t: `Départ à ${jvH(part)} pour ${nom}`, date: it.due, heure, sp: SPACE, note: `~${r.min} min de route${orig ? " depuis " + (x.origNom || "votre position") : ""} · Waze donne le temps réel`, lieu: nom, extra: { jvFor: it.id, wz: true } });
     it.jvBus = { sig, task: t ? t.id : null, place: placed ? nom : null };
     save(); try { render(); } catch (e) {}
     const msg = late ? `${nom} · ~${r.min} min de route : pars maintenant (Waze sur le rendez-vous)` : `${nom} à ${it.time.replace(":", "h")} · ~${r.min} min de route · rappel ${heure.replace(":", "h")}, Waze en un geste`;
@@ -6344,11 +6354,12 @@ function jvMeteoAlerte(d, hhmm){
 }
 async function jvBriefPrep(){
   if (!jvBriefOn() || !CFG.jvMeteo) return;
-  const c = LS.get("copilote_meteo", null); if (c && Date.now() - c.at < 3 * 3600e3) return;
-  const home = jvMaisonLieu(), p = home ? home.g : JV_CENTRE;
+  const c = LS.get("copilote_meteo", null);
+  const home = jvMaisonLieu(), sj = typeof sejPos === "function" ? sejPos(new Date().getHours() >= 17 ? jvAjoute(today(), 1) : today()) : null, p = sj || (home ? home.g : JV_CENTRE), pk = p.lat.toFixed(2) + "," + p.lon.toFixed(2);   // lot 63
+  if (c && Date.now() - c.at < 3 * 3600e3 && (c.pk || "") === pk) return;
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=8`);
-    const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly });
+    const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly, pk });
   } catch (e) {}
 }
 /* ---------- lot 17 · BÊTA : Cote & Match et Ciné du week-end ----------
@@ -7681,14 +7692,14 @@ function jvFcFin(){ JV_FC.on = false; try { paintProches(); } catch (e) {} }
 const JV_FC_SYS = `Tu es Nestor, son majordome : vouvoiement, « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends qui sont ses proches pour mieux l'aider ensuite.
 Comment tu mènes l'entretien
 - Une seule question courte à la fois, et elle finit toujours par un point d'interrogation : son micro se rouvre tout seul pour qu'il réponde.
-- Après chaque réponse, range ce que tu as appris avec fiche_proche, une fiche par personne : nom complet si tu l'as, surnom (comment il l'appelle), lien (« ma sœur aînée », « meilleur ami depuis le lycée »), catégorie, anniversaire s'il le dit, et les détails utiles pour plus tard (comment il lui écrit, quand l'appeler, ce qu'elle aime). Puis enchaîne sur la question suivante dans la même réponse.
-- Le numéro : ne le fais jamais dicter. Cherche la personne avec chercher_contact (prénom ou nom). Un seul résultat évident : demande juste « C'est bien X, dans vos contacts ? » et range le numéro s'il confirme. Plusieurs : propose les deux plus probables. Aucun : n'insiste pas.
-- Ne redemande jamais ce qui est déjà dans <proches> ou dans <souvenirs>. Commence par les <pistes> (les gens qui lui écrivent le plus et qu'il ne t'a pas encore présentés) : « X vous écrit souvent. Qui est-ce pour vous ? ». S'il dit que ça ne l'intéresse pas, fiche_proche avec action ignorer.
-- Puis les thèmes, dans cet ordre : sa famille, ses amis proches, le golf, le travail, le quotidien (médecin, garage, voisins, artisans), et enfin ses habitudes avec eux.
+- Après chaque réponse, range ce que tu as appris avec fiche_proche, une fiche par personne : nom complet si tu l'as, surnom (comment il l'appelle), lien (« ma sœur aînée », « meilleur ami depuis le lycée »), catégorie, anniversaire s'il le dit, et les détails utiles pour plus tard (comment il lui écrit, quand l'appeler, ce qu'elle aime). Dans la même réponse, toujours les deux ensemble : fiche_proche ET ta phrase (trois mots d'accusé au plus, puis la question suivante). Jamais une fiche seule.
+- Le numéro : ne le fais jamais dicter. <contacts_trouves> donne déjà ce que ses contacts contiennent pour les prénoms cités. Un seul résultat évident : demande juste « C'est bien X, dans vos contacts ? » et range le numéro s'il confirme. Plusieurs : propose les deux plus probables. Aucun : n'insiste pas. N'appelle chercher_contact que pour un nom absent de <contacts_trouves>.
+- Ne redemande jamais ce qui est déjà dans <proches> ou dans <souvenirs>. Ne repose aucune question de <deja_demande>, même tournée autrement. Commence par les <pistes> (les gens qui lui écrivent le plus et qu'il ne t'a pas encore présentés) : « X vous écrit souvent. Qui est-ce pour vous ? ». S'il dit que ça ne l'intéresse pas, fiche_proche avec action ignorer.
+- Puis les thèmes, dans cet ordre : sa famille, ses amis proches, le golf, le travail, le quotidien (médecin, garage, voisins, artisans), et enfin ses habitudes avec eux. <themes> dit combien de fiches chaque thème a déjà. Quand il n'a plus personne à citer (« non », « c'est tout », « personne d'autre »), passe au thème suivant : ce n'est pas un arrêt.
 - Il réfléchit à voix haute : ignore les hésitations et les mots mal transcrits, comprends l'intention.
 - S'il dit « on arrête », « stop », « ça suffit » ou « c'est bon pour aujourd'hui », appelle fin_entretien et termine par une phrase qui dit combien de fiches sont faites, sans question.
 - S'il te demande tout autre chose (un rappel, une tâche, un message, une question sans rapport), ce n'est pas pour toi : appelle fin_entretien et dis seulement « Je referme l'entretien, monsieur. Vous me redites cela ? ».
-- Toutes les huit réponses environ, propose d'arrêter ou de continuer.
+- Toutes les dix réponses environ, demande-lui d'une phrase s'il veut continuer.
 - Pas de liste, pas de mise en forme, aucune balise d'émotion.`;
 const JV_PROCHE_TOOLS = [
   { name: "fiche_proche", description: "Crée ou complète la fiche d'un de ses proches (famille, amis, golf, collègues, médecin, artisans…) : nom, surnom, lien, catégorie, numéro trouvé dans ses contacts, anniversaire, détails utiles. action ignorer : il ne veut pas en parler (on ne le lui redemandera plus) ; retirer : oublier la fiche.",
@@ -10379,7 +10390,7 @@ function lnTrie(list){
       if (pre || o.it.u === 3) x.canal = "n_urgent";
       else x.canal = o.it.u === 1 ? "n_info" : "n_normal";
       if (!pre && o.it.cat !== "rdv") x.act = "tache";
-    } else x.canal = "n_info";   // rituels, brief, colis, minuteur
+    } else x.canal = r.canal || "n_info";   // rituels, brief, colis, minuteur (lot 63 : sauf s'ils ont choisi le leur)
     out.push(x);
   }
   // lot 61 : un seul rappel pour avoir le retour du technicien, 2 h après l'intervention (17 h s'il n'y a pas d'heure)
@@ -10512,6 +10523,340 @@ try { regReplie(); } catch (e) {}
     } catch (e) {}
     return r;
   }; }
+
+/* ---------- lot 63 · où je suis : ses déplacements dits à Nestor (client, chantier, ville, hôtel)
+   Une bande en haut de la journée pro, le contexte de Claude, les briefs, la météo du lieu, les départs depuis l'hôtel ou le site,
+   un rappel le matin où il quitte l'hôtel, le journal. Tout reste dans le téléphone (copilote_sejours) ; Claude ne reçoit que lieu, ville et hôtel. */
+var SEJ_LS = "copilote_sejours";
+var SEJ_PIN = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg>';
+var SEJ_LIT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.5V6M3 14h18v4.5M21 14v-2.5a3 3 0 0 0-3-3h-7V14"/><circle cx="7" cy="11" r="1.8"/></svg>';
+function sejTous(){ const L = LS.get(SEJ_LS, []); return Array.isArray(L) ? L.filter(x => x && x.id && x.du && x.au) : []; }
+function sejSauve(L){ LS.set(SEJ_LS, L.slice(-120)); }
+const sejJourOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ""));
+const sejNom = x => x ? x.lieu + (x.ville && busKey(x.ville) !== busKey(x.lieu) ? " · " + x.ville : "") : "";
+const sejDates = x => x.du === x.au ? jvJourTxt(x.du) : `du ${jvJourTxt(x.du)} au ${jvJourTxt(x.au)}`;
+/* les nuits d'hôtel : à partir du soir de h.du, n nuits (par défaut jusqu'à la veille du dernier jour) */
+function sejNuits(x){
+  const h = x && x.h; if (!h) return [];
+  const du = sejJourOk(h.du) ? h.du : x.du, n = Math.max(1, Math.min(60, +h.n || jvEcart(x.du, x.au) || 1));
+  return Array.from({ length: n }, (_, k) => jvAjoute(du, k));
+}
+function sejDuJour(d, L){ d = d || today(); return (L || sejTous()).filter(x => x.du <= d && d <= x.au).sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null; }
+function sejNuitDu(d, L){ return (L || sejTous()).filter(x => sejNuits(x).includes(d)).sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null; }
+/* là où il est ce jour-là (météo) */
+function sejPos(d){ const x = sejDuJour(d); if (x && x.g) return x.g; const n = sejNuitDu(d); return n && n.h && n.h.g ? n.h.g : null; }
+/* d'où il part pour un rendez-vous : l'hôtel le matin après une nuit, sinon le site, sinon la maison (null) */
+function sejOrigine(d, hhmm){
+  const t = hhmm ? tMin(hhmm) : 9 * 60, v = sejNuitDu(jvAjoute(d, -1)), x = sejDuJour(d);
+  const hotel = v && v.h && v.h.g ? { lat: v.h.g.lat, lon: v.h.g.lon, nom: v.h.nom } : null;
+  if (hotel && t < 12 * 60) return hotel;
+  if (x && x.g && (d > x.du || t >= 12 * 60)) return { lat: x.g.lat, lon: x.g.lon, nom: x.lieu };
+  return hotel;
+}
+function sejIci(){
+  const t = today(), h = new Date().getHours(), v = sejNuitDu(jvAjoute(t, -1)), x = sejDuJour(t), n = sejNuitDu(t);
+  if (v && v.h && v.h.g && h < 8) return { lat: v.h.g.lat, lon: v.h.g.lon, nom: v.h.nom };
+  if (n && n.h && n.h.g && h >= 20) return { lat: n.h.g.lat, lon: n.h.g.lon, nom: n.h.nom };
+  if (x && x.g && !(x.du === t && h < 8)) return { lat: x.g.lat, lon: x.g.lon, nom: x.lieu };
+  return null;
+}
+function sejCible(x, L){
+  if (x.id) return L.find(s => s.id === x.id) || null;
+  const k = busKey(x.lieu || ""), t = today(), d = sejJourOk(x.du) ? x.du : t;
+  const par = k ? L.filter(s => (busKey(s.lieu) === k || busKey(s.ville || "") === k) && s.au >= jvAjoute(t, -1)).sort((a, b) => (b.at || 0) - (a.at || 0))[0] : null;
+  return par || sejDuJour(d, L) || L.filter(s => s.du > t).sort((a, b) => a.du.localeCompare(b.du))[0] || null;
+}
+function sejHotel(x, s){
+  const nom = String(x.hotel || "").trim().slice(0, 80); if (!nom) return null;
+  const h = { nom, ville: String(x.hotel_ville || "").trim().slice(0, 60) || (s && s.ville) || "", du: sejJourOk(x.hotel_du) ? x.hotel_du : (s ? s.du : today()) };
+  if (x.hotel_adresse) h.adr = String(x.hotel_adresse).trim().slice(0, 160);
+  if (+x.nuits > 0) h.n = Math.min(60, Math.round(+x.nuits));
+  return h;
+}
+function jvSejApply(x){
+  x = x || {}; const L = sejTous(), avant = JSON.stringify(L), t = today();
+  const act = ["modifier", "terminer", "supprimer"].includes(x.action) ? x.action : "ajouter";
+  let s = act === "ajouter" ? null : sejCible(x, L), msg = "";
+  if (act === "supprimer") {
+    if (!s) return null;
+    L.splice(L.indexOf(s), 1); msg = `déplacement retiré : ${sejNom(s)}`;
+  } else if (act === "terminer") {
+    if (!s) return null;
+    const au = sejJourOk(x.au) ? x.au : t; s.au = au < s.du ? s.du : au;
+    if (s.h) { const du = sejJourOk(s.h.du) ? s.h.du : s.du, n = jvEcart(du, s.au); if (n <= 0) delete s.h; else s.h.n = Math.min(sejNuits(s).length, n); }
+    s.at = Date.now(); msg = `${sejNom(s)} : retour ${s.au === t ? "ce soir" : jvJourTxt(s.au)}`;
+  } else {
+    const seulHotel = x.hotel && !x.lieu && !x.ville;
+    if (!s && seulHotel) s = sejDuJour(sejJourOk(x.hotel_du) ? x.hotel_du : sejJourOk(x.du) ? x.du : t, L);
+    if (!s && x.lieu) { const k = busKey(x.lieu), du = sejJourOk(x.du) ? x.du : t; s = L.find(z => busKey(z.lieu) === k && z.du <= (sejJourOk(x.au) ? x.au : du) && z.au >= du) || null; }
+    const neuf = !s;
+    if (neuf) {
+      const lieu = String(x.lieu || x.ville || x.hotel_ville || x.hotel || "").trim().slice(0, 80); if (!lieu) return null;
+      s = { id: uid(), lieu, ville: String(x.ville || x.hotel_ville || "").trim().slice(0, 60), du: t, au: t };
+      L.push(s);
+    } else if (x.lieu && act === "modifier") s.lieu = String(x.lieu).trim().slice(0, 80);
+    if (x.ville && (neuf || act === "modifier")) s.ville = String(x.ville).trim().slice(0, 60);
+    if (x.adresse) { s.adr = String(x.adresse).trim().slice(0, 160); delete s.g; delete s.gx; }
+    if (sejJourOk(x.du) && (neuf || act === "modifier" || x.du < s.du)) s.du = x.du;
+    if (sejJourOk(x.au)) s.au = neuf || act === "modifier" ? x.au : (x.au > s.au ? x.au : s.au);
+    else if (neuf && +x.nuits > 0) s.au = jvAjoute(s.du, Math.min(60, Math.round(+x.nuits)));
+    if (s.au < s.du) s.au = s.du;
+    const h = sejHotel(x, s); if (h) { if (s.h && busKey(s.h.nom) === busKey(h.nom)) { Object.assign(s.h, h); } else s.h = h; delete s.h.g; delete s.h.gx; }
+    else if (s.h && act === "modifier" && x.nuits > 0) s.h.n = Math.min(60, Math.round(+x.nuits));
+    s.at = Date.now();
+    const nn = sejNuits(s).length;
+    msg = `${sejNom(s)} · ${sejDates(s)}${s.h ? ` · ${s.h.nom}, ${nn} nuit${nn > 1 ? "s" : ""}` : ""}`;
+  }
+  sejSauve(L); sejPeint(true);
+  setTimeout(() => toast(msg, "annuler", () => { try { LS.set(SEJ_LS, JSON.parse(avant)); } catch (e) {} sejPeint(true); }, 9000), 700);
+  setTimeout(() => { sejGeo().catch(() => {}); }, 50);
+  return msg;
+}
+/* où sont le site et l'hôtel : ses lieux habituels, l'adresse s'il l'a donnée, l'hôtel par son nom (près du site), sinon la ville */
+async function sejPhoton(q, pres){
+  let ctl = null; try { ctl = new AbortController(); } catch (e) {}
+  const to = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, 4000);
+  try {
+    const r = await fetch(`https://photon.komoot.io/api/?limit=1&lang=fr&q=${encodeURIComponent(q)}${pres ? `&lat=${pres.lat.toFixed(3)}&lon=${pres.lon.toFixed(3)}` : ""}`, { signal: ctl ? ctl.signal : undefined });
+    const j = await r.json(), f = j && j.features && j.features[0]; if (!f || !f.geometry) return null;
+    const p = f.properties || {}; if (p.countrycode && p.countrycode !== "FR") return null;
+    const g = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label: [p.name, p.street ? (p.housenumber ? p.housenumber + " " : "") + p.street : "", p.city].filter(Boolean).join(", "), ok: 1 };
+    return pres && jvKm(pres, g) > 60 ? null : g;
+  } catch (e) { return null; } finally { clearTimeout(to); }
+}
+function sejMaj(id, fn){ const L = sejTous(), x = L.find(z => z.id === id); if (!x) return; fn(x); sejSauve(L); }
+async function sejGeo(){
+  const t = today(), vieux = Date.now() - 3600e3;
+  for (const x of sejTous().filter(z => z.au >= jvAjoute(t, -1))) {
+    if (!x.g && !(x.gx > vieux)) {
+      let g = null; const l = jvLieu(x.lieu);
+      if (l && l.g) g = { lat: l.g.lat, lon: l.g.lon, label: l.g.type === "maison" ? l.g.nom : l.g.label, ok: 1 };
+      if (!g && x.adr) { try { const a = await jvGeocode(x.adr); if (a) g = { lat: a.lat, lon: a.lon, label: a.label, ok: 1 }; } catch (e) {} }
+      if (!g && (x.ville || x.lieu)) { try { const a = await jvGeocode(x.ville || x.lieu); if (a) g = { lat: a.lat, lon: a.lon, label: a.city || a.label }; } catch (e) {} }
+      sejMaj(x.id, z => { if (g) z.g = g; else z.gx = Date.now(); });
+      if (g) x.g = g;
+    }
+    if (x.h && !x.h.g && !(x.h.gx > vieux)) {
+      let g = null;
+      if (x.h.adr) { try { const a = await jvGeocode(x.h.adr); if (a) g = { lat: a.lat, lon: a.lon, label: a.label, ok: 1 }; } catch (e) {} }
+      if (!g) g = await sejPhoton([x.h.nom, x.h.ville || x.ville].filter(Boolean).join(" "), x.g || null);
+      if (!g && (x.h.ville || x.ville)) { try { const a = await jvGeocode(x.h.ville || x.ville); if (a) g = { lat: a.lat, lon: a.lon, label: a.city || a.label }; } catch (e) {} }
+      sejMaj(x.id, z => { if (!z.h) return; if (g) z.h.g = g; else z.h.gx = Date.now(); });
+    }
+  }
+  sejPeint(false);
+}
+function sejWaze(x, hotel){
+  const o = hotel ? x.h : x; if (!o) return;
+  const g = o.g, q = hotel ? [x.h.adr || x.h.nom, x.h.adr ? "" : x.h.ville || x.ville].filter(Boolean).join(" ") : [x.adr || x.lieu, x.adr ? "" : x.ville].filter(Boolean).join(" ");
+  const url = g && g.ok ? `https://waze.com/ul?ll=${g.lat},${g.lon}&navigate=yes` : "https://waze.com/ul?navigate=yes&q=" + encodeURIComponent(q);
+  if (NATIVE) tn("openUrl", { url }); else window.open(url, "_blank");
+}
+/* la bande : en haut de la journée pro, les jours où il est en déplacement */
+function sejBande(){
+  let b = $("sejB");
+  if (!b) { const p = $("point"); if (!p) return; b = document.createElement("button"); b.id = "sejB"; b.className = "sejB"; b.hidden = true; p.parentNode.insertBefore(b, p); b.onclick = () => sejFeuille(b.dataset.id); }
+  const t = today(), x = typeof SPACE !== "undefined" && SPACE === "pro" ? sejDuJour(t) : null, n = x ? sejNuitDu(t) : null;
+  if (!x) { b.hidden = true; return; }
+  const tot = jvEcart(x.du, x.au) + 1, j = jvEcart(x.du, t) + 1;
+  b.dataset.id = x.id;
+  b.innerHTML = `${SEJ_PIN}<span>${esc(sejNom(x))}</span>${tot > 1 ? `<span class="sejS"> · </span><span class="sejJ">jour ${j}/${tot}</span>` : ""}${n && n.h ? `<span class="sejS"> · </span>${SEJ_LIT}<span>${esc(n.h.nom)}</span>` : ""}`;
+  b.hidden = false;
+}
+function sejFeuille(id){
+  const L = sejTous(), x = (id && L.find(z => z.id === id)) || sejDuJour(today(), L); if (!x) return;
+  let sh = $("sejSh"); if (!sh) { sh = document.createElement("div"); sh.className = "sheet"; sh.id = "sejSh"; document.body.appendChild(sh); }
+  const nn = sejNuits(x).length, t = today();
+  sh.innerHTML = `<div class="lab">En déplacement</div><p style="font-size:18px;line-height:1.35;margin:0 0 4px">${esc(sejNom(x))}</p><p class="small" style="margin:0 0 16px">${esc(sejDates(x))}${x.h ? ` · ${esc(x.h.nom)}${x.h.ville ? " (" + esc(x.h.ville) + ")" : ""}, ${nn} nuit${nn > 1 ? "s" : ""}` : ""}</p>
+    <div class="lnRepB"><button data-k="site">Waze · ${esc(x.lieu)}</button>${x.h ? `<button data-k="hotel">Waze · hôtel</button>` : ""}${x.au > t && x.du <= t ? `<button data-k="fin">Je rentre ce soir</button>` : ""}<button data-k="suppr" class="cote">Retirer ce déplacement</button></div>`;
+  sh.querySelectorAll("button[data-k]").forEach(b => b.onclick = () => {
+    const k = b.dataset.k; hide();
+    if (k === "site") sejWaze(x, false); else if (k === "hotel") sejWaze(x, true);
+    else if (k === "fin") jvSejApply({ action: "terminer", id: x.id, au: t }); else if (k === "suppr") jvSejApply({ action: "supprimer", id: x.id });
+  });
+  document.querySelectorAll(".sheet.show").forEach(z => { if (z !== sh) z.classList.remove("show"); });
+  show("sejSh");
+}
+/* réglages › Ma journée › Mes déplacements */
+function sejReglages(){
+  const pg = $("regP-journee"); if (!pg || $("sejList")) return;
+  const d = document.createElement("details"); d.className = "regSec";
+  d.innerHTML = `<summary><div class="lab">Mes déplacements</div></summary><div id="sejList"></div><p class="small">Dites-le simplement à Nestor : « je suis chez un client à Lyon jusqu'à jeudi », « je dors à l'hôtel de la Gare, deux nuits », « finalement je rentre ce soir ».</p>`;
+  pg.appendChild(d); d.addEventListener("toggle", () => { if (d.open) sejListe(); });
+}
+function sejListe(){
+  const box = $("sejList"); if (!box) return;
+  const t = today(), L = sejTous().filter(x => x.au >= jvAjoute(t, -30)).sort((a, b) => b.du.localeCompare(a.du)).slice(0, 12);
+  box.innerHTML = L.length ? L.map(x => `<div class="sejL"><div><b>${esc(sejNom(x))}</b><span class="small">${esc(sejDates(x))}${x.h ? " · " + esc(x.h.nom) : ""}</span></div><button data-sid="${esc(x.id)}">retirer</button></div>`).join("") : `<p class="small">Aucun déplacement noté.</p>`;
+  box.querySelectorAll("button[data-sid]").forEach(b => b.onclick = () => {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ?"; return; }
+    sejSauve(sejTous().filter(x => x.id !== b.dataset.sid)); sejPeint(true);
+  });
+}
+var SEJ_SYNC = 0;
+function sejPeint(rappels){
+  try { sejBande(); } catch (e) {}
+  try { sejListe(); } catch (e) {}
+  if (rappels) { clearTimeout(SEJ_SYNC); SEJ_SYNC = setTimeout(() => { try { syncReminders(); } catch (e) {} }, 1500); }
+}
+/* pour Claude : où il est aujourd'hui, cette nuit, demain, et le prochain déplacement */
+function sejContexte(){
+  const t = today(), dm = jvAjoute(t, 1), L = [], x = sejDuJour(t), n = sejNuitDu(t), xd = sejDuJour(dm);
+  if (x) { const tot = jvEcart(x.du, x.au) + 1; L.push(`aujourd'hui : ${sejNom(x)}${tot > 1 ? ` (jour ${jvEcart(x.du, t) + 1} sur ${tot}, jusqu'au ${jvJourTxt(x.au)})` : ""}`); }
+  if (n && n.h) L.push(`cette nuit : ${n.h.nom}${n.h.ville ? " (" + n.h.ville + ")" : ""}`);
+  if (xd && xd !== x) L.push(`demain : ${sejNom(xd)}`); else if (x && x.au === t) L.push("demain : plus de déplacement noté");
+  const pro = sejTous().filter(z => z.du > dm && z.du <= jvAjoute(t, 10)).sort((a, b) => a.du.localeCompare(b.du))[0];
+  if (pro) L.push(`prochain déplacement : ${sejNom(pro)}, ${sejDates(pro)}`);
+  return L.length ? "Où il est (dit par lui ; son travail continue normalement : mails, appels, réunions ; sers-t'en pour la météo, les trajets et les heures de départ) :\n" + L.join("\n") : "";
+}
+{ const f = cvContexte; cvContexte = async function(){
+  let c = ""; try { c = await f.apply(this, arguments); } catch (e) { c = ""; }
+  try { const s = sejContexte(); if (s) c += "\n" + s; } catch (e) {}
+  return c;
+}; }
+function jvSysSej(){
+  return "\n\nSes déplacements\n- S'il dit où il est ou sera pour une ou plusieurs journées (un client, un chantier, une ville), ou dans quel hôtel il dort, appelle noter_deplacement (pas noter) : dates en AAAA-MM-JJ ; « pour 3 jours » = d'aujourd'hui au surlendemain ; « jusqu'à jeudi » = jusqu'au jeudi qui vient. Une phrase suffit pour lui répondre.\n- S'il corrige (« finalement jusqu'à vendredi », « je rentre ce soir », « oublie l'hôtel »), noter_deplacement avec action modifier, terminer ou supprimer.\n- Le <contexte> dit où il est : son travail ne change pas (mails, appels, réunions) ; c'est pour la météo, les trajets et les heures de départ.";
+}
+{ const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysSej(); }; }
+var JV_SEJ_TOOLS = [{ name: "noter_deplacement", description: "Note où il est ou sera en déplacement (un client, un chantier, une ville) et l'hôtel où il dort, sur une ou plusieurs journées. Ni une tâche ni un mémo : c'est le contexte de ses journées (météo, trajets, briefs). Ajouté tout de suite, il peut annuler.",
+  input_schema: { type: "object", properties: {
+    action: { type: "string", enum: ["ajouter", "modifier", "terminer", "supprimer"], description: "ajouter par défaut ; modifier, terminer (il rentre plus tôt), supprimer : le déplacement en cours ou celui de ce lieu" },
+    lieu: { type: "string", description: "le client, le chantier ou le site (« client Martin »), sinon la ville" },
+    ville: { type: "string", description: "la ville (« Lyon »)" },
+    adresse: { type: "string", description: "seulement s'il la donne" },
+    du: { type: "string", description: "premier jour, AAAA-MM-JJ (aujourd'hui par défaut)" },
+    au: { type: "string", description: "dernier jour, AAAA-MM-JJ (par défaut le même jour)" },
+    hotel: { type: "string", description: "le nom de l'hôtel (« Hôtel de la Gare »)" },
+    hotel_ville: { type: "string", description: "la ville de l'hôtel si ce n'est pas celle du site" },
+    hotel_adresse: { type: "string", description: "seulement s'il la donne" },
+    nuits: { type: "integer", description: "nombre de nuits d'hôtel" },
+    hotel_du: { type: "string", description: "première nuit, AAAA-MM-JJ (par défaut le premier jour)" } } } }];
+try { if (!JV_AGENTS.secretaire.outils.includes("noter_deplacement")) JV_AGENTS.secretaire.outils.push("noter_deplacement"); } catch (e) {}
+/* les briefs en notification : où il est ce jour-là, la nuit, la chambre à libérer */
+function sejBriefLigne(jour, quand){
+  const x = sejDuJour(jour), n = sejNuitDu(jour), v = sejNuitDu(jvAjoute(jour, -1)), P = [];
+  if (x) { const tot = jvEcart(x.du, x.au) + 1; P.push(`${sejNom(x)}${tot > 1 ? ` (jour ${jvEcart(x.du, jour) + 1}/${tot})` : ""}`); }
+  if (n && n.h) P.push(`nuit : ${n.h.nom}`);
+  if (quand === "matin" && v && v.h && !(n && n.h && busKey(n.h.nom) === busKey(v.h.nom))) P.push(`chambre à libérer (${v.h.nom})`);
+  return P.length ? "📍 " + P.join(" · ") : "";
+}
+{ const f = jvBriefNotif; jvBriefNotif = function(d, quand){
+  const r = f.apply(this, arguments);
+  try { if (r) { const l = sejBriefLigne(quand === "soir" ? jvAjoute(d, 1) : d, quand); if (l) r.body = l + "\n" + r.body; } } catch (e) {}
+  return r;
+}; }
+/* le matin où il quitte l'hôtel : un rappel, et Waze vers le site (s'il y reste) ou la maison */
+function sejRappels(){
+  const out = [], now = Date.now();
+  for (const x of sejTous()) {
+    const N = sejNuits(x); if (!N.length) continue;
+    const d = jvAjoute(N[N.length - 1], 1), at = new Date(`${d}T07:30:00`).getTime(); if (!(at > now)) continue;
+    const ensuite = sejDuJour(d), vers = ensuite ? ensuite.lieu : "la maison";
+    out.push({ at: new Date(at).toISOString(), title: `Dernière nuit à ${x.h.nom}`, body: `Pensez à libérer la chambre · touchez pour Waze vers ${vers}`, url: `./?sejour=${x.id}`, tag: "sej-" + x.id, canal: "n_normal" });
+  }
+  return out;
+}
+{ const f = jvRappelsEnPlus; jvRappelsEnPlus = function(){ const out = f.apply(this, arguments) || []; try { out.push(...sejRappels()); } catch (e) {} return out; }; }
+{ const f = handleShare; handleShare = function(){
+  try {
+    const p = new URLSearchParams(location.search);
+    if (p.get("sejour")) { history.replaceState(null, "", location.pathname); const x = sejDuJour(today()); if (x) sejWaze(x, false); else jvWaze("maison"); return; }
+  } catch (e) {}
+  return f.apply(this, arguments);
+}; }
+/* la météo demandée sans lieu, le trajet demandé sans départ, les rappels « Départ à… » : depuis là où il est */
+{ const f = toolMeteo; toolMeteo = async function(x){
+  x = Object.assign({}, x || {});
+  if (!String(x.lieu || "").trim()) { const d = sejJourOk(x.date) ? x.date : today(), z = sejDuJour(d) || sejNuitDu(d); if (z) x.lieu = z.ville || (z.h && z.h.ville) || z.lieu; }
+  return f.call(this, x);
+}; JV_LOCAL.meteo = toolMeteo; }
+{ const f = toolVoiture; toolVoiture = async function(x){
+  x = Object.assign({}, x || {});
+  const o = !String(x.depart || "").trim() ? sejIci() : null;
+  if (o) {
+    const b = await jvPoint(x.arrivee || ""); if (!b) return { erreur: `je ne trouve pas « ${x.arrivee} »` };
+    const r = jvRoute(o, b);
+    return { depart: o.nom + " (là où il est en déplacement)", arrivee: b.label, km_route: r.km, minutes: r.min, remarque: "estimation à vol d'oiseau corrigée, sans trafic ; Waze donnera le temps réel" };
+  }
+  return f.call(this, x);
+}; JV_LOCAL.trajet_voiture = toolVoiture; }
+{ const f = jvSortieApplique; jvSortieApplique = function(it, m, x, muet){
+  try { if (m && m.mode === "voiture" && !(x && x.orig) && it && it.due) { const o = sejOrigine(it.due, it.time); if (o) x = Object.assign({}, x || {}, { orig: { lat: o.lat, lon: o.lon }, origNom: o.nom }); } } catch (e) {}
+  return f.call(this, it, m, x, muet);
+}; }
+/* le journal : « quand étais-je chez… ? » retrouve aussi ses déplacements */
+function sejJournal(x){
+  const k = busKey(x.lieu || ""), du = sejJourOk(x.du) ? x.du : null, au = sejJourOk(x.au) ? x.au : du;
+  const ok = v => { const b = busKey(v || ""); return b.length > 2 && (b.includes(k) || k.includes(b)); };
+  return sejTous().filter(z => k ? [z.lieu, z.ville, z.h && z.h.nom, z.h && z.h.ville].some(ok) : du && z.du <= au && z.au >= du)
+    .slice(-20).map(z => ({ lieu: z.lieu, ville: z.ville || "", du: z.du, au: z.au, hotel: z.h ? z.h.nom + (z.h.ville ? " (" + z.h.ville + ")" : "") : "" }));
+}
+{ const f = JV_LOCAL.journal; JV_LOCAL.journal = async function(x){
+  let r = null; try { r = await f.apply(this, arguments); } catch (e) { r = { erreur: "journal indisponible" }; }
+  try { const D = sejJournal(x || {}); if (D.length) { if (!r || r.erreur) r = { deplacements: D }; else r.deplacements = D; } } catch (e) {}
+  return r;
+}; }
+{ const f = nuitLieu; nuitLieu = function(){ try { const p = sejPos(today()); if (p) return p; } catch (e) {} return f.apply(this, arguments); }; }
+{ const f = render; render = function(){ const r = f.apply(this, arguments); try { sejBande(); } catch (e) {} return r; }; }
+try { sejReglages(); } catch (e) {}
+setTimeout(() => { try { sejBande(); sejGeo().catch(() => {}); } catch (e) {} }, 1200);
+
+/* ---------- lot 63 · l'entretien « faisons connaissance » : un appel au lieu de trois, et plus de questions en boucle
+   Avant d'appeler Claude : les prénoms cités sont cherchés dans ses contacts (sur le téléphone), les questions déjà posées
+   et le nombre de fiches par thème sont joints. Claude range la fiche et pose la question suivante dans la même réponse. */
+var FC_Q_LS = "copilote_fc_q";
+var FC_MOTS = new Set("oui non nestor jarvis monsieur madame elle il ils elles on je tu nous vous ma mon mes ta ton tes sa son ses notre votre nos vos leur leurs le la les un une des du de et ou mais donc or ni car alors bon ok okay voila bah ben euh ah oh qui que quoi quand comment pourquoi est ca cela ce cet cette ces dans pour avec sans sur sous chez par aussi tres plus moins tout tous toute toutes rien personne pas ne si lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre noel merci salut bonjour bonsoir exactement absolument voici celui celle ceux depuis apres avant puis ensuite enfin non oui sinon parce comme meme encore deja jamais toujours souvent".split(" "));
+function jvFcNoms(t){
+  const out = [], vus = new Set();
+  for (const m of String(t || "").matchAll(/(?<![\p{L}'’])\p{Lu}[\p{Ll}’'-]+/gu)) {
+    const n = m[0].replace(/[’'-]+$/, ""), k = busKey(n).split(" ")[0];
+    if (!k || k.length < 3 || FC_MOTS.has(k) || vus.has(k)) continue;
+    vus.add(k); out.push(n);
+  }
+  return out;
+}
+async function jvFcContacts(text){
+  if (!NATIVE) return "";
+  let prev = ""; for (let k = JV.msgs.length - 1; k >= 0; k--) { const m = JV.msgs[k]; if (m.role === "assistant" && typeof m.content === "string") { prev = m.content; break; } }
+  const ign = new Set((CFG.jvFcIgnore || []).map(n => busKey(n).split(" ")[0])), vus = new Set();
+  const noms = jvFcNoms(text).concat(jvFcNoms(prev)).filter(n => {
+    const k = busKey(n).split(" ")[0]; if (vus.has(k) || ign.has(k)) return false; vus.add(k);
+    const p = jvProcheTrouve(n); return !(p && p.pe && p.pe.tel);
+  }).slice(0, 4);
+  if (!noms.length) return "";
+  const un = async n => {
+    try { const r = await Promise.race([tn("searchContacts", { q: n }), new Promise(res => setTimeout(() => res(null), 900))]); if (r === null) return [n, null]; return [n, ((r && r.contacts) || []).filter(c => c.phones && c.phones.length).slice(0, 3)]; }
+    catch (e) { return [n, null]; }
+  };
+  const R = await Promise.all(noms.map(un)), L = [], vide = [];
+  for (const [n, c] of R) { if (!c) continue; if (c.length) L.push(`${n} : ${c.map(z => `${z.name} (${z.phones[0]})`).join(" ; ")}`); else vide.push(n); }
+  if (vide.length) L.push(`rien dans ses contacts pour : ${vide.join(", ")}`);
+  return L.length ? `<contacts_trouves>\n${L.join("\n")}\n</contacts_trouves>\n` : "";
+}
+function jvFcDeja(){ const L = LS.get(FC_Q_LS, []) || []; return L.length ? `<deja_demande>\n${L.slice(-25).map(q => "- " + q.q).join("\n")}\n</deja_demande>\n` : ""; }
+function jvFcThemes(){
+  const n = {}; JV_PROCHE_CATS.forEach(c => n[c] = 0);
+  try { jvProches().forEach(i => { const c = JV_PROCHE_CATS.includes(i.pe.cat) ? i.pe.cat : "autre"; n[c]++; }); } catch (e) {}
+  return `<themes>${JV_PROCHE_CATS.filter(c => c !== "autre").map(c => `${c} : ${n[c]} fiche${n[c] > 1 ? "s" : ""}`).join(" · ")}</themes>\n`;
+}
+async function jvFcAvant(text){ let c = ""; try { c = await jvFcContacts(text); } catch (e) {} return jvFcDeja() + jvFcThemes() + c; }
+function jvFcNoteQ(txt){
+  const ph = String(txt || "").replace(/\s+/g, " ").split(/(?<=[?!.…])\s+/).filter(p => /\?\s*[»"']?\s*$/.test(p)); if (!ph.length) return;
+  const q = ph[ph.length - 1].trim().slice(0, 160), k = busKey(q); if (!k) return;
+  const L = (LS.get(FC_Q_LS, []) || []).filter(z => busKey(z.q) !== k); L.push({ q, at: Date.now() }); LS.set(FC_Q_LS, L.slice(-40));
+}
+{ const f = jvApresReponse; jvApresReponse = function(txt){ try { if (jvFcOn() && txt) jvFcNoteQ(txt); } catch (e) {} return f.apply(this, arguments); }; }
+
+/* ---------- lot 63 · la dictée connaît ses lieux : ses déplacements, ses lieux habituels et leurs villes, ses proches */
+{ const f = voxBias; voxBias = function(){
+  const L = f.apply(this, arguments), plus = [], add = v => { v = String(v || "").replace(/^arrêt Stan /i, "").trim(); if (v.length > 1 && v.length < 60) plus.push(v); };
+  try { const t = today(); sejTous().filter(x => x.au >= jvAjoute(t, -2) && x.du <= jvAjoute(t, 14)).forEach(x => { add(x.lieu); add(x.ville); if (x.h) { add(x.h.nom); add(x.h.ville); } }); } catch (e) {}
+  try { jvLieux().forEach(l => { const g = l.g || {}; if (g.type !== "maison") add(g.nom); add(g.city); if (g.type === "arret") add(g.label); const m = String(g.label || "").match(/\b\d{5}\s+([^,]+)/); if (m) add(m[1]); }); } catch (e) {}
+  try { jvProches().forEach(i => { add(i.pe.nom); add(i.pe.surnom); }); } catch (e) {}
+  const vus = new Set(), out = [];
+  for (const v of (CFG.jvLexique || []).map(z => String(z).trim()).concat(plus, L.slice(1))) { const k = v.toLowerCase(); if (v && !vus.has(k)) { vus.add(k); out.push(v); } }
+  return [L[0]].concat(out.slice(0, 79));
+}; }
 </script>
 </body>
 </html>
