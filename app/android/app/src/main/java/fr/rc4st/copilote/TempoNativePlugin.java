@@ -114,7 +114,6 @@ public class TempoNativePlugin extends Plugin {
 
     // ------------------------------------------------------------------ démarrage
 
-    @Override
     /**
      * Lot 58 · nettoyage de la messagerie retirée (lot 56, appli 0.9.12) : le fichier des fils de conversation,
      * les raccourcis de conversation, le canal et les bulles de Nestor, ses réglages. Une seule fois.
@@ -141,6 +140,7 @@ public class TempoNativePlugin extends Plugin {
         p.edit().remove("rep").remove("bulles").remove("bullesGrp").putBoolean("menage56", true).apply();
     }
 
+    @Override
     public void load() {
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
         SharedPreferences p = prefs();
