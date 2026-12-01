@@ -62,6 +62,29 @@ textarea::placeholder{color:var(--mut)}
 .lbl{font-size:13px;color:var(--mut)}
 body.dicte .cp .mic,body.dicte .sg,body.dicte .prop{display:none}
 .part{opacity:.5}
+
+/* lot 67 : la réponse préparée par Nestor, le menu de l'appui long, la version en verre */
+.m{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.prepL{align-self:flex-end;font-size:11.5px;color:#c08a1e;margin:6px 10px -2px}
+body.nuit .prepL{color:#f1c45e}
+.m.prep{background:rgba(241,196,94,.08);color:var(--fg);border:1px dashed rgba(217,164,65,.6);box-shadow:0 0 22px rgba(241,196,94,.10)}
+.prepB{align-self:flex-end;display:flex;gap:8px}
+.prepB button{border:1px solid var(--fa);border-radius:18px;padding:8px 14px;font-size:13.5px}
+.prepB .go{background:var(--fg);color:var(--sh);border-color:var(--fg);font-weight:500}
+.lmV{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(2,5,14,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.lmQ{margin:0 14px 12px;align-self:flex-start;max-width:86%;padding:12px 16px;border-radius:22px 22px 22px 8px;font-size:15px;line-height:1.38;background:var(--rc);box-shadow:0 0 0 6px rgba(96,140,232,.08),0 18px 50px rgba(0,0,0,.35);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:hidden}
+.lmQ.s{align-self:flex-end;border-radius:22px 22px 8px 22px;background:var(--se);color:var(--set)}
+.lm{margin:0 10px calc(12px + env(safe-area-inset-bottom));padding:6px 12px;border-radius:28px;background:color-mix(in srgb,var(--sh) 84%,transparent);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid color-mix(in srgb,var(--fg) 10%,transparent);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.lmO{display:flex;gap:14px;padding:10px 4px;align-items:flex-start;width:100%;text-align:left}
+.lmI{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--rc)}
+.lmI svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.lmO b{display:block;font-weight:400;font-size:15.5px;margin-top:7px}.lmO small{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}
+.lmC{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.lmC button{border:1px solid var(--fa);border-radius:18px;padding:7px 12px;font-size:13px}
+.lmO.or .lmI{color:#c08a1e}body.nuit .lmO.or .lmI{color:#f1c45e}
+body.verre{background:transparent}
+body.verre.nuit{--rc:rgba(255,255,255,.07);--fa:rgba(255,255,255,.12)}
+body.verre .m{border-radius:22px}body.verre .m.r{border-bottom-left-radius:8px}body.verre .m.s{border-bottom-right-radius:8px}
 </style>
 </head>
 <body>
@@ -138,6 +161,7 @@ function theme(){
   const r = document.documentElement.style;
   if (t.sheet) r.setProperty("--sh", t.sheet); if (t.fg) r.setProperty("--fg", t.fg); if (t.mut) r.setProperty("--mut", t.mut); if (t.faint) r.setProperty("--fa", t.faint);
   document.body.classList.toggle("nuit", !!t.nuit);
+  document.documentElement.style.colorScheme = t.nuit ? "dark" : "light";   // lot 67 : même schéma que Nestor, sinon la fenêtre transparente devient blanche
 }
 document.body.classList.toggle("feuille", HOTE === "feuille");
 theme();
@@ -164,12 +188,13 @@ function peindre(){
     if (j !== jprec) { h += `<div class="day">${esc(j)}</div>`; jprec = j; deprec = null; }
     if (!o.moi && FIL.g && o.de && o.de !== deprec) h += `<div class="who">${esc(o.de)}</div>`;
     deprec = o.moi ? null : o.de;
-    h += `<div class="m ${o.moi ? "s" : "r"}">${esc(o.x)}</div>`;
+    h += `<div class="m ${o.moi ? "s" : "r"}" data-i="${i}">${esc(o.x)}</div>`;
     if (o.moi && i === m.length - 1 && (o.nestor || ENVOYES.has(o.x))) h += `<div class="ok">envoyé ✓</div>`;
     if (dl && i === dl.i) {
       const a = ANA && ANA.cle === cleAna() ? ANA : null;
       if (a && (a.ton || a.intention)) h += `<div class="dec"><span class="star${a.fort ? " fort" : ""}">✦</span>${esc([a.ton, a.intention].filter(Boolean).join(" · "))}</div>`;
       else if (ANA === "…") h += `<div class="dec att"><span class="star">✦</span>…</div>`;
+      if (prepVue(a, dl, m)) h += `<div class="prepL">✦ préparée par Nestor</div><div class="m s prep">${esc(a.suggestions[0])}</div><div class="prepB"><button id="prepR">retoucher</button><button class="go" id="prepE">envoyer</button></div>`;
     }
   });
   if (!m.length) h = `<div class="day">aucun message récent</div>`;
@@ -179,7 +204,8 @@ function peindre(){
   peindre.fait = true;
   // les suggestions : seulement si le dernier message est le sien à elle (lui n'a pas encore répondu)
   const sg = $("sg"), a = ANA && ANA.cle === cleAna() ? ANA : null, attend = dl && dl.i === m.length - 1;
-  sg.innerHTML = `<button class="aide" id="aide">✦ aide-moi</button>` + (attend && a && a.suggestions ? a.suggestions.slice(0, 2).map((s, k) => `<button data-k="${k}">${esc(s)}</button>`).join("") : "");
+  const pv = prepVue(a, dl, m);
+  sg.innerHTML = `<button class="aide" id="aide">✦ aide-moi</button>` + (attend && a && a.suggestions ? a.suggestions.slice(pv ? 1 : 0, 2).map((s, k) => `<button data-k="${k}">${esc(s)}</button>`).join("") : "");
 }
 const cleAna = () => { const d = dernierLui(); return d ? C + "|" + d.m.t + "|" + d.m.x.length : ""; };
 
@@ -189,6 +215,7 @@ async function rafraichir(force){
   const sig = JSON.stringify([f.nom, (f.m || []).length, (f.m || []).slice(-1)[0], f.peut]);
   if (!force && sig === SIG) return;
   SIG = sig; FIL = f;
+  try { const L = LS.get("copilote_hub_lu", {}) || {}; L[C] = Date.now(); LS.set("copilote_hub_lu", L); } catch (e) {}
   $("nom").textContent = f.nom || "Conversation";
   $("app").textContent = (f.app || "") + (f.g ? " · groupe" : "");
   $("tx").placeholder = f.nom ? `Écrire à ${f.g ? "« " + f.nom + " »" : f.nom.split(" ")[0]}…` : "Écrire…";
@@ -216,16 +243,17 @@ const fmtFil = (m, n) => m.slice(-n).map(o => `[${jourLabel(o.t)} ${new Date(o.t
 async function analyser(){
   const k = cleAna(); if (!k) return;
   const cache = LS.get("copilote_rep_ana", {}) || {};
-  if (cache[k]) { ANA = Object.assign({ cle: k }, cache[k]); peindre(); return; }
+  if (cache[k] && "attend" in cache[k]) { ANA = Object.assign({ cle: k }, cache[k]); peindre(); return; }
   const d = dernierLui(); if (!d || d.i !== FIL.m.length - 1 || Date.now() - d.m.t > 3 * 864e5 || !CFG.key) return;
   if (analyser.en === k) return; analyser.en = k;
   ANA = "…"; peindre();
   const moi = prenom(), siens = FIL.m.filter(o => o.moi).slice(-6).map(o => "« " + o.x + " »").join("\n") || "(aucun message de lui dans ce fil)";
   const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS). Réponds UNIQUEMENT par un objet JSON :
-{"ton":"…","intention":"…","fort":true|false,"suggestions":["…","…"]}
+{"ton":"…","intention":"…","fort":true|false,"attend":true|false,"suggestions":["…","…"]}
 - ton : un ou deux mots sur le ton du dernier message reçu, lu à la lumière de tout le fil (la relation, l'évolution du ton) : amical, affectueux, amoureux, avenant, chaleureux, joyeux, taquin, pratique, neutre, pressé, inquiet, sec, agacé, désagréable, triste…
 - intention : ce que la personne attend ou ressent, en quelques mots, en parlant de ${moi} au vouvoiement (« envie de vous voir », « attend une date », « s'excuse », « demande un service »). Pas de phrase complète.
 - fort : true seulement si le ton compte vraiment (émotion marquée, demande importante, tension, affection appuyée). Sinon false.
+- attend : true si le dernier message appelle une réponse de ${moi} (une question, une demande, une proposition, une invitation) ; false pour un simple merci, une information, un « ok ».
 - suggestions : deux réponses courtes que ${moi} pourrait envoyer telles quelles, écrites comme lui : imite sa façon d'écrire dans ses propres messages (tutoiement ou vouvoiement, longueur, ponctuation, majuscules, émojis seulement s'il en met). Deux réponses de sens différent quand c'est possible (accepter, proposer autre chose, demander une précision). N'invente ni heure, ni lieu, ni fait qu'il n'a pas donné. Jamais de formule lissée.
 Ses propres messages, pour son style :
 ${siens}`;
@@ -233,7 +261,7 @@ ${siens}`;
     const t = await claude(sys, `Le fil (le plus récent en bas) :\n${fmtFil(FIL.m, 30)}\n\nDernier message reçu, de ${d.m.de || FIL.nom} : « ${d.m.x} »`, 380);
     const o = json(t);
     if (o && (o.ton || o.intention)) {
-      const v = { ton: String(o.ton || "").slice(0, 30), intention: String(o.intention || "").slice(0, 60), fort: !!o.fort, suggestions: (Array.isArray(o.suggestions) ? o.suggestions : []).map(s => String(s || "").trim()).filter(Boolean).slice(0, 2) };
+      const v = { ton: String(o.ton || "").slice(0, 30), intention: String(o.intention || "").slice(0, 60), fort: !!o.fort, attend: !!o.attend, suggestions: (Array.isArray(o.suggestions) ? o.suggestions : []).map(s => String(s || "").trim()).filter(Boolean).slice(0, 2) };
       const c2 = LS.get("copilote_rep_ana", {}) || {}; c2[k] = v; const ks = Object.keys(c2); ks.slice(0, Math.max(0, ks.length - 60)).forEach(x => delete c2[x]); LS.set("copilote_rep_ana", c2);
       ANA = Object.assign({ cle: k }, v);
     } else ANA = null;
@@ -329,6 +357,69 @@ window.bulleMaj = () => { theme(); rafraichir(true); };
 window.bulleFin = () => { if (DIC) { H.dicterAnnuler(); surDictee({ type: "end" }); } };
 setInterval(() => { if (!document.hidden && !ENV) rafraichir(false); }, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { theme(); rafraichir(true); } });
+
+/* ---------- lot 67 · la réponse préparée par Nestor (il l'a rédigée, vous l'envoyez) et l'appui long sur un message ---------- */
+const PREPX = new Set();
+if (Q.get("verre") === "1") document.body.classList.add("verre");
+function prepVue(a, dl, m){ return !!(a && a.attend && a.suggestions && a.suggestions[0] && dl && dl.i === m.length - 1 && !PREPX.has(cleAna()) && !ENV); }
+$("th").addEventListener("click", e => {
+  const a = ANA && ANA.cle === cleAna() ? ANA : null; if (!a || !a.suggestions || !a.suggestions[0]) return;
+  if (e.target.closest("#prepR")) { PREPX.add(cleAna()); tx.value = a.suggestions[0]; taille(); bouton(); peindre(); tx.focus(); }
+  else if (e.target.closest("#prepE")) { PREPX.add(cleAna()); tx.value = a.suggestions[0]; taille(); bouton(); envoyer(); }
+});
+const SV = {
+  etoile: '<svg viewBox="0 0 24 24"><path d="M12 3l2.4 5.4 5.8.6-4.4 3.9 1.3 5.7L12 15.7l-5.1 2.9 1.3-5.7L3.8 9l5.8-.6z"/></svg>',
+  heure: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
+  ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  confier: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 8h5M18.5 5.5v5"/></svg>',
+  copier: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></svg>'
+};
+function equipe(){
+  if (P && P.equipe) { try { return P.equipe() || []; } catch (e) {} }
+  const sp = LS.get("zap_space", "pro"), t = sp === "pro" ? CFG.team : (CFG.sp && CFG.sp.pro && CFG.sp.pro.team);
+  return String(t || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+}
+function estPro(){ if (P && P.espace) { try { return P.espace(C) === "pro"; } catch (e) {} } return true; }
+const isoJ = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+function lmFerme(){ const v = $("lmV"); if (v) v.remove(); }
+function lmOuvre(o){
+  lmFerme(); if (!o || !FIL) return;
+  const nomP = (FIL.nom || "").split(" ")[0] || "ce contact", court = o.x.length > 70 ? o.x.slice(0, 67) + "…" : o.x;
+  const soir = new Date().getHours() >= 19, eq = estPro() ? equipe().slice(0, 5) : [];
+  const v = document.createElement("div"); v.className = "lmV"; v.id = "lmV";
+  v.innerHTML = `<div class="lmQ ${o.moi ? "s" : ""}">${esc(o.x)}</div><div class="lm" role="menu">
+    ${o.moi ? "" : `<button class="lmO or" data-a="aide"><span class="lmI">${SV.etoile}</span><span><b>Répondre avec Nestor</b><small>il prépare la réponse, vous l'envoyez</small></span></button>`}
+    <div class="lmO"><span class="lmI">${SV.heure}</span><span><b>Me le rappeler</b><span class="lmC"><button data-a="r1">${soir ? "demain soir 20 h" : "ce soir 20 h"}</button><button data-a="r2">demain 8 h</button><button data-a="r3">en arrivant chez moi</button></span></span></div>
+    <button class="lmO" data-a="tache"><span class="lmI">${SV.ok}</span><span><b>En faire une tâche</b><small>${esc(court)}</small></span></button>
+    ${eq.length ? `<div class="lmO"><span class="lmI">${SV.confier}</span><span><b>Confier à…</b><span class="lmC">${eq.map(n => `<button data-a="pour" data-n="${esc(n)}">${esc(n)}</button>`).join("")}</span></span></div>` : ""}
+    <button class="lmO" data-a="copier"><span class="lmI">${SV.copier}</span><span><b>Copier</b></span></button>
+  </div>`;
+  v.addEventListener("click", e => {
+    if (e.target === v) { lmFerme(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt) return;
+    const a = bt.dataset.a, d = new Date(), dem = new Date(Date.now() + 864e5), base = { nom: FIL.nom, source: o.x };
+    let fait = "";
+    if (a === "aide") { lmFerme(); H.aide(tx.value.trim()); return; }
+    if (a === "r1") { H.noter(Object.assign({ titre: `Répondre à ${nomP}`, date: isoJ(soir ? dem : d), heure: "20:00" }, base)); fait = "rappel noté"; }
+    if (a === "r2") { H.noter(Object.assign({ titre: `Répondre à ${nomP}`, date: isoJ(dem), heure: "08:00" }, base)); fait = "rappel noté"; }
+    if (a === "r3") { H.noter(Object.assign({ titre: `Répondre à ${nomP}`, lieu: "maison" }, base)); fait = "rappel en arrivant chez vous"; }
+    if (a === "tache") { H.noter(Object.assign({ titre: `${nomP} : « ${court} »`, date: isoJ(d) }, base)); fait = "tâche notée"; }
+    if (a === "pour") { H.noter(Object.assign({ titre: `${nomP} : « ${court} »`, date: isoJ(d), pour: bt.dataset.n, sp: "pro" }, base)); fait = "confié à " + bt.dataset.n; }
+    if (a === "copier") { try { navigator.clipboard.writeText(o.x); } catch (er) { const t = document.createElement("textarea"); t.value = o.x; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e2) {} t.remove(); } fait = "copié"; }
+    lmFerme(); if (fait) info(fait + " ✓", "ok");
+  });
+  document.body.appendChild(v);
+}
+let LP = null;
+$("th").addEventListener("pointerdown", e => {
+  const el = e.target.closest(".m[data-i]"); if (!el) return;
+  const x0 = e.clientX, y0 = e.clientY; if (LP) clearTimeout(LP.t);
+  LP = { x0, y0, t: setTimeout(() => { LP = null; const o = ((FIL && FIL.m) || [])[+el.dataset.i]; if (o) { try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} lmOuvre(o); } }, 480) };
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => $("th").addEventListener(ev, () => { if (LP) { clearTimeout(LP.t); LP = null; } }));
+$("th").addEventListener("pointermove", e => { if (LP && Math.hypot(e.clientX - LP.x0, e.clientY - LP.y0) > 10) { clearTimeout(LP.t); LP = null; } });
+$("th").addEventListener("scroll", () => { if (LP) { clearTimeout(LP.t); LP = null; } }, { passive: true });
+$("th").addEventListener("contextmenu", e => { if (e.target.closest(".m[data-i]")) e.preventDefault(); });
 rafraichir(true);
 </script>
 </body>
