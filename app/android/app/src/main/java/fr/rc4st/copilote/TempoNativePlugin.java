@@ -99,7 +99,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 35;
+    static final int NATIVE_BUILD = 36;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -114,32 +114,6 @@ public class TempoNativePlugin extends Plugin {
 
     // ------------------------------------------------------------------ démarrage
 
-    /**
-     * Lot 58 · nettoyage de la messagerie retirée (lot 56, appli 0.9.12) : le fichier des fils de conversation,
-     * les raccourcis de conversation, le canal et les bulles de Nestor, ses réglages. Une seule fois.
-     */
-    private void menageLot56() {
-        Context c = getContext();
-        SharedPreferences p = prefs();
-        if (p.getBoolean("menage56", false)) return;
-        try { new java.io.File(c.getFilesDir(), "fils.json").delete(); new java.io.File(c.getFilesDir(), "fils.json.tmp").delete(); } catch (Exception ignored) {}
-        try {
-            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 23) for (android.service.notification.StatusBarNotification x : nm.getActiveNotifications()) if ("nb".equals(x.getTag())) nm.cancel(x.getTag(), x.getId());
-            if (Build.VERSION.SDK_INT >= 26) nm.deleteNotificationChannel("nestor_bulles");
-        } catch (Exception ignored) {}
-        if (Build.VERSION.SDK_INT >= 30) {
-            try {
-                android.content.pm.ShortcutManager sm = (android.content.pm.ShortcutManager) c.getSystemService(Context.SHORTCUT_SERVICE);
-                java.util.List<String> ids = new java.util.ArrayList<>();
-                for (android.content.pm.ShortcutInfo si : sm.getShortcuts(android.content.pm.ShortcutManager.FLAG_MATCH_DYNAMIC | android.content.pm.ShortcutManager.FLAG_MATCH_CACHED))
-                    if (si.getId().startsWith("nb_")) ids.add(si.getId());
-                if (!ids.isEmpty()) { sm.removeDynamicShortcuts(ids); sm.removeLongLivedShortcuts(ids); }
-            } catch (Exception ignored) {}
-        }
-        p.edit().remove("rep").remove("bulles").remove("bullesGrp").putBoolean("menage56", true).apply();
-    }
-
     @Override
     public void load() {
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
@@ -152,7 +126,6 @@ public class TempoNativePlugin extends Plugin {
                 .putString(com.getcapacitor.plugin.WebView.CAP_SERVER_PATH, "")
                 .apply();
         }
-        menageLot56();
         handleShare(getActivity() != null ? getActivity().getIntent() : null);
         handleAssist(getActivity() != null ? getActivity().getIntent() : null);
     }
@@ -484,6 +457,91 @@ public class TempoNativePlugin extends Plugin {
         }
         r.put("notifAccess", notifAccessOk());
         call.resolve(r);
+    }
+
+    // ------------------------------------------------------------------ lot 56 : répondre par Nestor
+
+    @PluginMethod
+    public void conversations(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("items", new JSArray(Conversations.liste(getContext()).toString()));
+        } catch (JSONException e) {
+            r.put("items", new JSArray());
+        }
+        r.put("notifAccess", notifAccessOk());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void fil(PluginCall call) {
+        String id = call.getString("id", "");
+        try {
+            call.resolve(new JSObject(Conversations.fil(getContext(), id).toString()));
+        } catch (JSONException e) {
+            call.reject("fil");
+        }
+    }
+
+    @PluginMethod
+    public void repondre(PluginCall call) {
+        String id = call.getString("id", ""), texte = call.getString("texte", "");
+        try {
+            call.resolve(new JSObject(Conversations.repondre(getContext(), id, texte).toString()));
+        } catch (JSONException e) {
+            call.reject("repondre");
+        }
+    }
+
+    @PluginMethod
+    public void repOuvrir(PluginCall call) {
+        final String id = call.getString("id", ""), texte = call.getString("texte", "");
+        final Activity a = getActivity();
+        if (a == null) { call.reject("no_activity"); return; }
+        a.runOnUiThread(() -> {
+            JSObject r = new JSObject();
+            r.put("ok", Conversations.ouvrir(a, id, texte));
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void bulles(PluginCall call) {
+        JSObject r = new JSObject();
+        Context c = getContext();
+        r.put("rep", Conversations.repOn(c));
+        r.put("on", Conversations.bullesOn(c));
+        r.put("groupes", Conversations.groupesOn(c));
+        r.put("permis", Conversations.bullesPermises(c));
+        r.put("pref", Conversations.bullesPreference(c));
+        r.put("notifs", NotificationManagerCompat.from(c).areNotificationsEnabled());
+        r.put("notifAccess", notifAccessOk());
+        r.put("sdk", Build.VERSION.SDK_INT);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void bullesRegle(PluginCall call) {
+        SharedPreferences.Editor e = prefs().edit();
+        Boolean rep = call.getBoolean("rep"), on = call.getBoolean("on"), grp = call.getBoolean("groupes");
+        if (rep != null) e.putBoolean("rep", rep);
+        if (on != null) e.putBoolean("bulles", on);
+        if (grp != null) e.putBoolean("bullesGrp", grp);
+        e.apply();
+        bulles(call);
+    }
+
+    @PluginMethod
+    public void bullesReglage(PluginCall call) {
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 29) {
+            i = new Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS);
+            i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        } else {
+            i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        }
+        startSafely(i, call);
     }
 
     private boolean notifAccessOk() {
@@ -1048,6 +1106,7 @@ public class TempoNativePlugin extends Plugin {
 
     private void startSr(PluginCall call) {
         final String lang = call.getString("lang", "fr-FR");
+        final boolean format = Boolean.TRUE.equals(call.getBoolean("format", false));
         getActivity().runOnUiThread(() -> {
             try {
                 if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
@@ -1109,6 +1168,7 @@ public class TempoNativePlugin extends Plugin {
                 i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
                 i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L);
                 i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L);
+                if (format && Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);   // lot 56 : la dictée d'un message, ponctuée
                 sr.startListening(i);
                 call.resolve();
             } catch (Exception e) {
