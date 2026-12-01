@@ -847,7 +847,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 104;
+const TEMPO_BUILD = 105;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1757,7 +1757,7 @@ async function makeBrief(){
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 120, output_config: { effort: "low" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 120, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66
         system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase de 12 mots au plus, nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, une pointe d'ironie à froid permise, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
         messages: [{ role: "user", content: faits }] })
     });
@@ -9261,7 +9261,7 @@ async function jvTriModele(text){
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ctl ? ctl.signal : undefined,
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 160, output_config: { effort: "low" }, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });   // lot 53 : sans réflexion, la lettre tout de suite
+      body: JSON.stringify({ model: JV_HAIKU, max_tokens: 160, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });   // lot 66 : Haiku 5.5 réfléchit par défaut, même en effort bas : réflexion coupée, la lettre tout de suite
     if (!r.ok) { jvBN("erreur", "tri", "petit modèle " + r.status, { ag: "aiguilleur" }); return null; }
     const j = await r.json();
     try { cvCount(j.usage, "aiguilleur", CV_PRIX_HAIKU); } catch (e) {}
@@ -10436,7 +10436,7 @@ function lnTrie(list){
   // lot 61 : un seul rappel pour avoir le retour du technicien, 2 h après l'intervention (17 h s'il n'y a pas d'heure)
   for (const [, o] of idx) {
     const i = o.it; if (i.done || !i.pour || i.pour === "?" || !i.due || isMemo(i) || isList(i)) continue;
-    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + 2 * 3600e3 : new Date(`${i.due}T17:00:00`).getTime();
+    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + (lnEstSuivi(i) ? 0 : 2 * 3600e3) : new Date(`${i.due}T17:00:00`).getTime();   // lot 66 : « appeler Cédric », « compte rendu » : à l'heure dite
     const at = i.suiviA ? (Date.parse(i.suiviA) || base) : base;
     if (!(at > now)) continue;
     out.push({ at: new Date(at).toISOString(), title: `Retour de ${i.pour} · ${i.title}`, body: "Un appel pour savoir si tout s'est bien passé.", url: `./?task=${i.id}&sp=${o.sp}`, tag: i.id + "-suivi", it: i.id, sp: o.sp, canal: "n_normal", act: "suivi" });
@@ -10925,6 +10925,13 @@ function sejRapport(R, id){
   const L = sejTous(), k = busKey(id), x = L.find(z => z.id === id) || L.filter(z => busKey(sejNom(z)).includes(k)).sort((a, b) => b.du.localeCompare(a.du))[0];
   if (!x) return null;
   return Object.assign({}, R, { from: new Date(x.du + "T00:00:00"), to: new Date(x.au + "T23:59:59"), ch: "", kw: [], plabel: "", what: R.what || "déplacement " + sejNom(x), dep: x.id });
+}
+
+/* ---------- lot 66 · une tâche confiée dont le titre est déjà l'appel au technicien (ou son retour, un compte rendu) :
+   le rappel tombe à l'heure qu'il a fixée, pas 2 h après */
+function lnEstSuivi(i){
+  const k = busKey(i.title || ""), nom = busKey(i.pour || "").split(" ")[0];
+  return (!!nom && k.includes(nom) && /\b(appeler|rappeler|joindre|telephoner)\b/.test(k)) || /\b(compte rendu|retour de|faire le point|point avec)\b/.test(k);
 }
 </script>
 </body>
