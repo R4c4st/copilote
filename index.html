@@ -145,11 +145,6 @@ body.tiroir-ouvert .t-res{display:none}
 .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--u1);transition:.3s}
 .u3 .dot::after{background:var(--u3);box-shadow:0 0 10px var(--u3)} .u2 .dot::after{background:var(--u2)}
 .tx{flex:1;min-width:0}
-.repf{order:3;flex:none;align-self:center;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--mut);margin:-6px -6px -6px 0}
-.repf svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.sheet.rep{padding:0;height:min(80vh,680px);overflow:hidden}
-.sheet.rep iframe{display:block;width:100%;height:100%;border:0;background:transparent}
-
 .tt{font-size:17px;line-height:1.38}
 .sub{font-size:12.5px;color:var(--mut);margin-top:3px;letter-spacing:.2px}
 .ic{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.18em;fill:none;stroke:rgb(var(--glow));stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2.5px rgba(var(--glow),.45))}
@@ -529,11 +524,6 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="ecouteChk" style="width:auto"> Nestor apprend ce que j'écoute : musique, podcasts, vidéos (relevé sur le téléphone)</label>
   <p class="small" id="ecouteSt"></p>
   <div class="foot" style="margin-top:6px"><div class="l"><button id="ecouteVide">effacer ce qu'il a relevé</button></div></div>
-  <div class="lab">Répondre par Nestor</div>
-  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="repChk" style="width:auto"> Une bulle ronde pour répondre aux messages WhatsApp et SMS de mes contacts</label>
-  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="repGrp" style="width:auto"> aussi pour les groupes</label>
-  <p class="small" id="repSt"></p>
-  <div class="foot" style="margin-top:6px"><div class="l"><button id="repAut" style="display:none">autoriser les bulles</button></div></div>
   </div>
   <div class="regP" id="regP-connexions" style="display:none">
   <div class="lab" style="margin-top:0">Claude</div>
@@ -816,7 +806,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 99;
+const TEMPO_BUILD = 100;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4321,7 +4311,7 @@ async function webUpdate(manual){
   if (!v) { if (manual) toast("pas de réseau"); return; }
   /* d'abord l'intérieur (si l'appli installée le supporte), puis on propose la nouvelle appli au démarrage suivant */
   if (v.build > TEMPO_BUILD && (info.native || 0) >= (v.minNative || 0)) {
-    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html"], version: String(v.build) }); };
+    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html"], version: String(v.build) }); };
     go(); return;
   }
   if (v.apk && (info.native || 0) < v.apk && (manual || LS.get("tempo_apkask", "") !== today())) {
@@ -5735,7 +5725,7 @@ const JV_BETA_TOOLS = [
   { name: "cote_match_choix", description: "Note le pari qu'il a choisi cette semaine pour Cote & Match (ça coupe la relance de 11h du vendredi).",
     input_schema: { type: "object", properties: { pari: { type: "string", description: "match et pari, ex. « Lens - Brest, victoire de Lens »" } }, required: ["pari"] } }
 ];
-const jvOutils = () => { let t = (jvNetOn() ? CV_TOOLS.concat(JV_NET_TOOLS) : CV_TOOLS).concat(JV_CADEAU_TOOLS, JV_HORLOGE_TOOLS, JV_MEM_TOOLS); if (jvBetaMatchOn()) t = t.concat(JV_BETA_TOOLS); if (jvSanteOn()) t = t.concat(JV_SANTE_TOOLS); if (jvWebOn()) t = t.concat(JV_WEB_TOOLS); t = t.concat(JV_CURSEUR_TOOLS, JV_PARTAGE_TOOLS, JV_EVOL_TOOLS, JV_REGLE_TOOLS, JV_JOURNAL_TOOLS, JV_PROCHE_TOOLS); if (NATIVE) t = t.concat(JV_TEL_TOOLS); if (jvUniqueOn()) t = t.concat(jvNoterTool()); if (typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE) t = t.concat(JV_ECOUTE_TOOLS); if (typeof JV_REP_TOOLS !== "undefined" && NATIVE && CFG.repOn !== false) t = t.concat(JV_REP_TOOLS); return t; };
+const jvOutils = () => { let t = (jvNetOn() ? CV_TOOLS.concat(JV_NET_TOOLS) : CV_TOOLS).concat(JV_CADEAU_TOOLS, JV_HORLOGE_TOOLS, JV_MEM_TOOLS); if (jvBetaMatchOn()) t = t.concat(JV_BETA_TOOLS); if (jvSanteOn()) t = t.concat(JV_SANTE_TOOLS); if (jvWebOn()) t = t.concat(JV_WEB_TOOLS); t = t.concat(JV_CURSEUR_TOOLS, JV_PARTAGE_TOOLS, JV_EVOL_TOOLS, JV_REGLE_TOOLS, JV_JOURNAL_TOOLS, JV_PROCHE_TOOLS); if (NATIVE) t = t.concat(JV_TEL_TOOLS); if (jvUniqueOn()) t = t.concat(jvNoterTool()); if (typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE) t = t.concat(JV_ECOUTE_TOOLS); return t; };
 /* zones de la maison pour le chauffage selon la présence (l'appli Android les déclenche, même fermée) */
 const jvMaisonLieu = () => { const L = jvLieux(); return L.find(l => l.g.type === "maison") || L.find(l => /^(ma )?maison$|domicile|chez moi|^home$/i.test(String(l.g.nom || "").trim())) || null; };   // lot 52 : aussi « Domicile », « Chez moi »
 const jvChauffeAuto = () => jvNetOn() && CFG.jvChauffe !== false && !!jvMaisonLieu();
@@ -10121,184 +10111,16 @@ async function jvBusVoisin(x, f){
 { const f = toolBus; JV_LOCAL.horaires_bus = async x => { const r = await f(x); if (!r || !r.erreur || !/^aucun bus/.test(r.erreur)) return r; try { return (await jvBusVoisin(x || {}, f)) || r; } catch (e) { return r; } }; }
 
 /* ======================================================================
-   lot 56 · répondre par Nestor
-   Une seule fenêtre de réponse (bulle.html), trois façons de l'ouvrir : la bulle ronde (hors de Nestor),
-   les « Répondre à… » de Nestor (feuille qui monte), la voix (repondre_message). Le texte part par le bouton
-   « Répondre » de la notification d'origine, donc Nestor sait enfin ce qu'il a répondu. Rien ne part sans lui.
+   lot 58 · la messagerie intégrée (lot 56) est retirée : on range ce qu'elle avait laissé, une seule fois.
+   Sur l'appli 0.9.12, on coupe tout de suite le relevé des fils et les bulles ; la 0.9.13 efface le reste.
    ====================================================================== */
-var REP = { convs: [], at: 0, nv: -1, en: false, sig: "", brouillon: null, it: null, cur: null, tap: false };
-const REP_SVG = '<svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></svg>';
-const repOn = () => NATIVE && CFG.repOn !== false;
-async function repNv(){ if (REP.nv < 0) REP.nv = await jvNative(); return REP.nv; }
-const repN = s => cvNorm(String(s || "")).replace(/[^a-z0-9]+/g, " ").trim();
-async function repConvs(){
-  if (!repOn() || (await repNv()) < 34) { REP.convs = []; return REP.convs; }
-  if (REP.en) return REP.convs; REP.en = true;
-  try { const r = await tn("conversations"); REP.convs = (r && r.items) || []; REP.at = Date.now(); } catch (e) {} finally { REP.en = false; }
-  repCoche();
-  return REP.convs;
-}
-/* la conversation d'une personne : son nom exact d'abord, sinon son prénom ; celle qu'on peut joindre, la plus récente */
-function repCherche(nom){
-  const n = repN(nom); if (!n) return null; const p = n.split(" ")[0];
-  const best = a => a.slice().sort((x, y) => ((y.peut ? 1 : 0) - (x.peut ? 1 : 0)) || ((y.maj || 0) - (x.maj || 0)))[0] || null;
-  const ex = REP.convs.filter(c => repN(c.nom) === n);
-  if (ex.length) return best(ex);
-  return best(REP.convs.filter(c => !c.g && repN(c.nom).split(" ")[0] === p));
-}
-const REP_RX = /^(?:r[ée]pondre|envoyer\s+(?:un|une)\s+(?:petit\s+)?(?:message|texto|sms|mot|whatsapp|r[ée]ponse)|[ée]crire|(?:re)?donner des nouvelles)\s+(?:à|a)\s+(.+)$/i;
-function repNomItem(it){
-  if (!it || it.done) return "";
-  const m = String(it.title || "").trim().match(REP_RX);
-  if (m) return m[1].replace(/\s*[(:—–].*$/, "").replace(/\s+(?:pour|au sujet|concernant|sur|qui|que|qu')\b.*$/i, "").replace(/[.!]+$/, "").trim();
-  if (it.cat === "message" && it.mail && it.mail.to && (!it.mail.via || it.mail.via === "wa" || it.mail.via === "sms")) return it.mail.to;
-  return "";
-}
-function repLienItem(it){
-  if (!repOn() || REP.nv < 34) return null;
-  const n = repNomItem(it); if (!n) return null;
-  const c = repCherche(n);
-  return c && Date.now() - (c.maj || 0) < 14 * 864e5 ? c : null;
-}
-/* une réponse partie (par Nestor, ou par le bouton de la notification) après la tâche : « Répondre à … » se coche */
-function repCoche(){
-  if (!REP.convs.length) return;
-  let n = 0;
-  for (const sp of ["pro", "perso"]) {
-    let st; try { st = spaceState(sp); } catch (e) { continue; }
-    let ch = false;
-    for (const it of st.items || []) {
-      if (it.done || isMemo(it) || isList(it)) continue;
-      const c = repLienItem(it); if (!c) continue;
-      if (Math.max(c.env || 0, c.moi || 0) > (it.created || 0) + 1000) { markDone(it); ch = true; n++; }
-    }
-    if (ch) putSpace(sp, st);
-  }
-  if (n) { try { render(); } catch (e) {} }
-}
-function repEnvoye(id){
-  const c = REP.convs.find(x => x.id === id); if (c) { c.env = Date.now(); c.moi = c.env; }
-  if (REP.it) {
-    for (const sp of ["pro", "perso"]) { const st = spaceState(sp), it = (st.items || []).find(i => i.id === REP.it && !i.done); if (it) { markDone(it); putSpace(sp, st); REP.it = null; break; } }
-  }
-  repCoche(); try { render(); } catch (e) {}
-}
-/* une promesse notée depuis la fenêtre : une tâche datée, dans l'espace du contact (perso sinon) */
-function repNoter(o){
-  if (!o || !o.titre) return false;
-  let kc = null; try { kc = knownContact(o.nom || "", ""); } catch (e) {}
-  const sp = (kc && kc.sp) || "perso", st = spaceState(sp);
-  st.items.unshift({ id: uid(), created: Date.now(), done: false, doneAt: null, src: "messages", raw: String(o.source || "").slice(0, 400), title: String(o.titre).slice(0, 120), cat: "tache", ch: "", u: 2,
-    due: /^\d{4}-\d{2}-\d{2}$/.test(o.date || "") ? o.date : today(), time: /^\d{1,2}:\d{2}$/.test(o.heure || "") ? String(o.heure).padStart(5, "0") : null, note: "" });
-  putSpace(sp, st); try { render(); toast("noté : " + o.titre); } catch (e) {}
-  return true;
-}
-/* celles notées depuis la bulle (l'appli était peut-être fermée) */
-function repFile(){ const L = LS.get("copilote_rep_notes", []) || []; if (!L.length) return; LS.set("copilote_rep_notes", []); L.forEach(o => { try { repNoter(o); } catch (e) {} }); }
-window.addEventListener("storage", e => { if (e.key === "copilote_rep_notes") repFile(); });
-/* les couleurs de Nestor (jour, nuit, perso, pro), pour que la bulle les reprenne */
-function repThemeVals(){ const cs = getComputedStyle(document.body), v = k => cs.getPropertyValue(k).trim(); return { sheet: v("--sheet"), fg: v("--fg"), mut: v("--mut"), faint: v("--faint"), nuit: document.body.classList.contains("nuit"), sp: SPACE, t: Date.now() }; }
-function repTheme(){ try { LS.set("copilote_theme", repThemeVals()); } catch (e) {} }
-
-/* ---------- la feuille : la même fenêtre que la bulle ---------- */
-function repOuvre(c, it, texte){
-  if (!c || !c.id) return;
-  let sh = $("repSh");
-  if (!sh) { sh = document.createElement("div"); sh.className = "sheet rep"; sh.id = "repSh"; sh.innerHTML = '<iframe id="repIf" title="répondre"></iframe>'; document.body.appendChild(sh); }
-  document.querySelectorAll(".sheet.show").forEach(x => { if (x !== sh) x.classList.remove("show"); });
-  REP.it = it ? it.id : null; REP.cur = c.id;
-  $("repIf").src = `bulle.html?h=feuille&c=${encodeURIComponent(c.id)}${it ? "&tache=1" : ""}${texte ? "&t=" + encodeURIComponent(texte) : ""}&v=${TEMPO_BUILD}`;
-  show("repSh");
-}
-async function repOuvreId(id){ await repConvs(); repOuvre(REP.convs.find(x => x.id === id) || { id, nom: "" }, null); }
-window.NESTOR_REP = {
-  tn: (m, a) => tn(m, a),
-  ecoute: (ev, cb) => TN.addListener(ev, cb),
-  stopEcoute(){ try { if (listening) stopListen(); } catch (e) {} },
-  noter: o => repNoter(o),
-  envoye: id => repEnvoye(id),
-  ferme: () => hide(),
-  modifier(){ const it = (S.items || []).find(i => i.id === REP.it); hide(); if (it) setTimeout(() => openEdit(it), 380); },
-  theme: () => repThemeVals(),
-  nom: () => myName()
-};
-{ const f = hide; hide = function(){
-    const sh = $("repSh"), vu = !!(sh && sh.classList.contains("show"));
-    const r = f.apply(this, arguments);
-    if (vu) {
-      try { const w = $("repIf").contentWindow; if (w && w.bulleFin) w.bulleFin(); } catch (e) {}
-      setTimeout(() => { const s2 = $("repSh"); if (s2 && !s2.classList.contains("show")) $("repIf").src = "about:blank"; }, 450);
-      REP.at = 0; repConvs().then(() => { try { render(); } catch (e) {} });
-    }
-    return r;
-  }; }
-/* la flèche sur les « Répondre à … » qu'on peut joindre ; un appui ouvre la fenêtre */
-{ const f = itHTML; itHTML = function(i){ const h = f.apply(this, arguments), c = repLienItem(i); if (!c) return h; return h.replace('<div class="tx" data-a="edit">', `<span class="repf" data-a="rep" aria-label="répondre à ${esc(c.nom)}">${REP_SVG}</span><div class="tx" data-a="edit">`); }; }
-document.addEventListener("click", e => { REP.tap = !!(e.target && e.target.closest && e.target.closest(".it [data-a='edit'], .it [data-a='rep']")); setTimeout(() => { REP.tap = false; }, 0); }, true);
-{ const f = openEdit; openEdit = function(it){ const tap = REP.tap; REP.tap = false; const c = tap ? repLienItem(it) : null; if (c) { repOuvre(c, it, it && it.mail && it.mail.body ? it.mail.body : ""); return; } return f.apply(this, arguments); }; }
-/* « WhatsApp → » sur un message préparé par Nestor : par la fenêtre, quand la conversation est joignable */
-{ const f = sendSms; sendSms = function(it){ try { const m = it && it.mail; if (repOn() && REP.nv >= 34 && m && m.to && (!m.via || m.via === "wa" || m.via === "sms")) { const c = repCherche(m.to); if (c && c.peut) { repOuvre(c, it, m.body || ""); return; } } } catch (e) {} return f.apply(this, arguments); }; }
-/* la bulle → « copilote://reponse?c=… » (raccourci de conversation) */
-{ const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "reponse") { const id = (u.searchParams.get("c") || "").replace(/[^A-Za-z0-9_]/g, ""); if (id) repOuvreId(id); return; } return f.apply(this, arguments); }; }
-/* les conversations se relisent d'elles-mêmes (au plus toutes les 20 s, quand l'écran se redessine) */
-{ const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { f.call(this); } catch (e) {} } }); } return r; }; }
-{ const f = onVisible; onVisible = function(){ const r = f.apply(this, arguments); REP.at = 0; repFile(); setTimeout(repTheme, 3200); try { if (regVu("moi")) repPeint(); } catch (e) {} return r; }; }
-{ const f = nuitApplique; nuitApplique = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 3200); return r; }; }
-{ const f = switchSpace; switchSpace = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 700); return r; }; }
-
-/* ---------- à la voix : « Nestor, réponds à Julie que j'arrive à 19 h » ---------- */
-var JV_REP_TOOLS = [{ name: "repondre_message", description: "Répondre à quelqu'un qui lui a écrit sur WhatsApp ou par SMS, sans ouvrir l'appli : le texte part par le bouton « Répondre » de la notification. D'abord envoyer=false : tu reçois le texte exact ; lis-le-lui et demande « J'envoie ? ». Seulement après son accord clair (oui, envoie, vas-y), rappelle avec envoyer=true et le même texte. Sans texte : la conversation s'ouvre à l'écran pour qu'il écrive ou dicte. À préférer à une tâche « répondre à… » quand il veut répondre maintenant.",
-  input_schema: { type: "object", properties: {
-    a: { type: "string", description: "La personne (ou le groupe), comme il la nomme." },
-    texte: { type: "string", description: "Le message, au plus près de ses mots, à la première personne : « dis-lui que j'arrive à 19 h » → « J'arrive à 19 h ». Tutoiement comme il le fait avec elle, aucun émoji ni formule qu'il n'a pas dits." },
-    envoyer: { type: "boolean", description: "true seulement après son accord sur le texte relu." } }, required: ["a"] } }];
-JV_LOCAL.repondre_message = async x => {
-  x = x || {};
-  if (!NATIVE || (await repNv()) < 34) return { info: "Il faut la nouvelle version de l'appli Android (0.9.12) pour répondre d'ici." };
-  REP.at = 0; await repConvs();
-  const c = repCherche(x.a || "");
-  if (!c) return { info: `Aucune conversation récente avec « ${x.a || "?"} » : je ne peux répondre qu'à un message WhatsApp ou SMS reçu, tant que sa notification est affichée.` };
-  const t = String(x.texte || "").trim();
-  if (!t) { repOuvre(c, null); return { ouvert: true, a: c.nom, app: c.app, consigne: "La conversation est ouverte à l'écran : il peut écrire ou dicter." }; }
-  if (!c.peut) return { info: `La notification de ${c.nom} n'est plus affichée (déjà lue dans ${c.app}) : je ne peux plus répondre d'ici. Propose-lui d'ouvrir ${c.app}.`, a: c.nom };
-  const b = REP.brouillon;
-  if (!x.envoyer || !b || b.id !== c.id || Date.now() - b.t > 10 * 60e3 || repN(b.texte) !== repN(t)) {
-    REP.brouillon = { id: c.id, texte: t, t: Date.now() };
-    return { brouillon: t, a: c.nom, app: c.app, consigne: x.envoyer ? "Ce texte ne lui a pas encore été relu : lis-le-lui et demande « J'envoie ? » avant d'envoyer." : "Lis-lui ce texte mot pour mot et demande « J'envoie ? ». N'envoie qu'après un oui clair." };
-  }
-  const r = await tn("repondre", { id: c.id, texte: t });
-  REP.brouillon = null;
-  if (r && r.ok) { repEnvoye(c.id); return { envoye: true, a: c.nom, app: c.app, texte: t }; }
-  return r && r.err === "notif" ? { info: `La notification de ${c.nom} vient de disparaître : je ne peux plus répondre d'ici.`, a: c.nom } : { erreur: "l'envoi n'est pas passé", a: c.nom };
-};
-JV_ATTENTE.repondre_message = "je regarde la conversation…";
-try { JV_AGENTS.secretaire.outils.push("repondre_message"); } catch (e) {}
-function jvSysRep(){
-  if (!repOn()) return "";
-  return "\n\nRépondre aux messages\n- Quand il veut répondre (ou écrire) maintenant à quelqu'un qui lui a écrit sur WhatsApp ou par SMS, utilise repondre_message plutôt que de noter une tâche. Écris au plus près de ses mots, relis-lui le texte, et n'envoie qu'après son oui. Si la conversation n'est pas joignable, dis-le simplement, sans détour technique.";
-}
-{ const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysRep(); }; }
-
-/* ---------- le réglage ---------- */
-async function repSync(){ if (!NATIVE || (await repNv()) < 34) return; await tn("bullesRegle", { rep: CFG.repOn !== false, on: CFG.repBulles !== false, groupes: !!CFG.repGroupes }); }
-async function repPeint(){
-  const ck = $("repChk"), gr = $("repGrp"), st = $("repSt"), au = $("repAut"); if (!ck || !st) return;
-  ck.checked = CFG.repBulles !== false; gr.checked = !!CFG.repGroupes; au.style.display = "none"; gr.disabled = !ck.checked;
-  if (!NATIVE) { st.textContent = "Seulement dans l'appli Android."; return; }
-  if ((await repNv()) < 34) { st.textContent = "Mettez l'appli Android à jour (0.9.12) pour l'activer : réglages › Appli."; return; }
-  const b = (await tn("bulles")) || {};
-  if (!b.notifAccess) { st.textContent = "Nestor doit d'abord pouvoir lire vos notifications (accès aux notifications)."; return; }
-  if (!ck.checked) { st.textContent = "Pas de bulle. Les « Répondre à… » de Nestor ouvrent quand même la fenêtre de réponse."; return; }
-  if ((b.sdk || 0) < 30) { st.textContent = "Les bulles demandent Android 11 ou plus."; return; }
-  if (!b.notifs) { st.textContent = "Les notifications de Nestor sont coupées : la bulle ne peut pas s'afficher."; return; }
-  if (!b.permis) { st.textContent = "Android doit autoriser les bulles de Nestor : touchez « autoriser les bulles », puis choisissez « Toutes les conversations »."; au.style.display = ""; return; }
-  st.textContent = "Actif : une bulle apparaît quand un contact vous écrit. Rien ne part sans vous.";
-}
-$("repChk").onchange = () => { CFG.repBulles = $("repChk").checked; saveCfg(); repSync().then(repPeint); toast(CFG.repBulles ? "bulles de messages activées" : "bulles de messages coupées"); };
-$("repGrp").onchange = () => { CFG.repGroupes = $("repGrp").checked; saveCfg(); repSync().then(repPeint); };
-$("repAut").onclick = () => tn("bullesReglage");
-document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#regHome button[data-p=moi]")) setTimeout(repPeint, 60); });
-setTimeout(async () => { try { await repSync(); repFile(); repTheme(); REP.at = 0; await repConvs(); REP.sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (REP.convs.length) render(); } catch (e) {} }, 2500);
+setTimeout(async () => {
+  if (LS.get("copilote_menage56", false)) return;
+  ["copilote_theme", "copilote_rep_ana", "copilote_rep_notes", "copilote_rep_usage"].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  if ("repBulles" in CFG || "repGroupes" in CFG || "repOn" in CFG) { delete CFG.repBulles; delete CFG.repGroupes; delete CFG.repOn; try { saveCfg(); } catch (e) {} }
+  try { if (NATIVE && (await jvNative()) === 34) await tn("bullesRegle", { rep: false, on: false, groupes: false }); } catch (e) {}
+  LS.set("copilote_menage56", true);
+}, 3000);
 </script>
 </body>
 </html>

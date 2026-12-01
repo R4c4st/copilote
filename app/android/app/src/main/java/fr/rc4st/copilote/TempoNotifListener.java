@@ -149,19 +149,7 @@ public class TempoNotifListener extends NotificationListenerService {
     }
 
     @Override
-    public void onListenerConnected() {
-        INSTANCE = this;
-        try { Conversations.rafraichir(getApplicationContext()); } catch (Exception ignored) {}   // lot 56 : les boutons « Répondre » encore affichés
-    }
-
-    /** lot 56 : la notification d'origine est partie (lue ailleurs) : la bulle de Nestor aussi */
-    @Override
-    public void onNotificationRemoved(StatusBarNotification sbn) {
-        try {
-            String p = sbn.getPackageName();
-            if (p != null && (SMS.contains(p) || WA.contains(p))) Conversations.retire(getApplicationContext(), sbn);
-        } catch (Exception ignored) {}
-    }
+    public void onListenerConnected() { INSTANCE = this; }
 
     @Override
     public void onListenerDisconnected() { if (INSTANCE == this) INSTANCE = null; }
@@ -175,9 +163,6 @@ public class TempoNotifListener extends NotificationListenerService {
             if (n == null) return;
             Bundle ex = n.extras;
             if (ex != null && estMedia(ex)) { ecouteNote(getApplicationContext(), pkg, ex); return; }   // lot 49 : une lecture, pas un message
-            if (SMS.contains(pkg) || WA.contains(pkg)) {   // lot 56 : le fil de la conversation, le bouton « Répondre », la bulle
-                try { Conversations.note(getApplicationContext(), sbn, true); } catch (Exception ignored) {}
-            }
             String app = appOf(pkg);
             boolean fixed = app != null && !"Snapchat".equals(app);
             if (!fixed && !watched(getApplicationContext()).contains(pkg)) {
