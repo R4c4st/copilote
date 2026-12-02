@@ -239,7 +239,9 @@ body.hubOn .tiroir{visibility:hidden}
 .veilB{display:block;margin:8px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .veilB[hidden]{display:none}
 .veilB.ar{color:var(--fg);border-color:rgba(241,196,94,.55);box-shadow:0 0 14px rgba(241,196,94,.18)}
-.veilB em{font-style:normal;color:#e0b24d;margin-right:4px}
+.veilB .ic{width:14px;height:14px;margin-right:4px}
+.veilB.ar .ic,.veilL.ar .ic{stroke:#e0b24d;filter:drop-shadow(0 0 3px rgba(224,178,77,.55))}
+.veilL .ic{flex:none;width:20px;height:20px;margin:1px 0 0}
 .veilB .sejS{opacity:.4}
 .veilL{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--faint)}
 .veilL:last-child{border-bottom:0}
@@ -958,7 +960,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 110;
+const TEMPO_BUILD = 111;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -11596,7 +11598,16 @@ async function sejIciVille(){
 
 /* ---------- 3. les veilles ---------- */
 var VEIL = { L: LS.get("copilote_veilles", []) || [], plein: true, acces: true, sync: 0, vus: LS.get("copilote_veil_vus", {}) || {} };
-const VEIL_IC = { mail: "✉", message: "💬", appel: "☎", colis: "📦", autre: "✦" };
+/* lot 72 : au trait fin, comme le lit et l'épingle de la bande des déplacements */
+const veilSvg = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const VEIL_SAB = veilSvg('<path d="M7 3.5h10M7 20.5h10M8.2 3.5v2.4c0 2.2 3.8 4 3.8 6.1s-3.8 3.9-3.8 6.1v2.4M15.8 3.5v2.4c0 2.2-3.8 4-3.8 6.1s3.8 3.9 3.8 6.1v2.4"/><path d="M10.2 18.6h3.6"/>');
+const VEIL_IC = {
+  mail: veilSvg('<rect x="3.5" y="5.8" width="17" height="12.4" rx="2.2"/><path d="M4.2 7.2l7.8 5.8 7.8-5.8"/>'),
+  message: veilSvg('<path d="M4.5 7a2.5 2.5 0 0 1 2.5-2.5h10A2.5 2.5 0 0 1 19.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L6 20v-3.5H7A2.5 2.5 0 0 1 4.5 14z"/>'),
+  appel: veilSvg('<path d="M6.6 3.6h2.9l1.5 3.9-2 1.4a10.5 10.5 0 0 0 6.1 6.1l1.4-2 3.9 1.5v2.9a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.8a2 2 0 0 1 2-2.2z"/>'),
+  colis: veilSvg('<path d="M3.8 7.6L12 3.6l8.2 4v8.8L12 20.4l-8.2-4z"/><path d="M3.8 7.6l8.2 4 8.2-4M12 11.6v8.8M7.9 5.6l8.2 4"/>'),
+  autre: VEIL_SAB
+};
 const veilNom = v => String((v && v.quoi) || "").trim() || "ce que vous attendiez";
 const veilEnCours = () => (VEIL.L || []).filter(v => v.etat === "attente");
 const veilArrivees = () => (VEIL.L || []).filter(v => v.etat === "arrive" && v.arrive && !v.vu && Date.now() - v.arrive.t < 36 * 3600e3);
@@ -11660,8 +11671,8 @@ function veilBande(){
     const ar = veilArrivees().filter(v => (v.sp || "perso") === sp), en = veilEnCours().filter(v => (v.sp || "perso") === sp);
     if (!ar.length && !en.length) { b.hidden = true; return; }
     b.classList.toggle("ar", !!ar.length);
-    b.innerHTML = ar.length ? `<em>✦</em>c'est arrivé : ${ar.map(v => esc(veilNom(v))).join(", ")}`
-      : `<em>⌛</em>en attente <span class="sejS">·</span> ${en.slice(0, 3).map(v => esc(veilNom(v))).join(' <span class="sejS">·</span> ')}${en.length > 3 ? ` <span class="sejS">·</span> +${en.length - 3}` : ""}`;
+    b.innerHTML = ar.length ? `${VEIL_SAB}c'est arrivé : ${ar.map(v => esc(veilNom(v))).join(", ")}`
+      : `${VEIL_SAB}en attente <span class="sejS">·</span> ${en.slice(0, 3).map(v => esc(veilNom(v))).join(' <span class="sejS">·</span> ')}${en.length > 3 ? ` <span class="sejS">·</span> +${en.length - 3}` : ""}`;
     b.hidden = false;
     const sej = $("sejB"); if (sej && sej.nextSibling !== b) sej.parentNode.insertBefore(b, sej.nextSibling);
   } catch (e) {}
@@ -11675,7 +11686,7 @@ async function veilFeuille(){
   const ligne = v => {
     const ar = v.etat === "arrive" && v.arrive;
     const sous = ar ? `arrivé ${veilQuand(v.arrive.t)}${v.arrive.app ? " · " + esc(v.arrive.app) : ""}` : v.etat === "expire" ? "expirée" : `depuis ${veilQuand(v.cree)}${v.jusqu ? " · jusqu'à " + veilQuand(v.jusqu) : ""}`;
-    return `<div class="veilL${ar ? " ar" : ""}"><span style="font-size:18px;line-height:1.3">${VEIL_IC[v.type] || "✦"}</span><div class="tx"><b>${esc(veilNom(v))}</b><span class="small">${sous}</span></div><button data-vid="${esc(v.id)}" data-a="${ar ? "voir" : v.etat === "attente" ? "stop" : "oublie"}">${ar ? "voir" : v.etat === "attente" ? "arrêter" : "ok"}</button></div>`;
+    return `<div class="veilL${ar ? " ar" : ""}">${VEIL_IC[v.type] || VEIL_SAB}<div class="tx"><b>${esc(veilNom(v))}</b><span class="small">${sous}</span></div><button data-vid="${esc(v.id)}" data-a="${ar ? "voir" : v.etat === "attente" ? "stop" : "oublie"}">${ar ? "voir" : v.etat === "attente" ? "arrêter" : "ok"}</button></div>`;
   };
   sh.innerHTML = `<div class="lab">Mes veilles</div>
     ${nv < 39 && NATIVE ? `<p class="small">Le téléphone ne peut guetter qu'avec l'appli 0.9.17 : installez-la quand Nestor la propose.</p>` : ""}
