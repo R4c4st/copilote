@@ -234,6 +234,7 @@ body.tiroir-ouvert .t-res{display:none}
 .hubRb.non{opacity:.45}
 .hubRpA{display:flex;gap:8px;justify-content:flex-end;padding:10px 2px 4px}
 .hubRpA .hubB{margin-top:0}
+body.hubOn .tiroir{visibility:hidden}
 #repSh.verre{background:rgba(10,15,34,.62);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);border-top:1px solid rgba(255,255,255,.08)}
 .rpG{margin:16px 0 4px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
 .sejB{display:block;margin:12px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -937,7 +938,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 107;
+const TEMPO_BUILD = 108;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4482,7 +4483,7 @@ async function webUpdate(manual){
   if (!v) { if (manual) toast("pas de réseau"); return; }
   /* d'abord l'intérieur (si l'appli installée le supporte), puis on propose la nouvelle appli au démarrage suivant */
   if (v.build > TEMPO_BUILD && (info.native || 0) >= (v.minNative || 0)) {
-    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html"], version: String(v.build) }); };
+    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html", "messages.html"], version: String(v.build) }); };
     go(); return;
   }
   if (v.apk && (info.native || 0) < v.apk && (manual || LS.get("tempo_apkask", "") !== today())) {
@@ -4512,6 +4513,7 @@ if (NATIVE) {
     CAPP.minimizeApp();
   });
   TN.addListener("shared", d => { if (d && d.text) capture(d.text, "partage"); });
+  TN.addListener("repFile", () => { try { repFile(); } catch (e) {} });   // lot 69 : une tâche ou un rappel noté dans Messages
   TN.addListener("assistant", d => { try { if (typeof jvAssistant === "function") jvAssistant(d || {}); } catch (e) {} });   // lot 21 : appui long sur l'écouteur, assistant du téléphone
   if (LN) LN.addListener("localNotificationActionPerformed", a => { if (a && ["fait", "reporter", "cote"].includes(a.actionId)) return; openInternal(a && a.notification && a.notification.extra && a.notification.extra.url); });   // lot 60 : les boutons ont leur propre traitement
   setTimeout(webUpdate, 1500);
@@ -11040,7 +11042,7 @@ const HUB_COUL = { whatsapp: "#7fd3a6", snap: "#e8cf6a", texto: "#9db4f0" };
 function hubNonLu(c){ const d = c && c.der; if (!d || d.moi) return false; return d.t > Math.max(hubLS("lu")[c.id] || 0, c.moi || 0, c.env || 0); }
 function hubEquipe(){ const t = SPACE === "pro" ? CFG.team : (CFG.sp && CFG.sp.pro && CFG.sp.pro.team); return [...new Set(String(t || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; }
 function hubEspace(c){
-  const o = hubLS("sp")[c.id]; if (o === "pro" || o === "perso") return o;
+  const S = hubLS("sp"), o = S[c.id] || S["n:" + repN(c.nom)]; if (o === "pro" || o === "perso") return o;   // lot 69 : aussi par personne
   const p = repN(c.nom).split(" ")[0];
   if (p && hubEquipe().some(n => repN(n).split(" ")[0] === p)) return "pro";
   try { const k = knownContact(c.nom || "", ""); if (k && k.sp) return k.sp; } catch (e) {}
@@ -11429,6 +11431,24 @@ document.addEventListener("click", e => { const p = e.target && e.target.closest
     let u = null; try { u = new URL(url); } catch (e) {}
     const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : "";
     if (what === "hub" && u.searchParams.get("rep") === "1") { if (Date.now() - (HUB.repT || 0) < 3000) return; HUB.repT = Date.now(); hubReponses(true); return; }
+    return f.apply(this, arguments);
+  }; }
+
+/* ======================================================================
+   lot 69 · « Messages », l'appli à part (appli 0.9.16, natif 38) : sa propre fenêtre, sa carte dans les applis récentes.
+   Depuis Nestor (menu, « N msg », notification), on l'ouvre ; le Hub d'ici ne sert plus qu'aux anciennes applis.
+   ====================================================================== */
+{ const f = hubOuvre; hubOuvre = async function(){
+    if (NATIVE && (await repNv()) >= 38) { tn("ouvrirMessages").catch(() => toast("Messages ne s'ouvre pas")); return; }
+    const r = await f.apply(this, arguments);
+    document.body.classList.toggle("hubOn", !!HUB.ouvert);
+    return r;
+  }; }
+{ const f = hubFerme; hubFerme = function(){ document.body.classList.remove("hubOn"); return f.apply(this, arguments); }; }
+{ const f = appUrl; appUrl = function(url){
+    let u = null; try { u = new URL(url); } catch (e) {}
+    const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : "";
+    if (what === "hub" && NATIVE && REP.nv >= 38) { tn("ouvrirMessages", { rep: u.searchParams.get("rep") === "1" }).catch(() => {}); return; }
     return f.apply(this, arguments);
   }; }
 </script>

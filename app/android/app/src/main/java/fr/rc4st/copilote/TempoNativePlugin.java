@@ -100,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 37;
+    static final int NATIVE_BUILD = 38;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -115,8 +115,18 @@ public class TempoNativePlugin extends Plugin {
 
     // ------------------------------------------------------------------ démarrage
 
+    /** lot 69 : le plugin vivant (la page de Nestor), pour qu'une autre fenêtre (Messages) puisse le prévenir */
+    private static java.lang.ref.WeakReference<TempoNativePlugin> VIVANT = new java.lang.ref.WeakReference<>(null);
+
+    static void signal(String ev) {
+        TempoNativePlugin p = VIVANT.get();
+        if (p == null) return;
+        try { p.notifyListeners(ev, new JSObject()); } catch (Exception ignored) {}
+    }
+
     @Override
     public void load() {
+        VIVANT = new java.lang.ref.WeakReference<>(this);
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
         SharedPreferences p = prefs();
         if (p.getBoolean("web_pending", false)) {
@@ -529,6 +539,19 @@ public class TempoNativePlugin extends Plugin {
         }
         if (snap != null && snap) { try { Conversations.rafraichir(getContext()); } catch (Exception ignored) {} }
         call.resolve(hubEtatObj());
+    }
+
+    /** lot 69 : l'appli Messages (sa propre fenêtre) */
+    @PluginMethod
+    public void ouvrirMessages(PluginCall call) {
+        try {
+            Intent i = new Intent(getContext(), Messages.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (call.getBoolean("rep", false)) i.putExtra("rep", true);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("messages");
+        }
     }
 
     /** le Hub est ouvert : ce qui attendait est vu, la notification groupée s'en va */
