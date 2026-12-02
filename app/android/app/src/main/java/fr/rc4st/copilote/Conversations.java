@@ -756,9 +756,9 @@ final class Conversations {
         }
         if (n > 6) st.setSummaryText("et " + (n - 6) + " autre" + (n - 6 > 1 ? "s" : ""));
         st.setBigContentTitle(titre);
-        Intent vue = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("copilote://hub")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent vue = new Intent(c, Messages.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);   // lot 69 : l'appli Messages
         PendingIntent pv = PendingIntent.getActivity(c, 6801, vue, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent rep = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("copilote://hub?rep=1")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent rep = new Intent(c, Messages.class).putExtra("rep", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pr = PendingIntent.getActivity(c, 6802, rep, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CANAL_HUB)
             .setSmallIcon(R.drawable.ic_stat_tempo)

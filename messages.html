@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Messages</title>
+<style>
+/* Lot 69 · « Messages », l'appli à part : tous les messages au même endroit (textos, WhatsApp, Snapchat), simple.
+   Même mémoire que Nestor (https://localhost), mêmes conversations (bulle.html), même façon de répondre. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#030713;color:#e4e8f2;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:300;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#010309 0%,#030713 45%,#08102a 100%);overflow:hidden}
+.champ{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.5}
+header{position:relative;display:flex;align-items:center;gap:6px;padding:14px 12px 0 20px}
+h1{flex:1;margin:0;font-size:27px;font-weight:300;letter-spacing:.2px}
+.ic{width:44px;height:44px;display:grid;place-items:center;color:#a9b2c6;border-radius:50%}
+.ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.etat{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 20px 0;font-size:14px;color:#8a95ad;min-height:34px}
+.etat b{color:#e4e8f2;font-weight:500}
+.pil{min-height:32px;padding:0 13px;border-radius:16px;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#e4e8f2;font-size:13px}
+.pil em{font-style:normal;color:#f1c45e;text-shadow:0 0 8px rgba(241,196,94,.8)}
+.sp{position:relative;display:flex;gap:4px;margin:10px 20px 0;align-self:flex-start;border-radius:999px;padding:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.sp button{min-height:34px;padding:0 16px;border-radius:999px;font-size:12.5px;letter-spacing:1px;color:#a9b2c6}
+.sp button.on{background:#e4e8f2;color:#040918}
+#ciel{position:relative;flex:none;height:min(32vh,270px);margin-top:4px}
+#ciel[hidden]{display:none}
+.lg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.e{position:absolute;width:84px;display:flex;flex-direction:column;align-items:center;font-size:12.5px;line-height:1.25;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;text-align:center}
+.e svg{display:block;overflow:visible}
+.e span{max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e .s{font-size:10.5px}.e .p{font-size:10px;color:#f1c45e}
+.e.lu{color:#8a95ad;font-size:11.5px}
+.e .luit{animation:luit 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes luit{50%{opacity:.6;transform:scale(.82)}}
+.cap{position:absolute;top:2px;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#5d6884}
+#liste{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px 24px;display:flex;flex-direction:column;gap:8px}
+.r{display:flex;gap:12px;align-items:flex-start;padding:11px 14px 11px 12px;border-radius:22px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);text-align:left;width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:none;transition:transform .15s,background .15s}
+.r.appui{transform:scale(.98);background:rgba(255,255,255,.07)}
+.av{position:relative;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:500;color:#fff;margin-top:1px}
+.av i{position:absolute;right:-2px;top:-2px;width:11px;height:11px;border-radius:50%;background:#f1c45e;box-shadow:0 0 10px #f1c45e;border:2px solid #0b1124;display:none}
+.r.nl .av i{display:block}
+.tx{flex:1;min-width:0;display:block}
+.l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.n{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r.nl .n{font-weight:500}
+.n svg{width:12px;height:12px;margin-right:5px;vertical-align:-1px;fill:none;stroke:#8a95ad;stroke-width:1.8}
+.h{font-size:12px;color:#8a95ad;flex:none}
+.r.nl .h{color:#f1c45e}
+.p{display:block;font-size:14px;color:#a9b2c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.r.nl .p{color:#d2d9ea}
+.m{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:#8a95ad}
+.m>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr{flex:none;color:#f1c45e}
+.vide{font-size:14px;color:#8a95ad;line-height:1.5;padding:18px 10px}
+.archT{align-self:center;margin-top:6px;min-height:38px;padding:0 16px;border-radius:19px;font-size:13px;color:#8a95ad;border:1px solid rgba(255,255,255,.07)}
+.aide{text-align:center;font-size:12.5px;color:#5d6884;padding:6px 0 0}
+/* les panneaux (menu d'une conversation, réponses préparées, réglages) */
+.mv{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(2,5,14,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.mq{margin:0 22px 12px;font-size:16px;line-height:1.4}
+.mq small{display:block;color:#8a95ad;font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mn{margin:0 10px 12px;padding:6px 12px;border-radius:28px;background:rgba(16,22,46,.72);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.45);max-height:74vh;overflow:auto}
+.mn .o{display:flex;gap:14px;padding:10px 4px;align-items:center;width:100%;text-align:left;font-size:15.5px}
+.mn .o i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-style:normal;color:#c3d2f7}
+.mn .o i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mn .ch{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px 8px 52px}
+.mn .ch button{min-height:36px;padding:0 13px;border-radius:18px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.sr{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sr:last-child{border-bottom:0}
+.sr .tx b{display:block;font-weight:500;font-size:15.5px}
+.sr small{display:block;color:#8a95ad;font-size:12.5px;line-height:1.4;margin-top:3px}
+.ok{color:#7fd3a6}
+.sw{flex:none;width:46px;height:28px;border-radius:14px;background:rgba(255,255,255,.12);position:relative;margin-top:2px;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#a9b2c6;transition:left .2s,background .2s}
+.sw.on{background:#c9a24e}
+.sw.on::after{left:21px;background:#fff}
+.sw:disabled{opacity:.35}
+.b{min-height:36px;padding:0 15px;border-radius:18px;font-size:13.5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);margin-top:8px}
+.b.ok{background:#e4e8f2;color:#040918;border-color:transparent;font-weight:500}
+.b:disabled{opacity:.4}
+.in{display:block;width:100%;margin-top:8px;min-height:40px;border-radius:14px;padding:0 13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e4e8f2;font:inherit;font-size:14px}
+.in::placeholder{color:#6d7790}
+.rq{color:#8a95ad;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 13px;border-radius:18px 18px 6px 18px;background:rgba(127,160,240,.16);border:1px solid rgba(160,190,255,.18);font-size:14.5px;line-height:1.35;color:#e9edf8}
+.rb.non{opacity:.45}
+.ra{display:flex;gap:8px;justify-content:flex-end;padding:10px 2px 4px}
+.ra .b{margin-top:0}
+/* la conversation : la même fenêtre que la bulle, en verre */
+#conv{position:fixed;left:0;right:0;bottom:0;height:calc(100% - 28px);z-index:30;border-radius:26px 26px 0 0;overflow:hidden;background:rgba(10,15,34,.72);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);border-top:1px solid rgba(255,255,255,.08);transform:translateY(105%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s}
+#conv.show{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+#conv iframe{display:block;width:100%;height:100%;border:0;background:transparent}
+#voile{position:fixed;inset:0;z-index:29;background:rgba(2,5,14,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+#voile.on{opacity:1;pointer-events:auto}
+.toast{position:fixed;left:50%;bottom:24px;z-index:60;max-width:86%;transform:translate(-50%,20px);opacity:0;padding:11px 18px;border-radius:20px;background:rgba(228,232,242,.95);color:#040918;font-size:14px;transition:opacity .25s,transform .25s;pointer-events:none;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="hg"><stop offset="0" stop-color="#f1c45e" stop-opacity=".55"/><stop offset="1" stop-color="#f1c45e" stop-opacity="0"/></radialGradient><radialGradient id="hb"><stop offset="0" stop-color="#6f8fe8" stop-opacity=".45"/><stop offset="1" stop-color="#6f8fe8" stop-opacity="0"/></radialGradient></defs></svg>
+  <div id="fond"></div>
+  <header><h1>Messages</h1><button class="ic" id="reg" aria-label="réglages des messages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></header>
+  <div class="etat" id="etat"></div>
+  <div class="sp" id="sp"><button data-sp="tout">tout</button><button data-sp="pro">pro</button><button data-sp="perso">perso</button></div>
+  <div id="ciel" hidden></div>
+  <div id="liste"></div>
+</div>
+<div id="voile"></div>
+<div id="conv" aria-hidden="true"><iframe id="convIf" title="conversation"></iframe></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LS = { get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const NM = window.NestorMessages || null;
+const Q = new URLSearchParams(location.search);
+const HAIKU = "claude-haiku-5-5";
+let CFG = LS.get("zap_cfg", {}) || {}, SPACE = LS.get("zap_space", "perso") || "perso";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const jour = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+const MA = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const NB_F = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+const IC = {
+  pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3H6l4-3zM12 13v7"/></svg>',
+  ouvrir: '<svg viewBox="0 0 24 24"><path d="M4.5 7a2.5 2.5 0 0 1 2.5-2.5h10A2.5 2.5 0 0 1 19.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L6 20v-3.5H7A2.5 2.5 0 0 1 4.5 14z"/></svg>',
+  lu: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  heure: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
+  sp: '<svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
+  arch: '<svg viewBox="0 0 24 24"><path d="M4 7h16M6 7v11h12V7M10 11h4"/></svg>'
+};
+const COUL = { whatsapp: "#7fd3a6", snap: "#e8cf6a", texto: "#9db4f0" };
+const M = { convs: [], sp: LS.get("copilote_msg_sp", "tout") || "tout", arch: false, prep: false, conv: null, cbs: {}, cbN: 0, vuT: 0, sig: "" };
+
+/* ---------- le téléphone ---------- */
+const natif = () => { try { return NM ? NM.natif() : 0; } catch (e) { return 0; } };
+const pont = {
+  liste(){ try { return NM ? JSON.parse(NM.liste()) || [] : []; } catch (e) { return []; } },
+  fil(id){ try { return NM ? JSON.parse(NM.fil(id)) : null; } catch (e) { return null; } },
+  attendre(appel, delai){
+    return new Promise(res => {
+      if (!NM) { res(null); return; }
+      const k = ++M.cbN; M.cbs[k] = res;
+      try { appel(k); } catch (e) { delete M.cbs[k]; res(null); return; }
+      setTimeout(() => { if (M.cbs[k]) { delete M.cbs[k]; res(null); } }, delai || 30000);
+    });
+  },
+  async envoyer(id, texte){ const r = await pont.attendre(k => NM.envoyerAsync(id, texte, k), 30000); return r || { ok: false, err: "delai" }; },
+  reglage(o){ try { return NM ? JSON.parse(NM.reglage(JSON.stringify(o || {}))) : null; } catch (e) { return null; } },
+  smsDemander(){ return pont.attendre(k => NM.smsDemander(k), 120000); }
+};
+window.msgCb = (k, r) => { const f = M.cbs[k]; if (f) { delete M.cbs[k]; f(r); } };
+
+/* ---------- la mémoire partagée avec Nestor ---------- */
+const hubLS = k => LS.get("copilote_hub_" + k, {}) || {};
+const hubPose = (k, o) => LS.set("copilote_hub_" + k, o);
+function marqueLu(id){ const L = hubLS("lu"); L[id] = Date.now(); const ks = Object.keys(L); if (ks.length > 150) ks.sort((a, b) => L[a] - L[b]).slice(0, ks.length - 150).forEach(x => delete L[x]); hubPose("lu", L); }
+const src = c => c.app === "WhatsApp" ? "whatsapp" : c.app === "Snapchat" ? "snap" : "texto";
+/* non lu : pas lu ici, ni dans WhatsApp / Messages, pas un expéditeur automatique, pas déjà répondu */
+function nonLu(c){ if (!c || c.auto) return false; const d = c.der; if (!d || d.moi) return false; if (c.vu && d.t <= c.vu) return false; return d.t > Math.max(hubLS("lu")[c.id] || 0, c.moi || 0, c.env || 0); }
+function equipe(){ const t = SPACE === "pro" ? CFG.team : (CFG.sp && CFG.sp.pro && CFG.sp.pro.team); return [...new Set(String(t || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; }
+const neuf = n => String(n || "").replace(/[^\d]/g, "").slice(-9);
+function connu(nom, num){
+  for (const sp of [SPACE, SPACE === "pro" ? "perso" : "pro"]) {
+    const txt = sp === SPACE ? CFG.contacts : ((CFG.sp && CFG.sp[sp]) || {}).contacts;
+    for (const l of String(txt || "").split("\n").map(x => x.trim()).filter(Boolean)) {
+      const parts = l.split(":").map(x => (x || "").trim()), n = parts.shift(), tel = (parts.find(p => /^[+\d][\d .\-()]{7,}$/.test(p)) || "");
+      const f = norm(n).split(" ")[0];
+      if ((num && tel && neuf(tel) === neuf(num)) || (nom && f.length > 2 && norm(nom).split(" ")[0] === f)) return sp;
+    }
+  }
+  return null;
+}
+/* pro ou perso : ce que monsieur a choisi (pour la conversation ou la personne), sinon son équipe et ses contacts */
+function espace(c){
+  const S = hubLS("sp"), o = S[c.id] || S["n:" + norm(c.nom)]; if (o === "pro" || o === "perso") return o;
+  const p = norm(c.nom).split(" ")[0];
+  if (p && equipe().some(n => norm(n).split(" ")[0] === p)) return "pro";
+  return connu(c.nom, c.num) || "perso";
+}
+function ana(c){ const d = c && c.der; if (!d || d.moi) return null; const A = LS.get("copilote_rep_ana", {}) || {}, p = c.id + "|" + d.t + "|"; const k = Object.keys(A).find(x => x.startsWith(p)); return k ? A[k] : null; }
+const prete = c => { const a = ana(c); return !!(a && a.attend && a.suggestions && a.suggestions[0]); };
+const attend = c => !!(c && c.der && !c.der.moi && (c.moi || 0) < c.der.t && (c.env || 0) < c.der.t);
+const pretes = () => visibles().filter(c => prete(c) && attend(c) && !c.auto && !(c.vu && c.der.t <= c.vu));
+const epingle = c => !!hubLS("pin")[c.id];
+function quand(t){
+  if (!t) return ""; const d = new Date(t), j = ymd(d);
+  if (j === jour(0)) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (j === jour(-1)) return "hier";
+  if (Date.now() - t < 6 * 864e5) return ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."][d.getDay()];
+  return `${d.getDate()} ${MA[d.getMonth()]}`;
+}
+/* un numéro sans nom : lisible (03 77 14 49 02) */
+function nomAff(c){
+  const n = String(c.nom || "").trim();
+  if (/^[+\d][\d\s.()-]{5,}$/.test(n)) { const d = n.replace(/[^\d+]/g, "").replace(/^\+33/, "0").replace(/^0033/, "0"); return /^0\d{9}$/.test(d) ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : n; }
+  return n || "?";
+}
+const TEINTES = [["#f2a7a0", "#d9776f"], ["#9fb6ee", "#6d8fe0"], ["#8fd3c3", "#4fae98"], ["#f0cb86", "#d9a14a"], ["#c2b2ec", "#937cd6"], ["#a9c4ce", "#6f95a3"]];
+const hashJava = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0; return h; };
+function avatar(c){ const t = TEINTES[Math.abs(hashJava(norm(c.nom))) % TEINTES.length], n = nomAff(c); const l = /^\d/.test(n) ? "#" : (n[0] || "?").toUpperCase(); return `<span class="av" style="background:linear-gradient(145deg,${t[0]},${t[1]})">${esc(l)}<i></i></span>`; }
+
+/* ---------- la liste : tout, du plus récent au plus ancien (les épinglés en haut) ---------- */
+function tri(){
+  const A = hubLS("arch"), Pn = hubLS("pin"), vis = [], ar = [];
+  M.convs.filter(c => c && c.id).forEach(c => ((A[c.id] && (c.maj || 0) <= A[c.id]) ? ar : vis).push(c));
+  const cmp = (a, b) => ((Pn[b.id] ? 1 : 0) - (Pn[a.id] ? 1 : 0)) || (((b.der && b.der.t) || b.maj || 0) - ((a.der && a.der.t) || a.maj || 0));
+  return { vis: vis.sort(cmp), ar: ar.sort(cmp) };
+}
+const filtre = L => M.sp === "tout" ? L : L.filter(c => espace(c) === M.sp);
+const visibles = () => filtre(tri().vis);
+function rang(c){
+  const nl = nonLu(c), s = src(c), d = c.der || {}, a = ana(c), att = !!(a && a.attend && !d.moi && attend(c)), pr = prete(c) && attend(c);
+  return `<button class="r${nl ? " nl" : ""}" data-id="${esc(c.id)}">${avatar(c)}<span class="tx"><span class="l1"><span class="n">${epingle(c) ? IC.pin : ""}${esc(nomAff(c))}</span><span class="h">${quand(d.t)}</span></span><span class="p">${d.moi ? "Vous : " : ""}${esc(d.x || "")}</span><span class="m"><span><span style="color:${COUL[s]}">${s}</span>${att ? " · attend une réponse" : ""}${c.g ? " · groupe" : ""}</span>${pr ? '<span class="pr">✦ réponse prête</span>' : ""}</span></span></button>`;
+}
+function peindre(){
+  const t = tri(), L = filtre(t.vis), Ar = filtre(t.ar);
+  const nl = L.filter(nonLu).length, np = pretes().length;
+  $("etat").innerHTML = (nl ? `<span><b>${nl <= 10 ? NB_F[nl] : nl}</b> ${nl > 1 ? "attendent" : "attend"}</span>` : `<span>${L.length ? "Tout est lu, monsieur." : ""}</span>`)
+    + (np ? `<button class="pil" id="pil"><em>✦</em>${np} réponse${np > 1 ? "s prêtes" : " prête"}</button>` : "");
+  document.querySelectorAll("#sp button").forEach(x => x.classList.toggle("on", x.dataset.sp === M.sp));
+  const vide = !M.convs.length ? (natif() >= 38 ? "Aucun message pour l'instant. Les textos, WhatsApp et Snapchat reçus apparaîtront ici ; pour tout l'historique des textos, touchez le réglage en haut." : "Messages a besoin de la dernière version de l'appli.") : "Rien ici.";
+  const html = (L.length ? L.map(rang).join("") : `<div class="vide">${vide}</div>`)
+    + (Ar.length ? `<button class="archT" id="archT">${M.arch ? "masquer les archivés" : "archivés · " + Ar.length}</button>${M.arch ? Ar.map(rang).join("") : ""}` : "")
+    + (L.length ? '<div class="aide">appui long sur un message : ses options</div>' : "");
+  if (html !== M.html) { M.html = html; $("liste").innerHTML = html; }   // rien de changé : on ne touche pas (appui en cours, défilement)
+  if (ciel()) cielPeint(L); else $("ciel").hidden = true;
+}
+
+/* ---------- le ciel (en option, réglages) : les conversations en étoiles, perso à gauche, pro à droite ---------- */
+const ciel = () => LS.get("copilote_msg_ciel", false) === true;
+function fond(){
+  let g = 7; const r = () => (g = (g * 16807) % 2147483647) / 2147483647, R = [.35, .45, .5, .6, .7, .8, 1, 1.2];
+  let h = ""; for (let k = 0; k < 120; k++) h += `<circle cx="${(r() * 400).toFixed(0)}" cy="${(r() * 900).toFixed(0)}" r="${R[Math.floor(r() * 8)]}" opacity="${(.15 + r() * .6).toFixed(2)}"/>`;
+  $("fond").innerHTML = `<svg class="champ" viewBox="0 0 400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#e1e8ff">${h}</g></svg>`;
+}
+function eclat(or, s){
+  const w = Math.round(44 * s);
+  if (or) return `<svg width="${w}" height="${w}" viewBox="-22 -22 44 44" aria-hidden="true"><circle r="21" fill="url(#hg)"/><circle r="13" fill="none" stroke="rgba(241,196,94,.32)" stroke-width=".8"/><path class="luit" d="M0 -9L1.6 -1.6L9 0L1.6 1.6L0 9L-1.6 1.6L-9 0L-1.6 -1.6Z" fill="#ffe7a3"/><circle r="2" fill="#fff8e1"/></svg>`;
+  return `<svg width="${w}" height="${w}" viewBox="-22 -22 44 44" aria-hidden="true"><circle r="13" fill="url(#hb)"/><circle r="8" fill="rgba(111,143,232,.06)" stroke="rgba(111,143,232,.32)" stroke-width=".8"/><circle r="3" fill="#a9c0ff"/></svg>`;
+}
+const PLACES = { perso: [[.17, .2], [.33, .5], [.15, .8]], pro: [[.83, .2], [.67, .5], [.85, .8]] };
+function cielPeint(L){
+  const z = $("ciel"); z.hidden = false;
+  const W = z.clientWidth || 360, H = z.clientHeight || 240, cotes = { perso: [], pro: [] };
+  L.filter(c => !c.auto).slice().sort((a, b) => ((nonLu(b) ? 1 : 0) - (nonLu(a) ? 1 : 0)) || (((b.der && b.der.t) || 0) - ((a.der && a.der.t) || 0)))
+    .forEach(c => { const sp = espace(c); if (cotes[sp].length < 3) cotes[sp].push(c); });
+  let traits = "", etoiles = "";
+  for (const sp of ["perso", "pro"]) {
+    const pts = [];
+    cotes[sp].forEach((c, k) => {
+      const [fx, fy] = PLACES[sp][k], x = fx * W, y = fy * H, nl = nonLu(c), s = nl ? 1 : .8, na = nomAff(c), nom = c.g || /^\d/.test(na) ? na.slice(0, 14) : na.split(" ")[0];
+      pts.push([x, y]);
+      etoiles += `<button class="e${nl ? "" : " lu"}" data-id="${esc(c.id)}" style="left:${(x - 42).toFixed(0)}px;top:${(y - 22 * s).toFixed(0)}px">${eclat(nl, s)}<span>${esc(nom)}</span>${prete(c) && attend(c) ? '<span class="p">✦ prête</span>' : ""}</button>`;
+    });
+    if (pts.length > 1) traits += `<path d="M${pts.map(p => p[0].toFixed(0) + " " + p[1].toFixed(0)).join("L")}"/>`;
+  }
+  z.innerHTML = `<svg class="lg" aria-hidden="true"><g fill="none" stroke="rgba(160,180,240,.26)" stroke-width=".8">${traits}</g></svg>`
+    + (cotes.perso.length ? '<span class="cap" style="left:20px">perso</span>' : "") + (cotes.pro.length ? '<span class="cap" style="right:20px">pro</span>' : "") + etoiles;
+}
+
+/* ---------- ouvrir une conversation : la même fenêtre que la bulle, en verre ---------- */
+function ouvreConv(id){
+  const c = M.convs.find(x => x.id === id); if (!c) return;
+  marqueLu(c.id); M.conv = c.id;
+  $("convIf").src = `bulle.html?h=feuille&c=${encodeURIComponent(c.id)}&verre=1&v=${natif()}-${Date.now()}`;
+  $("conv").classList.add("show"); $("conv").setAttribute("aria-hidden", "false"); $("voile").classList.add("on");
+  setTimeout(peindre, 300);
+}
+function fermeConv(){
+  if (!M.conv) return false;
+  try { const w = $("convIf").contentWindow; if (w && w.bulleFin) w.bulleFin(); } catch (e) {}
+  M.conv = null; $("conv").classList.remove("show"); $("conv").setAttribute("aria-hidden", "true"); $("voile").classList.remove("on");
+  setTimeout(() => { if (!M.conv) $("convIf").src = "about:blank"; }, 450);
+  rafraichir(); return true;
+}
+/* ce que la conversation (bulle.html) demande à sa fenêtre */
+window.NESTOR_REP = {
+  tn: async (m, a) => {
+    a = a || {};
+    if (m === "fil") return pont.fil(a.id);
+    if (m === "repondre") return await pont.envoyer(a.id, a.texte || "");
+    if (m === "repOuvrir") { try { NM && NM.ouvrir(a.id, a.texte || ""); } catch (e) {} return {}; }
+    /* la dictée, si la conversation passe par ici plutôt que par le téléphone directement */
+    if (m === "srStart") { try { NM.dicter(); return {}; } catch (e) { return null; } }
+    if (m === "srStop") { try { NM.dicterFin(); } catch (e) {} return {}; }
+    if (m === "srCancel") { try { NM.dicterAnnuler(); } catch (e) {} return {}; }
+    return {};
+  },
+  ecoute: async () => ({ remove(){} }),
+  stopEcoute(){},
+  noter: o => noter(o),
+  envoye: id => { const c = M.convs.find(x => x.id === id); if (c) { c.env = Date.now(); marqueLu(id); } },
+  ferme: () => fermeConv(),
+  modifier(){},
+  theme: () => ({ sheet: "#070d1f", fg: "#e4e8f2", mut: "#8a95ad", faint: "#141b30", nuit: true, t: Date.now() }),
+  nom: () => { const sp = CFG.sp || {}, pr = (sp.pro && sp.pro.profile) || CFG.profile || ""; return ((pr.split(/[,\n(]/)[0] || "").trim().split(/\s+/)[0]) || "l'utilisateur"; },
+  aide: (id, t) => { try { NM && NM.aide(id, t || ""); } catch (e) {} },
+  equipe: () => equipe(),
+  espace: id => { const c = M.convs.find(x => x.id === id); return c ? espace(c) : "perso"; }
+};
+/* la dictée du téléphone arrive ici : on la passe à la conversation ouverte */
+window.bulleDictee = d => { try { const w = $("convIf").contentWindow; if (w && w.bulleDictee) w.bulleDictee(d); } catch (e) {} };
+/* une tâche ou un rappel : Nestor le range (file partagée, il est prévenu tout de suite s'il tourne) */
+function noter(o){
+  if (!o || !o.titre) return false;
+  const L = LS.get("copilote_rep_notes", []) || []; L.push(Object.assign({ t: Date.now() }, o)); LS.set("copilote_rep_notes", L.slice(-20));
+  try { NM && NM.signal(); } catch (e) {}
+  return true;
+}
+
+/* ---------- appui long sur un message : ses options ---------- */
+function menu(c){
+  fermePanneaux();
+  const nl = nonLu(c), pin = epingle(c), sp = espace(c), soir = new Date().getHours() >= 19, nomP = nomAff(c).split(" ")[0];
+  const v = document.createElement("div"); v.className = "mv"; v.id = "mv";
+  v.innerHTML = `<div class="mq">${esc(nomAff(c))}<small>${esc(c.der ? (c.der.moi ? "Vous : " : "") + c.der.x : "")}</small></div><div class="mn" role="menu">
+    <button class="o" data-a="ouvrir"><i>${IC.ouvrir}</i>Ouvrir la conversation</button>
+    <button class="o" data-a="lu"><i>${IC.lu}</i>${nl ? "Marquer comme lu" : "Marquer comme non lu"}</button>
+    <div class="o" style="padding-bottom:6px"><i>${IC.heure}</i>Me le rappeler</div>
+    <div class="ch"><button data-a="r1">${soir ? "demain soir 20 h" : "ce soir 20 h"}</button><button data-a="r2">demain 8 h</button><button data-a="r3">en arrivant chez moi</button></div>
+    <button class="o" data-a="pin"><i>${IC.pin}</i>${pin ? "Ne plus épingler" : "Épingler en haut"}</button>
+    <button class="o" data-a="sp"><i>${IC.sp}</i>${esc(nomP)} : ranger en ${sp === "pro" ? "perso" : "pro"}</button>
+    <button class="o" data-a="arch"><i>${IC.arch}</i>${tri().ar.some(x => x.id === c.id) ? "Désarchiver" : "Archiver"}</button>
+  </div>`;
+  v.addEventListener("click", e => {
+    if (e.target === v) { v.remove(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt) return;
+    const a = bt.dataset.a, base = { nom: c.nom, titre: `Répondre à ${nomP}`, source: c.der ? c.der.x : "" };
+    v.remove();
+    if (a === "ouvrir") ouvreConv(c.id);
+    else if (a === "lu") { const L2 = hubLS("lu"); L2[c.id] = nl ? Date.now() : 0; hubPose("lu", L2); if (!nl && c.der && !c.der.moi && (c.moi || 0) >= c.der.t) toast("déjà répondu : rien à relire"); }
+    else if (a === "r1") { noter(Object.assign({ date: soir ? jour(1) : jour(0), heure: "20:00" }, base)); toast("rappel noté pour " + (soir ? "demain soir" : "ce soir")); }
+    else if (a === "r2") { noter(Object.assign({ date: jour(1), heure: "08:00" }, base)); toast("rappel noté pour demain 8 h"); }
+    else if (a === "r3") { noter(Object.assign({ lieu: "maison" }, base)); toast("rappel en arrivant chez vous"); }
+    else if (a === "pin") { const Pn = hubLS("pin"); if (pin) delete Pn[c.id]; else Pn[c.id] = 1; hubPose("pin", Pn); }
+    else if (a === "sp") { const S2 = hubLS("sp"), nv = sp === "pro" ? "perso" : "pro"; S2[c.id] = nv; S2["n:" + norm(c.nom)] = nv; hubPose("sp", S2); toast(`${nomP} : rangé en ${nv}`); }
+    else if (a === "arch") {
+      const A = hubLS("arch"), av = A[c.id], deja = tri().ar.some(x => x.id === c.id);
+      if (deja) delete A[c.id]; else A[c.id] = Date.now();
+      hubPose("arch", A);
+      if (!deja) toast("archivé", "annuler", () => { const A2 = hubLS("arch"); if (av) A2[c.id] = av; else delete A2[c.id]; hubPose("arch", A2); peindre(); });
+    }
+    peindre();
+  });
+  document.body.appendChild(v);
+}
+function fermePanneaux(){ let f = false; ["mv", "srcV", "repV"].forEach(id => { const x = $(id); if (x) { x.remove(); f = true; } }); return f; }
+
+/* ---------- les réponses préparées : Nestor lit les nouveaux messages et prépare deux réponses dans votre style ---------- */
+async function claude(system, user, max){
+  if (!CFG.key) return null;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+    body: JSON.stringify({ model: HAIKU, max_tokens: max || 600, thinking: { type: "disabled" }, output_config: { effort: "low" }, system, messages: [{ role: "user", content: user }] }) });
+  if (!r.ok) throw new Error("API " + r.status);
+  const j = await r.json(); const u = LS.get("copilote_rep_usage", { i: 0, o: 0, n: 0 }) || { i: 0, o: 0, n: 0 };
+  try { u.i += (j.usage && j.usage.input_tokens) || 0; u.o += (j.usage && j.usage.output_tokens) || 0; u.n++; LS.set("copilote_rep_usage", u); } catch (e) {}
+  return (j.content || []).map(c => c.text || "").join("").trim();
+}
+const jourDe = t => { const j = ymd(new Date(t)); return j === jour(0) ? "aujourd'hui" : j === jour(-1) ? "hier" : new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); };
+async function prepare(){
+  if (M.prep || !CFG.key || CFG.repOn === false) return; M.prep = true;
+  try {
+    const L = M.convs.filter(c => !c.g && c.der && !c.der.moi && Date.now() - c.der.t < 3 * 864e5 && nonLu(c) && !(ana(c) && "attend" in ana(c))).slice(0, 4);
+    for (const c of L) {
+      const f = pont.fil(c.id), m = (f && f.m) || []; if (!m.length) continue;
+      const d = m[m.length - 1]; if (!d || d.moi) continue;
+      const k = c.id + "|" + d.t + "|" + String(d.x || "").length;
+      const moi = NESTOR_REP.nom(), siens = m.filter(o => o.moi).slice(-6).map(o => "« " + o.x + " »").join("\n") || "(aucun message de lui dans ce fil)";
+      const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS). Réponds UNIQUEMENT par un objet JSON :
+{"ton":"…","intention":"…","fort":true|false,"attend":true|false,"suggestions":["…","…"]}
+- ton : un ou deux mots sur le ton du dernier message reçu, lu à la lumière de tout le fil (la relation, l'évolution du ton) : amical, affectueux, amoureux, avenant, chaleureux, joyeux, taquin, pratique, neutre, pressé, inquiet, sec, agacé, désagréable, triste…
+- intention : ce que la personne attend ou ressent, en quelques mots, en parlant de ${moi} au vouvoiement (« envie de vous voir », « attend une date », « s'excuse », « demande un service »). Pas de phrase complète.
+- fort : true seulement si le ton compte vraiment (émotion marquée, demande importante, tension, affection appuyée). Sinon false.
+- attend : true si le dernier message appelle une réponse de ${moi} (une question, une demande, une proposition, une invitation) ; false pour un simple merci, une information, un « ok ».
+- suggestions : deux réponses courtes que ${moi} pourrait envoyer telles quelles, écrites comme lui : imite sa façon d'écrire dans ses propres messages (tutoiement ou vouvoiement, longueur, ponctuation, majuscules, émojis seulement s'il en met). Deux réponses de sens différent quand c'est possible (accepter, proposer autre chose, demander une précision). N'invente ni heure, ni lieu, ni fait qu'il n'a pas donné. Jamais de formule lissée.
+Ses propres messages, pour son style :
+${siens}`;
+      const fil = m.slice(-30).map(o => `[${jourDe(o.t)} ${new Date(o.t).toTimeString().slice(0, 5)}] ${o.moi ? moi + " (lui)" : (o.de || c.nom)} : ${o.x}`).join("\n");
+      let t = ""; try { t = await claude(sys, `Le fil (le plus récent en bas) :\n${fil}\n\nDernier message reçu, de ${d.de || c.nom} : « ${d.x} »`, 700); } catch (e) { break; }
+      let o = null; try { const mm = String(t || "").match(/\{[\s\S]*\}/); o = mm ? JSON.parse(mm[0]) : null; } catch (e) {}
+      if (!o || !(o.ton || o.intention)) continue;
+      const A = LS.get("copilote_rep_ana", {}) || {};
+      Object.keys(A).filter(x => x.startsWith(c.id + "|") && x !== k).forEach(x => delete A[x]);
+      A[k] = { ton: String(o.ton || "").slice(0, 30), intention: String(o.intention || "").slice(0, 60), fort: !!o.fort, attend: !!o.attend, suggestions: (Array.isArray(o.suggestions) ? o.suggestions : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 2) };
+      const ks = Object.keys(A); ks.slice(0, Math.max(0, ks.length - 60)).forEach(x => delete A[x]);
+      LS.set("copilote_rep_ana", A);
+      peindre();
+    }
+  } finally { M.prep = false; }
+}
+/* toutes ensemble : rien ne part sans « envoyer » */
+async function revue(attendre){
+  if (attendre) { for (let i = 0; i < 40 && M.prep; i++) await new Promise(r => setTimeout(r, 300)); try { await prepare(); } catch (e) {} }
+  const L = pretes();
+  if (!L.length) { toast("Aucune réponse prête pour l'instant, monsieur."); return; }
+  fermePanneaux();
+  const v = document.createElement("div"); v.className = "mv"; v.id = "repV"; document.body.appendChild(v);
+  const coche = {}; L.forEach(c => { coche[c.id] = !!c.peut; });
+  const sw = c => `<button class="sw${coche[c.id] ? " on" : ""}" data-a="coche" role="switch" aria-checked="${coche[c.id] ? "true" : "false"}"${c.peut ? "" : " disabled"}></button>`;
+  const dessine = () => {
+    const n = L.filter(c => coche[c.id]).length;
+    v.innerHTML = `<div class="mq">Réponses préparées, monsieur<small>Rien ne part sans votre accord. Touchez une réponse pour la changer.</small></div><div class="mn">
+      ${L.map(c => `<div class="sr" data-id="${esc(c.id)}"><div class="tx" style="flex:1;min-width:0"><b>${esc(nomAff(c).split(" ")[0])}</b><div class="rq">« ${esc(c.der.x || "")} »</div><button class="rb${coche[c.id] ? "" : " non"}" data-a="ouvrir">${esc(ana(c).suggestions[0])}</button>${c.peut ? "" : `<small>${c.app === "SMS" ? "à envoyer depuis la conversation" : "la notification " + esc(c.app) + " est partie : à envoyer depuis la conversation"}</small>`}</div>${sw(c)}</div>`).join("")}
+      <div class="ra"><button class="b" data-a="non">plus tard</button><button class="b ok" data-a="env"${n ? "" : " disabled"}>${n ? (n === 1 ? "Envoyer la réponse" : `Envoyer les ${n}`) : "Rien de coché"}</button></div>
+    </div>`;
+  };
+  dessine();
+  let part = false;
+  v.addEventListener("click", async e => {
+    if (e.target === v) { v.remove(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled || part) return;
+    const a = bt.dataset.a, row = bt.closest("[data-id]"), id = row && row.dataset.id;
+    if (a === "non") { v.remove(); return; }
+    if (a === "coche") { coche[id] = !coche[id]; dessine(); return; }
+    if (a === "ouvrir") { v.remove(); ouvreConv(id); return; }
+    if (a === "env") {
+      part = true; bt.textContent = "envoi…";
+      let ok = 0; const rate = [];
+      for (const c of L) {
+        if (!coche[c.id]) continue;
+        const s = (ana(c) || {}).suggestions, tx = s && s[0]; if (!tx) continue;
+        const r = await pont.envoyer(c.id, tx);
+        if (r && r.ok) { ok++; marqueLu(c.id); c.env = Date.now(); } else rate.push(nomAff(c).split(" ")[0]);
+      }
+      v.remove();
+      toast(ok ? `${ok === 1 ? "réponse envoyée" : ok + " réponses envoyées"}${rate.length ? " · à reprendre : " + rate.join(", ") : ""}` : "rien n'est parti : " + rate.join(", "));
+      rafraichir();
+    }
+  });
+}
+
+/* ---------- les réglages : sources, notification, le ciel ---------- */
+async function sources(){
+  fermePanneaux();
+  const v = document.createElement("div"); v.className = "mv"; v.id = "srcV"; document.body.appendChild(v);
+  let st = natif() >= 38 ? pont.reglage({}) : null, refus = false;
+  const sw = (a, on, dis) => `<button class="sw${on ? " on" : ""}" data-a="${a}" role="switch" aria-checked="${on ? "true" : "false"}"${dis ? " disabled" : ""}></button>`;
+  const dessine = () => {
+    const ok = !!st, sms = (st && st.sms) || {};
+    let tx;
+    if (!ok) tx = `<small>Demande la dernière version de l'appli.</small>`;
+    else if (sms.telephonie === false) tx = `<small>Ce téléphone n'envoie pas de textos.</small>`;
+    else if (sms.lecture && sms.envoi) tx = `<small><span class="ok">✓</span> Tout l'historique, et les réponses partent directement d'ici.</small>`;
+    else tx = `<small>Pour l'instant, seulement ceux qui arrivent en notification.</small><button class="b" data-a="sms">Autoriser l'accès aux textos</button>${refus ? `<small>Android bloque les textos des applis installées hors Play Store. Dans les réglages de Nestor : menu ⋮ › Autoriser les paramètres restreints, puis Autorisations › SMS › Autoriser.</small><button class="b" data-a="app">Ouvrir les réglages de Nestor</button>` : ""}`;
+    const wa = st && st.notifAccess === false ? `<small>Nestor ne lit plus les notifications.</small><button class="b" data-a="acces">Rétablir l'accès</button>` : `<small>Par leurs notifications : la réponse part tant que la notification est affichée.</small>`;
+    const snapOn = !!(st && st.snapOn), noms = (st && st.snapNoms) || "";
+    v.innerHTML = `<div class="mq">Réglages des messages</div><div class="mn">
+      <div class="sr"><div class="tx" style="flex:1"><b>Textos</b>${tx}</div></div>
+      <div class="sr"><div class="tx" style="flex:1"><b>WhatsApp</b>${wa}</div></div>
+      <div class="sr"><div class="tx" style="flex:1"><b>Snapchat</b><small>${ok ? "Seulement les prénoms ci-dessous, rien d'autre." : "Demande la dernière version de l'appli."}</small>${ok && snapOn ? `<input class="in" id="snapN" placeholder="prénoms, séparés par des virgules" value="${esc(noms)}" autocomplete="off">${noms.trim() ? "" : "<small>Aucun prénom : rien n'est relevé pour l'instant.</small>"}` : ""}</div>${sw("snap", snapOn, !ok)}</div>
+      <div class="sr"><div class="tx" style="flex:1"><b>Mails</b><small>Bientôt : seulement ceux qui vous sont adressés, sans la publicité.</small></div>${sw("mail", false, true)}</div>
+      <div class="sr"><div class="tx" style="flex:1"><b>Me prévenir</b><small>Une seule notification pour tout, avec « envoyer les réponses ». Rendez alors WhatsApp et Messages silencieux dans Android, sans les désactiver : Nestor lit leurs notifications.</small></div>${sw("alerte", !!(st && st.hubAlerte), !ok)}</div>
+      <div class="sr"><div class="tx" style="flex:1"><b>Le ciel</b><small>Les conversations en étoiles au-dessus de la liste, perso à gauche, pro à droite.</small></div>${sw("ciel", ciel(), false)}</div>
+    </div>`;
+    const inp = $("snapN");
+    if (inp) inp.addEventListener("change", () => { st = pont.reglage({ snapNoms: inp.value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean).join(", ") }) || st; dessine(); });
+  };
+  dessine();
+  v.addEventListener("click", async e => {
+    if (e.target === v) { v.remove(); return; }
+    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled) return;
+    const a = bt.dataset.a;
+    if (a === "sms") {
+      const r = await pont.smsDemander();
+      refus = !(r && r.lecture && r.envoi);
+      st = pont.reglage({}) || st; dessine();
+      if (!refus) { toast("textos : tout l'historique est là"); rafraichir(); }
+    } else if (a === "app") { try { NM.reglagesAppli(); } catch (er) {} }
+    else if (a === "acces") { try { NM.accesNotifs(); } catch (er) {} }
+    else if (a === "snap") { st = pont.reglage({ snapOn: !bt.classList.contains("on") }) || st; dessine(); if (st && st.snapOn) setTimeout(() => { const i = $("snapN"); if (i && !i.value) i.focus(); }, 100); }
+    else if (a === "alerte") { st = pont.reglage({ hubAlerte: !bt.classList.contains("on") }) || st; dessine(); if (st && st.hubAlerte) toast("je vous préviendrai, monsieur"); }
+    else if (a === "ciel") { LS.set("copilote_msg_ciel", !ciel()); if (!ciel()) $("ciel").hidden = true; dessine(); peindre(); }
+  });
+}
+
+/* ---------- les gestes ---------- */
+let appui = null;
+function surAppui(e){
+  const r = e.target.closest(".r, .e"); if (!r) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  r.classList.add("appui");
+  appui = { r, x0, y0, long: false, t: setTimeout(() => { appui.long = true; r.classList.remove("appui"); try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} const c = M.convs.find(x => x.id === r.dataset.id); if (c) menu(c); }, 480) };
+}
+function finAppui(){ if (!appui) return; clearTimeout(appui.t); appui.r.classList.remove("appui"); }
+$("app").addEventListener("pointerdown", surAppui);
+$("app").addEventListener("pointermove", e => { if (appui && Math.hypot(e.clientX - appui.x0, e.clientY - appui.y0) > 10) { finAppui(); appui = null; } });
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => $("app").addEventListener(ev, finAppui));
+$("app").addEventListener("contextmenu", e => e.preventDefault());
+$("app").addEventListener("click", e => {
+  const r = e.target.closest(".r, .e");
+  if (r) { const long = appui && appui.long && appui.r === r; appui = null; if (!long) ouvreConv(r.dataset.id); return; }
+  if (e.target.closest("#reg")) { sources(); return; }
+  if (e.target.closest("#archT")) { M.arch = !M.arch; peindre(); return; }
+  if (e.target.closest("#pil")) { const L = pretes(); if (L.length === 1) ouvreConv(L[0].id); else revue(false); return; }
+  const s = e.target.closest("#sp button"); if (s) { M.sp = s.dataset.sp; LS.set("copilote_msg_sp", M.sp); peindre(); }
+});
+$("voile").addEventListener("click", fermeConv);
+let tT = 0;
+function toast(t, act, fn){
+  const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tT);
+  el.style.pointerEvents = act ? "auto" : "none";
+  if (act) { const b = document.createElement("button"); b.textContent = " · " + act; b.style.cssText = "font-weight:500;margin-left:4px"; b.onclick = () => { el.classList.remove("on"); fn && fn(); }; el.appendChild(b); }
+  tT = setTimeout(() => el.classList.remove("on"), act ? 4500 : 2600);
+}
+
+/* ---------- le retour du téléphone : un panneau, puis la conversation ; sinon l'appli passe derrière ---------- */
+window.msgRetour = () => fermePanneaux() || fermeConv();
+
+/* ---------- la vie de l'appli ---------- */
+function rafraichir(){
+  CFG = LS.get("zap_cfg", {}) || {}; SPACE = LS.get("zap_space", "perso") || "perso";
+  M.convs = pont.liste();
+  const sig = JSON.stringify(M.convs.map(c => [c.id, c.maj, c.der && c.der.t]));
+  peindre();
+  if (!document.hidden && Date.now() - M.vuT > 5000) { M.vuT = Date.now(); try { NM && NM.vu(); } catch (e) {} }
+  if (sig !== M.sig) { M.sig = sig; prepare().catch(() => {}); }
+}
+window.msgMaj = () => { rafraichir(); try { const w = $("convIf").contentWindow; if (M.conv && w && w.bulleMaj) w.bulleMaj(); } catch (e) {} };
+window.msgRevue = () => { fermeConv(); fermePanneaux(); revue(true); };
+setInterval(() => { if (!document.hidden) rafraichir(); }, 8000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) rafraichir(); });
+window.addEventListener("storage", e => { if (/^copilote_(hub_|rep_ana)/.test(e.key || "")) peindre(); });
+fond();
+rafraichir();
+if (Q.get("rep") === "1") revue(true);
+</script>
+</body>
+</html>

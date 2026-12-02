@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lot 69 : le fond de l'appli Messages (le haut du ciel de la page) -->
+    <color name="messages_fond">#030713</color>
+</resources>

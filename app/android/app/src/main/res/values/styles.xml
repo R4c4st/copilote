@@ -16,6 +16,14 @@
     </style>
 
 
+    <!-- lot 69 : l'appli Messages, toujours de nuit (pas d'éclair blanc à l'ouverture) -->
+    <style name="Theme.Messages" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/messages_fond</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/messages_fond</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
     </style>
