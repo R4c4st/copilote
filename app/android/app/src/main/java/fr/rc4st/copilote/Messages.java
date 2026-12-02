@@ -97,7 +97,8 @@ public class Messages extends Activity {
             retourCb = cb;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
         }
-        charger(revue(getIntent()));
+        Intent i0 = getIntent();
+        charger(revue(i0), i0 == null ? null : i0.getStringExtra("conv"), i0 == null ? null : i0.getStringExtra("texte"));
     }
 
     private static boolean revue(Intent i) {
@@ -107,15 +108,19 @@ public class Messages extends Activity {
         return d != null && "1".equals(d.getQueryParameter("rep"));
     }
 
-    private void charger(boolean rep) {
-        wv.loadUrl("https://localhost/messages.html?v=" + System.currentTimeMillis() + (rep ? "&rep=1" : ""));
+    private void charger(boolean rep, String conv, String texte) {
+        wv.loadUrl("https://localhost/messages.html?v=" + System.currentTimeMillis() + (rep ? "&rep=1" : "")
+            + (conv != null && !conv.isEmpty() ? "&c=" + Uri.encode(conv) : "") + (texte != null && !texte.isEmpty() ? "&t=" + Uri.encode(texte) : ""));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (revue(intent)) js("window.msgRevue&&msgRevue()");
+        String conv = intent.getStringExtra("conv"), texte = intent.getStringExtra("texte");
+        if (conv != null && !conv.isEmpty()) {   // lot 71 : une relance prête, dans la conversation
+            js("window.msgOuvre&&msgOuvre(" + org.json.JSONObject.quote(conv) + "," + org.json.JSONObject.quote(texte == null ? "" : texte) + ")");
+        } else if (revue(intent)) js("window.msgRevue&&msgRevue()");
         else js("window.msgMaj&&msgMaj()");
     }
 

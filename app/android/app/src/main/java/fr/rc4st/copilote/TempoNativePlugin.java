@@ -100,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 38;
+    static final int NATIVE_BUILD = 39;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -127,6 +127,7 @@ public class TempoNativePlugin extends Plugin {
     @Override
     public void load() {
         VIVANT = new java.lang.ref.WeakReference<>(this);
+        try { Veilles.armer(getContext()); } catch (Exception ignored) {}   // lot 71 : les échéances des veilles (perdues au redémarrage du téléphone)
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
         SharedPreferences p = prefs();
         if (p.getBoolean("web_pending", false)) {
@@ -541,17 +542,103 @@ public class TempoNativePlugin extends Plugin {
         call.resolve(hubEtatObj());
     }
 
-    /** lot 69 : l'appli Messages (sa propre fenêtre) */
+    /** lot 69 : l'appli Messages (sa propre fenêtre) ; lot 71 : sur une conversation, texte prêt (relance) */
     @PluginMethod
     public void ouvrirMessages(PluginCall call) {
         try {
             Intent i = new Intent(getContext(), Messages.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (call.getBoolean("rep", false)) i.putExtra("rep", true);
+            String conv = call.getString("conv", ""), texte = call.getString("texte", "");
+            if (conv != null && !conv.isEmpty()) i.putExtra("conv", conv);
+            if (texte != null && !texte.isEmpty()) i.putExtra("texte", texte);
             getContext().startActivity(i);
             call.resolve();
         } catch (Exception e) {
             call.reject("messages");
         }
+    }
+
+    // ------------------------------------------------------------------ lot 71 : les veilles (ce que monsieur attend)
+
+    @PluginMethod
+    public void veilles(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("liste", new JSArray(Veilles.liste(getContext()).toString())); } catch (Exception e) { r.put("liste", new JSArray()); }
+        r.put("pleinEcran", Veilles.pleinEcranOk(getContext()));
+        r.put("notifAccess", notifAccessOk());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void veilleAjoute(PluginCall call) {
+        JSObject v = call.getObject("v", new JSObject());
+        try { call.resolve(new JSObject(Veilles.ajoute(getContext(), v).toString())); } catch (Exception e) { call.reject("veille"); }
+    }
+
+    /** etat : « annule » (arrêter), « attente » (pas ça, continuer à guetter), « fini » */
+    @PluginMethod
+    public void veilleEtat(PluginCall call) {
+        String id = call.getString("id", ""), e = call.getString("etat", "");
+        JSObject r = new JSObject();
+        r.put("ok", !id.isEmpty() && java.util.Arrays.asList("annule", "attente", "fini").contains(e) && Veilles.etat(getContext(), id, e));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void veilleVu(PluginCall call) {
+        Veilles.vu(getContext(), call.getString("id", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void veilleProlonge(PluginCall call) {
+        Veilles.prolonge(getContext(), call.getString("id", ""), call.getInt("heures", 24));
+        call.resolve();
+    }
+
+    /** ouvre ce qui est arrivé : la notification d'origine si elle est encore là (le mail, la conversation), sinon l'appli */
+    @PluginMethod
+    public void veilleOuvrir(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            org.json.JSONObject v = Veilles.trouve(getContext(), call.getString("id", ""));
+            org.json.JSONObject a = v == null ? null : v.optJSONObject("arrive");
+            boolean ok = false;
+            if (a != null && TempoNotifListener.INSTANCE != null && getActivity() != null) {
+                for (android.service.notification.StatusBarNotification sbn : TempoNotifListener.INSTANCE.getActiveNotifications()) {
+                    if (!sbn.getKey().equals(a.optString("cle")) || sbn.getNotification().contentIntent == null) continue;
+                    Bundle o = null;
+                    if (Build.VERSION.SDK_INT >= 34) o = android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
+                    sbn.getNotification().contentIntent.send(getActivity(), 0, null, null, null, null, o);
+                    ok = true;
+                    break;
+                }
+            }
+            if (!ok && a != null && !a.optString("pkg").isEmpty()) {
+                Intent i = getContext().getPackageManager().getLaunchIntentForPackage(a.optString("pkg"));
+                if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); ok = true; }
+            }
+            r.put("ok", ok);
+        } catch (Exception e) {
+            r.put("ok", false);
+        }
+        call.resolve(r);
+    }
+
+    /** une notification d'essai : entendre le son, voir ce que donne l'écran verrouillé */
+    @PluginMethod
+    public void veilleEssai(PluginCall call) {
+        Veilles.essai(getContext());
+        call.resolve();
+    }
+
+    /** Android 14 et plus : l'autorisation d'afficher en plein écran sur l'écran verrouillé */
+    @PluginMethod
+    public void veillePleinEcran(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 34) getContext().startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {}
+        call.resolve();
     }
 
     /** le Hub est ouvert : ce qui attendait est vu, la notification groupée s'en va */
