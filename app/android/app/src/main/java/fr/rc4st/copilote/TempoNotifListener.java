@@ -160,6 +160,7 @@ public class TempoNotifListener extends NotificationListenerService {
         try {
             String p = sbn.getPackageName();
             if (Conversations.suivi(getApplicationContext(), p)) Conversations.retire(getApplicationContext(), sbn);
+            Veilles.retire(getApplicationContext(), sbn);   // lot 71 : l'appel attendu est décroché ou manqué : la sonnerie s'arrête
         } catch (Exception ignored) {}
     }
 
@@ -171,6 +172,7 @@ public class TempoNotifListener extends NotificationListenerService {
         try {
             String pkg = sbn.getPackageName();
             if (pkg == null || SKIP.contains(pkg)) return;
+            try { Veilles.examine(getApplicationContext(), sbn); } catch (Exception ignored) {}   // lot 71 : ce que monsieur attend
             Notification n = sbn.getNotification();
             if (n == null) return;
             Bundle ex = n.extras;

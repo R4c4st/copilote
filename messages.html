@@ -263,10 +263,10 @@ function cielPeint(L){
 }
 
 /* ---------- ouvrir une conversation : la même fenêtre que la bulle, en verre ---------- */
-function ouvreConv(id){
+function ouvreConv(id, texte){
   const c = M.convs.find(x => x.id === id); if (!c) return;
   marqueLu(c.id); M.conv = c.id;
-  $("convIf").src = `bulle.html?h=feuille&c=${encodeURIComponent(c.id)}&verre=1&v=${natif()}-${Date.now()}`;
+  $("convIf").src = `bulle.html?h=feuille&c=${encodeURIComponent(c.id)}&verre=1${texte ? "&t=" + encodeURIComponent(texte) : ""}&v=${natif()}-${Date.now()}`;
   $("conv").classList.add("show"); $("conv").setAttribute("aria-hidden", "false"); $("voile").classList.add("on");
   setTimeout(peindre, 300);
 }
@@ -522,12 +522,15 @@ function rafraichir(){
 }
 window.msgMaj = () => { rafraichir(); try { const w = $("convIf").contentWindow; if (M.conv && w && w.bulleMaj) w.bulleMaj(); } catch (e) {} };
 window.msgRevue = () => { fermeConv(); fermePanneaux(); revue(true); };
+/* lot 71 : une conversation ouverte avec un texte prêt (la relance d'une veille) ; rien ne part sans « envoyer » */
+window.msgOuvre = (id, texte) => { fermePanneaux(); if (M.conv) fermeConv(); rafraichir(); setTimeout(() => ouvreConv(id, texte || ""), M.conv ? 450 : 50); };
 setInterval(() => { if (!document.hidden) rafraichir(); }, 8000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) rafraichir(); });
 window.addEventListener("storage", e => { if (/^copilote_(hub_|rep_ana)/.test(e.key || "")) peindre(); });
 fond();
 rafraichir();
 if (Q.get("rep") === "1") revue(true);
+else if (Q.get("c")) ouvreConv(Q.get("c").replace(/[^A-Za-z0-9_]/g, ""), Q.get("t") || "");
 </script>
 </body>
 </html>

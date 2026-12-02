@@ -115,6 +115,19 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- lot 71 : les veilles — « Monsieur, c'est arrivé » en grand (même écran verrouillé), et leurs réveils -->
+        <activity
+            android:name=".VeilleActivity"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Messages"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="fr.rc4st.copilote.veille"
+            android:launchMode="singleTop"
+            android:exported="false" />
+        <receiver android:name=".VeilleRecepteur" android:exported="false" />
+
         <!-- lot 30 : plus de widget, le fond d'écran animé de Nestor prend le relais -->
         <receiver android:name=".GeoReceiver" android:exported="false" />
 
@@ -158,6 +171,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- lot 71 : une veille arrivée s'affiche en grand sur l'écran verrouillé -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Jarvis : alertes de lieu (arrêt de bus, relais colis, lieux habituels) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
