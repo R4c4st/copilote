@@ -235,6 +235,10 @@ body.tiroir-ouvert .t-res{display:none}
 .hubRpA{display:flex;gap:8px;justify-content:flex-end;padding:10px 2px 4px}
 .hubRpA .hubB{margin-top:0}
 body.hubOn .tiroir{visibility:hidden}
+/* lot 70 : à l'ouverture, Android agrandit la fenêtre (passage sous les barres) ; le tiroir attend que l'écran soit stable */
+.tiroir{transition:transform .42s cubic-bezier(.2,.8,.2,1),opacity .35s ease}
+body.tirCache .tiroir{opacity:0;pointer-events:none}
+body.tirFige .tiroir{transition:opacity .35s ease}
 #repSh.verre{background:rgba(10,15,34,.62);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);border-top:1px solid rgba(255,255,255,.08)}
 .rpG{margin:16px 0 4px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
 .sejB{display:block;margin:12px 22px 0;padding:6px 13px;border-radius:14px;border:1px solid var(--faint);background:none;color:var(--mut);font:inherit;font-size:13px;line-height:1.4;text-align:left;max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -445,7 +449,7 @@ body.nuit #jvBulle .h-sym button{color:var(--fg);background:rgba(255,255,255,.06
 body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,.92),rgba(5,11,26,.7) 55%,rgba(5,11,26,0) 100%)}
 </style>
 </head>
-<body>
+<body class="tirCache">
 
 <div class="top"><span id="date"></span><span class="spc" id="spc"><button data-sp="pro">pro</button><button data-sp="perso">perso</button></span><button id="bSet" aria-label="Réglages">···</button></div>
 <p class="point" id="point"></p>
@@ -938,7 +942,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 108;
+const TEMPO_BUILD = 109;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -11451,6 +11455,28 @@ document.addEventListener("click", e => { const p = e.target && e.target.closest
     if (what === "hub" && NATIVE && REP.nv >= 38) { tn("ouvrirMessages", { rep: u.searchParams.get("rep") === "1" }).catch(() => {}); return; }
     return f.apply(this, arguments);
   }; }
+
+/* ======================================================================
+   lot 70 · le tiroir à l'ouverture de l'appli : Android agrandit la fenêtre (passage sous la barre d'état et la barre
+   de navigation) et le tiroir restait une demi-seconde à son ancienne hauteur, au milieu de l'écran.
+   Il reste caché jusqu'à ce que l'écran soit stable, puis apparaît en fondu ; s'il change encore de taille, il se recale aussitôt.
+   ====================================================================== */
+function tirRecale(){
+  const t = $("tiroir"); if (!t || document.body.classList.contains("tiroir-ouvert") || TIR.y0 != null) return;
+  document.body.classList.add("tirFige");
+  const tr = t.style.transform; t.style.transform = "translateY(0)"; void t.offsetHeight; t.style.transform = tr; void t.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("tirFige")));
+}
+{ const t0 = Date.now(); let dern = t0, fini = false;
+  const montre = () => { if (fini) return; fini = true; tirRecale(); document.body.classList.remove("tirCache"); };
+  const verifie = () => { if (fini) return; const n = Date.now(); if (n - t0 > 2500 || (n - t0 > 700 && n - dern > 450)) montre(); else setTimeout(verifie, 100); };
+  const bouge = () => { dern = Date.now(); };
+  window.addEventListener("resize", bouge);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", bouge);
+  setTimeout(verifie, 100);
+}
+window.addEventListener("resize", tirRecale);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", tirRecale);
 </script>
 </body>
 </html>
