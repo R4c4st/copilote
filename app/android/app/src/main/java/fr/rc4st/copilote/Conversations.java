@@ -53,6 +53,8 @@ import org.json.JSONObject;
 final class Conversations {
 
     static final String CANAL = "nestor_bulles";
+    /** lot 75 : l'appli Messages, les bulles et la notification du Hub sont retirées ; Nestor lit, il ne répond plus à la place des applis */
+    static final boolean BULLES = false;
     static final String TAG = "nb";
     private static final int MAX_MSG = 30, MAX_CONV = 50;
     private static final long OUBLI = 60L * 86400000L;
@@ -182,6 +184,103 @@ final class Conversations {
             if (vieux == null) break;
             all.remove(vieux);
         }
+    }
+
+    // ------------------------------------------------------------------ lot 75 : ce qu'il envoie, le ménage
+
+    /**
+     * Ce que monsieur vient d'envoyer dans WhatsApp, Messages ou Snapchat, vu par le service d'accessibilité :
+     * le texte, ou qu'un vocal ou une photo est parti. Le fil de la conversation le sait (moi = maintenant).
+     * Rend l'identifiant de la conversation, ou null.
+     */
+    static synchronized String envoiVu(Context c, String pkg, String nom, String type, String x, long t) {
+        if (pkg == null || nom == null) return null;
+        nom = nomPropre(nom);
+        if (nom.isEmpty()) return null;
+        JSONObject all = fils(c);
+        String id = idDe(pkg, nom);
+        JSONObject cv = all.optJSONObject(id);
+        if (cv == null) {   // la même conversation sous un nom un peu différent (« Julie » / « Julie Martin »), dans la même appli
+            String n = norm(nom);
+            boolean sms = TempoNotifListener.SMS.contains(pkg);
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+                JSONObject o = all.optJSONObject(it.next());
+                if (o == null) continue;
+                String op = o.optString("pkg");
+                if (!op.equals(pkg) && !(sms && TempoNotifListener.SMS.contains(op))) continue;
+                String on = norm(o.optString("nom"));
+                if (!on.isEmpty() && (on.equals(n) || on.startsWith(n + " ") || n.startsWith(on + " "))) { cv = o; break; }
+            }
+        }
+        try {
+            if (cv == null) {
+                if (SNAP.equals(pkg) && !(snapOn(c) && snapPermis(c, nom))) return null;   // Snapchat : seulement les prénoms choisis
+                if (!nomHumain(nom)) return null;
+                cv = new JSONObject();
+                cv.put("id", id);
+                cv.put("nom", nom);
+                cv.put("pkg", pkg);
+                cv.put("app", appDe(pkg));
+                cv.put("g", false);
+                cv.put("m", new JSONArray());
+                all.put(id, cv);
+            }
+            String tx = x == null ? "" : x.trim();
+            String lib = "vocal".equals(type) ? "🎤 vocal envoyé" + (tx.isEmpty() ? "" : " (" + tx + ")")
+                : "photo".equals(type) ? "📷 photo envoyée" : tx.isEmpty() ? "(réponse envoyée)" : tx;
+            if (lib.length() > 2000) lib = lib.substring(0, 2000);
+            JSONArray m = cv.optJSONArray("m");
+            if (m == null) { m = new JSONArray(); cv.put("m", m); }
+            for (int i = m.length() - 1; i >= 0 && i >= m.length() - 6; i--) {   // déjà là (la notification l'avait donné)
+                JSONObject p = m.optJSONObject(i);
+                if (p != null && p.optBoolean("moi") && p.optString("x").equals(lib) && Math.abs(p.optLong("t") - t) < 5 * 60000L) return cv.optString("id", id);
+            }
+            JSONObject o = new JSONObject();
+            o.put("t", t);
+            o.put("moi", true);
+            o.put("x", lib);
+            o.put("vu", type == null ? "autre" : type);
+            m.put(o);
+            trier(m);
+            while (m.length() > MAX_MSG) m.remove(0);
+            cv.put("moi", Math.max(cv.optLong("moi", 0), t));
+            cv.put("maj", Math.max(cv.optLong("maj", 0), t));
+            menage(all);
+        } catch (Exception e) {
+            return null;
+        }
+        ecrire(c);
+        return cv.optString("id", id);
+    }
+
+    /** une seule fois : les bulles, leurs raccourcis, la notification et les canaux du Hub disparaissent */
+    static void menage75(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.getBoolean("menage75", false)) return;
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                for (StatusBarNotification x : nm.getActiveNotifications()) if (TAG.equals(x.getTag()) || TAG_HUB.equals(x.getTag())) nm.cancel(x.getTag(), x.getId());
+                if (Build.VERSION.SDK_INT >= 26) { nm.deleteNotificationChannel(CANAL); nm.deleteNotificationChannel(CANAL_HUB); }
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= 25) {
+                android.content.pm.ShortcutManager sm = c.getSystemService(android.content.pm.ShortcutManager.class);
+                if (sm != null) {
+                    List<android.content.pm.ShortcutInfo> l = Build.VERSION.SDK_INT >= 30
+                        ? sm.getShortcuts(android.content.pm.ShortcutManager.FLAG_MATCH_DYNAMIC | android.content.pm.ShortcutManager.FLAG_MATCH_CACHED)
+                        : sm.getDynamicShortcuts();
+                    List<String> ids = new ArrayList<>();
+                    for (android.content.pm.ShortcutInfo s : l) if (s.getId().startsWith("nb_")) ids.add(s.getId());
+                    if (!ids.isEmpty()) {
+                        sm.removeDynamicShortcuts(ids);
+                        if (Build.VERSION.SDK_INT >= 30) sm.removeLongLivedShortcuts(ids);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        p.edit().putBoolean("bulles", false).putBoolean("hubAlerte", false).putBoolean("menage75", true).apply();
     }
 
     // ------------------------------------------------------------------ lecture d'une notification
@@ -735,6 +834,7 @@ final class Conversations {
     /** la notification groupée : seulement si elle est activée dans le Hub ; son = un nouveau message, sinon mise à jour discrète */
     static void hubNotif(Context c, boolean nouveau) {
         NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
+        if (!BULLES) { try { nmc.cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {} return; }
         if (!hubAlerte(c)) return;
         List<JSONObject> l = enAttente(c);
         if (l.isEmpty()) { try { nmc.cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {} return; }
@@ -892,6 +992,7 @@ final class Conversations {
 
     /** la bulle ronde d'une conversation ; maj = mise à jour discrète après une réponse (pas de nouvelle bulle) */
     static void bulle(Context c, String id, boolean maj) {
+        if (!BULLES) return;
         if (Build.VERSION.SDK_INT < 30) return;
         JSONObject cv = fils(c).optJSONObject(id);
         if (cv == null) return;
