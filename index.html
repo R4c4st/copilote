@@ -921,6 +921,19 @@ const myName = () => (fullName().split(/\s+/)[0] || "l'utilisateur");
 let SPACE = LS.get("zap_space", "pro");
 const SKEY = sp => sp === "pro" ? "zap_state" : "zap_state_" + sp;
 let S = LS.get(SKEY(SPACE), null) || { items: [], doneDays: [] };
+/* v113 : une heure enregistrée autrement qu'en texte faisait planter l'accueil (et tout ce qui se charge après) */
+function heureNette(v){
+  if (v == null || v === "" || typeof v === "string") return v === "" ? null : v;
+  if (typeof v === "number" && isFinite(v) && v >= 0) {
+    let h, m;
+    if (v < 24) { h = Math.floor(v); m = Math.round((v - h) * 60); } else if (v < 2400 && Number.isInteger(v) && v % 100 < 60) { h = Math.floor(v / 100); m = v % 100; } else return null;
+    if (m >= 60) { h++; m = 0; } if (h > 23) return null;
+    return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+  }
+  return null;
+}
+function nettoieHeures(st){ try { (st && st.items || []).forEach(i => { if (i && i.time != null && typeof i.time !== "string") i.time = heureNette(i.time); }); } catch (e) {} return st; }
+nettoieHeures(S);
 let CFG = Object.assign({ key: "", ch: DEFAULT_CH, team: DEFAULT_TEAM, profile: DEFAULT_PROFILE, learn: [], contacts: DEFAULT_CONTACTS, style: DEFAULT_STYLE, silence: 3, vMode: "google", mkey: "", vCap: 2, vMax: 120, vSay: "auto", vAuto: false }, LS.get("zap_cfg", {}));
 if (!CFG.profile) CFG.profile = DEFAULT_PROFILE;
 const pickPer = () => Object.fromEntries(PER.map(k => [k, CFG[k]]));
@@ -960,7 +973,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 112;
+const TEMPO_BUILD = 113;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1679,6 +1692,7 @@ function itHTML(i, fresh, nosw){
 const APERCU = ["now", "matin", "aprem", "soir", "today"], APERCU_MAX = 3;
 function render(fresh){
   fresh = fresh || [];
+  nettoieHeures(S);
   const d = new Date();
   $("date").textContent = WD[d.getDay()] + " " + d.getDate() + " " + MO[d.getMonth()];
   const open = S.items.filter(i => !i.done && !isList(i) && !isMemo(i)), shop = S.items.filter(i => !i.done && isList(i)).sort((a, b) => a.created - b.created);
@@ -1703,7 +1717,8 @@ function render(fresh){
   $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (SPACE === "perso" && colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${fraisN || memoN}</b>${fraisN ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
-  paintPoint(); scheduleBrief(); refreshStars(); try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
+  try { paintPoint(); } catch (e) { try { $("point").textContent = localPoint(); } catch (e2) {} }
+  try { scheduleBrief(); } catch (e) {} try { refreshStars(); } catch (e) {} try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".it[style]").forEach((e, n) => setTimeout(() => e.removeAttribute("style"), n * 70))));
   if (!listening && !typing) idleHint();
 }
@@ -1804,7 +1819,7 @@ const openSig = () => halfDay() + "|" + S.items.filter(i => !i.done && !isMemo(i
 const NB_F = ["aucune", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
 /* lot 65 : les comptes viennent de Nestor, jamais du modèle. Haiku ne fait que tourner la phrase ; elle n'est gardée
    que si elle dit exactement les mêmes nombres (sinon la phrase de Nestor reste). Plus de réflexion à voix haute affichée. */
-const hhFr = t => t ? t.replace(/^0/, "").replace(":", "h").replace(/h00$/, "h") : "";
+const hhFr = t => t ? String(t).replace(/^0/, "").replace(":", "h").replace(/h00$/, "h") : "";
 function pointFaits(){
   const open = S.items.filter(i => !i.done && !isMemo(i) && !isList(i)), auj = today(), h = nowHM();
   const jour = open.filter(i => APERCU.includes(bucket(i))), enRetard = i => !!(i.due && i.due < auj), avenir = i => !!(i.time && i.due === auj && i.time > h);
@@ -1835,7 +1850,7 @@ function pointValide(t, F){
   if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return false;   // lot 73 : « vous attendent », « attendra » ne sont pas des hésitations
   const k = " " + busKey(t).replace(/dix[ -]sept/g, "17").replace(/dix[ -]huit/g, "18").replace(/dix[ -]neuf/g, "19") + " ";
   const ok = new Set([0, F.n, F.retard, F.urg, F.dem, F.total]);
-  [F.rdv, F.premier, F.demPremier].filter(Boolean).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
+  [F.rdv, F.premier, F.demPremier].filter(Boolean).map(String).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
   const vus = [...k.matchAll(/\d+/g)].map(m => +m[0]);
   for (const w of k.split(/[^a-z0-9]+/)) if (w in PT_NB && w !== "un" && w !== "une") vus.push(PT_NB[w]);
   if (vus.some(v => !ok.has(v))) return false;
@@ -1854,7 +1869,7 @@ function pointValide(t, F){
   return true;
 }
 function paintPoint(){
-  const ok = S.brief && S.brief.v === 4 && S.brief.sig === openSig() && S.brief.text && pointValide(S.brief.text, pointFaits());
+  let ok = false; try { ok = S.brief && S.brief.v === 4 && S.brief.sig === openSig() && S.brief.text && pointValide(S.brief.text, pointFaits()); } catch (e) { ok = false; }
   $("point").textContent = ok ? S.brief.text : localPoint();
 }
 let briefT = null, briefBusy = false;
@@ -4377,7 +4392,7 @@ function switchSpace(sp){
   SPACE = sp; LS.set("zap_space", sp);
   Object.assign(CFG, CFG.sp[sp] || PERSO_DEFAULTS);
   CATS = sp === "perso" ? CATS_PERSO : CATS_PRO;
-  S = LS.get(SKEY(sp), null) || { items: [], doneDays: [] };
+  S = nettoieHeures(LS.get(SKEY(sp), null) || { items: [], doneDays: [] });
   showFar = false; showDone = false; showListe = false;
   paintSpace(); applyVisual(); render(); vib(10);   // pas de pastille : le bouton et la couleur du fond suffisent
 }
