@@ -865,6 +865,24 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
 <div class="toast" id="toast"><span id="tTxt"></span><button id="tBtn"></button></div>
 
 <script>
+/* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
+   Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
+   et garde la dernière erreur pour le rapport technique. */
+window.NESTOR_BUILD = 114;
+window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
+setTimeout(async () => {
+  if (window.__nestorPret && window.__nestorRendu) return;
+  try {
+    const C = window.Capacitor, T = C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.TempoNative;
+    if (!T) return;
+    const base = "https://r4c4st.github.io/copilote/";
+    const v = await (await fetch(base + "version.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const info = (await T.info()) || {};
+    if (v && v.build > window.NESTOR_BUILD && (info.native || 0) >= (v.minNative || 0)) await T.updateWeb({ base, files: ["index.html", "bulle.html", "messages.html"], version: String(v.build) });
+  } catch (x) {}
+}, 6000);
+</script>
+<script>
 "use strict";
 /* ===== storage ===== */
 /* icônes maison : trait fin, bleu glacier de l'espace, petit halo (remplacent les émojis). \uE001… = marqueur dans le texte */
@@ -973,7 +991,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 113;
+const TEMPO_BUILD = 114;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1718,7 +1736,7 @@ function render(fresh){
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
   try { paintPoint(); } catch (e) { try { $("point").textContent = localPoint(); } catch (e2) {} }
-  try { scheduleBrief(); } catch (e) {} try { refreshStars(); } catch (e) {} try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
+  try { scheduleBrief(); } catch (e) {} try { refreshStars(); } catch (e) {} window.__nestorRendu = true; try { nuitMaj(); } catch (e) {} if (NATIVE) fondSync();
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".it[style]").forEach((e, n) => setTimeout(() => e.removeAttribute("style"), n * 70))));
   if (!listening && !typing) idleHint();
 }
@@ -12007,6 +12025,7 @@ function jvSysRelance(){
   return "\n\nCe qui attend quelqu'un\n- S'il dit qu'il attend que quelqu'un le relance ou revienne vers lui avant de faire une tâche (« j'attends qu'il me relance », « je réponds quand il revient vers moi ») : appelle veiller (type message ou mail selon le canal, qui = la personne) avec tache = l'id de la tâche. Elle est mise de côté sans date et revient d'elle-même quand la personne écrit. Ne la déplace pas à une date.\n- S'il dit qu'il le fera « suivant ses dispos », « au feeling », « quand j'aurai le temps », ou qu'il n'a pas d'idée de date : la tâche reste sans date ni heure (due vide), et ne lui redemande pas de date.";
 }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysRelance(); }; }
+window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
 </body>
 </html>
