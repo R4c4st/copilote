@@ -132,7 +132,7 @@ const IC = {
   sp: '<svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
   arch: '<svg viewBox="0 0 24 24"><path d="M4 7h16M6 7v11h12V7M10 11h4"/></svg>'
 };
-const COUL = { whatsapp: "#7fd3a6", snap: "#e8cf6a", texto: "#9db4f0" };
+const COUL = { whatsapp: "#7fd3a6", snap: "#e8cf6a", texto: "#9db4f0", mail: "#e6a6c8" };
 const M = { convs: [], sp: LS.get("copilote_msg_sp", "tout") || "tout", arch: false, prep: false, conv: null, cbs: {}, cbN: 0, vuT: 0, sig: "" };
 
 /* ---------- le téléphone ---------- */
@@ -158,7 +158,7 @@ window.msgCb = (k, r) => { const f = M.cbs[k]; if (f) { delete M.cbs[k]; f(r); }
 const hubLS = k => LS.get("copilote_hub_" + k, {}) || {};
 const hubPose = (k, o) => LS.set("copilote_hub_" + k, o);
 function marqueLu(id){ const L = hubLS("lu"); L[id] = Date.now(); const ks = Object.keys(L); if (ks.length > 150) ks.sort((a, b) => L[a] - L[b]).slice(0, ks.length - 150).forEach(x => delete L[x]); hubPose("lu", L); }
-const src = c => c.app === "WhatsApp" ? "whatsapp" : c.app === "Snapchat" ? "snap" : "texto";
+const src = c => c.app === "WhatsApp" ? "whatsapp" : c.app === "Snapchat" ? "snap" : c.app === "Gmail" ? "mail" : "texto";
 /* non lu : pas lu ici, ni dans WhatsApp / Messages, pas un expéditeur automatique, pas déjà répondu */
 function nonLu(c){ if (!c || c.auto) return false; const d = c.der; if (!d || d.moi) return false; if (c.vu && d.t <= c.vu) return false; return d.t > Math.max(hubLS("lu")[c.id] || 0, c.moi || 0, c.env || 0); }
 function equipe(){ const t = SPACE === "pro" ? CFG.team : (CFG.sp && CFG.sp.pro && CFG.sp.pro.team); return [...new Set(String(t || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; }
@@ -281,9 +281,11 @@ function fermeConv(){
 window.NESTOR_REP = {
   tn: async (m, a) => {
     a = a || {};
-    if (m === "fil") return pont.fil(a.id);
-    if (m === "repondre") return await pont.envoyer(a.id, a.texte || "");
+    if (m === "fil") return await filDe(a.id);
+    if (m === "repondre") return await envoyerDe(a.id, a.texte || "");
+    if (m === "repOuvrir" && estMail(a.id)) { try { await navigator.clipboard.writeText(a.texte || ""); } catch (e) {} location.href = "https://mail.google.com/mail/u/0/#all/" + a.id.slice(3); return {}; }   // lot 74
     if (m === "repOuvrir") { try { NM && NM.ouvrir(a.id, a.texte || ""); } catch (e) {} return {}; }
+    if (m === "mailsAutoriser") { mailsAutoriser(); return {}; }
     /* la dictée, si la conversation passe par ici plutôt que par le téléphone directement */
     if (m === "srStart") { try { NM.dicter(); return {}; } catch (e) { return null; } }
     if (m === "srStop") { try { NM.dicterFin(); } catch (e) {} return {}; }
@@ -367,11 +369,11 @@ async function prepare(){
   try {
     const L = M.convs.filter(c => !c.g && c.der && !c.der.moi && Date.now() - c.der.t < 3 * 864e5 && nonLu(c) && !(ana(c) && "attend" in ana(c))).slice(0, 4);
     for (const c of L) {
-      const f = pont.fil(c.id), m = (f && f.m) || []; if (!m.length) continue;
+      const f = await filDe(c.id), m = (f && f.m) || []; if (!m.length) continue;
       const d = m[m.length - 1]; if (!d || d.moi) continue;
       const k = c.id + "|" + d.t + "|" + String(d.x || "").length;
       const moi = NESTOR_REP.nom(), siens = m.filter(o => o.moi).slice(-6).map(o => "« " + o.x + " »").join("\n") || "(aucun message de lui dans ce fil)";
-      const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS). Réponds UNIQUEMENT par un objet JSON :
+      const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS, mails)${c.app === "Gmail" ? ` ; ici un mail, objet « ${c.sujet || ""} » : les suggestions font une à trois phrases, commencent par la formule d'appel qu'il emploie dans ses propres mails (sinon « Bonjour » et le prénom) et finissent par « ${moi} »` : ""}. Réponds UNIQUEMENT par un objet JSON :
 {"ton":"…","intention":"…","fort":true|false,"attend":true|false,"suggestions":["…","…"]}
 - ton : un ou deux mots sur le ton du dernier message reçu, lu à la lumière de tout le fil (la relation, l'évolution du ton) : amical, affectueux, amoureux, avenant, chaleureux, joyeux, taquin, pratique, neutre, pressé, inquiet, sec, agacé, désagréable, triste…
 - intention : ce que la personne attend ou ressent, en quelques mots, en parlant de ${moi} au vouvoiement (« envie de vous voir », « attend une date », « s'excuse », « demande un service »). Pas de phrase complète.
@@ -405,7 +407,7 @@ async function revue(attendre){
   const dessine = () => {
     const n = L.filter(c => coche[c.id]).length;
     v.innerHTML = `<div class="mq">Réponses préparées, monsieur<small>Rien ne part sans votre accord. Touchez une réponse pour la changer.</small></div><div class="mn">
-      ${L.map(c => `<div class="sr" data-id="${esc(c.id)}"><div class="tx" style="flex:1;min-width:0"><b>${esc(nomAff(c).split(" ")[0])}</b><div class="rq">« ${esc(c.der.x || "")} »</div><button class="rb${coche[c.id] ? "" : " non"}" data-a="ouvrir">${esc(ana(c).suggestions[0])}</button>${c.peut ? "" : `<small>${c.app === "SMS" ? "à envoyer depuis la conversation" : "la notification " + esc(c.app) + " est partie : à envoyer depuis la conversation"}</small>`}</div>${sw(c)}</div>`).join("")}
+      ${L.map(c => `<div class="sr" data-id="${esc(c.id)}"><div class="tx" style="flex:1;min-width:0"><b>${esc(nomAff(c).split(" ")[0])}</b><div class="rq">« ${esc(c.der.x || "")} »</div><button class="rb${coche[c.id] ? "" : " non"}" data-a="ouvrir">${esc(ana(c).suggestions[0])}</button>${c.peut ? "" : `<small>${c.app === "Gmail" ? "réponses aux mails à autoriser : réglages › Mails" : c.app === "SMS" ? "à envoyer depuis la conversation" : "la notification " + esc(c.app) + " est partie : à envoyer depuis la conversation"}</small>`}</div>${sw(c)}</div>`).join("")}
       <div class="ra"><button class="b" data-a="non">plus tard</button><button class="b ok" data-a="env"${n ? "" : " disabled"}>${n ? (n === 1 ? "Envoyer la réponse" : `Envoyer les ${n}`) : "Rien de coché"}</button></div>
     </div>`;
   };
@@ -424,7 +426,7 @@ async function revue(attendre){
       for (const c of L) {
         if (!coche[c.id]) continue;
         const s = (ana(c) || {}).suggestions, tx = s && s[0]; if (!tx) continue;
-        const r = await pont.envoyer(c.id, tx);
+        const r = await envoyerDe(c.id, tx);
         if (r && r.ok) { ok++; marqueLu(c.id); c.env = Date.now(); } else rate.push(nomAff(c).split(" ")[0]);
       }
       v.remove();
@@ -453,7 +455,10 @@ async function sources(){
       <div class="sr"><div class="tx" style="flex:1"><b>Textos</b>${tx}</div></div>
       <div class="sr"><div class="tx" style="flex:1"><b>WhatsApp</b>${wa}</div></div>
       <div class="sr"><div class="tx" style="flex:1"><b>Snapchat</b><small>${ok ? "Seulement les prénoms ci-dessous, rien d'autre." : "Demande la dernière version de l'appli."}</small>${ok && snapOn ? `<input class="in" id="snapN" placeholder="prénoms, séparés par des virgules" value="${esc(noms)}" autocomplete="off">${noms.trim() ? "" : "<small>Aucun prénom : rien n'est relevé pour l'instant.</small>"}` : ""}</div>${sw("snap", snapOn, !ok)}</div>
-      <div class="sr"><div class="tx" style="flex:1"><b>Mails</b><small>Bientôt : seulement ceux qui vous sont adressés, sans la publicité.</small></div>${sw("mail", false, true)}</div>
+      ${(() => { const ge = gEtat(), on = mailsOn() && ge.lire;
+        const t = !ge.lire ? `<small>${ge.on ? "Nestor n'a pas encore accès à votre Gmail." : "Google n'est pas branché à Nestor."}</small><button class="b" data-a="gmail">Brancher Gmail</button>`
+          : `<small>Ceux de votre Gmail qui vous sont adressés, sans la publicité, les lettres d'information ni les notifications automatiques.${on && ge.envoyer ? ' <span class="ok">✓</span> Vous répondez d\'ici.' : ""}</small>${on && !ge.envoyer ? '<button class="b" data-a="gmail">Autoriser les réponses</button>' : ""}${on && MAILS.err ? `<small>Dernière lecture impossible (${esc(MAILS.err)}), nouvel essai dans un instant.</small>` : ""}`;
+        return `<div class="sr"><div class="tx" style="flex:1"><b>Mails</b>${t}</div>${sw("mail", on, !ge.lire)}</div>`; })()}
       <div class="sr"><div class="tx" style="flex:1"><b>Me prévenir</b><small>Une seule notification pour tout, avec « envoyer les réponses ». Rendez alors WhatsApp et Messages silencieux dans Android, sans les désactiver : Nestor lit leurs notifications.</small></div>${sw("alerte", !!(st && st.hubAlerte), !ok)}</div>
       <div class="sr"><div class="tx" style="flex:1"><b>Le ciel</b><small>Les conversations en étoiles au-dessus de la liste, perso à gauche, pro à droite.</small></div>${sw("ciel", ciel(), false)}</div>
     </div>`;
@@ -474,6 +479,8 @@ async function sources(){
     else if (a === "acces") { try { NM.accesNotifs(); } catch (er) {} }
     else if (a === "snap") { st = pont.reglage({ snapOn: !bt.classList.contains("on") }) || st; dessine(); if (st && st.snapOn) setTimeout(() => { const i = $("snapN"); if (i && !i.value) i.focus(); }, 100); }
     else if (a === "alerte") { st = pont.reglage({ hubAlerte: !bt.classList.contains("on") }) || st; dessine(); if (st && st.hubAlerte) toast("je vous préviendrai, monsieur"); }
+    else if (a === "mail") { const on = !(mailsOn() && gEtat().lire); LS.set(MAIL_LS, on); dessine(); rafraichir(); if (on) mailsCharge(true).then(() => { dessine(); rafraichir(); }).catch(() => {}); }
+    else if (a === "gmail") mailsAutoriser();
     else if (a === "ciel") { LS.set("copilote_msg_ciel", !ciel()); if (!ciel()) $("ciel").hidden = true; dessine(); peindre(); }
   });
 }
@@ -511,10 +518,136 @@ function toast(t, act, fn){
 /* ---------- le retour du téléphone : un panneau, puis la conversation ; sinon l'appli passe derrière ---------- */
 window.msgRetour = () => fermePanneaux() || fermeConv();
 
+/* ---------- lot 74 : les mails qui vous sont adressés (Gmail), dans la même liste ----------
+   Seulement ceux adressés à monsieur (pas en copie), sans publicité, lettres d'information, notifications ni réseaux sociaux.
+   Lecture et réponse directement avec Gmail ; le jeton Google est celui de Nestor (même stockage), rafraîchi ici au besoin. */
+const MAIL_LS = "copilote_msg_mails", GMU = "https://gmail.googleapis.com/gmail/v1/users/me/";
+const MAILQ = "in:inbox newer_than:14d -in:chats -category:promotions -category:social -category:updates -category:forums -from:me";
+const ROBOT = /(^|[._+-])(no-?reply|ne-?pas-?repondre|nepasrepondre|donotreply|do-not-reply|notifications?|newsletters?|news|marketing|mailer-daemon|bounces?|alertes?|alerts?)([._+-]|@)/i;
+const estMail = id => /^gm_/.test(String(id || ""));
+const MAILS = Object.assign({ at: 0, moi: "", tous: [] }, LS.get("copilote_msg_mails_c", {}) || {}, { en: false, err: "", fils: {} });
+MAILS.l = (MAILS.tous || []).map(x => x.c).filter(Boolean);
+function gEtat(){ const G = LS.get("tempo_g", {}) || {}, sc = G.scope || ""; return { on: !!G.rt, lire: /gmail\.(readonly|modify)|mail\.google\.com/.test(sc), envoyer: /gmail\.(send|compose|modify)|mail\.google\.com/.test(sc) }; }
+const mailsOn = () => LS.get(MAIL_LS, null) !== false;
+function mailsSauve(){ LS.set("copilote_msg_mails_c", { at: MAILS.at, moi: MAILS.moi, tous: MAILS.tous }); }
+async function gJeton(){
+  const G = LS.get("tempo_g", {}) || {};
+  if (G.at && G.exp > Date.now() + 30000) return G.at;
+  const f = LS.get("copilote_gfn", null); if (!G.rt || !f || !f.u) return null;
+  try {
+    const r = await fetch(f.u, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + f.k, apikey: f.k }, body: JSON.stringify({ action: "refresh", refresh_token: G.rt }) });
+    const j = await r.json();
+    if (!j.access_token) return null;
+    const G2 = LS.get("tempo_g", {}) || {}; if (G2.rt !== G.rt) return null;   // reconnecté entre-temps : on laisse Nestor faire
+    G2.at = j.access_token; G2.exp = Date.now() + ((j.expires_in || 3600) - 120) * 1000; if (j.scope) G2.scope = j.scope; LS.set("tempo_g", G2);
+    return G2.at;
+  } catch (e) { return null; }
+}
+async function gmail(path, opt){
+  const t = await gJeton(); if (!t) throw new Error("Google");
+  const o = Object.assign({}, opt || {}); o.headers = Object.assign({ Authorization: "Bearer " + t }, (opt && opt.headers) || {});
+  const r = await fetch(GMU + path, o);
+  if (r.status === 401) { const G = LS.get("tempo_g", {}) || {}; G.exp = 0; LS.set("tempo_g", G); }
+  if (!r.ok) throw new Error("Gmail " + r.status);
+  return r.json();
+}
+const hd = (m, n) => { const h = ((m && m.payload && m.payload.headers) || []).find(x => String(x.name).toLowerCase() === n.toLowerCase()); return h ? String(h.value || "") : ""; };
+const adr = v => { const m = String(v || "").match(/<([^>]+)>/); return (m ? m[1] : String(v || "")).trim().toLowerCase(); };
+const nomDe = v => { const m = String(v || "").trim().match(/^"?([^"<]*?)"?\s*<[^>]+>$/), n = m && m[1].trim(); return n || adr(v).split("@")[0] || "?"; };
+const canon = a => { let [l, d] = String(a || "").toLowerCase().split("@"); if (!d) return l || ""; if (d === "googlemail.com") d = "gmail.com"; l = l.split("+")[0]; if (d === "gmail.com") l = l.replace(/\./g, ""); return l + "@" + d; };
+const ent = s => String(s || "").replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+const deMoi = m => (m.labelIds || []).includes("SENT") || (!!MAILS.moi && canon(adr(hd(m, "From"))) === canon(MAILS.moi));
+const pourMoi = m => !!MAILS.moi && hd(m, "To").split(",").some(x => canon(adr(x)) === canon(MAILS.moi));
+function robot(m){
+  const a = hd(m, "Auto-Submitted");
+  return !!(hd(m, "List-Unsubscribe") || hd(m, "List-Id")) || /bulk|list|junk/i.test(hd(m, "Precedence")) || (!!a && !/^\s*no\s*$/i.test(a)) || ROBOT.test(adr(hd(m, "From")).split("@")[0] + "@");
+}
+function mailConv(th){
+  const ms = (th && th.messages) || []; if (!ms.length) return null;
+  const recus = ms.filter(m => !deMoi(m)); if (!recus.length) return null;
+  const dr = recus[recus.length - 1]; if (robot(dr) || !recus.some(pourMoi)) return null;
+  const der = ms[ms.length - 1], sujet = hd(ms[0], "Subject").trim() || "(sans objet)", t = +der.internalDate || Date.now();
+  return { id: "gm_" + th.id, nom: nomDe(hd(dr, "From")), app: "Gmail", pkg: "gmail", g: false, maj: t, moi: ms.filter(deMoi).map(m => +m.internalDate).pop() || 0,
+    vu: (der.labelIds || []).includes("UNREAD") ? 0 : t, auto: false, peut: gEtat().envoyer, sujet,
+    der: { t, moi: deMoi(der), x: (sujet + " · " + ent(der.snippet || "")).slice(0, 160) } };
+}
+async function mailsCharge(force){
+  if (!mailsOn() || !gEtat().lire) { if (MAILS.l.length) { MAILS.l = []; MAILS.tous = []; mailsSauve(); return true; } return false; }
+  if (MAILS.en || (!force && Date.now() - MAILS.at < 120000)) return false;
+  MAILS.en = true; let change = false;
+  try {
+    if (!MAILS.moi) { const p = await gmail("profile"); MAILS.moi = String(p.emailAddress || "").toLowerCase(); }
+    const j = await gmail("threads?maxResults=25&q=" + encodeURIComponent(MAILQ)), T = j.threads || [], out = [];
+    const META = "format=metadata" + ["From", "To", "Subject", "Reply-To", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted"].map(h => "&metadataHeaders=" + h).join("");
+    const avant = new Map((MAILS.tous || []).map(x => [x.tid, x]));
+    for (let i = 0; i < T.length; i += 5) {
+      await Promise.all(T.slice(i, i + 5).map(async t => {
+        const o = avant.get(t.id);
+        if (o && o.hist === t.historyId) { out.push(o); return; }
+        try { out.push({ tid: t.id, hist: t.historyId, c: mailConv(await gmail(`threads/${t.id}?${META}`)) }); change = true; } catch (e) { if (o) out.push(o); }
+      }));
+    }
+    if (out.length !== (MAILS.tous || []).length) change = true;
+    MAILS.tous = out; MAILS.l = out.map(x => x.c).filter(Boolean); MAILS.at = Date.now(); MAILS.err = ""; mailsSauve();
+  } catch (e) { MAILS.err = String((e && e.message) || e); MAILS.at = Date.now() - 90000; }   // on réessaie dans 30 s
+  finally { MAILS.en = false; }
+  return change;
+}
+const b64d = s => { try { const b = atob(String(s || "").replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder("utf-8").decode(u); } catch (e) { return ""; } };
+/* le texte du mail, sans l'historique cité en dessous */
+function mailTexte(p){
+  let plain = "", html = "";
+  (function va(x){ if (!x) return; const mt = String(x.mimeType || "").toLowerCase();
+    if (x.body && x.body.data) { if (mt === "text/plain" && !plain) plain = b64d(x.body.data); else if (mt === "text/html" && !html) html = b64d(x.body.data); }
+    (x.parts || []).forEach(va); })(p);
+  const t = plain || ent(html.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d|blockquote)>/gi, "\n").replace(/<[^>]+>/g, ""));
+  const L = t.replace(/\r/g, "").split("\n"), out = [];
+  const coupe = l => /^\s*(le\s.{4,160}a\s+[ée]crit\s*:|on\s.{4,160}wrote\s*:|-{2,}\s*(original message|message d'origine|message transf)|_{5,}|de\s*:\s.*@|from\s*:\s.*@|envoy[ée] (depuis|de) mon|sent from my)/i.test(l);
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i]; if (/^\s*>/.test(l)) continue;
+    if (out.join("").trim() && (coupe(l) || coupe(l + " " + (L[i + 1] || "")) && /^\s*(le|on)\s/i.test(l))) break;
+    out.push(l);
+  }
+  return out.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2000);
+}
+async function mailFil(id){
+  const f0 = MAILS.fils[id]; if (f0 && Date.now() - f0._at < 60000) return f0;
+  const th = await gmail(`threads/${id.slice(3)}?format=full`), ms = th.messages || []; if (!ms.length) return null;
+  if (!MAILS.moi) { try { const p = await gmail("profile"); MAILS.moi = String(p.emailAddress || "").toLowerCase(); } catch (e) {} }
+  const recus = ms.filter(m => !deMoi(m)), dr = recus[recus.length - 1] || ms[ms.length - 1], der = ms[ms.length - 1];
+  const f = { id, nom: nomDe(hd(dr, "From")), app: "Gmail", pkg: "gmail", g: false, mail: true, peut: gEtat().envoyer, sujet: hd(ms[0], "Subject").trim(),
+    m: ms.map(x => ({ t: +x.internalDate, moi: deMoi(x), de: deMoi(x) ? undefined : nomDe(hd(x, "From")), x: mailTexte(x.payload) || ent(x.snippet || "") })),
+    _rep: { to: adr(hd(dr, "Reply-To") || hd(dr, "From")), id: hd(der, "Message-ID"), refs: hd(der, "References"), sujet: hd(der, "Subject") || hd(ms[0], "Subject") }, _at: Date.now() };
+  MAILS.fils[id] = f; return f;
+}
+async function mailEnvoie(id, texte){
+  if (!gEtat().envoyer) return { ok: false, err: "droits" };
+  let f = null; try { f = await mailFil(id); } catch (e) { return { ok: false, err: "reseau" }; }
+  if (!f || !f._rep.to) return { ok: false, err: "adresse" };
+  const r = f._rep, b64 = x => btoa(unescape(encodeURIComponent(x))), enc = x => /[^\x20-\x7e]/.test(x) ? "=?UTF-8?B?" + b64(x) + "?=" : x;
+  const sujet = /^\s*(re|r[ée]f)\s*:/i.test(r.sujet || "") ? r.sujet.trim() : "Re: " + String(r.sujet || "").trim();
+  const H = ["To: " + r.to, "Subject: " + enc(sujet)];
+  if (r.id) H.push("In-Reply-To: " + r.id, "References: " + [r.refs, r.id].filter(Boolean).join(" "));
+  H.push("MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64");
+  const brut = H.join("\r\n") + "\r\n\r\n" + b64(texte).replace(/.{76}(?=.)/g, "$&\r\n");
+  try {
+    await gmail("messages/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ raw: btoa(brut).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), threadId: id.slice(3) }) });
+    delete MAILS.fils[id];
+    const c = MAILS.l.find(x => x.id === id); if (c) { const t = Date.now(); c.moi = t; c.maj = t; c.der = { t, moi: true, x: (String(c.sujet || "") + " · " + texte).slice(0, 160) }; mailsSauve(); }
+    return { ok: true, t: Date.now() };
+  } catch (e) { return { ok: false, err: /403/.test(String(e && e.message)) ? "droits" : "reseau" }; }
+}
+async function filDe(id){ if (estMail(id)) { try { return await mailFil(id); } catch (e) { return null; } } return pont.fil(id); }
+async function envoyerDe(id, t){ return estMail(id) ? await mailEnvoie(id, t) : await pont.envoyer(id, t); }
+/* brancher Gmail ou autoriser les réponses : Nestor s'ouvre, passe par Google, puis rouvre Messages */
+function mailsAutoriser(){ LS.set("copilote_msg_mails_envoi", true); LS.set(MAIL_LS, true); toast("Nestor s'ouvre pour l'accès Google…"); setTimeout(() => { location.href = "copilote://google"; }, 400); }
+
 /* ---------- la vie de l'appli ---------- */
 function rafraichir(){
   CFG = LS.get("zap_cfg", {}) || {}; SPACE = LS.get("zap_space", "perso") || "perso";
-  M.convs = pont.liste();
+  { const env = gEtat().envoyer; MAILS.l.forEach(c => { c.peut = env; }); }   // lot 74 : les mails, dans la même liste
+  M.convs = pont.liste().concat(mailsOn() && gEtat().lire ? MAILS.l : []);
+  if (mailsOn() && gEtat().lire && !MAILS.en && Date.now() - MAILS.at > 120000) mailsCharge().then(ch => { if (ch) rafraichir(); }).catch(() => {});
   const sig = JSON.stringify(M.convs.map(c => [c.id, c.maj, c.der && c.der.t]));
   peindre();
   if (!document.hidden && Date.now() - M.vuT > 5000) { M.vuT = Date.now(); try { NM && NM.vu(); } catch (e) {} }

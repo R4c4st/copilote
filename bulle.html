@@ -217,10 +217,11 @@ async function rafraichir(force){
   SIG = sig; FIL = f;
   try { const L = LS.get("copilote_hub_lu", {}) || {}; L[C] = Date.now(); LS.set("copilote_hub_lu", L); } catch (e) {}
   $("nom").textContent = f.nom || "Conversation";
-  $("app").textContent = (f.app || "") + (f.g ? " · groupe" : "");
+  $("app").textContent = f.mail ? "Gmail" + (f.sujet ? " · " + f.sujet : "") : (f.app || "") + (f.g ? " · groupe" : "");   // lot 74 : un mail, avec son objet
   $("tx").placeholder = f.nom ? `Écrire à ${f.g ? "« " + f.nom + " »" : f.nom.split(" ")[0]}…` : "Écrire…";
   avatar(f.nom || "?");
-  if (!f.peut && !ENV) info(`Pour répondre d'ici, il faut un message de ${f.nom ? f.nom.split(" ")[0] : "ce contact"} encore affiché dans vos notifications. « ouvrir » copie votre texte et vous emmène dans ${f.app || "la conversation"}.`);
+  if (!f.peut && !ENV && f.mail) info("Pour répondre d'ici, autorisez les réponses aux mails : réglages de Messages › Mails. « ouvrir » copie votre texte et ouvre Gmail.");
+  else if (!f.peut && !ENV) info(`Pour répondre d'ici, il faut un message de ${f.nom ? f.nom.split(" ")[0] : "ce contact"} encore affiché dans vos notifications. « ouvrir » copie votre texte et vous emmène dans ${f.app || "la conversation"}.`);
   else if (f.peut && $("info").dataset.k === "peut") info("");
   peindre(); bouton();
   analyser();
@@ -248,7 +249,7 @@ async function analyser(){
   if (analyser.en === k) return; analyser.en = k;
   ANA = "…"; peindre();
   const moi = prenom(), siens = FIL.m.filter(o => o.moi).slice(-6).map(o => "« " + o.x + " »").join("\n") || "(aucun message de lui dans ce fil)";
-  const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS). Réponds UNIQUEMENT par un objet JSON :
+  const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS, mails)${FIL.mail ? ` ; ici un mail, objet « ${FIL.sujet || ""} » : les suggestions font une à trois phrases, commencent par la formule d'appel qu'il emploie dans ses propres mails (sinon « Bonjour » et le prénom) et finissent par « ${moi} »` : ""}. Réponds UNIQUEMENT par un objet JSON :
 {"ton":"…","intention":"…","fort":true|false,"attend":true|false,"suggestions":["…","…"]}
 - ton : un ou deux mots sur le ton du dernier message reçu, lu à la lumière de tout le fil (la relation, l'évolution du ton) : amical, affectueux, amoureux, avenant, chaleureux, joyeux, taquin, pratique, neutre, pressé, inquiet, sec, agacé, désagréable, triste…
 - intention : ce que la personne attend ou ressent, en quelques mots, en parlant de ${moi} au vouvoiement (« envie de vous voir », « attend une date », « s'excuse », « demande un service »). Pas de phrase complète.
@@ -324,7 +325,8 @@ async function envoyer(){
     return;
   }
   if (r && r.err === "notif") { FIL.peut = false; bouton(); info(`La notification de ${FIL.app || "l'appli"} n'est plus affichée : je ne peux plus répondre d'ici. « ouvrir » copie votre texte et vous emmène dans la conversation.`, "notif"); return; }
-  if (r && r.err === "reseau") { info("Pas de réseau pour le texto, monsieur. Votre texte est toujours là.", "err"); return; }
+  if (r && r.err === "droits") { FIL.peut = false; bouton(); info("Gmail n'autorise pas encore l'envoi d'ici : réglages de Messages › Mails › Autoriser les réponses. Votre texte est toujours là.", "err"); return; }
+  if (r && r.err === "reseau") { info(`Pas de réseau pour ${FIL && FIL.mail ? "le mail" : "le texto"}, monsieur. Votre texte est toujours là.`, "err"); return; }
   info("L'envoi n'a pas marché. Votre texte est toujours là.", "err");
 }
 
