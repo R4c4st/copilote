@@ -173,6 +173,7 @@ public class TempoNotifListener extends NotificationListenerService {
             String pkg = sbn.getPackageName();
             if (pkg == null || SKIP.contains(pkg)) return;
             try { Veilles.examine(getApplicationContext(), sbn); } catch (Exception ignored) {}   // lot 71 : ce que monsieur attend
+            try { FicheFlash.examine(getApplicationContext(), sbn); } catch (Throwable ignored) {}   // lot 76 : ce qui est en cours avec lui
             Notification n = sbn.getNotification();
             if (n == null) return;
             Bundle ex = n.extras;

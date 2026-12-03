@@ -100,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 41;
+    static final int NATIVE_BUILD = 42;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -547,6 +547,21 @@ public class TempoNativePlugin extends Plugin {
     @PluginMethod
     public void ouvrirMessages(PluginCall call) {
         call.reject("retire");   // lot 75 : l'appli Messages n'existe plus
+    }
+
+    // ------------------------------------------------------------------ lot 76 : la fiche flash (les lignes préparées par la page)
+
+    @PluginMethod
+    public void fichesFlash(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            if (call.getData().has("json")) FicheFlash.range(getContext(), call.getString("json", ""));
+            r.put("ok", true);
+            r.put("n", FicheFlash.combien(getContext()));
+        } catch (Exception e) {
+            r.put("ok", false);
+        }
+        call.resolve(r);
     }
 
     // ------------------------------------------------------------------ lot 75 : le service d'accessibilité (ce que monsieur envoie)
