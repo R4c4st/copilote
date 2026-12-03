@@ -960,7 +960,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 111;
+const TEMPO_BUILD = 112;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1811,7 +1811,8 @@ function pointFaits(){
   const heures = L => L.map(i => i.time).sort()[0] || "";
   return { total: open.length, n: jour.length, retard: jour.filter(enRetard).length, urg: jour.filter(i => +i.u >= 3 && !enRetard(i)).length,
     rdv: heures(jour.filter(i => i.cat === "rdv" && avenir(i))), premier: heures(jour.filter(avenir)),
-    seulHeures: jour.length > 0 && jour.every(avenir), dem: open.filter(i => bucket(i) === "demain").length };
+    seulHeures: jour.length > 0 && jour.every(avenir), dem: open.filter(i => bucket(i) === "demain").length,
+    demPremier: heures(open.filter(i => bucket(i) === "demain" && i.time)) };   // lot 73 : « demain dès 9h »
 }
 function localPoint(){
   const F = pointFaits(); if (!F.total) return "";
@@ -1831,41 +1832,44 @@ const PT_NB = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, s
 function pointValide(t, F){
   t = String(t || "").trim();
   if (!t || /\n/.test(t) || t.length > 120 || t.split(/\s+/).length > 16) return false;
-  if (/hmm|corrig|je dois|en fait|attend|recompt|erreur|[?«»:"]/i.test(t)) return false;
+  if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return false;   // lot 73 : « vous attendent », « attendra » ne sont pas des hésitations
   const k = " " + busKey(t).replace(/dix[ -]sept/g, "17").replace(/dix[ -]huit/g, "18").replace(/dix[ -]neuf/g, "19") + " ";
   const ok = new Set([0, F.n, F.retard, F.urg, F.dem, F.total]);
-  [F.rdv, F.premier].filter(Boolean).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
+  [F.rdv, F.premier, F.demPremier].filter(Boolean).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
   const vus = [...k.matchAll(/\d+/g)].map(m => +m[0]);
   for (const w of k.split(/[^a-z0-9]+/)) if (w in PT_NB && w !== "un" && w !== "une") vus.push(PT_NB[w]);
   if (vus.some(v => !ok.has(v))) return false;
   if (F.n > 1 && !vus.includes(F.n)) return false;
   const W = k.trim().split(/\s+/);
   const nAvant = mot => { const i = W.findIndex(w => w.startsWith(mot)); if (i < 0) return null;
-    for (const j of [i - 1, i - 2, i - 3]) { const w = W[j]; if (!w) continue; if (/^\d+$/.test(w)) return +w; if (w in PT_NB) return PT_NB[w]; if (/^(aucune?|rien|pas)$/.test(w)) return 0; }
+    for (const j of [i - 1, i - 2, i - 3]) { const w = W[j]; if (!w) continue; if (/^\d+$/.test(w)) return +w; if (w in PT_NB) return PT_NB[w]; if (/^(aucune?|rien|pas|sans)$/.test(w)) return 0; }
+    // lot 73 : « aucune en retard ni urgente », « rien d'urgent ni de retard » : la négation passe par « ni »
+    if (W.slice(Math.max(0, i - 3), i).includes("ni")) for (let j = i - 4; j >= Math.max(0, i - 8); j--) if (/^(aucune?|rien|pas|sans)$/.test(W[j])) return 0;
     return NaN; };
   const dit = (mot, vrai) => { const v = nAvant(mot); if (v === null) return true; return isNaN(v) ? vrai > 0 : v === vrai; };
   if (!dit("retard", F.retard) || (F.retard && !/retard/.test(k))) return false;
   if (!dit("urgen", F.urg)) return false;
-  if (!F.rdv && !F.premier && /rendez|rdv|\d+ ?h/.test(k)) return false;
+  if (!F.rdv && !F.premier && /rendez|rdv/.test(k)) return false;
+  if (!F.rdv && !F.premier && !F.demPremier && /\d+ ?h/.test(k)) return false;
   return true;
 }
 function paintPoint(){
-  const ok = S.brief && S.brief.v === 3 && S.brief.sig === openSig() && S.brief.text && pointValide(S.brief.text, pointFaits());
+  const ok = S.brief && S.brief.v === 4 && S.brief.sig === openSig() && S.brief.text && pointValide(S.brief.text, pointFaits());
   $("point").textContent = ok ? S.brief.text : localPoint();
 }
 let briefT = null, briefBusy = false;
 function scheduleBrief(){
   if (!CFG.key || briefBusy) return;
-  if (S.brief && S.brief.v === 3 && S.brief.sig === openSig()) return;
+  if (S.brief && S.brief.v === 4 && S.brief.sig === openSig()) return;
   if (!S.items.some(i => !i.done && !isMemo(i))) return;
   clearTimeout(briefT); briefT = setTimeout(makeBrief, 1800);
 }
 async function makeBrief(){
-  const sig = openSig(); if (S.brief && S.brief.v === 3 && S.brief.sig === sig) return;
+  const sig = openSig(); if (S.brief && S.brief.v === 4 && S.brief.sig === sig) return;
   const F = pointFaits(), ref = localPoint();
-  if (!F.n && !F.dem) { S.brief = { v: 3, sig, text: "" }; save(); paintPoint(); return; }
+  if (!F.n && !F.dem) { S.brief = { v: 4, sig, text: "" }; save(); paintPoint(); return; }
   briefBusy = true; const d = new Date();
-  const faits = `Faits exacts : aujourd'hui ${F.n} chose${F.n > 1 ? "s" : ""} ; en retard ${F.retard} ; urgentes ${F.urg} ; premier rendez-vous ${F.rdv ? hhFr(F.rdv) : "aucun"} ; demain ${F.dem}.\nPhrase de Nestor : ${ref}`;
+  const faits = `Faits exacts : aujourd'hui ${F.n} chose${F.n > 1 ? "s" : ""} ; en retard ${F.retard} ; urgentes ${F.urg} ; premier rendez-vous ${F.rdv ? hhFr(F.rdv) : "aucun"} ; demain ${F.dem}${F.demPremier ? ", la première à " + hhFr(F.demPremier) : ""}.\nPhrase de Nestor : ${ref}`;
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -1876,10 +1880,10 @@ async function makeBrief(){
     });
     if (r.ok) {
       const jb = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jb.usage); } catch (e) {}
-      const t = (jb.content || []).map(c => c.text || "").join("").replace(/\s+/g, " ").trim().replace(/^[«"]\s*|\s*[»"]$/g, "");
+      const t = (jb.content || []).map(c => c.text || "").join("").replace(/\s+/g, " ").trim().replace(/^[«"]\s*|\s*[»"]$/g, "").replace(/\s*:\s+/g, " ; ");   // lot 73 : le deux-points devient un point-virgule
       const bon = pointValide(t, F);
       if (t && !bon) { try { jvBN("incompris", "phrase du jour", "écartée : « " + t.slice(0, 70) + " »"); } catch (e) {} }
-      S.brief = { v: 3, sig, text: bon ? t : "" }; save();
+      S.brief = { v: 4, sig, text: bon ? t : "" }; save();
     }
   } catch (e) {}
   briefBusy = false; $("point").classList.remove("load"); paintPoint();
@@ -4925,8 +4929,9 @@ const CV_TOOLS = [
       faites: { type: "boolean", description: "true pour inclure celles déjà faites." } } } },
   { name: "modifier_tache", description: "Corrige un élément DÉJÀ dans sa liste (tâche, rappel, rendez-vous, et son agenda) : le déplacer, le renommer ou le supprimer. À utiliser dès qu'il corrige une date ou une heure (« je me suis trompé, c'est jeudi 10 », « décale à 19h »), qu'il annule, ou qu'il y a un doublon : on modifie l'existant, on n'en crée jamais un second. Trouve l'élément par son id (outil taches) ou par des mots de son titre (+ date_actuelle pour départager). Le rappel de bus lié est retiré quand le rendez-vous bouge. Fait tout de suite, annulable.",
     input_schema: { type: "object", properties: {
-      action: { type: "string", enum: ["deplacer", "supprimer", "renommer"] },
+      action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une" },
       id: { type: "string", description: "L'id donné par l'outil taches (le plus sûr)." },
+      ids: { type: "array", items: { type: "string" }, description: "fusionner : les id des doublons (deux ou plus) ; sinon recherche + date_actuelle les trouve tous" },
       recherche: { type: "string", description: "Sinon, des mots de son titre, ex. « marché de Noël Yann »." },
       date_actuelle: { type: "string", description: "AAAA-MM-JJ : sa date actuelle, pour départager deux exemplaires." },
       nouvelle_date: { type: "string", description: "AAAA-MM-JJ" }, nouvelle_heure: { type: "string", description: "HH:MM" },
@@ -5218,15 +5223,16 @@ function jvDecoupe(voix){
   const vm = () => nb > 0 && typeof jvVoixMistral === "function" && jvVoixMistral();
   const mini = () => vite() ? 60 : vm() ? 220 : 25;   // lot 26 : David lit par blocs, sans changer de voix à chaque phrase
   const reste = () => vite() || vm() ? 70 : 0;    // v60 : jamais de petit bout de fin tout seul (Voxtral déraille sur un texte trop court) : il reste collé au bloc d'avant
+  const virgule = () => nb === 0 && voix && !(typeof jvVoixMistral === "function" && jvVoixMistral()) && CFG.jvVoixVirgule !== false;   // lot 73 : la voix du téléphone part dès la première virgule
   const sortir = fin => {
     const out = [];
     for (;;) {
       const premier = prise();
       if (premier && (fin || jvSansEmo(tampon).trim().length < 250)) break;   // courte : tout d'un bloc à la fin ; longue : premier bloc à 250 caractères
-      const rx = /[.!?…](?=\s)|\n/g; let m, cut = -1;
+      const rx = virgule() ? /[.!?…,;](?=\s)|\n/g : /[.!?…](?=\s)|\n/g; let m, cut = -1;
       while ((m = rx.exec(tampon))) {
         const i = m.index + 1, avant = tampon.slice(0, i);
-        if (jvSansEmo(avant).trim().length < mini()) continue;   // v60 : on compte les mots dits, pas les balises
+        if (jvSansEmo(avant).trim().length < (virgule() && /[,;]/.test(m[0]) ? 30 : mini())) continue;   // v60 : on compte les mots dits, pas les balises
         if (m[0] === "." && /(?:^|\s)(?:M|Mme|Mlle|Dr|St|Ste|cf|ex|etc|n°|[A-Z])\.$/.test(avant)) continue;
         if (reste() && jvSansEmo(tampon.slice(i)).trim().length < reste()) break;
         cut = i; if (!premier) break;   // premier bloc : jusqu'à la dernière fin de phrase disponible
@@ -5765,7 +5771,8 @@ function jvBusOublie(b){
 const jvQuandT = i => i.due ? jvJourTxt(i.due) + (i.time ? " à " + i.time.replace(":", "h") : "") : "sans date";
 async function toolModifierTache(x){
   const act = x.action;
-  if (!["deplacer", "supprimer", "renommer"].includes(act)) return { erreur: "action : deplacer, supprimer ou renommer" };
+  if (act === "fusionner") return jvFusionTool(x);   // lot 73
+  if (!["deplacer", "supprimer", "renommer"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer ou fusionner" };
   const L = jvTrouveTache(x);
   if (!L.length) return { erreur: "introuvable", conseil: "cherche-la avec l'outil taches (il donne l'id)" };
   if (L.length > 1) return { plusieurs: L.slice(0, 8).map(({ i, sp }) => `id=${i.id} · ${jvQuandT(i)} · ${sp} · ${i.title}`), conseil: "rappelle modifier_tache avec l'id du bon élément" };
@@ -8305,7 +8312,7 @@ function jvBulleLigne(v, i){
     const lab = v.k === "rappel" ? (v.rdv ? "Rendez-vous ajouté" : "Rappel posé") + (q ? " · " + q : "")
       : v.k === "courses" ? "Liste de courses créée" + (v.t ? " · " + v.t : "")
       : v.k === "ici" ? "En passant · " + v.lieu
-      : v.k === "modif" ? (v.act === "supprimer" ? "Supprimé" : v.act === "deplacer" ? "Déplacé" : "Corrigé") + " · " + v.t
+      : v.k === "modif" ? (v.act === "supprimer" ? "Supprimé" : v.act === "deplacer" ? "Déplacé" : v.act === "fusionner" ? "Fusionné" : "Corrigé") + " · " + v.t
       : v.k === "pressent" ? "Bien vu · noté" : v.k === "retenir" ? "Retenu" : v.k === "oublier" ? "Effacé" : v.k === "lieu" ? "Lieu ajouté · " + v.t : v.k === "vtc" ? v.st + " ouvert" : "C'est fait";
     return `<div class="b-l">${chip(lab)}${v.k === "rappel" && v.lieu ? `<button data-bwaze="${i}">Waze</button>` : ""}${annule}</div>`;
   }
@@ -11865,6 +11872,126 @@ function jvSysVeil(){
 try { TN.addListener("veille", () => { veilSync(true); }); } catch (e) {}
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") veilSync(false); });
 setTimeout(() => { veilSync(true); }, 1500);
+
+/* ======================================================================
+   lot 73 · doublons fusionnés ; « j'attends qu'il me relance » ; « suivant mes dispos » ; la voix dès la première virgule
+   ====================================================================== */
+/* ---------- les doublons ---------- */
+const JV_VIDES = new Set(["pour", "avec", "dans", "chez", "sur", "les", "des", "une", "aux", "faire", "voir", "aller", "mardi", "lundi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]);
+const jvMotsT = t => new Set(busKey(t || "").split(" ").filter(w => w.length > 3 && !JV_VIDES.has(w)));
+/* deux titres qui parlent de la même chose (même jour) */
+function jvProche(a, b){
+  if (!a || !b || a.id === b.id || (a.due || "") !== (b.due || "") || !a.due) return 0;
+  if (a.time && b.time && a.time !== b.time) return 0;
+  const A = jvMotsT(a.title), B = jvMotsT(b.title); if (!A.size || !B.size) return busKey(a.title) === busKey(b.title) ? 1 : 0;
+  let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+  const r = n / Math.min(A.size, B.size);
+  return n >= Math.min(2, Math.min(A.size, B.size)) && r >= .6 ? r + n / 100 : 0;
+}
+const jvMemeChose = (a, b) => jvProche(a, b) > 0;
+/* garde la plus complète (heure, lieu, note), y verse ce que les autres avaient en plus, retire les autres (et leur agenda) */
+async function jvFusionne(sp, ids){
+  let st = spaceState(sp);
+  const L = ids.map(id => st.items.find(o => o.id === id && !o.done)).filter(Boolean);
+  if (L.length < 2) return null;
+  const score = o => (o.time ? 4 : 0) + (o.place ? 2 : 0) + (o.note ? 1 : 0) + (o.cat === "rdv" ? 2 : 0);
+  const garde = L.slice().sort((a, b) => score(b) - score(a) || (a.created || 0) - (b.created || 0))[0];
+  const avant = JSON.parse(JSON.stringify(garde)), retires = [];
+  for (const o of L) {
+    if (o === garde) continue;
+    const notes = [garde.note, o.note].map(z => String(z || "").trim()).filter(Boolean);
+    const Mg = jvMotsT(garde.title + " " + notes.join(" "));
+    if (o.title && [...jvMotsT(o.title)].some(w => !Mg.has(w))) notes.push(o.title);   // son titre seulement s'il apporte un mot de plus
+    garde.note = [...new Set(notes)].join(" · ").slice(0, 600);
+    ["time", "place", "ch"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
+    if (+o.u > +(garde.u || 0)) garde.u = o.u;
+    retires.push(JSON.parse(JSON.stringify(o)));
+    st.items = st.items.filter(z => z.id !== o.id);
+    try { await calDel(o); } catch (e) {}
+  }
+  putSpace(sp, st);
+  st = spaceState(sp); const g = st.items.find(o => o.id === garde.id); if (g) { try { await calSync(g); } catch (e) {} putSpace(sp, st); }
+  try { render(); } catch (e) {}
+  schedulePushSync();
+  const t = `${garde.title} (${jvQuandT(garde)}) · ${retires.length + 1} entrées → 1`;
+  JV.view.push({ r: "p", k: "modif", act: "fusionner", st: "ok", auto: true, sp, tid: garde.id, t, avant, retires, bus: [] });
+  JV.notes.push(`fusionné : « ${t} »`);
+  return { fait: "fusionné : " + t, garde: garde.title };
+}
+async function jvFusionTool(x){
+  let L = [];
+  if (Array.isArray(x.ids) && x.ids.length >= 2) L = x.ids.map(id => jvTrouveTache({ id })[0]).filter(Boolean);
+  else L = jvTrouveTache(x);
+  if (L.length < 2) return { erreur: "il faut au moins deux entrées", conseil: "cherche-les avec l'outil taches (il donne les id) puis rappelle avec ids" };
+  const sp = L[0].sp;
+  if (L.some(o => o.sp !== sp)) return { erreur: "les entrées sont dans deux espaces (pro et perso)", liste: L.map(({ i, sp }) => `id=${i.id} · ${sp} · ${i.title}`) };
+  const r = await jvFusionne(sp, L.map(o => o.i.id));
+  return r || { erreur: "rien à fusionner" };
+}
+/* quand il note une chose qui existe déjà ce jour-là : Nestor le signale, et fusionne d'un geste */
+{ const f = jvNoterApply; jvNoterApply = function(){
+    const av = {}; ["perso", "pro"].forEach(sp => { av[sp] = new Set((spaceState(sp).items || []).map(o => o.id)); });
+    const r = f.apply(this, arguments);
+    try {
+      for (const sp of ["perso", "pro"]) {
+        const tous = (spaceState(sp).items || []).filter(o => !o.done);
+        const neufs = tous.filter(o => !av[sp].has(o.id)), anciens = tous.filter(o => av[sp].has(o.id));
+        for (const n of neufs) {
+          const d = anciens.map(o => [o, jvProche(n, o)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0]; if (!d) continue;   // le plus proche
+          setTimeout(() => toast(`« ${d.title} » existe déjà ${jvQuandT(d)}`, "fusionner", () => { jvFusionne(sp, [d.id, n.id]).then(z => { if (z) toast("fusionné"); }); }, 9000), 900);
+          break;
+        }
+      }
+    } catch (e) {}
+    return r;
+  }; }
+
+/* ---------- « j'attends qu'il me relance » : la tâche attend avec la veille, et revient quand il écrit ---------- */
+var VEIL_TACHES = LS.get("copilote_veil_taches", {}) || {};
+try {
+  JV_VEIL_TOOLS[0].input_schema.properties.tache = { type: "string", description: "S'il attend que cette personne le relance ou revienne vers lui avant de faire une tâche : l'id de cette tâche (donné par <contexte> ou l'outil taches). Elle est mise de côté sans date et revient d'elle-même quand la personne écrit." };
+} catch (e) {}
+{ const f = veilAjoute; veilAjoute = async function(x){
+    const r = await f.apply(this, arguments);
+    try {
+      const tid = x && String(x.tache || "").trim();
+      if (r && r.id && tid) {
+        const L = jvTrouveTache({ id: tid });
+        if (L.length) {
+          const { i, sp } = L[0], st = spaceState(sp), o = st.items.find(z => z.id === i.id);
+          VEIL_TACHES[r.id] = { id: o.id, sp, due: o.due || "", time: o.time || "", titre: o.title, t: Date.now() };
+          LS.set("copilote_veil_taches", VEIL_TACHES);
+          o.due = null; o.time = null; o.notified = false;
+          putSpace(sp, st);
+          const s2 = spaceState(sp), o2 = s2.items.find(z => z.id === i.id); if (o2) { try { await calSync(o2); } catch (e) {} putSpace(sp, s2); }
+          try { render(); } catch (e) {}
+          schedulePushSync();
+          setTimeout(() => toast(`« ${o.title} » attend sa relance`), 2200);
+        }
+      }
+    } catch (e) {}
+    return r;
+  }; }
+/* la veille est arrivée : la tâche revient aujourd'hui ; arrêtée : elle reste sans date */
+function veilTachesRevient(){
+  let change = false;
+  for (const vid of Object.keys(VEIL_TACHES)) {
+    const v = (VEIL.L || []).find(z => z.id === vid), lien = VEIL_TACHES[vid];
+    if (v && v.etat === "attente") continue;
+    if (!v && Date.now() - (lien.t || 0) < 45 * 864e5) continue;   // pas encore dans la liste du téléphone : on attend
+    if (v && (v.etat === "arrive" || v.etat === "fini") && v.arrive) {
+      const st = spaceState(lien.sp), o = st.items.find(z => z.id === lien.id && !z.done);
+      if (o) { o.due = today(); o.time = null; o.notified = false; putSpace(lien.sp, st); toast(`${veilNom(v)} : « ${o.title} » revient aujourd'hui`); }
+    }
+    delete VEIL_TACHES[vid]; change = true;
+  }
+  if (change) { LS.set("copilote_veil_taches", VEIL_TACHES); try { render(); } catch (e) {} schedulePushSync(); }
+}
+{ const f = veilSync; veilSync = async function(){ const r = await f.apply(this, arguments); try { if (Object.keys(VEIL_TACHES).length && VEIL.sync) veilTachesRevient(); } catch (e) {} return r; }; }
+function jvSysRelance(){
+  return "\n\nCe qui attend quelqu'un\n- S'il dit qu'il attend que quelqu'un le relance ou revienne vers lui avant de faire une tâche (« j'attends qu'il me relance », « je réponds quand il revient vers moi ») : appelle veiller (type message ou mail selon le canal, qui = la personne) avec tache = l'id de la tâche. Elle est mise de côté sans date et revient d'elle-même quand la personne écrit. Ne la déplace pas à une date.\n- S'il dit qu'il le fera « suivant ses dispos », « au feeling », « quand j'aurai le temps », ou qu'il n'a pas d'idée de date : la tâche reste sans date ni heure (due vide), et ne lui redemande pas de date.";
+}
+{ const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysRelance(); }; }
 </script>
 </body>
 </html>
