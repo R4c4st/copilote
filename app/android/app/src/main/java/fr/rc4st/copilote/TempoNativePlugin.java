@@ -100,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 40;
+    static final int NATIVE_BUILD = 41;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -128,6 +128,7 @@ public class TempoNativePlugin extends Plugin {
     public void load() {
         VIVANT = new java.lang.ref.WeakReference<>(this);
         try { Veilles.armer(getContext()); } catch (Exception ignored) {}   // lot 71 : les échéances des veilles (perdues au redémarrage du téléphone)
+        try { Conversations.menage75(getContext()); } catch (Exception ignored) {}   // lot 75 : plus de bulles ni de Hub
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
         SharedPreferences p = prefs();
         if (p.getBoolean("web_pending", false)) {
@@ -545,17 +546,47 @@ public class TempoNativePlugin extends Plugin {
     /** lot 69 : l'appli Messages (sa propre fenêtre) ; lot 71 : sur une conversation, texte prêt (relance) */
     @PluginMethod
     public void ouvrirMessages(PluginCall call) {
-        try {
-            Intent i = new Intent(getContext(), Messages.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (call.getBoolean("rep", false)) i.putExtra("rep", true);
-            String conv = call.getString("conv", ""), texte = call.getString("texte", "");
-            if (conv != null && !conv.isEmpty()) i.putExtra("conv", conv);
-            if (texte != null && !texte.isEmpty()) i.putExtra("texte", texte);
-            getContext().startActivity(i);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("messages");
+        call.reject("retire");   // lot 75 : l'appli Messages n'existe plus
+    }
+
+    // ------------------------------------------------------------------ lot 75 : le service d'accessibilité (ce que monsieur envoie)
+
+    @PluginMethod
+    public void accesEtat(PluginCall call) {
+        Context c = getContext();
+        SharedPreferences p = NestorAcces.prefs(c);
+        JSObject r = new JSObject();
+        r.put("actif", NestorAcces.actif(c));
+        r.put("n", p.getInt("n", 0));
+        r.put("connecte", p.getLong("connecte", 0));
+        r.put("dernier", p.getLong("dernier", 0));
+        r.put("diag", p.getBoolean("diag", false));
+        try { r.put("journal", new JSArray(p.getString("journal", "[]"))); } catch (Exception e) { r.put("journal", new JSArray()); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void accesOuvrir(PluginCall call) {
+        String ou = call.getString("ou", "acces");
+        Intent i = "appli".equals(ou)
+            ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()))
+            : new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        startSafely(i, call);
+    }
+
+    @PluginMethod
+    public void accesDiag(PluginCall call) {
+        SharedPreferences p = NestorAcces.prefs(getContext());
+        if (call.getData().has("on")) {
+            boolean on = call.getBoolean("on", false);
+            SharedPreferences.Editor ed = p.edit().putBoolean("diag", on);
+            if (on) ed.putString("diagL", "[]");
+            ed.apply();
         }
+        JSObject r = new JSObject();
+        r.put("on", p.getBoolean("diag", false));
+        try { r.put("lignes", new JSArray(p.getString("diagL", "[]"))); } catch (Exception e) { r.put("lignes", new JSArray()); }
+        call.resolve(r);
     }
 
     // ------------------------------------------------------------------ lot 71 : les veilles (ce que monsieur attend)

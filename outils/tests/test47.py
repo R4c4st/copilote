@@ -38,9 +38,11 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
         r = {}
-        r["normal_a_jour"] = await essai(b, False, 114)
-        r["casse_maj_dispo"] = await essai(b, True, 115)
-        r["casse_deja_a_jour"] = await essai(b, True, 114)
+        import re
+        v = int(re.search(r"window\.NESTOR_BUILD = (\d+);", open("../../index.html", encoding="utf-8").read()).group(1))   # la version en cours, quelle qu'elle soit
+        r["normal_a_jour"] = await essai(b, False, v)
+        r["casse_maj_dispo"] = await essai(b, True, v + 1)
+        r["casse_deja_a_jour"] = await essai(b, True, v)
         print(json.dumps(r, ensure_ascii=False, indent=1))
         await b.close()
 asyncio.run(main())

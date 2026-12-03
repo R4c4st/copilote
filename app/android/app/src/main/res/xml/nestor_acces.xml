@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- lot 75 : seulement ces applis, seulement ces évènements ; Android ne transmet rien d'autre au service -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewClicked|typeViewTextChanged|typeWindowStateChanged|typeWindowContentChanged"
+    android:packageNames="com.whatsapp,com.whatsapp.w4b,com.samsung.android.messaging,com.google.android.apps.messaging,com.snapchat.android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="250"
+    android:canRetrieveWindowContent="true"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+    android:description="@string/acces_desc"
+    android:summary="@string/acces_resume"
+    android:isAccessibilityTool="false" />

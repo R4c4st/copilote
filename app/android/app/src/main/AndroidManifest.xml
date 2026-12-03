@@ -52,25 +52,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- lot 69 : « Messages », une appli à part (sa propre fenêtre et sa carte dans les applis récentes) ;
-             même nom de composant que l'ancienne deuxième icône, pour que le raccourci de l'écran d'accueil reste bon -->
-        <activity
-            android:name=".Messages"
-            android:label="@string/hub_nom"
-            android:icon="@mipmap/ic_messages"
-            android:roundIcon="@mipmap/ic_messages_round"
-            android:theme="@style/Theme.Messages"
-            android:taskAffinity="fr.rc4st.copilote.messages"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize"
-            android:enableOnBackInvokedCallback="true"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <!-- lot 75 : l'appli Messages (lot 69, icône à part) est retirée ; Nestor lit les messages, il ne répond plus à la place des applis -->
 
         <!-- lot 56 : la fenêtre de la bulle ronde (répondre à un message sans ouvrir WhatsApp) -->
         <activity
@@ -83,6 +65,18 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:exported="false" />
+
+        <!-- lot 75 : ce que monsieur envoie dans WhatsApp, Messages et Snapchat (rien d'autre n'est lu) -->
+        <service
+            android:name=".NestorAcces"
+            android:label="@string/acces_nom"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/nestor_acces" />
+        </service>
 
         <!-- lecture des notifications Téléphone / Messages / WhatsApp (accès accordé dans les réglages Android) -->
         <service
