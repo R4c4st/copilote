@@ -868,7 +868,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 114;
+window.NESTOR_BUILD = 115;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -991,7 +991,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 114;
+const TEMPO_BUILD = 115;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -2104,8 +2104,11 @@ function paintMailBtn(){ $("bMail").style.display = CFG.msId && (MS.rt || MS.at)
 const G_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/tempo-google";
 const G_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64";
 const G_CAL = "https://www.googleapis.com/auth/calendar.events", G_MAIL = "https://www.googleapis.com/auth/gmail.readonly";
-const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL : G_CAL;
+const G_ENVOI = "https://www.googleapis.com/auth/gmail.send";
+const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL + (LS.get("copilote_msg_mails_envoi", false) === true ? " " + G_ENVOI : "") : G_CAL;   // lot 74 : l'envoi, seulement s'il l'a demandé dans Messages
 let G = LS.get("tempo_g", {});
+/* lot 74 : Messages (même stockage) rafraîchit lui-même le jeton Google pour lire et envoyer ses mails */
+try { const f = LS.get("copilote_gfn", null); if (!f || f.u !== G_FN || f.k !== G_KEY) LS.set("copilote_gfn", { u: G_FN, k: G_KEY }); } catch (e) {}
 const saveG = () => LS.set("tempo_g", G);
 const gOn = () => !!G.rt;
 const gMailOk = () => gOn() && /gmail/.test(G.scope || "");
@@ -2136,6 +2139,11 @@ async function gFinish(p){
     if (CFG.gmail && !gMailOk()) toast("Google connecté, mais pas Gmail : recommencez et cochez bien l'accès à Gmail", "", null, 9000);
     else toast(gMailOk() ? "Google connecté ✓ agenda + colis Gmail" : "Google Agenda connecté ✓"); render();
     if (gMailOk()) setTimeout(() => gmailColis(true), 1500);
+    if (LS.get("copilote_msg_mails_envoi", false) === true && LS.get("copilote_msg_mails_retour", 0) > Date.now() - 15 * 60e3) {   // lot 74 : on venait de Messages
+      LS.set("copilote_msg_mails_retour", 0);
+      setTimeout(() => toast(/gmail\.send/.test(G.scope || "") ? "Gmail : vous pouvez répondre aux mails depuis Messages ✓" : "Google n'a pas donné l'envoi des mails : recommencez en cochant cet accès", "", null, 7000), 2600);
+      if (NATIVE && /gmail\.send/.test(G.scope || "")) setTimeout(() => tn("ouvrirMessages", {}), 3200);
+    }
     S.items.filter(gWants).forEach(i => gSync(i));
   } catch (e) { toast("échec connexion Google"); }
   LS.set("tempo_gstate", ""); return true;
@@ -4558,6 +4566,7 @@ function appUrl(url){
   if (what === "ecoute") { if (FOC) return; hide(); if (!listening && !typing) setTimeout(() => startListen({ auto: true, noSpeech: 8000 }), 250); }
   else if (what === "gauth") { if ((u.searchParams.get("state") || "").startsWith("nsa_")) jvNetFinir(u.searchParams); else gFinish(u.searchParams); }
   else if (what === "msauth") msFinish(u.searchParams);
+  else if (what === "google") { CFG.gmail = true; saveCfg(); LS.set("copilote_msg_mails_retour", Date.now()); setTimeout(() => gLogin(), 500); }   // lot 74 : depuis Messages
   else if (what === "ouvrir") openInternal(u.searchParams.get("u") || "./");
 }
 if (NATIVE) {
@@ -5173,7 +5182,7 @@ function cvFenetre(){
 /* économies (27/11) : ses souvenirs et le contexte ne sont envoyés qu'avec sa dernière question (plus répétés à chaque message de l'historique),
    et les consignes + outils restent en mémoire chez Claude une heure au lieu de 5 minutes. Niveau 2 : tout ; 1 : consignes 1 h ; 0 : sans */
 let JV_CACHE = 2;
-const cvSansBlocs = t => String(t).replace(/<proches>[\s\S]*?<\/proches>\n?/, "").replace(/<pistes>[\s\S]*?<\/pistes>\n?/, "").replace(/<souvenirs>[\s\S]*?<\/souvenirs>\n?/, "").replace(/<contexte>[\s\S]*?<\/contexte>\n?/, "").replace(/<validations>[\s\S]*?<\/validations>\n?/, "").replace(/^\n+/, "");
+const cvSansBlocs = t => String(t).replace(/<proches>[\s\S]*?<\/proches>\n?/, "").replace(/<pistes>[\s\S]*?<\/pistes>\n?/, "").replace(/<souvenirs>[\s\S]*?<\/souvenirs>\n?/, "").replace(/<contexte>[\s\S]*?<\/contexte>\n?/, "").replace(/<validations>[\s\S]*?<\/validations>\n?/, "").replace(/<themes>[\s\S]*?<\/themes>\n?/, "").replace(/<deja_demande>[\s\S]*?<\/deja_demande>\n?/, "").replace(/<contacts_trouves>[\s\S]*?<\/contacts_trouves>\n?/, "").replace(/^\n+/, "");
 function cvCorps(from, niv){
   const M = JV.msgs.slice(from); let last = -1;
   M.forEach((m, i) => { if (m.role === "user" && typeof m.content === "string") last = i; });
@@ -5443,7 +5452,7 @@ async function cvSend(text, opt){
     JV.at = Date.now(); await cvSave(); cvPaint(); return true;
   }
   if (!jvFcOn() && jvFcDemande(text)) jvFcDebut();   // lot 28 : « faisons connaissance » → l'entretien, mené par Haiku
-  if (jvFcOn()) JV_FC.at = Date.now();
+  if (jvFcOn()) { JV_FC.at = Date.now(); JV_FC.cible = JV_FC.piste || []; JV_FC.piste = []; }
   if (secours && (!CFG.key || cvMonth().usd >= cvCap())) return false;   // le tri rapide (Haiku, hors plafond) prend le relais
   if (!CFG.key) { JV.view.push({ r: "a", t: "Il me faut votre clé Claude, monsieur : réglages > Claude." }); cvPaint(); return; }
   if (cvMonth().usd >= cvCap()) { JV.view.push({ r: "a", t: `J'ai bien peur que le plafond du mois soit atteint (${cvMoney(cvCap())}), monsieur. Vous pouvez le changer dans l'onglet mémoire.` }); cvPaint(); return; }
@@ -7826,7 +7835,7 @@ function jvProches(){ return [...MEM.items.values()].filter(i => i && i.pe && i.
 function jvProcheTxt(pe){ return `${pe.nom}${pe.surnom ? ` (« ${pe.surnom} »)` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }
 function jvProcheTrouve(n){
   const k = busKey(n); if (!k) return null; const L = jvProches(), p1 = s => busKey(s || "").split(" ")[0];
-  return L.find(i => busKey(i.pe.nom) === k || busKey(i.pe.surnom || "") === k)
+  return L.find(i => busKey(i.pe.nom) === k || busKey(i.pe.surnom || "") === k || (i.pe.alias || []).some(a => busKey(a) === k))
     || L.find(i => k.length > 2 && (p1(i.pe.nom) === k || p1(i.pe.surnom) === k)) || null;
 }
 /* « Titi », « ma sœur Julie » : pour appeler ou écrire, le nom complet et le numéro de sa fiche */
@@ -7844,13 +7853,17 @@ async function jvProcheApply(x){
   if (!MEM.key || !x) return null;
   const nom = String(x.nom || "").trim().slice(0, 80); if (nom.length < 2) return null;
   const old = jvProcheTrouve(nom) || (x.surnom ? jvProcheTrouve(x.surnom) : null);
-  if (x.action === "ignorer") { CFG.jvFcIgnore = [...new Set([...(CFG.jvFcIgnore || []), nom])].slice(-80); saveCfg(); return "ignoré"; }
+  const cible = (JV_FC.cible || []).length === 1 ? JV_FC.cible[0] : ""; JV_FC.cible = [];   // lot 74 : une seule fiche par piste citée
+  if (x.action === "ignorer") { CFG.jvFcIgnore = [...new Set([...(CFG.jvFcIgnore || []), nom, cible, String(x.aussi || "").trim()].filter(v => v && v.length > 1))].slice(-80); saveCfg(); return "ignoré"; }
   if (x.action === "retirer") { if (old) { await memForget([old.id]); try { paintProches(); } catch (e) {} } return old ? "retiré" : null; }
   const pe = Object.assign({}, old ? old.pe : {});
   const prend = (k, v, n) => { v = String(v == null ? "" : v).trim().slice(0, n); if (v) pe[k] = v; };
   // « Juju » ou « Julie » complète la fiche de Julie Martin sans la renommer ; « Julie Martin » complète celle de « Julie »
   pe.nom = !old ? nom : nom.length > old.pe.nom.length && busKey(nom).includes(busKey(old.pe.nom).split(" ")[0]) ? nom : old.pe.nom;
-  prend("surnom", x.surnom, 40); prend("lien", x.lien, 80); prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
+  prend("surnom", x.surnom, 40); prend("lien", x.lien, 80);
+  { const deja = new Set([busKey(pe.nom), busKey(pe.surnom || "")]), al = [];
+    [...(pe.alias || []), String(x.aussi || "").trim().slice(0, 60), cible].forEach(a => { const k = busKey(a); if (k && !deja.has(k)) { deja.add(k); al.push(a); } });
+    if (al.length) pe.alias = al.slice(-6); } prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
   if (JV_PROCHE_CATS.includes(x.categorie)) pe.cat = x.categorie;
   const tel = String(x.telephone || "").replace(/[^\d+]/g, ""); if (tel.length >= 8) pe.tel = tel;
   const a = jvAnnivLit(x.anniversaire); if (a && a.j >= 1 && a.j <= 31 && a.m >= 1 && a.m <= 12) pe.anniv = `${a.j} ${JV_MOIS[a.m - 1]}`;
@@ -7870,11 +7883,22 @@ function jvFreqNote(who){
   const keys = Object.keys(F); if (keys.length > 250) keys.sort((p, q) => (F[p].at || 0) - (F[q].at || 0)).slice(0, keys.length - 250).forEach(x => delete F[x]);
   LS.set("copilote_freq", F);
 }
-function jvFcPistes(){
-  const F = LS.get("copilote_freq", {}) || {}, ign = new Set((CFG.jvFcIgnore || []).map(busKey)), out = [];
-  Object.values(F).sort((p, q) => q.n - p.n).forEach(e => { if (out.length < 8 && !ign.has(busKey(e.w)) && !jvProcheTrouve(e.w)) out.push(`${e.w} (${e.n} message${e.n > 1 ? "s" : ""} ou appel${e.n > 1 ? "s" : ""})`); });
-  try { contacts().forEach(c => { if (out.length < 12 && c.name && !ign.has(busKey(c.name)) && !jvProcheTrouve(c.name)) out.push(`${c.name} (dans ses contacts clés)`); }); } catch (e) {}
-  return out.join("\n") || "(aucune piste : pars des thèmes)";
+var FC_VU_LS = "copilote_fc_vu";   // lot 74 : combien de fois chaque piste a été demandée
+function jvFcVu(){ const V = LS.get(FC_VU_LS, {}) || {}, lim = Date.now() - 30 * 864e5; Object.keys(V).forEach(k => { if ((V[k].at || 0) < lim) delete V[k]; }); return V; }
+function jvFcPistesL(){
+  const F = LS.get("copilote_freq", {}) || {}, ign = new Set((CFG.jvFcIgnore || []).map(busKey)), V = jvFcVu(), out = [];
+  const libre = w => { const k = busKey(w); return k && !ign.has(k) && !jvProcheTrouve(w) && !(V[k] && V[k].n >= 2); };
+  Object.values(F).sort((p, q) => q.n - p.n).forEach(e => { if (out.length < 8 && libre(e.w)) out.push({ w: e.w, lab: `${e.w} (${e.n} message${e.n > 1 ? "s" : ""} ou appel${e.n > 1 ? "s" : ""})` }); });
+  try { contacts().forEach(c => { if (out.length < 12 && c.name && libre(c.name) && !out.some(o => busKey(o.w) === busKey(c.name))) out.push({ w: c.name, lab: `${c.name} (dans ses contacts clés)` }); }); } catch (e) {}
+  return out;
+}
+function jvFcPistes(){ return jvFcPistesL().map(o => o.lab).join("\n") || "(aucune piste : pars des thèmes)"; }
+/* la question de Nestor cite une piste : on la compte, et la réponse qui suit lui est rattachée */
+function jvFcCible(txt){
+  const q = " " + busKey(txt) + " "; if (q.trim().length < 2) return [];
+  const L = jvFcPistesL().filter(o => { const k = busKey(o.w); return k && q.includes(" " + k + " "); });
+  if (L.length) { const V = jvFcVu(); L.forEach(o => { const k = busKey(o.w); V[k] = { w: o.w, n: ((V[k] && V[k].n) || 0) + 1, at: Date.now() }; }); LS.set(FC_VU_LS, V); }
+  return L.map(o => o.w);
 }
 function jvProchesListe(max){
   return jvProches().slice(0, max || 60).map(i => `${i.pe.surnom ? i.pe.surnom + " = " : ""}${i.pe.nom} (${i.pe.lien || i.pe.cat || "proche"}${i.pe.tel ? ", tél. connu" : ""}${i.pe.anniv ? ", anniversaire " + i.pe.anniv : ""})`).join("\n");
@@ -7890,11 +7914,12 @@ Comment tu mènes l'entretien
 - Une seule question courte à la fois, et elle finit toujours par un point d'interrogation : son micro se rouvre tout seul pour qu'il réponde.
 - Après chaque réponse, range ce que tu as appris avec fiche_proche, une fiche par personne : nom complet si tu l'as, surnom (comment il l'appelle), lien (« ma sœur aînée », « meilleur ami depuis le lycée »), catégorie, anniversaire s'il le dit, et les détails utiles pour plus tard (comment il lui écrit, quand l'appeler, ce qu'elle aime). Dans la même réponse, toujours les deux ensemble : fiche_proche ET ta phrase (trois mots d'accusé au plus, puis la question suivante). Jamais une fiche seule.
 - Le numéro : ne le fais jamais dicter. <contacts_trouves> donne déjà ce que ses contacts contiennent pour les prénoms cités. Un seul résultat évident : demande juste « C'est bien X, dans vos contacts ? » et range le numéro s'il confirme. Plusieurs : propose les deux plus probables. Aucun : n'insiste pas. N'appelle chercher_contact que pour un nom absent de <contacts_trouves>.
+- Quand la personne vient de <pistes>, mets dans aussi le nom exact de la piste, tel qu'il est écrit. Si sa réponse sur une piste n'est pas claire, passe à la suivante : on ne lui redemandera pas.
 - Ne redemande jamais ce qui est déjà dans <proches> ou dans <souvenirs>. Ne repose aucune question de <deja_demande>, même tournée autrement. Commence par les <pistes> (les gens qui lui écrivent le plus et qu'il ne t'a pas encore présentés) : « X vous écrit souvent. Qui est-ce pour vous ? ». S'il dit que ça ne l'intéresse pas, fiche_proche avec action ignorer.
 - Puis les thèmes, dans cet ordre : sa famille, ses amis proches, le golf, le travail, le quotidien (médecin, garage, voisins, artisans), et enfin ses habitudes avec eux. <themes> dit combien de fiches chaque thème a déjà. Quand il n'a plus personne à citer (« non », « c'est tout », « personne d'autre »), passe au thème suivant : ce n'est pas un arrêt.
 - Il réfléchit à voix haute : ignore les hésitations et les mots mal transcrits, comprends l'intention.
 - S'il dit « on arrête », « stop », « ça suffit » ou « c'est bon pour aujourd'hui », appelle fin_entretien et termine par une phrase qui dit combien de fiches sont faites, sans question.
-- S'il te demande tout autre chose (un rappel, une tâche, un message, une question sans rapport), ce n'est pas pour toi : appelle fin_entretien et dis seulement « Je referme l'entretien, monsieur. Vous me redites cela ? ».
+- S'il te donne un ordre sans rapport (« rappelle-moi… », « note… », « envoie… », une question qui ne parle pas de ses proches), ce n'est pas pour toi : appelle fin_entretien et dis seulement « Je referme l'entretien, monsieur. Vous me redites cela ? ». Un détail de vie sur la personne dont vous parlez (« il passe jeudi », « je dois l'appeler ») n'est pas un ordre : range-le dans ses notes et continue. Un « non » ou « je ne sais pas » ne referme jamais l'entretien.
 - Toutes les dix réponses environ, demande-lui d'une phrase s'il veut continuer.
 - Pas de liste, pas de mise en forme, aucune balise d'émotion.`;
 const JV_PROCHE_TOOLS = [
@@ -7907,6 +7932,7 @@ const JV_PROCHE_TOOLS = [
       telephone: { type: "string", description: "Seulement un numéro trouvé avec chercher_contact et confirmé." },
       anniversaire: { type: "string", description: "JJ/MM, ou « 12 mars »." },
       notes: { type: "string", description: "Détails utiles pour plus tard." },
+      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Seb OCI »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
       espace: { type: "string", enum: ["perso", "pro"] },
       action: { type: "string", enum: ["ajouter", "ignorer", "retirer"] } },
       required: ["nom"] } },
@@ -11043,7 +11069,7 @@ function jvFcNoteQ(txt){
   const q = ph[ph.length - 1].trim().slice(0, 160), k = busKey(q); if (!k) return;
   const L = (LS.get(FC_Q_LS, []) || []).filter(z => busKey(z.q) !== k); L.push({ q, at: Date.now() }); LS.set(FC_Q_LS, L.slice(-40));
 }
-{ const f = jvApresReponse; jvApresReponse = function(txt){ try { if (jvFcOn() && txt) jvFcNoteQ(txt); } catch (e) {} return f.apply(this, arguments); }; }
+{ const f = jvApresReponse; jvApresReponse = function(txt){ try { if (jvFcOn() && txt) { jvFcNoteQ(txt); JV_FC.piste = jvFcCible(txt); } } catch (e) {} return f.apply(this, arguments); }; }
 
 /* ---------- lot 63 · la dictée connaît ses lieux : ses déplacements, ses lieux habituels et leurs villes, ses proches */
 { const f = voxBias; voxBias = function(){
