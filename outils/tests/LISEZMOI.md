@@ -50,3 +50,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test58.py` couvre le lot 84, l'humour à son goût : les quatre curseurs mis à 75 à l'arrivée, consignes selon le niveau (0 à 100 %), répliques côté téléphone (rien sur les sujets sensibles), « ça, c'était bon » et « scolaire » retenus, « Nestor, stop » jusqu'au soir et reprise, bouton « essayer », rapport.
 - `test59.py` couvre le lot 85, une pique à chaque interaction : notes écrites et dites, notifications (rien sur santé, urgence, colis), variété, « Nestor, stop », numéro de version en bas des réglages.
 - Lot 87 (dans `test59.py`) : répliques réécrites, consignes sans noms ni étiquettes, questions confiées au majordome, réplique « scolaire » retirée pour de bon.
+- test60 (lot 88, v127, natif 45) : filtre sensible en mots entiers, « je viens de… » coche, lieux retenus et corrigés, alertes bus, dernières réponses dans le rapport.

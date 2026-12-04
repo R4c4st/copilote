@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 126;
+window.NESTOR_BUILD = 127;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 126;
+const TEMPO_BUILD = 127;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -6340,7 +6340,7 @@ async function jvGeoSync(){
     if (nat < 6 || !(CFG.jvAlertes || chauffe || (typeof presOn === "function" && presOn()))) return;
     const st = await tn("locState"); if (!st || !st.fine || !st.bg) return;
     const now = Date.now(), fences = [], L = jvLieux().filter(l => CFG.jvPro || l.d !== "pro");
-    for (const b of LS.get("copilote_bus_watch", []) || []) if (b.dep > now) fences.push({ id: b.id, lat: b.lat, lon: b.lon, r: 200, until: b.dep + 3e5, dep: b.dep, title: `Votre bus ${b.ligne ? b.ligne + " " : ""}passe à ${b.heure.replace(":", "h")}`, body: `${b.arret} · dans {min} min`, url: "./" });
+    for (const b of LS.get("copilote_bus_watch", []) || []) if (b.dep > now && (nat >= 45 || b.dep - now < 864e5)) fences.push({ id: b.id, lat: b.lat, lon: b.lon, r: 200, until: b.dep + 3e5, dep: b.dep, title: `Votre bus ${b.ligne ? b.ligne + " " : ""}passe à ${b.heure.replace(":", "h")}`, body: `${b.arret} · dans {min} min`, url: "./" });
     try {
       for (const c of colisOpen()) {
         const rel = L.find(l => l.g.type === "relais" && c.place && (busKey(c.place).includes(busKey(l.g.nom)) || busKey(l.g.label).includes(busKey(c.place).split(" ")[0] || "§")));
@@ -14437,7 +14437,7 @@ async function presGeoRdv(){
         if (i.done || i.cat !== "rdv" || !(i.due === t || i.due === dem) || i.geo || !/\S{3,}/.test(i.place || "") || jvLieuDans(i)) continue;
         k++;
         let g = null; try { g = await jvGeocode(i.place); } catch (e) {}
-        i.geo = g && g.score >= 0.5 ? { lat: g.lat, lon: g.lon, label: g.label, nom: g.city || String(i.place).split(",")[0].trim().slice(0, 40) } : { err: 1, t: Date.now() };
+        i.geo = g && g.score >= 0.5 && busKey(i.place).split(" ").some(w => w.length > 3 && busKey(g.label + " " + g.city).includes(w)) ? { lat: g.lat, lon: g.lon, label: g.label, nom: g.city || String(i.place).split(",")[0].trim().slice(0, 40) } : { err: 1, t: Date.now() };
         ch = true;
       }
       if (ch) { putSpace(sp, st); if (sp === SPACE) for (const i of S.items) { if (i.geo && !i.geo.err && !i.jvBus) { const m = jvSortieMode(i); if (m) jvSortieFaire(i, m); } } }
@@ -14966,7 +14966,9 @@ function jvSensible(t){
   const n = cvNorm(String(t || "")); if (JV_SENSIBLE.test(n)) return true;
   try { return jvProches().some(i => { const q = cvNorm(JSON.stringify(i.pe)); const pr = cvNorm(String(i.pe.nom || "")).split(" ")[0]; return pr.length > 2 && /fils|fille|enfant|mere|pere|soeur|frere|maman|papa/.test(q) && new RegExp("\\b" + pr.replace(/[^a-z]/g, "") + "\\b").test(n); }); } catch (e) { return false; }
 }
-const JV_SENSIBLE = /(medecin|docteur|dentiste|hopital|clinique|urgence|ordonnance|pharmacie|kine|psy|analyse|operation|irm|scanner|sante|enfant|fils|fille|maman|papa|mere|pere|famille|obseques|enterrement|deces|banque|impot|loyer|credit|dette|argent|payer|facture|huissier|avocat|ecole|college|lycee|fatigue|creve|epuise|stress|deuil|mort|accident|douleur|malade|divorce)/;
+const JV_SENSIBLE = /\b(?:medecins?|docteurs?|dentistes?|hopital|hospitalis\w*|cliniques?|urgences?|ordonnances?|pharmacies?|kine\w*|psy|psychologues?|psychiatres?|analyses? (?:de sang|medicales?)|prise de sang|(?:une|mon|son) operation|operation chirurgicale|me faire operer|irm|(?:un|le|mon) scanner|sante|enfants?|fils|filles?|maman|papa|meres?|peres?|famille|obseques|enterrements?|deces|decede\w*|banques?|banquiers?|impots?|loyers?|credits?|dettes?|argent|payer|paiements?|factures?|huissiers?|avocats?|ecoles?|colleges?|lycees?|fatigue\w*|creve|crevee|epuise\w*|stress\w*|deuil|mort|morte|morts|accidents?|douleurs?|malades?|maladies?|divorce\w*)\b/;
+/* ce qui coupe la vanne pour toute la dictée ; le reste ne la coupe que pour l'élément concerné */
+const JV_GRAVE = /\b(?:hopital|hospitalis\w*|urgences|obseques|enterrements?|deces|decede\w*|deuil|mort|morte|morts|accidents?|douleurs?|malades?|maladies?|fatigue\w*|creve|crevee|epuise\w*|stress\w*|divorce\w*|huissiers?)\b/;
 function jvPique(cat, it, force){
   const h = jvCurseurs().humour, p = jvPalier(h); if (!p || jvCalme() || CFG.jvDiscretHumour) return "";
   if (it && (jvSensible(it.title) || (+it.u === 3 && cat !== "fait"))) return "";
@@ -15043,12 +15045,17 @@ function jvCatNote(i){
   return "note";
 }
 function jvPiqueNote(added, U, text){
+  const non = r => { jvPiqueNote.pq = r; return ""; };
   try {
-    const n = (added || []).length;
-    if (jvSensible(text) || (added || []).some(i => jvSensible(i.title) || +i.u === 3)) return "";
-    if (!n) return U && U.done.length && !U.done.some(i => jvSensible(i.title)) ? jvPique("fait", U.done[0]) : "";
-    return jvPique(n > 2 ? "plusieurs" : jvCatNote(added[0]));
-  } catch (e) { return ""; }
+    if (jvCalme()) return non("calme demandé");
+    if (JV_GRAVE.test(cvNorm(text || ""))) return non("sujet grave dans la dictée");
+    const ok = i => +i.u !== 3 && !jvSensible(i.title + " " + (i.note || ""));
+    const L = (added || []).filter(ok);
+    let l = "";
+    if ((added || []).length) { if (!L.length) return non("élément sensible ou urgent"); l = jvPique(L.length > 2 ? "plusieurs" : jvCatNote(L[0])); }
+    else { const f = ((U && U.done) || []).filter(i => !jvSensible(i.title)); if (!f.length) return non(U && U.done.length ? "élément sensible" : "rien de noté ni de coché"); l = jvPique("fait", f[0]); }
+    jvPiqueNote.pq = l ? "" : "tirage ou réglage"; return l;
+  } catch (e) { return non("erreur"); }
 }
 /* notifications : la pique est choisie d'après le rappel lui-même, elle ne change pas à chaque synchronisation */
 function jvPiqueNotifs(list){
@@ -15072,6 +15079,159 @@ function jvPiqueNotifs(list){
     return R;
   }; }
 $("jvVer").textContent = window.NESTOR_BUILD;
+
+/* ===== lot 88 : c'est fait, les lieux, rien d'inventé, ses dernières réponses ===== */
+const jvPlat = t => cvNorm(String(t || "")).replace(/[’`]/g, "'");
+const JV_PASSE = /\b(?:je viens (?:d'|de )|je suis (?:alle|allee|passe|passee) |j'ai (?:deja |bien )?(?:ete )?(?:recupere|retire|fait|appele|rappele|envoye|commande|achete|depose|cherche|pris|termine|regle|fini))/;
+const jvClauses = t => jvPlat(t).split(/[.;!?]+|,| mais | puis | ensuite | il faut | il faudra | je dois | je vais | rappelle[- ]moi | pense a /).map(x => x.trim()).filter(Boolean);
+const jvRacines = t => jvPlat(t).replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w.length > 3 && !/^(?:pour|avec|dans|chez|faire|aller|cette|leurs?)$/.test(w)).map(w => w.slice(0, 5));
+/* un « nouvel » élément qui raconte en fait ce qu'il vient de faire : son verbe et un autre mot sont dans la phrase au passé */
+function jvDejaFait(titre, text){
+  const T = jvRacines(titre); if (!T.length) return false;
+  return jvClauses(text).some(c => { if (!JV_PASSE.test(c)) return false; const C = jvRacines(c), v = T[0].slice(0, 4); return C.some(x => x.startsWith(v)) && (T.length < 2 || T.slice(1).some(x => C.includes(x))); });
+}
+function jvMeme(a, b){ const A = jvRacines(a), B = jvRacines(b); if (!A.length || !B.length) return false; const n = A.filter(x => B.includes(x)).length; return A[0].slice(0, 4) === B[0].slice(0, 4) && n >= Math.min(2, A.length, B.length); }
+function jvColisCoche(L){
+  if (!L.length) return;
+  colisDone(L, true);
+  setTimeout(() => toast(L.length > 1 ? `${IC.colis} ${L.length} colis retirés ✓` : `${IC.colis} ${colisName(L[0])} retiré ✓`, "annuler", () => colisDone(L, false), 8000), 3200);
+}
+/* la commande locale entend aussi « retirer » au passé, et laisse passer quand aucun colis n'est suivi */
+const JV_COLIS_PASSE = /\b(?:je viens (?:d'aller |de |d')|je suis (?:alle|allee|passe|passee) (?:aller )?)(?:retirer|recuperer|chercher|prendre)\b[^.]{0,25}\bcolis\b|\bj'ai (?:bien |deja )?(?:ete )?(?:retire|recupere|cherche|pris)r?\b[^.]{0,25}\bcolis\b/;
+function jvColisPasse(text){
+  const n = jvPlat(text); if (n.split(/\s+/).length > 14 || !JV_COLIS_PASSE.test(n) || /\b(?:mais|aussi|il faut|demain)\b/.test(n)) return "";
+  const d = colisOpen(), t = S.items.filter(i => !i.done && !isMemo(i) && /\b(?:retirer|recuperer|chercher)\b.*\bcolis\b/.test(jvPlat(i.title)));
+  const nomme = d.filter(c => [c.shop, c.carrier, c.place].some(x => x && jvPlat(x).split(" ")[0].length > 2 && n.includes(jvPlat(x).split(" ")[0])));
+  const L = /\b(?:les|mes|tous)\b[^.]{0,15}\bcolis\b/.test(n) ? d : nomme.length ? nomme : d.length === 1 ? d : [];
+  if (!L.length && !t.length) return "";
+  const U = applyUpdates(t.map(i => ({ id: i.id, done: true }))); save(); try { render(); } catch (e) {}
+  if (L.length) colisDone(L, true);
+  toast(`${IC.colis} retiré ✓`, "annuler", () => { U.undo.slice().reverse().forEach(f => f()); if (L.length) colisDone(L, false); save(); render(); }, 8000);
+  const q = jvPiqueNote([], { done: U.done.length ? U.done : [{ title: "colis" }] }, text);
+  return "C'est coché, monsieur." + (q ? " " + q : "");
+}
+{ const f = colisIntent; colisIntent = function(text){
+    const r = jvColisPasse(text);
+    if (r) { idle(); flashOk(); if (shouldSpeak()) speak(r); return true; }
+    if (!colisOpen().length && /\b(?:recupere|retire|pris|recup)\b/.test(jvPlat(text))) return false;
+    return f.apply(this, arguments);
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const r = !(JV.busy) ? jvColisPasse(String(text || "")) : "";
+    if (!r) return f.apply(this, arguments);
+    JV.view.push({ r: "u", t: String(text).trim() }, { r: "a", t: r, usd: 0 }); JV.msgs.push({ role: "user", content: String(text).trim() }, { role: "assistant", content: r }); JV.at = Date.now();
+    try { cvPaint(); } catch (e) {}
+    if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(r)); } catch (e) {} }
+    return true;
+  }; }
+
+/* les lieux : une case dans la note et la correction, retenus tout de suite avec « annuler » */
+const jvTxt = (x, n) => String(x || "").trim().slice(0, n || 80);
+const jvPlace = o => [jvTxt(o && o.lieu), jvTxt(o && (o.adresse || o.ville), 120)].filter((x, i, L) => x && !L.slice(0, i).some(y => jvPlat(y).includes(jvPlat(x)))).join(", ");
+async function jvLieuRetient(o, sp){
+  const nom = jvTxt(o && (o.lieu || o.nom)), ou = jvTxt(o && (o.adresse || o.ville), 120);
+  if (!nom || !ou || !MEM.key || /^(?:maison|chez moi|arret|travail)$/.test(jvPlat(nom))) return false;
+  const anciens = jvLieux().filter(l => busKey(l.g.nom) === busKey(nom));
+  if (anciens.some(l => l.g.type === "maison" || l.g.type === "arret" || busKey(l.g.label).includes(busKey(ou)))) return false;
+  const ville = jvTxt(o.ville), dansVille = g => g && (!ville || busKey(g.city + " " + g.label).includes(busKey(ville)));
+  let g = null; try { g = await jvGeocode(o.adresse ? jvTxt(o.adresse, 120) + (ville ? " " + ville : "") : nom + " " + ou); } catch (e) {}
+  if (!dansVille(g) || (g && g.score < 0.4)) { g = null; try { const v = await jvGeocode(ville || ou); if (dansVille(v)) g = v; } catch (e) {} }
+  if (!g) return false;
+  const type = anciens.length ? anciens[0].g.type : "autre", label = `${nom}, ${ou}`;
+  const garde = anciens.map(l => Object.assign({}, l));
+  if (anciens.length) await memForget(anciens.map(l => l.id));
+  const avant = new Set(MEM.items.keys());
+  await memRememberMany([{ t: `Lieu habituel (${JV_TYPES[type] || "lieu"}) : ${label}`, d: CFG.jvPro && (sp || SPACE) === "pro" ? "pro" : "perso", pin: false, g: { nom, type, lat: g.lat, lon: g.lon, label, alias: garde.length ? garde[0].g.alias || [] : [] } }], "lieu");
+  const neufs = [...MEM.items.keys()].filter(k => !avant.has(k));
+  try { jvGeoSync(); jvSortieRescan(); } catch (e) {}
+  setTimeout(() => toast(`lieu retenu : ${label}`, "annuler", async () => { await memForget(neufs); if (garde.length) await memRememberMany(garde.map(l => ({ t: l.t, d: l.d, pin: l.p, g: l.g })), "lieu"); try { jvGeoSync(); } catch (e) {} }, 9000), 5200);
+  return true;
+}
+function jvPlacePose(it, place){
+  if (!it || !place || it.place === place) return;
+  try { if (it.jvBus) jvSortieRetire(it); } catch (e) {}
+  it.place = place; delete it.geo;
+}
+{ const f = aiNorm; aiNorm = function(obj){
+    const r = f.apply(this, arguments);
+    try { const src = ((obj && obj.items) || []).filter(i => i && i.title); r.items.forEach((it, k) => { const o = src.find(x => x.title === it.title) || src[k], p = o && (o.lieu || o.ville || o.adresse) ? jvPlace(o) : ""; if (p) it.place = p; }); } catch (e) {}
+    return r;
+  }; }
+{ const f = applyUpdates; applyUpdates = function(ups){
+    const r = f.apply(this, arguments);
+    try { for (const u of ups || []) { const p = u && (u.lieu || u.ville || u.adresse) && !u.delete ? jvPlace(u) : "", it = p && S.items.find(i => i.id === u.id); if (it) { jvPlacePose(it, p); calSync(it); r.undo.push(() => {}); } } } catch (e) {}
+    return r;
+  }; }
+{ const f = jvNoterTool; jvNoterTool = function(){
+    const t = f.apply(this, arguments), P = t.input_schema.properties;
+    const L = { lieu: { type: "string", description: "Nom du lieu, de l'entreprise ou du client où ça se passe, tel qu'il le dit." }, ville: { type: "string", description: "La ville, seulement s'il la dit ou si elle est déjà connue. Jamais devinée." }, adresse: { type: "string", description: "L'adresse, seulement s'il la dit." } };
+    Object.assign(P.items.items.properties, L); Object.assign(P.updates.items.properties, L);
+    P.lieux = { type: "array", description: "Quand il dit ou corrige où se trouve un lieu (« c'est à telle ville ») : le téléphone le retient pour la suite.", items: { type: "object", properties: L, required: ["lieu"] } };
+    P.colis_retires = { type: "array", items: { type: "string" }, description: "Les id (colis=…) des colis qu'il dit avoir retirés." };
+    return t;
+  }; }
+{ const f = jvNoterApply; jvNoterApply = function(x, text, src, dejaDit){
+    const y = Object.assign({}, x), rates = [];
+    let colis = [];
+    try {
+      colis = colisOpen().filter(c => (Array.isArray(y.colis_retires) ? y.colis_retires : []).includes(String(c.id)));
+      const ups = (Array.isArray(y.updates) ? y.updates : []).slice(), pris = new Set(ups.map(u => u && u.id));
+      y.items = (Array.isArray(y.items) ? y.items : []).filter(i => {
+        if (!i || !i.title || i.due && i.due > today() || !jvDejaFait(i.title, text)) return true;
+        const o = S.items.find(o => !o.done && !isMemo(o) && !pris.has(o.id) && jvMeme(o.title, i.title));
+        if (o) { ups.push({ id: o.id, done: true }); pris.add(o.id); return false; }
+        if (/\bcolis\b/.test(jvPlat(i.title))) { const d = colisOpen(); if (d.length === 1 || /\b(?:les|mes) colis\b/.test(jvPlat(text))) { colis = d; return false; } }
+        if (colis.length && /\bcolis\b/.test(jvPlat(i.title))) return false;
+        rates.push(i.title); return false;
+      });
+      y.updates = ups;
+    } catch (e) {}
+    const dits = f.call(this, y, text, src, dejaDit);
+    try {
+      jvColisCoche(colis); colis.forEach(c => dits.push("colis retiré : " + colisName(c)));
+      if (rates.length) { const m = `Vous me dites que c'est fait, monsieur, mais je ne trouve rien de tel dans votre liste : je n'ai rien ajouté (« ${rates[0]} »).`; JV.view.push({ r: "a", t: m, loc: 1 }); setTimeout(() => toast("déjà fait : rien ajouté", "", null, 6000), 600); dits.push("rien ajouté : " + rates.join(", ")); try { cvPaint(); } catch (e) {} }
+      const L = [].concat(x.lieux || [], x.items || [], x.updates || []).filter(o => o && (o.lieu || o.nom) && (o.ville || o.adresse));
+      const vus = new Set();
+      L.reduce((q, o) => { const k = busKey(o.lieu || ""); if (!k || vus.has(k)) return q; vus.add(k); return q.then(() => jvLieuRetient(o)); }, Promise.resolve()).catch(() => {});
+      for (const l of x.lieux || []) { const p = jvPlace(l), k = busKey(l.lieu || ""); if (!p || k.length < 3 || !(l.ville || l.adresse)) continue; for (const it of S.items) if (!it.done && busKey(it.title + " " + (it.place || "")).includes(k)) jvPlacePose(it, p); dits.push("lieu : " + p); }
+      if ((x.lieux || []).length) { save(); render(); }
+    } catch (e) {}
+    return dits;
+  }; }
+{ const f = cvContexte; cvContexte = async function(){
+    let t = await f.apply(this, arguments);
+    try { const d = colisOpen(); if (d.length) t += "\nId des colis qui l'attendent (pour noter.colis_retires) :\n" + d.slice(0, 6).map(c => `- colis=${c.id} : ${colisName(c)}${c.place ? " · " + c.place : ""}`).join("\n"); } catch (e) {}
+    try { const L = jvLieux().filter(l => l.g.type !== "maison" && (CFG.jvPro || l.d !== "pro")).slice(-30); if (L.length) t += "\nLieux connus (les seules adresses sûres) :\n" + L.map(l => `- ${l.g.nom} : ${l.g.label}`).join("\n"); } catch (e) {}
+    return t;
+  }; }
+const JV_REGLES88 = `
+
+Ce qui est fait, les lieux, la vérité
+- Il raconte au passé ce qu'il vient de faire (« je viens de… », « je viens d'aller… », « je suis allé… », « j'ai récupéré… ») : c'est FAIT. Coche l'élément de sa liste (noter, updates, done true) ou ses colis (noter, colis_retires). Ne crée jamais une tâche pour ça. Si rien ne correspond ou si tu hésites, demande en une phrase.
+- Un lieu nommé : mets-le dans noter (lieu, et ville ou adresse s'il les dit). S'il précise ou corrige où c'est, appelle noter avec lieux : le téléphone le retient seul, sans proposer_lieu.
+- N'affirme jamais une ville, une adresse, une distance, un temps de route qui ne soit ni dans le contexte, ni dit par lui, ni renvoyé par un outil. Lieu inconnu : demande la ville. Ne dis « en retard » que si l'heure prévue est réellement dépassée à l'heure donnée dans le contexte.`;
+{ const f = jvSysUnique; jvSysUnique = function(){ const t = f.apply(this, arguments); return t ? t + JV_REGLES88 : t; }; }
+
+/* ses dernières réponses, gardées dans le téléphone, avec la raison quand il n'y a pas de vanne */
+function jvDerniere(q, r, pq){
+  try { const s = jvSensible(q + " " + r), L = LS.get("jv_dernieres", []) || []; L.push({ at: Date.now(), q: s ? "(sujet sensible)" : String(q).slice(0, 160), r: s ? "(sujet sensible)" : String(r).slice(0, 260), pq: pq || "", v: TEMPO_BUILD }); LS.set("jv_dernieres", L.slice(-15)); } catch (e) {}
+}
+{ const f = captureFin; captureFin = function(text, src, kind, ctx, parsed, U, viaAI, fond, o){
+    jvPiqueNote.pq = null; const av = (jvPique.der || {}).at;
+    const r = f.apply(this, arguments);
+    try { if (!kind && (src === "voix" || src === "texte")) { const d = jvPique.der, neuve = d && d.at !== av; jvDerniere(text, neuve ? d.r : "(confirmation sans vanne)", o && o.dejaDit ? "Claude avait déjà répondu" : neuve ? "" : jvPiqueNote.pq || "inconnue"); } } catch (e) {}
+    return r;
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const n = JV.view.length, r = await f.apply(this, arguments);
+    try { const a = JV.view.slice(n).filter(v => v.r === "a" && v.t && !v.note).pop(); if (a) jvDerniere(String(text || ""), a.t, ""); } catch (e) {}
+    return r;
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { const L = (LS.get("jv_dernieres", []) || []).slice(-15), ext = CFG.jvRapportExtraits === true; t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES" + (ext ? "" : " (extraits désactivés)")].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""}` + (ext ? `\n      lui : « ${e.q} »\n      Nestor : « ${e.r} »` : ""))).join("\n"); } catch (e) {}
+    return t;
+  }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
