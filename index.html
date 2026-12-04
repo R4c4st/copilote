@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 127;
+window.NESTOR_BUILD = 128;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 127;
+const TEMPO_BUILD = 128;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -12190,8 +12190,9 @@ const jvMemeChose = (a, b) => jvProche(a, b) > 0;
 /* garde la plus complète (heure, lieu, note), y verse ce que les autres avaient en plus, retire les autres (et leur agenda) */
 async function jvFusionne(sp, ids){
   let st = spaceState(sp);
-  const L = ids.map(id => st.items.find(o => o.id === id && !o.done)).filter(Boolean);
+  let L = ids.map(id => st.items.find(o => o.id === id && !o.done)).filter(Boolean);
   if (L.length < 2) return null;
+  const autres = L.filter(o => !/^(?:Départ à|Pars pour)(?=\s)/.test(o.title || "")); if (autres.length >= 2) L = autres; else if (autres.length === 1) return null;   // lot 89 : un rappel de départ n'est pas un doublon
   const score = o => (o.time ? 4 : 0) + (o.place ? 2 : 0) + (o.note ? 1 : 0) + (o.cat === "rdv" ? 2 : 0);
   const garde = L.slice().sort((a, b) => score(b) - score(a) || (a.created || 0) - (b.created || 0))[0];
   const avant = JSON.parse(JSON.stringify(garde)), retires = [];
@@ -12201,7 +12202,9 @@ async function jvFusionne(sp, ids){
     const Mg = jvMotsT(garde.title + " " + notes.join(" "));
     if (o.title && [...jvMotsT(o.title)].some(w => !Mg.has(w))) notes.push(o.title);   // son titre seulement s'il apporte un mot de plus
     garde.note = [...new Set(notes)].join(" · ").slice(0, 600);
-    ["time", "place", "ch"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
+    if (!garde.due && o.due) { garde.due = o.due; if (!garde.time && o.time) garde.time = o.time; }
+    ["place", "ch"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
+    if (!garde.time && o.time && o.due === garde.due) garde.time = o.time;
     if (+o.u > +(garde.u || 0)) garde.u = o.u;
     retires.push(JSON.parse(JSON.stringify(o)));
     st.items = st.items.filter(z => z.id !== o.id);
@@ -15230,6 +15233,82 @@ function jvDerniere(q, r, pq){
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
     try { const L = (LS.get("jv_dernieres", []) || []).slice(-15), ext = CFG.jvRapportExtraits === true; t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES" + (ext ? "" : " (extraits désactivés)")].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""}` + (ext ? `\n      lui : « ${e.q} »\n      Nestor : « ${e.r} »` : ""))).join("\n"); } catch (e) {}
+    return t;
+  }; }
+
+/* ===== lot 89 : à 100 %, une pique à chaque échange, écrite sur le moment ; mode test sans garde-fous ===== */
+if (CFG.jvTestFin === undefined) { CFG.jvTestFin = ymd(addDays(3)); saveCfg(); }
+const jvSansGarde = () => !!CFG.jvTestFin && today() <= CFG.jvTestFin;
+const jvConstante = () => { const c = jvCurseurs(); return Math.max(c.humour, c.impertinence) >= 100 && !jvCalme() && !CFG.jvDiscretHumour; };
+/* ce qui reste intouchable même en test */
+const JV_DUR = /\b(?:deuil|mort|morte|morts|obseques|enterrements?|deces|decede\w*|accidents?|hopital|hospitalis\w*|cancer|suicid\w*|detresse|je pleure|je craque|je n'en peux plus)\b/;
+function jvPourquoiPas(q, r){
+  const t = cvNorm(q + " " + r).replace(/[’`]/g, "'"), d = t.match(JV_DUR); if (d) return "sujet grave (" + d[0] + ")";
+  if (jvSansGarde()) return "";
+  const g = t.match(JV_GRAVE) || t.match(JV_SENSIBLE); if (g) return "sujet sensible (" + g[0] + ")";
+  return jvSensible(q + " " + r) ? "sujet sensible (prénom d'un proche)" : "";
+}
+JV_BANQUE.reponse = ["Voilà. Faites-en quelque chose, ce serait une première.", "J'ai répondu. Vous n'écoutiez qu'à moitié, c'est déjà généreux.", "Autre chose, ou on s'arrête sur ce triomphe ?", "C'est tout. L'univers reste indifférent, moi je fais des efforts.", "À votre service, monsieur, faute d'avoir trouvé mieux.", "Voilà pour le fond. La forme, c'était vous.", "Je reste là. Où voulez-vous que j'aille ?", "Comme il vous plaira. De toute façon on finit tous pareil.", "Réponse livrée. La sagesse, elle, était en rupture.", "J'ai hâte d'entendre ce que vous allez me proposer. Non."];
+async function jvVanneEcrit(q, r){
+  if (!CFG.key || navigator.onLine === false || cvMonth().usd >= cvCap()) return "";
+  const deja = (LS.get("jv_piques", []) || []).slice(0, 12), ac = new AbortController(), to = setTimeout(() => ac.abort(), 4500);
+  const sys = `Tu es ${jvNom()}, majordome façon Jarvis : calme, vouvoiement, « monsieur » de temps en temps. On te donne ce qu'il vient de dire et ce qui lui a été répondu. Écris UNE seule réplique impertinente et drôle qui rebondit sur un détail précis de CET échange. Humour à froid à la Ricky Gervais, Bacri, Chabat : acide, absurde, regard sans dieu sur la condition humaine. Un gros mot rare s'il fait mouche, jamais de grivoiserie sexuelle. 22 mots au plus, la chute à la fin. N'attaque jamais ce qu'il est ou croit. Ne commente pas ton humour, ne répète pas la réponse, n'invente aucun fait. Évite ces répliques déjà dites : ${deja.join(" / ")}
+Réponds avec la réplique seule, sans guillemets.`;
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal,
+      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: CV_MODEL, max_tokens: 600, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: `Lui : ${String(q).slice(0, 600)}\nRéponse : ${String(r).slice(0, 600)}` }] }) });
+    if (!res.ok) return "";
+    const j = await res.json(); try { cvCount(j.usage, "vanne"); } catch (e) {}
+    const t = (j.content || []).map(c => c.text || "").join("").trim().replace(/^[«"\s]+|[»"\s]+$/g, "");
+    return t && t.length < 220 && !/^[\[{]/.test(t) ? t : "";
+  } catch (e) { return ""; } finally { clearTimeout(to); }
+}
+let JV_EX = false;
+{ const f = captureFin; captureFin = function(text, src, kind, ctx, parsed, U, viaAI, fond, o){
+    if (JV_EX && !kind) o = Object.assign({}, o, { dejaDit: true });   // la parole et la pique viennent à la fin de l'échange
+    return f.call(this, text, src, kind, ctx, parsed, U, viaAI, fond, o);
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const actif = jvConstante() && !!CFG.key && !(typeof jvFcOn === "function" && jvFcOn()) && !JV.busy;
+    if (!actif) return f.apply(this, arguments);
+    const n = JV.view.length; let ok;
+    JV_EX = true; try { ok = await f.apply(this, arguments); } finally { JV_EX = false; }
+    try {
+      const neufs = JV.view.slice(n), A = neufs.filter(v => v.r === "a" && v.t);
+      if (ok === false || neufs.some(v => v.r === "e") || (!A.length && !neufs.some(v => v.r === "p"))) return ok;
+      if (A.length && A.every(v => v.usd === 0 && !v.note)) return ok;   // commande comprise sur le téléphone : elle a déjà sa réplique
+      const q = String(text || ""), rep = A.map(v => v.t).join(" ") || neufs.map(v => v.t || "").join(" "), note = !A.some(v => !v.note);
+      const parle = t => { if (opt && opt.voix) { try { jvVoixPhrase(t); } catch (e) {} } };
+      const non = jvPourquoiPas(q, rep);
+      if (non) { if (note) parle("C'est noté."); jvDerniere(q, "(pas de vanne)", non); return ok; }
+      let l = await jvVanneEcrit(q, rep), d = "";
+      if (!l) { d = "réserve"; l = jvPique(note ? "note" : "reponse", null, true); }
+      if (!l) { jvDerniere(q, "(pas de vanne)", "réserve vide"); return ok; }
+      LS.set("jv_piques", [l].concat((LS.get("jv_piques", []) || []).filter(x => x !== l)).slice(0, 120));
+      jvPique.der = { r: l, at: Date.now() };
+      JV.view.push({ r: "a", t: l, usd: 0, vanne: 1 });
+      const m = JV.msgs[JV.msgs.length - 1]; if (m && m.role === "assistant" && typeof m.content === "string") m.content += "\n" + l;
+      if (opt && typeof opt.phrase === "function") { try { opt.phrase(l); } catch (e) {} }
+      if (note) parle("C'est noté."); parle(l);
+      if (!(opt && opt.phrase)) setTimeout(() => { if (!document.querySelector("#conv.show")) toast(l, "", null, 7000); }, 2600);
+      try { cvPaint(); cvSave(); } catch (e) {}
+      jvDerniere(q, l, d ? "écrite par la réserve" : "écrite sur le moment");
+    } catch (e) {}
+    return ok;
+  }; }
+/* le mode test se voit et se coupe dans les réglages */
+{ const f = paintCurseurs; paintCurseurs = function(){
+    f.apply(this, arguments);
+    const box = $("cvCurs"); if (!box) return;
+    let l = document.getElementById("cvSansGarde");
+    if (!l) { l = document.createElement("label"); l.id = "cvSansGarde"; l.className = "sub"; l.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:10px"; box.after(l); }
+    l.innerHTML = `<input type="checkbox" style="width:auto"${jvSansGarde() ? " checked" : ""}> sans garde-fous, pour tester (3 jours)`;
+    l.querySelector("input").onchange = e => { CFG.jvTestFin = e.target.checked ? ymd(addDays(3)) : ""; saveCfg(); paintCurseurs(); };
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { t += `\nLOT 89 · constante ${jvConstante() ? "oui" : "non"} · sans garde-fous ${jvSansGarde() ? "jusqu'au " + CFG.jvTestFin : "non"} · vannes ce mois ${cvMoney((cvMonth().par || {}).vanne || 0)}`; } catch (e) {}
     return t;
   }; }
 
