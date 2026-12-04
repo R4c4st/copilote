@@ -83,6 +83,8 @@ import org.json.JSONObject;
         @Permission(strings = { Manifest.permission.READ_CONTACTS }, alias = "contacts"),
         @Permission(strings = { Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS }, alias = "sms"),
         @Permission(strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, alias = "loc"),
+        @Permission(strings = { Manifest.permission.BLUETOOTH_CONNECT }, alias = "bt"),
+        @Permission(strings = { Manifest.permission.ACTIVITY_RECOGNITION }, alias = "mouv"),
         @Permission(
             strings = {
                 "android.permission.health.READ_SLEEP",
@@ -100,7 +102,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 43;
+    static final int NATIVE_BUILD = 44;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -129,6 +131,8 @@ public class TempoNativePlugin extends Plugin {
         VIVANT = new java.lang.ref.WeakReference<>(this);
         try { Veilles.armer(getContext()); } catch (Exception ignored) {}   // lot 71 : les échéances des veilles (perdues au redémarrage du téléphone)
         try { Conversations.menage75(getContext()); } catch (Exception ignored) {}   // lot 75 : plus de bulles ni de Hub
+        final Context ctx81 = getContext().getApplicationContext();
+        new Thread(() -> { try { Presence.demarre(ctx81); } catch (Throwable ignored) {} }).start();   // lot 81 : le Wi-Fi et le mouvement
         // une mise à jour de l'intérieur qui n'a jamais confirmé son démarrage : on revient à la version embarquée
         SharedPreferences p = prefs();
         if (p.getBoolean("web_pending", false)) {
@@ -1169,6 +1173,91 @@ public class TempoNativePlugin extends Plugin {
             maj = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).lastUpdateTime;
         } catch (Exception ignored) {}
         return boot + ":" + maj;
+    }
+
+    // ------------------------------------------------------------------ lot 81 : où est monsieur
+
+    /** l'état (maison, route, garé, travail, client, ailleurs), les passages, les appareils vus, le Wi-Fi, les permissions */
+    @PluginMethod
+    public void presEtat(PluginCall call) {
+        final Context c = getContext().getApplicationContext();
+        new Thread(() -> {
+            try { call.resolve(JSObject.fromJSONObject(Presence.resume(c))); } catch (Exception e) { call.resolve(new JSObject()); }
+        }).start();
+    }
+
+    /** les réglages préparés par la page : {on, voitures, wifis, mouv, autos, msgs} */
+    @PluginMethod
+    public void presConf(PluginCall call) {
+        JSObject cf = call.getObject("conf");
+        if (cf == null) cf = new JSObject();
+        prefs().edit().putString(Presence.CLE_CONF, cf.toString()).apply();
+        final Context c = getContext().getApplicationContext();
+        new Thread(() -> {
+            try { Presence.demarre(c); } catch (Throwable ignored) {}
+            JSObject r = new JSObject();
+            r.put("ok", true);
+            call.resolve(r);
+        }).start();
+    }
+
+    /** « Appareils à proximité » (la voiture) ou « Activité physique » (le mouvement) */
+    @PluginMethod
+    public void presPerm(PluginCall call) {
+        String q = call.getString("quoi", "bt");
+        String alias = "mouv".equals(q) ? "mouv" : "bt";
+        boolean deja = "mouv".equals(alias) ? Presence.permMouv(getContext()) : Presence.permBt(getContext());
+        if (!deja) { requestPermissionForAlias(alias, call, "presPermCb"); return; }
+        presPermCb(call);
+    }
+
+    @PermissionCallback
+    private void presPermCb(PluginCall call) {
+        final Context c = getContext().getApplicationContext();
+        JSObject r = new JSObject();
+        r.put("permBt", Presence.permBt(c));
+        r.put("permMouv", Presence.permMouv(c));
+        new Thread(() -> { try { Presence.demarre(c); } catch (Throwable ignored) {} }).start();
+        call.resolve(r);
+    }
+
+    /** les appareils Bluetooth appairés, pour dire lequel est la voiture */
+    @PluginMethod
+    public void presAppareils(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("appaires", new JSArray(Presence.appaires(getContext()).toString()));
+            r.put("vus", new JSArray(Presence.lis(getContext(), Presence.CLE_VUS).toString()));
+        } catch (Exception ignored) {}
+        r.put("permBt", Presence.permBt(getContext()));
+        call.resolve(r);
+    }
+
+    /** « essayer » un automatisme (arrivee_maison, depart_maison…) tout de suite */
+    @PluginMethod
+    public void presTest(PluginCall call) {
+        final String q = call.getString("quand", "");
+        final Context c = getContext().getApplicationContext();
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            try { r.put("res", new JSArray(Presence.autos(c, q, "essai", true).toString())); } catch (Exception ignored) {}
+            call.resolve(r);
+        }).start();
+    }
+
+    /** il corrige lui-même : « je suis à la maison », « je suis parti » */
+    @PluginMethod
+    public void presPose(PluginCall call) {
+        final String k = call.getString("k", "");
+        final String nom = call.getString("nom", "");
+        final Context c = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                if ("ailleurs".equals(k)) Presence.quitte(c, Presence.etat(c).optString("k", ""), "lui");
+                else if (!k.isEmpty()) Presence.arrive(c, k, nom, "", "lui", true);
+            } catch (Throwable ignored) {}
+            try { call.resolve(JSObject.fromJSONObject(Presence.resume(c))); } catch (Exception e) { call.resolve(new JSObject()); }
+        }).start();
     }
 
     /** Nestor : les zones en place et les derniers passages (réglage « chauffage selon ta présence ») */
