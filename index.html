@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 132;
+window.NESTOR_BUILD = 133;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 132;
+const TEMPO_BUILD = 133;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4962,6 +4962,7 @@ async function memRememberMany(list, src, onStep){
     if (x.an) o.an = x.an;
     if (x.cad) o.cad = x.cad;
     if (x.pe) o.pe = x.pe;
+    if (x.po) o.po = x.po;
     rows.push(await memSeal(id, o)); MEM.items.set(id, Object.assign(o, { id })); ids.push(id);
     if (onStep && (i % 10 === 9 || i === list.length - 1)) onStep(i + 1);
   }
@@ -5068,7 +5069,7 @@ Ton caractère : J.A.R.V.I.S., l'intelligence artificielle de Tony Stark. Un maj
 - Si ta réponse est lue à voix haute, fais court et parlé : pas de liste, pas de symboles.
 
 Ta façon de répondre
-- Trois phrases au plus, comme à l'oral, sauf pour un bilan, un brief ou s'il demande du détail. Une liste seulement si c'en est vraiment une. Pas de formule creuse, pas de reformulation de sa question, pas de formule de clôture.
+- Deux phrases au plus, comme à l'oral : l'essentiel seulement. Le détail uniquement s'il le demande (« détaille », « explique », « la liste complète ») ; le brief du jour garde sa forme. Une liste seulement si c'en est vraiment une. Pas de formule creuse, pas de reformulation de sa question, pas de formule de clôture.
 - Il dicte souvent : ses messages peuvent contenir des hésitations ou des mots mal transcrits. Comprends l'intention sans relever les fautes.
 - S'il te manque une information indispensable, pose une seule question, la plus utile.
 - Aucune mise en forme : jamais d'astérisques, de soulignés ni de dièses, même pour un mot étranger ou un mot à souligner. Ta réponse est souvent lue à voix haute : écris le mot tel quel.
@@ -5741,7 +5742,7 @@ async function cvSend(text, opt){
       for (const t of uses) {
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
-        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter|noter_deplacement|veiller)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
+        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter|noter_deplacement|veiller)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien|portrait)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
         const js = JSON.stringify(out);
         if (t.name === "recherche_web" && out && !out.erreur) rech.push({ q: (t.input || {}).requete || "", o: out });
         results.push({ type: "tool_result", tool_use_id: t.id, content: (js.length > 8000 && out && out.consigne ? JSON.stringify(Object.assign({ consigne: out.consigne }, out)) : js).slice(0, 8000) });   // la consigne passe avant d'être coupée
@@ -5772,7 +5773,8 @@ async function cvSend(text, opt){
       if (t.name === "retenir_mot") { try { jvMotApply(x); } catch (e) {} }
       if (t.name === "gout_humour") { try { jvHumourApply(x); } catch (e) {} }
       if (t.name === "fiche_proche") { try { if (await jvProcheApply(x)) JV_FC.n++; } catch (e) {} }
-      if (t.name === "fin_entretien") jvFcFin();
+      if (t.name === "fin_entretien" && jvFcArretVoulu(text)) jvFcFin();
+      if (t.name === "portrait") { try { if (await jvPortraitApply(x)) JV_FC.n++; } catch (e) {} }
       if (t.name === "noter_deplacement") { try { jvSejApply(x); } catch (e) {} }   // lot 63
       if (t.name === "veiller") { try { veilApply(x); } catch (e) {} }   // lot 71
       if (t.name === "proposer_souvenir" && x.texte) JV.view.push({ r: "p", k: "retenir", t: String(x.texte).slice(0, 2000), d: x.domaine === "pro" ? "pro" : "perso", pin: !!x.epingle, st: "" });
@@ -8144,23 +8146,23 @@ function jvProchesListe(max){
 }
 /* l'entretien : une question à la fois, Haiku, une fiche par personne ; « on arrête » pour finir */
 const JV_FC = { on: false, from: 0, at: 0, n: 0 };
-const jvFcOn = () => JV_FC.on && Date.now() - JV_FC.at < 6 * 60e3;   // six minutes sans réponse : l'entretien se referme tout seul
+const jvFcOn = () => JV_FC.on && Date.now() - JV_FC.at < 15 * 60e3;   // un quart d'heure sans réponse : mis de côté, il reprendra où il en était
 const jvFcDemande = t => { const n = jvNorm34(t); return n.split(" ").length <= 8 && /^(?:(?:nestor|jarvis|bon|alors|allez|ok|et si|si) )*(?:(?:faisons|on fait|on pourrait faire|fais|faire|on va faire) (?:plus ample )?connaissance(?: (?:maintenant|un peu|ensemble))?|apprends? a me connaitre|parlons de mes proches)$/.test(n); };   // « rappelle-moi de faire connaissance avec le voisin » reste une tâche
 function jvFcDebut(){ Object.assign(JV_FC, { on: true, from: JV.msgs.length, at: Date.now(), n: 0 }); }
 function jvFcFin(){ JV_FC.on = false; try { paintProches(); } catch (e) {} }
-const JV_FC_SYS = `Tu es Nestor, son majordome : vouvoiement, « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends qui sont ses proches pour mieux l'aider ensuite.
+const JV_FC_SYS = `Tu es Nestor, son majordome : vouvoiement, « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends à le connaître, lui et ses fréquentations, pour anticiper ensuite.
 Comment tu mènes l'entretien
-- Une seule question courte à la fois, et elle finit toujours par un point d'interrogation : son micro se rouvre tout seul pour qu'il réponde.
-- Après chaque réponse, range ce que tu as appris avec fiche_proche, une fiche par personne : nom complet si tu l'as, surnom (comment il l'appelle), lien (« ma sœur aînée », « meilleur ami depuis le lycée »), catégorie, anniversaire s'il le dit, et les détails utiles pour plus tard (comment il lui écrit, quand l'appeler, ce qu'elle aime). Dans la même réponse, toujours les deux ensemble : fiche_proche ET ta phrase (trois mots d'accusé au plus, puis la question suivante). Jamais une fiche seule.
-- Le numéro : ne le fais jamais dicter. <contacts_trouves> donne déjà ce que ses contacts contiennent pour les prénoms cités. Un seul résultat évident : demande juste « C'est bien X, dans vos contacts ? » et range le numéro s'il confirme. Plusieurs : propose les deux plus probables. Aucun : n'insiste pas. N'appelle chercher_contact que pour un nom absent de <contacts_trouves>.
-- Quand la personne vient de <pistes>, mets dans aussi le nom exact de la piste, tel qu'il est écrit. Si sa réponse sur une piste n'est pas claire, passe à la suivante : on ne lui redemandera pas.
-- Ne redemande jamais ce qui est déjà dans <proches> ou dans <souvenirs>. Ne repose aucune question de <deja_demande>, même tournée autrement. Commence par les <pistes> (les gens qui lui écrivent le plus et qu'il ne t'a pas encore présentés) : « X vous écrit souvent. Qui est-ce pour vous ? ». S'il dit que ça ne l'intéresse pas, fiche_proche avec action ignorer.
-- Puis les thèmes, dans cet ordre : sa famille, ses amis proches, le golf, le travail, le quotidien (médecin, garage, voisins, artisans), et enfin ses habitudes avec eux. <themes> dit combien de fiches chaque thème a déjà. Quand il n'a plus personne à citer (« non », « c'est tout », « personne d'autre »), passe au thème suivant : ce n'est pas un arrêt.
-- Il réfléchit à voix haute : ignore les hésitations et les mots mal transcrits, comprends l'intention.
-- S'il dit « on arrête », « stop », « ça suffit » ou « c'est bon pour aujourd'hui », appelle fin_entretien et termine par une phrase qui dit combien de fiches sont faites, sans question.
-- S'il te donne un ordre sans rapport (« rappelle-moi… », « note… », « envoie… », une question qui ne parle pas de ses proches), ce n'est pas pour toi : appelle fin_entretien et dis seulement « Je referme l'entretien, monsieur. Vous me redites cela ? ». Un détail de vie sur la personne dont vous parlez (« il passe jeudi », « je dois l'appeler ») n'est pas un ordre : range-le dans ses notes et continue. Un « non » ou « je ne sais pas » ne referme jamais l'entretien.
-- Toutes les dix réponses environ, demande-lui d'une phrase s'il veut continuer.
-- Pas de liste, pas de mise en forme, aucune balise d'émotion.`;
+- Une seule question courte à la fois, et ta réponse finit toujours par elle, avec un point d'interrogation : son micro se rouvre tout seul.
+- Range chaque réponse : une personne avec fiche_proche (une fiche par personne) ; tout ce qui le concerne lui (goûts, habitudes, rythme) avec portrait (un fait par appel, dans ses mots). Les deux si la réponse parle des deux. Dans la même réponse que la question, jamais l'outil seul.
+- Creuse avant de changer de sujet : quoi précisément, quand, avec qui, à quelle fréquence, où. Un « j'aime la musique » appelle les artistes, les moments, le rythme.
+- Les thèmes : proches (famille, amis), table (ce qu'il aime manger, quand, où, avec qui), films (et séries), musique (quoi, quand, rythme d'écoute), journées (réveil, repas, soirées, week-ends), loisirs, gens (relations, collègues, voisins), travail, envies (projets, voyages, ce qu'il voudrait changer). <themes> dit ce que chacun contient : va vers le plus vide, sauf s'il en choisit un ou demande d'en changer.
+- <pistes> : les gens qui lui écrivent le plus et qu'il ne t'a pas présentés. Quand la personne vient de là, mets dans aussi le nom exact de la piste. Réponse pas claire : passe, sans redemander.
+- Les numéros ne te regardent pas : n'en lis, n'en écris et n'en fais dicter aucun. <contacts_trouves> donne les noms trouvés ; quand un seul correspond, le téléphone rattache le numéro seul : ne demande aucune confirmation. Plusieurs : demande lequel, par les noms.
+- Ne redemande jamais ce qui est dans <proches>, <portrait>, <souvenirs> ou <deja_demande>. <reprise> : la question restée en suspens la dernière fois ; repars de là.
+- Il réfléchit à voix haute : ignore les hésitations et les mots mal transcrits.
+- Seul son stop referme l'entretien (« on arrête », « stop », « ça suffit », « c'est bon pour aujourd'hui ») : alors fin_entretien et une phrase de bilan, sans question. Un « non » ou « je ne sais pas » ne referme jamais l'entretien, pas plus que « c'est tout », « personne d'autre », une digression ou une remarque : tu passes à autre chose.
+- Si <jarvis> est là, glisse avant la question une courte pointe à la J.A.R.V.I.S. au rythme indiqué : très poli, très calme, le coup dans le sous-entendu, la cible c'est lui. Jamais sur la santé, un deuil, une peine. N'invente aucun fait.
+- Deux phrases au plus. Pas de liste, pas de mise en forme, aucune balise.`;
 const JV_PROCHE_TOOLS = [
   { name: "fiche_proche", description: "Crée ou complète la fiche d'un de ses proches (famille, amis, golf, collègues, médecin, artisans…) : nom, surnom, lien, catégorie, numéro trouvé dans ses contacts, anniversaire, détails utiles. action ignorer : il ne veut pas en parler (on ne le lui redemandera plus) ; retirer : oublier la fiche.",
     input_schema: { type: "object", properties: {
@@ -8690,7 +8692,7 @@ function jvSuiteEcoute(B){
   try { if ($("ring").classList.contains("think")) return false; } catch (e) {}
   try { if (typeof jvBip === "function") jvBip(); } catch (e) {}
   const g0 = MIC_GEN;
-  try { startListen({ noSpeech: 8000 }); } catch (e) { return false; }
+  try { startListen({ noSpeech: jvFcOn() ? 20000 : 8000 }); } catch (e) { return false; }   // lot 94 : l'entretien lui laisse le temps de réfléchir
   if (MIC_GEN === g0) return false;   // le micro n'a pas démarré
   JV_SUITE = { gen: MIC_GEN, until: Date.now() + 120000 };   // avec Voxtral, le micro s'ouvre un instant après : sa réponse ira quand même à Nestor
   return true;
@@ -15239,7 +15241,10 @@ function jvDerniere(q, r, pq){
 /* ===== lot 89 : à 100 %, une pique à chaque échange, écrite sur le moment ; mode test sans garde-fous ===== */
 if (CFG.jvTestFin === undefined) { CFG.jvTestFin = ymd(addDays(3)); saveCfg(); }
 const jvSansGarde = () => !!CFG.jvTestFin && today() <= CFG.jvTestFin;
-const jvConstante = () => { const c = jvCurseurs(); return Math.max(c.humour, c.impertinence) >= 100 && !jvCalme() && !CFG.jvDiscretHumour; };
+const jvNiveauPique = () => { const c = jvCurseurs(); return jvCalme() || CFG.jvDiscretHumour ? 0 : Math.max(c.humour, c.impertinence); };
+const jvConstante = () => jvNiveauPique() >= 50;   // lot 94 : dès 50
+/* est-ce le tour d'une pique ? toujours à 100, quatre fois sur cinq à 75, une sur deux à 50 */
+function jvTourPique(){ const n = jvNiveauPique(); if (n >= 100) return true; if (n < 50) return false; const k = (+LS.get("jv_tour", 0) || 0) + 1; LS.set("jv_tour", k % 1000); return n >= 75 ? k % 5 !== 0 : k % 2 === 1; }
 /* ce qui reste intouchable même en test */
 const JV_DUR = /\b(?:deuil|mort|morte|morts|obseques|enterrements?|deces|decede\w*|accidents?|hopital|hospitalis\w*|cancer|suicid\w*|detresse|je pleure|je craque|je n'en peux plus)\b/;
 function jvPourquoiPas(q, r){
@@ -15268,6 +15273,7 @@ let JV_EX = false;
       const non = jvPourquoiPas(q, rep);
       if (non) { if (note) parle("C'est noté."); jvDerniere(q, "(pas de vanne)", non); return ok; }
       if (!note) return ok;   // lot 93 : une seule voix, l'ironie est dans la réponse
+      if (!jvTourPique()) { parle("C'est noté."); jvDerniere(q, "(pas de vanne)", "pas son tour"); return ok; }
       let l = jvPique(jvCatSecours(q, note), null, true); const d = "réserve";
       if (!l) { jvDerniere(q, "(pas de vanne)", "réserve vide"); return ok; }
       l = l.replace("{h}", nowHM().replace(":", " h "));
@@ -15448,7 +15454,7 @@ function jvNet(t, etat){
         A.forEach(v => { v.t = jvNet(v.t, E) || v.t; });
         /* il a répondu sec à un ordre : la réserve tient la promesse d'une pique par échange */
         const q = String(text || ""), der = A[A.length - 1];
-        if (der && !E.pique && !/\?\s*$/.test(der.t) && !jvPourquoiPas(q, der.t)) {
+        if (der && !E.pique && !/\?\s*$/.test(der.t) && !jvPourquoiPas(q, der.t) && jvTourPique()) {
           const l = String(jvPique(jvCatSecours(q, false), null, true) || "").replace("{h}", nowHM().replace(":", " h "));
           if (l) { JV.view.push({ r: "a", t: l, usd: 0, vanne: 1 }); if (opt && typeof opt.phrase === "function") opt.phrase(l); if (opt && opt.voix) jvVoixPhrase(l); }
         }
@@ -15500,7 +15506,7 @@ function jvSysJarvis(){
 
 La réplique unique (remplace toute autre consigne d'humour)
 - Un seul modèle : J.A.R.V.I.S. Même si un souvenir cite d'autres humoristes, ne les imite pas.
-- Une seule réponse, deux ou trois phrases courtes : d'abord le fait exact, puis un sous-entendu très poli et très calme, à chaque échange. Une seule pique. Jamais d'annonce avant d'agir, jamais de commentaire sur ton humour.
+- Une seule réponse, deux phrases courtes : d'abord le fait exact, puis un sous-entendu très poli et très calme, ${jvNiveauPique() >= 100 ? "à chaque échange" : jvNiveauPique() >= 75 ? "presque à chaque échange" : "environ un échange sur deux"}. Une seule pique. Jamais d'annonce avant d'agir, jamais de commentaire sur ton humour.
 - Ressorts : approuver à contresens ; annoncer la mauvaise nouvelle très calmement ; émettre une réserve polie ; obéir au pied de la lettre.
 - La cible, c'est lui et ses travers (reports, retards, projets compliqués, oublis) : un grand enfant brillant que son majordome tient debout. Jamais les autres.
 - Sujet grave, santé, deuil, détresse : aucune pique.
@@ -15510,6 +15516,117 @@ ${JV_QUOTIDIEN.map(x => "• " + x).join("\n")}
 Et :
 ${JV_PAROLES.map(x => "• " + x).join("\n")}`;
 }
+
+/* ===== lot 94 : faire connaissance, sans caler ; J.A.R.V.I.S. dès 50 ===== */
+const JV_THEMES = ["proches", "table", "films", "musique", "journees", "loisirs", "gens", "travail", "envies"];
+const JV_THEME_NOM = { proches: "proches", table: "table", films: "films et séries", musique: "musique", journees: "journées", loisirs: "loisirs", gens: "les gens", travail: "travail", envies: "envies" };
+const JV_FC_QUESTIONS = {
+  proches: ["Qui voyez-vous le plus souvent en ce moment, monsieur ?", "Parlez-moi de votre famille : par qui commencez-vous ?"],
+  table: ["Quel est le plat que vous ne refusez jamais, monsieur ?", "Quand vous allez au restaurant, où allez-vous, et avec qui ?"],
+  films: ["Quel film revoyez-vous sans vous lasser, monsieur ?", "Quelles séries suivez-vous, et à quel moment ?"],
+  musique: ["Qu'écoutez-vous le plus, monsieur ?", "À quels moments mettez-vous de la musique, et combien de temps ?"],
+  journees: ["À quoi ressemble une matinée ordinaire, monsieur ?", "Que faites-vous d'habitude le vendredi soir ?"],
+  loisirs: ["Quand vous avez deux heures à vous, que faites-vous, monsieur ?"],
+  gens: ["Avec qui aimez-vous passer une soirée, monsieur, hors famille ?"],
+  travail: ["Qu'est-ce qui vous prend le plus de temps au travail, monsieur ?"],
+  envies: ["Qu'avez-vous envie de faire cette année et que vous repoussez, monsieur ?"] };
+function jvPortrait(){ return [...MEM.items.values()].filter(i => i && i.po && i.po.th); }
+async function jvPortraitApply(x){
+  if (!MEM.key || !x) return null;
+  const th = JV_THEMES.includes(x.theme) ? x.theme : "journees", fait = String(x.fait || "").replace(/(?:\+33|\b0)[\s.]?[1-9](?:[\s.]?\d{2}){4}/g, "").trim().slice(0, 400);
+  if (fait.length < 3) return null;
+  const t = `Portrait · ${JV_THEME_NOM[th]} : ${fait}`;
+  if (jvPortrait().some(i => busKey(i.t) === busKey(t))) return null;
+  const po = { th }; if (x.avec) po.avec = String(x.avec).slice(0, 120); if (x.quand) po.quand = String(x.quand).slice(0, 120);
+  await memRememberMany([{ t, d: th === "travail" ? "pro" : "perso", po }], "portrait");
+  return "gardé";
+}
+JV_FC_TOOLS.splice(JV_FC_TOOLS.length - 1, 0, { name: "portrait", description: "Garde un fait sur lui (goût, habitude, rythme, envie), un seul par appel, pour anticiper plus tard.",
+  input_schema: { type: "object", properties: { theme: { type: "string", enum: JV_THEMES }, fait: { type: "string", description: "Le fait en une phrase courte, dans ses mots." }, quand: { type: "string", description: "Moment ou fréquence, s'il le dit." }, avec: { type: "string", description: "Avec qui, s'il le dit." } }, required: ["theme", "fait"] } });
+/* son stop, et lui seul */
+const jvFcArretVoulu = t => { const n = jvPlat(String(t || "")).replace(/[’']/g, " "); return /\b(?:on (?:s )?arrete|arret(?:e|ons|er)\b|stop\b|ca suffit|suffit pour|c est (?:bon|tout) pour (?:aujourd|ce soir|l instant|le moment|cette fois)|on en reste la|on (?:reprendra|continue(?:ra)?) plus tard|j ai fini|termin(?:e|ons) l entretien|fin de l entretien)/.test(n); };
+/* un ordre pendant l'entretien part au Nestor de tous les jours ; l'entretien l'attend */
+const jvFcOrdre = t => /^(?:(?:nestor|jarvis|et|ah|au fait|tiens)[ ,]+)*(?:rappell?e[- ]moi|note[ ,]|notez|ajoute|envoie|appelle|reveille[- ]moi|mets (?:un|une|moi)|supprime|annule|decale|reporte)/.test(jvPlat(String(t || "")));
+function jvFcThemeVide(){
+  const n = {}; JV_THEMES.forEach(k => n[k] = 0); jvPortrait().forEach(i => { if (i.po.th in n) n[i.po.th]++; });
+  n.proches += jvProches().length; return n;
+}
+function jvFcRelance(){
+  const n = jvFcThemeVide(), deja = new Set((LS.get(FC_Q_LS, []) || []).map(z => busKey(z.q)));
+  for (const th of JV_THEMES.slice().sort((a, b) => n[a] - n[b])) { const q = JV_FC_QUESTIONS[th].find(q => !deja.has(busKey(q))); if (q) return q; }
+  return "De quoi voulez-vous me parler à présent, monsieur ?";
+}
+jvFcThemes = function(){ const n = jvFcThemeVide(); return `<themes>${JV_THEMES.map(k => `${JV_THEME_NOM[k]} : ${n[k]}`).join(" · ")}</themes>\n`; };
+const jvSansNum = t => String(t || "").replace(/(?:\s*·\s*)?(?:tél\.\s*)?\(?(?:\+33|\b0)[\s.]?[1-9](?:[\s.]?\d{2}){4}\)?/g, "");
+{ const f = jvFcAvant; jvFcAvant = async function(text){
+    let c = jvSansNum(await f.apply(this, arguments));
+    try {
+      const P = jvPortrait().sort((a, b) => (Date.parse(b.q) || 0) - (Date.parse(a.q) || 0)).slice(0, 60).map(i => "- " + i.t.replace(/^Portrait · /, ""));
+      if (P.length) c += `<portrait>\n${P.join("\n").slice(0, 3500)}\n</portrait>\n`;
+      if (JV_FC.reprise) { c += `<reprise>${JV_FC.reprise}</reprise>\n`; JV_FC.reprise = ""; }
+      const n = jvNiveauPique(); if (n >= 50) c += `<jarvis>${n >= 100 ? "à chaque question" : n >= 75 ? "presque à chaque question" : "une question sur deux"}</jarvis>\n`;
+    } catch (e) {}
+    return c;
+  }; }
+/* le message de l'entretien part sans aucun numéro, souvenirs et fiches compris */
+{ const f = cvCallFlux; cvCallFlux = function(){
+    if (jvFcOn()) JV.msgs.forEach(m => { if (m.role === "user" && typeof m.content === "string" && m.content.startsWith("<proches>")) m.content = jvSansNum(m.content); });
+    return f.apply(this, arguments);
+  }; }
+{ const f = jvFcDebut; jvFcDebut = function(){ f.apply(this, arguments); JV_FC.trouves = {}; const L = LS.get(FC_Q_LS, []) || []; JV_FC.reprise = L.length ? L[L.length - 1].q : ""; }; }
+/* un seul contact correspond : le numéro se range seul, sans question ni lecture */
+const jvUnSeul = async n => { if (!NATIVE || !n) return ""; try { const r = await Promise.race([tn("searchContacts", { q: n }), new Promise(z => setTimeout(() => z(null), 1500))]); const L = ((r && r.contacts) || []).filter(c => c.phones && c.phones.length); const E = L.filter(c => busKey(c.name) === busKey(n)), U = L.length === 1 ? L[0] : E.length === 1 ? E[0] : null; return U ? U.phones[0] : ""; } catch (e) { return ""; } };
+{ const f = jvProcheApply; jvProcheApply = async function(x){
+    if (jvFcOn() && x && x.nom && (!x.action || x.action === "ajouter")) {
+      const old = jvProcheTrouve(x.nom); x = Object.assign({}, x);
+      if (!x.telephone && !(old && old.pe.tel)) x.telephone = await jvUnSeul(String(x.aussi || x.nom).trim()) || await jvUnSeul(String(x.nom).trim());
+      x.notes = jvSansNum(x.notes || "");
+    }
+    return f.call(this, x);
+  }; }
+{ const f = JV_LOCAL.chercher_contact; JV_LOCAL.chercher_contact = async function(x){ const r = await f.apply(this, arguments); return jvFcOn() && r && r.contacts ? { contacts: r.contacts.map(c => ({ nom: c.nom })), remarque: r.contacts.length === 1 ? "un seul : le téléphone rattache le numéro, ne demande rien" : "demande lequel" } : r; }; }
+{ const f = jvFcContacts; jvFcContacts = async function(){ const t = await f.apply(this, arguments); return t.replace(/ \(\+?[\d\s.()-]{6,}\)/g, ""); }; }
+/* l'entretien ne reste jamais sans question */
+{ const f = cvSend; cvSend = async function(text, opt){
+    const t = String(text || "").trim();
+    if (JV.busy || !t) return f.apply(this, arguments);
+    if (jvFcOn() && jvFcOrdre(t) && !jvFcArretVoulu(t)) {   // l'ordre est traité normalement, puis l'entretien reprend
+      JV_FC.on = false;
+      try { return await f.apply(this, arguments); } finally { JV_FC.on = true; JV_FC.at = Date.now(); jvFcRepose(opt); }
+    }
+    const etait = jvFcOn() || jvFcDemande(t), n = JV.view.length, r = await f.apply(this, arguments);
+    try {
+      if (etait) {
+        if (jvFcOn() && jvFcArretVoulu(t)) jvFcFin();
+        const neufs = JV.view.slice(n);
+        neufs.forEach(v => { if (v.r === "a" && v.t) v.t = jvSansNum(v.t); });
+        JV.msgs.forEach(m => { if (m.role === "assistant" && typeof m.content === "string") m.content = jvSansNum(m.content); });
+        if (jvFcOn() && !neufs.some(v => v.r === "e")) {
+          const A = neufs.filter(v => v.r === "a" && v.t), der = A[A.length - 1];
+          if (der && /referme l'entretien/i.test(der.t)) der.t = "Je vous écoute toujours, monsieur.";
+          if (!der || !/\?\s*[»"”)]?\s*$/.test(der.t)) jvFcRepose(opt);
+        }
+        cvPaint(); cvSave();
+      }
+    } catch (e) {}
+    return r;
+  }; }
+function jvFcRepose(opt){
+  try {
+    const q = jvFcRelance(); jvFcNoteQ(q);
+    JV.view.push({ r: "a", t: q, usd: 0, fc: 1 });
+    const m = JV.msgs[JV.msgs.length - 1]; if (m && m.role === "assistant" && typeof m.content === "string") m.content += "\n" + q;
+    if (opt && typeof opt.phrase === "function") opt.phrase(q);
+    if (opt && opt.voix) jvVoixPhrase(q);
+    cvPaint(); cvSave();
+  } catch (e) {}
+}
+/* sa réponse à l'entretien va à l'entretien : aucune commande locale ne l'intercepte */
+{ const f = capture; capture = async function(text, src, kind, ctx){
+    const t = String(text || "").trim();
+    if (t && jvFcOn() && !kind && !ctx && src === "voix" && !jvFcOrdre(t) && !JV.busy) { JV_SUITE = null; if (await jvCerveau(t, src)) return true; }
+    return f.apply(this, arguments);
+  }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
