@@ -100,7 +100,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 42;
+    static final int NATIVE_BUILD = 43;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -547,6 +547,34 @@ public class TempoNativePlugin extends Plugin {
     @PluginMethod
     public void ouvrirMessages(PluginCall call) {
         call.reject("retire");   // lot 75 : l'appli Messages n'existe plus
+    }
+
+    // ------------------------------------------------------------------ lot 78 : le fil vécu, le fil sur l'écran verrouillé, les moments de la route
+
+    @PluginMethod
+    public void vecu(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            try { FilVecu.voiture(getContext()); } catch (Throwable ignored) {}
+            r.put("l", FilVecu.journal(getContext()));
+            r.put("enCours", FilVecu.enCours(getContext()));
+            r.put("ok", true);
+        } catch (Exception e) { r.put("ok", false); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void filEcran(PluginCall call) {
+        JSObject r = new JSObject();
+        try { FilEcran.range(getContext(), call.getString("json", "")); r.put("ok", true); } catch (Exception e) { r.put("ok", false); }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void filMoments(PluginCall call) {
+        JSObject r = new JSObject();
+        try { FilVecu.ranger(getContext(), call.getString("route", null), call.getString("gare", null)); r.put("ok", true); } catch (Exception e) { r.put("ok", false); }
+        call.resolve(r);
     }
 
     // ------------------------------------------------------------------ lot 76 : la fiche flash (les lignes préparées par la page)

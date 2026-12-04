@@ -552,7 +552,7 @@ body.nuit #jvBulle .h-fond{background:radial-gradient(closest-side,rgba(5,11,26,
 .filSvg .fL{stroke-width:2;stroke-linecap:round}
 .filSvg .fL.passe{stroke:rgba(var(--glow),.2)}
 .filSvg .fBusy{fill:rgba(var(--glow),.13)}
-.filSvg .fImp{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.32);stroke-width:.8;stroke-dasharray:3 3}
+.filSvg .fImp{fill:var(--mut);fill-opacity:.1;stroke:var(--mut);stroke-opacity:.55;stroke-width:.8;stroke-dasharray:3 3}
 .filSvg .fImpT,.filSvg .fFantT{fill:var(--mut);font-size:10px;text-anchor:middle}
 .filSvg .fP{cursor:pointer}
 .filSvg .fP circle,.filSvg .fP rect{fill:rgb(var(--glow));filter:drop-shadow(0 0 4px rgba(var(--glow),.7))}
@@ -593,6 +593,17 @@ body.filOn #glance{display:none}
 body.filOn .stage{height:min(36vh,330px);padding-top:30px}
 body.filOn :is(.sejB,.veilB):not([hidden]) ~ :is(.sejB,.veilB):not([hidden]){display:none}
 body.filOn .point{padding-top:12px}
+/* lot 78 : le fil vécu ; lot 79 : le double fil */
+.filSvg .fVecu{fill:var(--mut);opacity:.32}
+.filSvg .fVecu.vif{animation:filVif 1.8s ease-in-out infinite}
+@keyframes filVif{50%{opacity:.6}}
+.filSvg .fVecuT{fill:var(--mut);font-size:9.5px;text-anchor:middle}
+.filSvg .fDoubleBase{stroke:var(--mut);stroke-opacity:.3;stroke-width:1;stroke-dasharray:2 3}
+.filSvg .fDoubleL{stroke:var(--mut);stroke-opacity:.35;stroke-width:.8}
+.filSvg .fDoubleL.or{stroke:#e0b24d;stroke-opacity:.6}
+.filSvg .fDoubleP{fill:none;stroke:var(--mut);stroke-width:1}
+.filSvg .fDoubleP.or{stroke:#e0b24d}
+.filSvg .fDoubleT{fill:var(--mut);font-size:9.5px;letter-spacing:.6px}
 </style>
 </head>
 <body class="tirCache">
@@ -824,6 +835,9 @@ body.filOn .point{padding-top:12px}
   <div class="lab">L'accueil</div>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="filChk" style="width:auto"> Le fil du jour à la place des compteurs (décoché : l'ancien accueil)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filElChk" style="width:auto"> Ce qui est souple glisse seul au prochain trou quand l'heure est passée (jamais les rendez-vous, l'heure fixe ni l'urgent)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filEcChk" style="width:auto"> Le fil sur l'écran verrouillé : une notification discrète qui avance toute seule</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filRoChk" style="width:auto"> En voiture : les appels possibles en montant, ce qui attendait en me garant</label>
+  <p class="small" id="filNatSt"></p>
   <div hidden>
   <label><input type="checkbox" id="repChk"></label><label><input type="checkbox" id="repGrp"></label>
   <p id="repSt"></p><button id="repAut"></button>
@@ -1018,7 +1032,7 @@ body.filOn .point{padding-top:12px}
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 118;
+window.NESTOR_BUILD = 119;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1141,7 +1155,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 118;
+const TEMPO_BUILD = 119;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -13436,7 +13450,7 @@ function filDonnees(day){
   const flott = open.filter(i => !i.time && !libres.includes(i) && (estAuj ? (APERCU.includes(bucket(i)) && !(i.due && i.due < t)) : i.due === day));
   const retard = estAuj ? open.filter(i => i.due && i.due < t && !isMemo(i)) : [];
   const faits = estAuj ? S.items.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === t && !isMemo(i) && !isList(i)) : [];
-  const busy = (typeof bmBusy === "function" ? bmBusy(day) : []).filter(b => !b.id);
+  const busy = (typeof bmBusy === "function" ? bmBusy(day) : []).filter(b => !b.id && !(FIL.imp || []).some(x => x.s === b.s && x.e === b.e) && !(estAuj && typeof filVecuJour === "function" && filVecuJour().some(v => v.s === b.s)));   // l'agenda seul : imprévus et vécu ont leur propre dessin
   const imp = estAuj ? (FIL.imp || []) : [];
   const ts = [...timed.map(i => filMs(day, i.time)), ...libres.map(i => BM.prevu[i.id]), ...busy.flatMap(b => [b.s, b.e]), ...imp.flatMap(b => [b.s, b.e]), ...faits.map(i => i.doneAt)];
   if (estAuj) ts.push(n);
@@ -13540,7 +13554,7 @@ function filPhrase(){
   else if (D.flott.length + D.libres.length && parts.length < 2) parts.push(`${nb(D.flott.length + D.libres.length)} chose${D.flott.length + D.libres.length > 1 ? "s" : ""} à caser`);
   let p = parts.length ? cap(parts.slice(0, 2).join(parts.length > 2 ? ", " : (ratt && fixe ? ", " : " ; "))) + "." : "";
   if (pil && p.length < 70) p += ` Votre pilier : ${filCourt(pil.title)}.`;
-  else { const g = S.items.filter(i => !i.done && i.glisse && i.due === t && ymd(new Date(i.glisse.t)) === t).length; if (g && p.length < 70) p += g === 1 ? " Une chose a glissé, rien d'irréparable." : ` ${cap(nb(g))} choses ont glissé, rien d'irréparable.`; }
+  else { const g = S.items.filter(i => !i.done && i.glisse && i.due === today() && ymd(new Date(i.glisse.t)) === today()).length; if (g && p.length < 70) p += g === 1 ? " Une chose a glissé, rien d'irréparable." : ` ${cap(nb(g))} choses ont glissé, rien d'irréparable.`; }
   return p.trim() || localPoint();
 }
 /* ---------- le dessin ---------- */
@@ -13748,6 +13762,257 @@ try {
   }; }
 setInterval(() => { try { if (!document.hidden && filOn()) { const g = filGlisse(); if (g.length) render(); else { filPeint(); if (!$("point").classList.contains("load")) paintPoint(); } } } catch (e) {} }, 60e3);
 setTimeout(() => { try { if (filGlisse().length) render(); else { filPeint(); paintPoint(); } } catch (e) {} }, 400);   // le fil dès l'ouverture, sans tout redessiner
+
+/* ======================================================================
+   lot 78 · le fil vécu, le fil sur l'écran verrouillé, la route et « garé » (appli 0.9.21)
+   - ce que le téléphone voit de la journée (un appel décroché, la route avec Android Auto) se dessine en gris sur le fil
+     et compte comme occupé : ce qui est souple glisse après ;
+   - en montant en voiture : les appels possibles ; en se garant : ce qui attendait ce moment (« en me garant ») ;
+   - le fil sur l'écran verrouillé (Android 16 : segments, points, curseur ; avant : une barre), mis à jour par le téléphone.
+   ====================================================================== */
+var VECU = { l: [], enCours: {}, at: 0, sig: "" };
+const filNV43 = () => NATIVE && (NV || 0) >= 43;
+function filEcranOn(){ return CFG.filEcran !== false; }
+function filRouteOn(){ return CFG.filRoute !== false; }
+async function filVecuMaj(force){
+  if (!filNV43()) return;
+  if (!force && Date.now() - VECU.at < 60e3) return;
+  VECU.at = Date.now();
+  try {
+    const r = await tn("vecu"); if (!r || !r.ok) return;
+    const l = Array.isArray(r.l) ? r.l : [], ec = r.enCours || {}, sig = JSON.stringify([l.length, l.slice(-3), ec]);
+    VECU.l = l; VECU.enCours = ec;
+    if (sig !== VECU.sig) { VECU.sig = sig; render(); }
+  } catch (e) {}
+}
+/* les blocs vécus d'aujourd'hui (et ce qui est en cours, jusqu'à maintenant) */
+function filVecuJour(){
+  const t = today(), n = Date.now(), L = [];
+  for (const v of VECU.l || []) if (v && v.s && ymd(new Date(v.s)) === t) L.push({ k: v.k, s: v.s, e: v.e || v.s, t: v.t || "" });
+  const ec = VECU.enCours || {};
+  if (ec.appel && ymd(new Date(ec.appel)) === t) L.push({ k: "appel", s: ec.appel, e: n, t: ec.qui || "", vif: true });
+  if (ec.route && ymd(new Date(ec.route)) === t) L.push({ k: "route", s: ec.route, e: n, t: "", vif: true });
+  return L.sort((a, b) => a.s - b.s);
+}
+{ const f = filDonnees; filDonnees = function(day){ const D = f.apply(this, arguments); try { D.vecu = D.estAuj ? filVecuJour() : []; } catch (e) { D.vecu = []; } return D; }; }
+{ const f = bmBusy; bmBusy = function(d){ const L = f.apply(this, arguments); try { if (d === today()) { const V = filVecuJour().map(v => ({ s: v.s, e: v.vif ? Math.max(v.e, Date.now() + 10 * 60e3) : v.e, t: v.k === "route" ? "la route" : "un appel" })); if (V.length) return L.concat(V).sort((a, b) => a.s - b.s); } } catch (e) {} return L; }; }
+{ const f = filPeint; filPeint = function(){
+    const r = f.apply(this, arguments);
+    try {
+      const svg = $("fil") && $("fil").querySelector(".filSvg"), lf = svg && svg.querySelector(".fL.futur"); if (!lf) return r;
+      const D = filDonnees(filJour()); if (!D.vecu || !D.vecu.length) return r;
+      const h = D.vecu.map(v => {
+        const x0 = filX(D, v.s), w = Math.max(3, filX(D, v.e) - x0), lab = v.k === "route" ? "route" : (v.t ? "appel · " + String(v.t).split(" ")[0] : "appel");
+        return `<rect class="fVecu ${v.k}${v.vif ? " vif" : ""}" x="${x0.toFixed(1)}" y="${FIL_Y - 4}" width="${w.toFixed(1)}" height="8" rx="4"/>${w > 40 ? `<text class="fVecuT" x="${(x0 + w / 2).toFixed(1)}" y="${FIL_Y + 15}">${esc(lab)}</text>` : ""}`;
+      }).join("");
+      lf.insertAdjacentHTML("afterend", h);
+    } catch (e) {}
+    return r;
+  }; }
+/* la phrase : au volant ou en ligne, Nestor le sait */
+{ const f = filPhrase; filPhrase = function(){
+    const p = f.apply(this, arguments);
+    try {
+      const ec = VECU.enCours || {}, n = Date.now();
+      if (ec.route && filRouteOn()) { const ap = S.items.filter(i => !i.done && i.cat === "appel" && (!i.due || i.due <= today())).sort((a, b) => (+b.u - +a.u) || (a.created - b.created)); if (ap.length) return `Sur la route : ${ap.length === 1 ? "un appel possible" : NB_F[Math.min(ap.length, 10)] + " appels possibles"}, ${filCourt(ap[0].title)} pour commencer.`; return `Sur la route depuis ${Math.max(1, Math.round((n - ec.route) / 60e3))} min. ${p}`; }
+      if (ec.appel) return `En ligne depuis ${Math.max(1, Math.round((n - ec.appel) / 60e3))} min ; le reste attendra. ${p}`.slice(0, 160);
+    } catch (e) {}
+    return p;
+  }; }
+/* « en me garant » : un moment de plus dans la fiche (appli 43) */
+{ const f = bmPose; bmPose = function(it, m, o){
+    if (m === "gare" && it) {
+      const h = jvMaisonLieu();
+      if (it.moment === "gare" && !(o && o.force)) delete it.moment;
+      else { if (it.moment === "maison" && h && it.lieuId === h.id) delete it.lieuId; it.moment = "gare"; it.time = null; if (!it.due) it.due = today(); it.notified = false; }
+      if ($("edit") && $("edit").classList.contains("show") && $("eTime") && it.moment) $("eTime").value = "";
+      if (o && o.st) putSpace(o.sp, o.st); else save();
+      schedulePushSync(); filMomentsPlanifie();
+      return true;
+    }
+    return f.apply(this, arguments);
+  }; }
+{ const f = bmChips; bmChips = function(it){
+    const r = f.apply(this, arguments);
+    try {
+      const m = $("eMmt"); if (!m || !filNV43() || !filRouteOn() || m.querySelector("[data-m=gare]")) return r;
+      const ref = m.querySelector("[data-m=maison]"); if (!ref) return r;
+      ref.insertAdjacentHTML("afterend", `<button data-m="gare" class="${it.moment === "gare" ? "on" : ""}"${it.cat === "rdv" ? " hidden" : ""}>en me garant</button>`);
+    } catch (e) {}
+    return r;
+  }; }
+{ const f = whenLabel; whenLabel = function(i){ const s = f.apply(this, arguments); try { if (i && !i.done && i.moment === "gare") return "✦ en vous garant" + (s ? " · " + s : ""); } catch (e) {} return s; }; }
+/* ce que le téléphone dira en montant en voiture, et en se garant */
+var FILM = { sig: "", tm: null };
+function filMomentsPlanifie(){ if (!filNV43() || FILM.tm) return; FILM.tm = setTimeout(() => { FILM.tm = null; filMomentsSync().catch(() => {}); }, 3000); }
+async function filMomentsSync(){
+  if (!filNV43()) return;
+  const t = today(), tous = ["pro", "perso"].flatMap(sp => (spaceState(sp).items || []).filter(i => !i.done && !isMemo(i) && !isList(i)));
+  const ap = tous.filter(i => i.cat === "appel" && (!i.due || i.due <= t)).sort((a, b) => (+b.u - +a.u) || ((a.time || "99").localeCompare(b.time || "99")));
+  const ga = tous.filter(i => i.moment === "gare" && (!i.due || i.due <= t));
+  const on = filRouteOn();
+  const route = on && ap.length ? { t: ap.length === 1 ? "Sur la route, un appel possible" : `Sur la route, ${ap.length} appels possibles`, x: ap.slice(0, 3).map(i => i.title).join(" · ") + (ap.length > 3 ? ` · +${ap.length - 3}` : ""), u: "./" } : { t: "", x: "" };
+  const gare = on && ga.length ? { t: "Garé, monsieur", x: ga.slice(0, 4).map(i => i.title).join(" · "), u: ga.length === 1 ? `./?task=${ga[0].id}&sp=${(spaceState("pro").items || []).includes(ga[0]) ? "pro" : "perso"}` : "./" } : { t: "", x: "" };
+  const sig = JSON.stringify([route, gare]); if (sig === FILM.sig) return;
+  const r = await tn("filMoments", { route: JSON.stringify(route), gare: JSON.stringify(gare) });
+  if (r && r.ok) FILM.sig = sig;
+}
+/* le fil sur l'écran verrouillé : la page prépare le dessin, le téléphone avance le curseur */
+var FILE = { sig: "", tm: null };
+function filEcranPlanifie(){ if (!filNV43() || FILE.tm) return; FILE.tm = setTimeout(() => { FILE.tm = null; filEcranSync().catch(() => {}); }, 4000); }
+function filEcranDessin(){
+  const day = today(), D = filDonnees(day), t0 = D.t0, t1 = D.t1, min = t => Math.round((t - t0) / 60e3), tot = min(t1);
+  const blocs = [...D.busy.map(b => ({ s: b.s, e: b.e, c: "#5b7cfa" })), ...D.imp.map(b => ({ s: b.s, e: b.e, c: "#8a8f9c" })), ...(D.vecu || []).map(v => ({ s: v.s, e: v.e, c: "#8a8f9c" }))]
+    .map(b => ({ s: Math.max(0, min(b.s)), e: Math.min(tot, min(b.e)), c: b.c })).filter(b => b.e > b.s).sort((a, b) => a.s - b.s);
+  const seg = []; let p = 0;
+  for (const b of blocs) { if (b.s > p) { seg.push({ d: b.s - p, c: "#3a4466" }); p = b.s; } if (b.e > p) { seg.push({ d: b.e - p, c: b.c }); p = b.e; } }
+  if (p < tot) seg.push({ d: tot - p, c: "#3a4466" });
+  const h = nowHM(), pts = [];
+  for (const i of D.timed) pts.push({ p: min(filMs(day, i.time)), c: i.pilier ? "#e0b24d" : filRigide(i) ? "#8ea2ff" : i.time < h ? "#e8955a" : "#c9d2e6" });
+  for (const i of D.libres) pts.push({ p: min(BM.prevu[i.id]), c: "#8ea2ff" });
+  for (const i of D.faits) pts.push({ p: min(Math.min(i.doneAt, t1)), c: "#e0b24d" });
+  const proch = D.timed.find(i => i.time >= h);
+  return { on: filEcranOn() && filOn(), t0, t1, titre: proch ? `Ensuite : ${filCourt(proch.i ? proch.i.title : proch.title)} · ${filHFr(proch.time)}` : "Le fil du jour", texte: filPhrase(), seg, pts: pts.filter(x => x.p >= 0 && x.p <= tot).slice(0, 24) };
+}
+async function filEcranSync(){
+  if (!filNV43()) return;
+  const o = filEcranDessin(), sig = JSON.stringify(o);
+  if (sig === FILE.sig) return;
+  const r = await tn("filEcran", { json: sig });
+  if (r && r.ok) FILE.sig = sig;
+}
+{ const f = render; render = function(){
+    const r = f.apply(this, arguments);
+    try { if (filNV43()) { filVecuMaj().catch(() => {}); filEcranPlanifie(); filMomentsPlanifie(); } } catch (e) {}
+    return r;
+  }; }
+try { if (NATIVE && TN && TN.addListener) TN.addListener("vecu", () => setTimeout(() => { filVecuMaj(true).catch(() => {}); }, 400)); } catch (e) {}
+{ const f = lecRegPeint; lecRegPeint = async function(){ const r = await f.apply(this, arguments); try { $("filEcChk").checked = filEcranOn(); $("filRoChk").checked = filRouteOn(); $("filNatSt").textContent = NATIVE && (NV || 0) < 43 ? "L'écran verrouillé, les appels et la route demandent l'appli 0.9.21." : ""; } catch (e) {} return r; }; }
+try {
+  $("filEcChk").onchange = () => { CFG.filEcran = $("filEcChk").checked; saveCfg(); FILE.sig = ""; filEcranPlanifie(); };
+  $("filRoChk").onchange = () => { CFG.filRoute = $("filRoChk").checked; saveCfg(); FILM.sig = ""; filMomentsPlanifie(); };
+} catch (e) {}
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try {
+      const V = filVecuJour(), ec = VECU.enCours || {};
+      t += "\n" + ["", "LOT 78 · LE FIL VÉCU",
+        `appli ${NV || "?"}${(NV || 0) < 43 ? " (il faut la 43)" : ""} · vécu aujourd'hui : ${V.filter(v => v.k === "appel").length} appel(s), ${V.filter(v => v.k === "route").length} route(s)${ec.route ? " · en route" : ""}${ec.appel ? " · en ligne" : ""}`,
+        `écran verrouillé ${filEcranOn() ? "oui" : "non"}${FILE.sig ? " (envoyé)" : ""} · route et garé ${filRouteOn() ? "oui" : "non"}${FILM.sig ? " (préparés)" : ""}`].join("\n");
+    } catch (e) {}
+    return t;
+  }; }
+
+/* ======================================================================
+   lot 79 · le double fil du soir et les marges apprises
+   - à partir de 18 h, le prévu apparaît en filigrane au-dessus du vécu : un point creux à l'heure prévue,
+     relié à l'étoile (faite) ou au point (encore à faire) ; l'écart raconte la journée
+   - le soir, la phrase raconte : « Deux imprévus, une heure de dérive ; l'essentiel tenu. »
+   - chaque journée laisse sa trace (imprévus, dérive, tenues) ; Nestor apprend les heures bousculées de chaque jour
+     de la semaine et y laisse de la marge quand il pose « dès que j'ai un moment »
+   ====================================================================== */
+var FILH = Object.assign({ j: {}, m: {} }, LS.get("copilote_fil_hist", {}) || {});
+function filHistSauve(){
+  const k = Object.keys(FILH.j).sort(); while (k.length > 70) delete FILH.j[k.shift()];
+  LS.set("copilote_fil_hist", FILH);
+}
+/* le bilan du jour (recalculé tant que le jour dure) */
+function filBilan(day){
+  const D = filDonnees(day), t = today();
+  const tous = ["pro", "perso"].flatMap(sp => spaceState(sp).items || []);
+  const prevus = tous.filter(i => !isMemo(i) && !isList(i) && ((i.due === day && (i.time || (i.glisse && i.glisse.de))) || (i.done && i.doneAt && ymd(new Date(i.doneAt)) === day && (i.time || (i.glisse && i.glisse.de)))));
+  const faits = prevus.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === day);
+  let derive = 0;
+  for (const i of faits) { const p = filMs(day, (i.glisse && i.glisse.de) || i.time); if (i.doneAt > p) derive += Math.min(240, (i.doneAt - p) / 60e3); }
+  const imp = [...(D.imp || []).map(b => ({ s: b.s, e: b.e })), ...((D.vecu || []).filter(v => v.k === "appel" && v.e - v.s >= 10 * 60e3))];
+  const glisses = tous.filter(i => i.glisse && i.glisse.t && ymd(new Date(i.glisse.t)) === day).length;
+  const piliers = tous.filter(i => i.pilier && i.done && i.doneAt && ymd(new Date(i.doneAt)) === day).length;
+  const pilMiss = tous.filter(i => i.pilier && !i.done && i.due === day).length;
+  return { d: day, prevus: prevus.length, faits: faits.length, derive: Math.round(derive), imp: imp.length, glisses, piliers, pilMiss,
+    h: imp.map(b => new Date(b.s).getHours()), wd: new Date(day + "T12:00").getDay(), ess: faits.length >= Math.ceil(prevus.length * 0.7) && !pilMiss };
+}
+/* une journée finie s'apprend une fois : les heures où l'imprévu frappe, par jour de la semaine */
+function filApprend(){
+  const t = today(); let ch = false;
+  for (const [d, b] of Object.entries(FILH.j)) {
+    if (d >= t || b.appris) continue;
+    const wd = String(b.wd), m = FILH.m[wd] || (FILH.m[wd] = { n: 0, h: {} });
+    m.n++; (b.h || []).forEach(h => { m.h[h] = (m.h[h] || 0) + 1; });
+    b.appris = true; ch = true;
+  }
+  if (ch) filHistSauve();
+}
+/* le risque qu'une heure donnée soit bousculée (au moins trois semaines d'observation pour ce jour) */
+function filRisque(t){
+  const d = new Date(t), m = FILH.m[String(d.getDay())];
+  if (!m || m.n < 3) return 0;
+  return Math.min(1, (m.h[d.getHours()] || 0) / m.n);
+}
+function filMarges(){
+  const auj = new Date().getDay(), m = FILH.m[String(auj)];
+  if (!m || m.n < 3) return [];
+  return Object.entries(m.h).filter(([h, k]) => k / m.n >= 0.5).map(([h]) => +h).sort((a, b) => a - b);
+}
+const FIL_JOURS = ["dimanches", "lundis", "mardis", "mercredis", "jeudis", "vendredis", "samedis"];
+/* « dès que j'ai un moment » évite les heures souvent bousculées */
+{ const f = bmLibre; bmLibre = function(from, min){
+    let at = f.apply(this, arguments);
+    try { const m = (min || 25) * 60e3 - 1; for (let k = 0; at && k < 4 && (filRisque(at) >= 0.5 || filRisque(at + m) >= 0.5); k++) { const d = new Date(filRisque(at) >= 0.5 ? at : at + m); d.setMinutes(0, 0, 0); at = f.call(this, d.getTime() + 3600e3, min); } } catch (e) {}
+    return at;
+  }; }
+/* le soir : la phrase raconte la journée */
+function filRecit(B){
+  const nb = k => k <= 10 ? NB_F[k] : String(k), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const parts = [];
+  if (B.imp) parts.push(`${nb(B.imp)} imprévu${B.imp > 1 ? "s" : ""}`);
+  if (B.faits && B.derive / B.faits >= 45) parts.push("une journée bousculée");
+  else if (B.glisses) parts.push(`${nb(B.glisses)} glissement${B.glisses > 1 ? "s" : ""}`);
+  const fin = B.ess ? (parts.length ? "l'essentiel tenu" : "une journée tenue de bout en bout") : B.faits ? `${nb(B.faits)} sur ${nb(B.prevus)} de faites` : "une journée qui a eu ses raisons";
+  return cap((parts.length ? parts.join(", ") + " ; " : "") + fin) + (B.piliers ? ". Pilier tenu." : ".");
+}
+{ const f = filPhrase; filPhrase = function(){
+    const p = f.apply(this, arguments);
+    try {
+      const h = nowHM(), day = filJour();
+      if (day === today() && h >= "19:30") { const B = filBilan(today()); if (B.prevus >= 2) return filRecit(B) + (p && !/^Tout est réglé|Journée dégagée/.test(p) ? " " + p : ""); }
+      if (day === today() && h < "11:00") { const M = filMarges().filter(x => x >= new Date().getHours()); if (M.length && p.length < 90) return `${p} Les ${FIL_JOURS[new Date().getDay()]} vers ${M[0]} h sont souvent bousculés : j'y laisse de la marge.`; }
+    } catch (e) {}
+    return p;
+  }; }
+/* le double fil : à partir de 18 h, le prévu en filigrane au-dessus du vécu */
+{ const f = filPeint; filPeint = function(){
+    const r = f.apply(this, arguments);
+    try {
+      const day = filJour(), h = nowHM(); if (day !== today() || h < "18:00") return r;
+      const svg = $("fil") && $("fil").querySelector(".filSvg"), lf = svg && svg.querySelector(".fL.futur"); if (!lf) return r;
+      const D = filDonnees(day), Y2 = FIL_Y - 24, L = [];
+      const tous = S.items.filter(i => !isMemo(i) && !isList(i) && (i.glisse && i.glisse.de || i.time) && ((i.due === day && !i.done) || (i.done && i.doneAt && ymd(new Date(i.doneAt)) === day)));
+      for (const i of tous) {
+        const prev = (i.glisse && i.glisse.de) || i.time; if (!prev) continue;
+        const xp = filX(D, filMs(day, prev)), xr = i.done ? filX(D, Math.min(i.doneAt, D.t1)) : filX(D, filMs(day, i.time || prev));
+        L.push(`<line class="fDoubleL${i.done ? " or" : ""}" x1="${xp.toFixed(1)}" y1="${Y2}" x2="${xr.toFixed(1)}" y2="${FIL_Y - 6}"/><circle class="fDoubleP${i.done ? " or" : ""}" cx="${xp.toFixed(1)}" cy="${Y2}" r="2.6"/>`);
+      }
+      if (!L.length) return r;
+      svg.querySelector(".fProch") && svg.querySelector(".fProch").remove();
+      lf.insertAdjacentHTML("afterend", `<g class="fDouble"><line class="fDoubleBase" x1="${FIL_X0}" y1="${Y2}" x2="${FIL_X1}" y2="${Y2}"/><text class="fDoubleT" x="${FIL_X0}" y="${Y2 - 6}">prévu</text>${L.join("")}</g>`);
+    } catch (e) {}
+    return r;
+  }; }
+{ const f = render; render = function(){
+    const r = f.apply(this, arguments);
+    try { const t = today(); const B = filBilan(t); const old = FILH.j[t]; if (!old || JSON.stringify(Object.assign({}, B, { appris: old.appris })) !== JSON.stringify(old)) { FILH.j[t] = Object.assign(B, old && old.appris ? { appris: true } : {}); filHistSauve(); } filApprend(); } catch (e) {}
+    return r;
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try {
+      const B = filBilan(today()), j = Object.keys(FILH.j).length, M = filMarges();
+      t += "\n" + ["", "LOT 79 · LE DOUBLE FIL ET LES MARGES",
+        `aujourd'hui : ${B.faits}/${B.prevus} faites · dérive ${B.derive} min · ${B.imp} imprévu(s) · ${B.glisses} glissement(s) · piliers ${B.piliers}${B.pilMiss ? " (" + B.pilMiss + " en attente)" : ""}`,
+        `${j} journée(s) gardée(s) · jours appris : ${Object.entries(FILH.m).map(([wd, m]) => FIL_JOURS[+wd].slice(0, 3) + " " + m.n).join(", ") || "aucun"} · marges aujourd'hui : ${M.length ? M.map(x => x + " h").join(", ") : "aucune"}`].join("\n");
+    } catch (e) {}
+    return t;
+  }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
