@@ -10,7 +10,7 @@ async def main():
             if r.request.url.startswith("file://"): return await r.continue_()
             return await r.fulfill(status=200, content_type="application/json", body="{}")
         await pg.route("**/*", route)
-        await pg.add_init_script("localStorage.setItem('zap_cfg', JSON.stringify({key:'sk-test', cvFlux:false, vSay:'0', jvParle:false, filOn:false}));")
+        await pg.add_init_script("localStorage.setItem('zap_cfg', JSON.stringify({ jour: false, key:'sk-test', cvFlux:false, vSay:'0', jvParle:false, filOn:false}));")
         await pg.goto("file:///home/claude/copilote/index.html"); await pg.wait_for_timeout(1800)
         r = {}
         await pg.evaluate("switchSpace('perso')"); await pg.wait_for_timeout(300)

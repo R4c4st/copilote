@@ -14,7 +14,7 @@ const REP = { info: { native: 44 }, locState: { fine: true, bg: true }, position
   presAppareils: { appaires: [{ mac: 'AA:BB', nom: 'MB Bluetooth', cl: 1056, auto: true }, { mac: 'CC:DD', nom: 'Écouteurs', cl: 1048, auto: false }], vus: [], permBt: true },
   presTest: { res: [{ nom: 'En partant de la maison', ok: true, code: 200 }] } };
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? new Proxy({}, { get: (a, m) => m === 'then' ? undefined : (m === 'addListener' ? () => Promise.resolve({ remove(){} }) : async o => { __tn.push([m, o || null]); return m === 'presEtat' || m === 'presPose' ? JSON.parse(JSON.stringify(window.__pres)) : (REP[m] || { ok: true }); }) }) : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, ciel: true, pasAuto: false, jvAlertes: true }));
+localStorage.setItem('zap_cfg', JSON.stringify({ jour: false,  cvFlux: false, vSay: '0', jvParle: false, ciel: true, pasAuto: false, jvAlertes: true }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 localStorage.setItem('zap_space', '"perso"'); localStorage.setItem('tempo_hint_ring', '1');
 const T = '%(T)s', it = (id, title, due, time, x) => Object.assign({ id, created: 1, done: false, title, cat: 'tache', u: 2, due, time }, x || {});

@@ -23,7 +23,7 @@ TH = {
 }
 INIT = """
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ jour: false,  cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric' }));
 if (!sessionStorage.getItem('pret')) { sessionStorage.setItem('pret', '1');
   localStorage.setItem('tempo_g', JSON.stringify({ rt: 'r1', at: 'tok1', exp: Date.now() + 3600e3, scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.readonly' }));
   localStorage.setItem('copilote_gfn', JSON.stringify({ u: 'https://exemple.supabase.co/functions/v1/tempo-google', k: 'cle-publique' })); }

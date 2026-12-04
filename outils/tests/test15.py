@@ -12,7 +12,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
   return async () => ({});
 }});
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({key:'sk-test', cvFlux:false, vSay:'0', jvParle:false}));
+localStorage.setItem('zap_cfg', JSON.stringify({ jour: false, key:'sk-test', cvFlux:false, vSay:'0', jvParle:false}));
 """
 async def main():
     async with async_playwright() as p:
