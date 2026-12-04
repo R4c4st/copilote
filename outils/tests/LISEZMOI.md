@@ -54,3 +54,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test61 (lot 89, v128) : à 100 %, une pique à chaque échange (écrite par Claude, sinon réserve), mode test sans garde-fous, fusion qui garde date et rappel de départ.
 - test62 (lot 90, v129) : pique corrosive (nouvelle recette et réserve), rendez-vous unique, réservation faite ≠ dîner fait, recherche dans le fait, corrections au majordome.
 - test63 (lot 91, v130) : pique en parallèle et nourrie par la journée, réserve réécrite, phrase inachevée.
+- test64 (lot 92, v131) : confirmations réduites au fait, pique unique sur son étalon, « elle vous écrit beaucoup » et sa liste d'exclusion.
