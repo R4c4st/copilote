@@ -52,3 +52,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - Lot 87 (dans `test59.py`) : répliques réécrites, consignes sans noms ni étiquettes, questions confiées au majordome, réplique « scolaire » retirée pour de bon.
 - test60 (lot 88, v127, natif 45) : filtre sensible en mots entiers, « je viens de… » coche, lieux retenus et corrigés, alertes bus, dernières réponses dans le rapport.
 - test61 (lot 89, v128) : à 100 %, une pique à chaque échange (écrite par Claude, sinon réserve), mode test sans garde-fous, fusion qui garde date et rappel de départ.
+- test62 (lot 90, v129) : pique corrosive (nouvelle recette et réserve), rendez-vous unique, réservation faite ≠ dîner fait, recherche dans le fait, corrections au majordome.
