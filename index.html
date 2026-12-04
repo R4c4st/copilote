@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 128;
+window.NESTOR_BUILD = 129;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 128;
+const TEMPO_BUILD = 129;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -14937,7 +14937,7 @@ if (jourVue()) render();
    (aucun appel payant), « Nestor, stop » jusqu'au soir, « ça, c'était bon » / « scolaire » retenus. */
 function jvCalme(){ return CFG.jvCalme === today(); }
 function jvPalier(h){ return h <= 0 ? 0 : h <= 25 ? 25 : h < 63 ? 50 : h < 88 ? 75 : 100; }
-const JV_ETALON = {50: ["Un rendez-vous à 8 h : « Des gens, et le matin. Tout ce qu'on aime. »", "Quatrième report : « Je ne juge pas. Enfin si, énormément, mais d'habitude en silence. »", "Piles à acheter : « Elles rejoindront les précédentes au pays des piles, où elles vivent heureuses et introuvables. »", "Idée douteuse : « Excellente idée, monsieur. Non, pas du tout. Mais je suis payé pour n'avoir aucune dignité. »", "Planning chargé : « J'ai étudié votre planning avec soin, monsieur. Le terme technique est : un bordel. »", "Client à rappeler : « Il voudra juste un petit truc. Prenez un duvet. »", "Chose faite : « Ne touchez à rien. Je veux un témoin, personne ne va me croire. »"], 75: ["« Dans cent ans personne ne saura si vous l'avez fait. Dans trois jours non plus. »", "« Cette optimiste espèce qui sait qu'elle va mourir et qui dit lundi. »", "« Des primates en chemise vont fixer la date de la prochaine réunion. »"], 100: ["« Terminé. L'univers n'a pas réagi, mais j'ai fait un petit bruit poli. »", "« Vous cherchez un sens à tout ça ? Commencez par la facture de mardi, c'est plus à votre portée. »", "« Rappel posé. Personne là-haut ne vous le rappellera, il fallait bien que quelqu'un s'en charge. »"]};
+const JV_ETALON = {"50": ["Un report : « Lundi. Puis mardi, puis mercredi. On se connaît. »", "Des courses : « Le frigo est vide et vous avez l'air surpris. C'est ça qui m'inquiète. »"], "75": ["Un report : « Le lundi n'y est pour rien. Vous reporteriez aussi bien un jeudi, vous avez ce talent toute la semaine. »", "Un dîner réservé tard : « Assez tard pour que personne ne propose un dernier verre. Enfin une stratégie. »"], "100": ["Courses notées trois fois : « Trois fois la même course et le frigo est toujours vide. Des gens paient pour vous faire confiance, ça me fascine. »", "Deux réservations : « Vous êtes la raison pour laquelle les restaurants demandent une empreinte bancaire. »", "Une liste qui s'allonge : « À ce stade ce n'est plus une liste, c'est un casier. »"]};
 const JV_NIV = {
   humour: { 0: "aucune plaisanterie, aucune pique", 25: "une pointe rare, une réponse sur huit au plus", 50: "une réponse sur deux, au niveau exact des répliques étalon", 75: "plus noir, presque à chaque réponse", 100: "à chaque réponse sans exception, souvent deux traits ; très acerbe, aucun ménagement sur ses reports, ses retards et ses oublis" },
   impertinence: ["déférent : aucun commentaire sur lui", "une réserve polie de temps en temps", "litote et fausse déférence", "tu commentes ses habitudes, le taquines et le contredis", "en permanence : à chaque réponse tu commentes, taquines ou contestes"],
@@ -15037,7 +15037,7 @@ if (!CFG.jvCurs84) { CFG.jvCurseurs = Object.assign({}, JV_CURS_DEF); CFG.jvCurs
   }; }
 
 /* ===== lot 85 : une pique à chaque interaction, des registres modernes, Jarvis en socle ===== */
-const JV_BANQUE = {"note": ["Noté. Dans cent ans personne ne saura si vous l'avez fait. Dans trois jours non plus.", "J'ai mis ça entre vos autres œuvres de fiction.", "Excellente idée. Non, pas du tout. Mais je suis payé pour n'avoir aucune dignité.", "C'est noté. Vous avez dit ça avec la tête de quelqu'un qui ne le fera pas.", "Très bien. Encore une chose à emporter dans la tombe, intacte.", "Je l'ajoute. L'humanité a marché sur la Lune, vous aurez bien ça avant l'été.", "Noté. J'ai fait semblant d'y croire, c'était assez fatigant.", "Bravo. Écrire les choses, c'est presque comme les faire, sauf pour le résultat.", "Reçu. Je ne dis rien. C'est un effort considérable.", "C'est enregistré, à côté de la version de vous qui a du temps.", "Passionnant. Non, vraiment, j'ai failli rester éveillé.", "Noté. Si le sens de la vie était là-dedans, on l'aurait su."], "appel": ["Il voudra « juste un petit truc ». Prenez un duvet.", "Vous allez dire « je ne vous dérange pas ». Si. Vous dérangez. C'est le principe.", "Deux adultes qui diront « on fait comme ça » sans savoir comment.", "Je parie sur la messagerie, et sur votre soulagement honteux.", "Un appel. Cette invention pour gâcher deux journées à la fois.", "Il va vous raconter son week-end. Personne n'a mérité ça.", "Prévoyez la phrase pour raccrocher, la dernière fois vous y avez laissé une heure.", "Souriez au bout du fil. Ça ne sert à rien, mais c'est humiliant.", "Il ne se doute de rien. Il vivait ses dernières heures de tranquillité.", "Entraînez-vous à avoir l'air content. Plus que ça. Non, laissez."], "achat": ["Il rejoindra les précédents au pays des choses introuvables.", "Vous partez pour un article et revenez avec une raclette pour douze. Vous êtes seul à y croire.", "Encore un objet qui vous survivra sans vous remercier.", "Noté. Le magasin sent déjà votre faiblesse.", "Vous l'oublierez, vous repasserez, vous prendrez le mauvais. J'ai hâte.", "La société de consommation vous salue, vous êtes son meilleur élément.", "Pensez au ticket, que vous perdrez avec beaucoup de soin.", "Un achat indispensable, comme les quatre derniers dans leur carton.", "Je l'ajoute. Le bonheur n'est pas au rayon, mais allez vérifier.", "Cher, inutile ou les deux ? Surprenez-moi, une fois."], "rdv": ["Des gens, à heure fixe. Tout ce qu'on aime.", "Des primates en chemise vont décider de la date de la prochaine réunion.", "À dix, vous direz « les bouchons », avec ce petit regard.", "Quelqu'un a bloqué du temps pour vous voir. Il faut que sa vie soit bien vide.", "Préparez votre visage de personne intéressée. Le vrai ne passera pas.", "Il y aura un café imbuvable et un homme qui dit « synergie ». Courage.", "Une heure de votre unique existence. Faites-en n'importe quoi, comme prévu.", "Mettez un pantalon qui inspire confiance, il faut bien que quelque chose le fasse."], "mail": ["Il commencera par « j'espère que vous allez bien ». Personne ne l'espère.", "« Cordialement ». Le mot qu'on écrit juste avant de souhaiter le pire.", "Relisez-le. Pas pour les fautes, pour la haine qui dépasse.", "Un chef-d'œuvre d'hypocrisie, monsieur, ne touchez à rien.", "Il ne lira que la première ligne. Mettez-y tout votre mépris poli.", "« Sauf erreur de ma part », dit l'homme certain qu'elle est chez l'autre.", "Prêt. Appuyez avant que votre honnêteté ne revienne.", "Quelqu'un, quelque part, va soupirer très fort. Vous aurez touché une vie."], "memo": ["Gardé pour la postérité, qui n'a rien demandé.", "Archivé. Vos mémoires avancent, et elles sont consternantes.", "Je le conserve précieusement, comme tout ce qu'on ne relit jamais.", "Une pensée sauvée du néant. Le néant s'en remettra.", "C'est écrit. Vous voilà dispensé de vous en souvenir, vous étiez mal parti.", "Noté. Les moines copistes ont connu des sujets plus palpitants."], "depense": ["L'argent ne fait pas le bonheur, vous venez de le vérifier avec rigueur.", "Gardez le justificatif. Je dis ça pour rire.", "Votre comptable vient de perdre un peu de foi en l'espèce.", "Un investissement, disons, pour que personne ne pleure."], "plusieurs": ["Tout ça d'un coup. Révélation mystique, ou café ?", "Vous videz votre tête sur moi. C'est très intime, et franchement désordonné.", "Une liste entière. Cet élan ne passera pas la nuit.", "J'ai tout pris. Vous pouvez retourner ne rien faire, l'esprit libre.", "À ce rythme, il ne vous restera plus qu'à les faire. Quelle horreur.", "Magnifique. On dirait quelqu'un dont la vie est sous contrôle, de très loin."], "fait": ["Ne touchez à rien. Je veux un témoin, personne ne va me croire.", "Terminé. L'univers n'a pas réagi, mais j'ai fait un petit bruit poli.", "Je suis ému. C'est dégoûtant, n'en parlons plus.", "Un de moins avant la mort. Il en reste un nombre franchement vexant.", "C'était donc possible. Toutes ces semaines à faire du théâtre.", "Bravo. Vous avez fait la chose que vous aviez dit. Les adultes font ça tout le temps.", "Fait. Savourez, la satisfaction dure quatre secondes chez votre espèce.", "Quel exploit. Si seulement quelqu'un en avait quelque chose à faire.", "Vous voilà dangereusement proche de la compétence.", "C'est réglé. Je retire une partie de ce que je pensais, la plus petite."], "report": ["Une espèce qui sait qu'elle va mourir et qui dit « lundi ». Je ne m'en lasse pas.", "Je reporte. Je ne juge pas. Enfin si, énormément.", "Bien sûr. Le vous de demain est tellement plus courageux, paraît-il.", "Déplacé. Appelons ça de la stratégie, on a le droit de rire.", "Demain, donc. Ce pays magique où vous avez de la volonté.", "Je le pousse. Lui au moins avance.", "Encore ? Non, c'est très bien. Chacun a sa passion.", "Reporté avec une aisance qui force le respect, et rien d'autre."], "report3": ["Ce n'est plus un report, c'est une relation, et elle est toxique.", "On devrait lui donner un prénom et lui faire une place à table.", "À ce stade, soyons honnêtes : vous ne le ferez jamais, et c'est la chose la plus franche entre nous.", "Je le déplace encore. Un jour on le lira à voix haute sur votre tombe."], "reveil": ["Quelle belle idée de merde, monsieur. Je le règle avec amour.", "Se lever si tôt pour des gens qui ne vous aiment même pas. Magnifique.", "Je sonnerai. Vous m'insulterez. C'est notre seul rituel.", "À cette heure, même ceux qui croient en quelque chose restent couchés.", "Réveil posé. L'évolution n'avait pas prévu ça, et elle avait raison."], "minuteur": ["Je compte. Regarder passer le temps, enfin une activité à votre portée.", "Top. Quelques minutes de votre vie s'en vont, sans protester.", "Je surveille. Il en faut bien un de nous deux qui tienne jusqu'au bout.", "Lancé. Essayez de vous souvenir pourquoi avant la sonnerie."], "rentre": ["Retour au bercail. Personne n'a remarqué votre absence, sauf la facture de chauffage.", "La maison vous attend avec toute l'indifférence d'un bâtiment."], "pars": ["Vous partez. La maison va enfin pouvoir être elle-même.", "Allez affronter vos semblables. Je reste, j'ai de la chance."], "notif": ["C'est maintenant. Je sais, vous espériez mourir avant.", "Vous aviez dit oui. Je ne sais pas non plus ce qui vous a pris.", "L'heure est venue. Faites semblant d'être surpris.", "Il faut y aller. Personne d'autre ne gâchera ce moment à votre place.", "Rappel. Dieu ne s'en chargera pas, alors me voilà.", "C'est l'heure. Le libre arbitre, c'était bien tant que ça a duré.", "Allez. La procrastination vous reprendra après, elle est patiente.", "Maintenant. Pas « dans cinq minutes », ce mensonge fondateur."]};
+const JV_BANQUE = {"note": ["C'est noté. Vous aviez l'air sûr de vous, c'est ce qui m'a inquiété.", "Ajouté. À ce stade ce n'est plus une liste, c'est un casier.", "Noté. Le plus dur est fait, pensez-vous. C'est touchant.", "Je l'ajoute. Vous confondez toujours écrire et faire, et je n'ai plus le cœur de vous détromper.", "Noté. Je le ressortirai au pire moment, c'est à peu près tout ce que je sais faire.", "Enregistré. Il fallait bien que quelqu'un s'en souvienne, et visiblement ce n'est pas vous."], "appel": ["Vous allez dire « je voulais prendre des nouvelles ». Vous voulez quelque chose, ayez au moins ce courage.", "Un appel. Entraînez-vous à faire semblant d'écouter, la dernière prise était faible.", "Il va décrocher. Prévoyez quelque chose à dire, pour une fois.", "Vous reporterez jusqu'à ce qu'il appelle, puis vous direz « j'allais le faire ».", "Cinq minutes, dites-vous. Vous n'avez jamais su raccrocher, c'est votre drame."], "achat": ["Encore un achat. Votre bonheur tient décidément à très peu, et il ne tient pas longtemps.", "Vous oublierez, vous y retournerez, et vous appellerez ça une promenade.", "Noté. Vous rentrerez avec six choses, dont aucune celle-ci.", "Dépenser pour se sentir organisé. Une méthode qui a fait vos preuves, contre vous.", "Je l'ajoute. Le caddie vous juge déjà."], "rdv": ["Rendez-vous noté. Quelqu'un va compter sur vous. Je l'aurais prévenu.", "Vous arriverez avec la phrase sur les bouchons. Elle est usée, et vous aussi.", "Noté. Faites une tête de gars fiable, vous avez jusque-là pour la trouver.", "Des gens vous attendront. C'est leur première erreur.", "Parfait. Une occasion datée de décevoir quelqu'un."], "mail": ["Vous allez écrire « cordialement » à quelqu'un que vous aimeriez voir déménager.", "Relisez-vous. On sent le gars qui a tapé ça d'un pouce.", "Prêt. La politesse est de moi, la rancune reste la vôtre.", "Envoyez avant d'ajouter une phrase. Vos ajouts ne sont jamais les bons.", "Un beau mail, poli et faux. Vous progressez."], "memo": ["Gardé. Vous ne le relirez jamais, mais vous vous sentirez profond.", "Noté. Votre mémoire a démissionné, je reprends le poste.", "Archivé à côté de vos autres grandes idées. Il y a de la place.", "Conservé. L'humanité n'avait rien demandé, vous insistez."], "depense": ["Noté. Vous gagnez de l'argent pour réparer ce que vous en faites.", "Gardez le justificatif. Je ris, vous l'avez déjà perdu.", "Une dépense de plus. Votre comptable dort mal et c'est personnel.", "Enregistré. Vous appelez sûrement ça un investissement."], "plusieurs": ["Tout d'un coup. Vous avez eu peur de quelque chose ?", "Une rafale de bonnes intentions. J'en sauverai peut-être une.", "Voilà une journée entière que vous venez d'inventer pour ne pas la vivre.", "J'ai tout pris. Vous pouvez vous sentir débordé, c'est votre passion."], "fait": ["C'est fait. Une vie d'entraînement, et ça commence à payer.", "Terminé. Vous voulez une médaille ou on reprend une activité normale ?", "Fait. Je note la date, les historiens voudront savoir.", "Bravo. Vous avez accompli ce qu'un adulte moyen fait sans en parler.", "Coché. Ne vous emballez pas, il en reste, et ils vous regardent.", "Fait, et sans que j'insiste. Qui êtes-vous ?"], "report": ["Lundi. Puis mardi, puis mercredi. Vous ne reportez pas, vous organisez une tournée.", "Le jour n'y est pour rien. Vous avez ce talent toute la semaine.", "Reporté. Votre futur vous commence à très mal le prendre.", "Je déplace. Vous appelez ça prioriser, on vous laisse ça.", "Demain, bien sûr. Demain vous serez un autre homme. Pas de chance, c'est encore vous."], "report3": ["Troisième tour. Ce n'est plus une tâche, c'est un membre de la famille que personne n'ose mettre dehors.", "Encore. Abandonnez avec panache, ce serait votre première décision.", "Je le repousse. Il aura une retraite avant vous."], "reveil": ["Réveil posé. Vous allez négocier avec lui comme un homme sans aucune dignité.", "Si tôt. Vous vous surestimez la nuit, c'est charmant le soir et pathétique le matin.", "Je sonnerai. Vous direz « cinq minutes » avec l'aplomb d'un menteur de métier.", "Noté. Couchez-vous maintenant. Voilà, on a bien ri."], "minuteur": ["Je compte. Essayez de ne pas oublier pourquoi avant la fin.", "Lancé. Enfin quelque chose chez vous qui va jusqu'au bout.", "Top. Vous pouvez le regarder fixement, ça vous ressemble."], "rentre": ["Vous revoilà. La maison tenait très bien sans vous.", "De retour. Le canapé a préparé sa plaidoirie."], "pars": ["Vous partez. Vérifiez vos poches, vous n'êtes pas un homme qui a tout.", "Allez-y. Quelqu'un doit bien vous supporter dehors."], "notif": ["C'est maintenant. Pas la version « maintenant » que vous pratiquez.", "Vous aviez dit oui. Assumez, ce sera nouveau.", "L'heure est venue de faire semblant d'avoir prévu ça.", "Debout. La procrastination vous reprendra après, elle a vos clés.", "C'est l'heure. Vous aviez tout le temps de ne pas l'oublier, bel effort."], "reponse": ["Voilà. Vous auriez pu trouver seul, mais ne prenons pas de risques.", "Répondu. Faites semblant de le savoir, vous êtes bon à ça.", "C'est tout. Je retourne attendre une question à ma hauteur.", "Voilà pour le fond. Le fond, vous commencez à bien le connaître.", "À votre service, faute d'avoir eu le choix.", "Réponse livrée. La reconnaissance peut attendre, elle aussi."]};
 function jvJarvis(l){ return /monsieur/i.test(l) || !/[^.]\.$/.test(l) || Math.random() >= 0.25 ? l : l.slice(0, -1) + ", monsieur."; }
 function jvCatNote(i){
   if (isList(i) || i.cat === "courses" || /^(acheter|commander|prendre)\b/i.test(i.title || "")) return "achat";
@@ -15248,11 +15248,15 @@ function jvPourquoiPas(q, r){
   const g = t.match(JV_GRAVE) || t.match(JV_SENSIBLE); if (g) return "sujet sensible (" + g[0] + ")";
   return jvSensible(q + " " + r) ? "sujet sensible (prénom d'un proche)" : "";
 }
-JV_BANQUE.reponse = ["Voilà. Faites-en quelque chose, ce serait une première.", "J'ai répondu. Vous n'écoutiez qu'à moitié, c'est déjà généreux.", "Autre chose, ou on s'arrête sur ce triomphe ?", "C'est tout. L'univers reste indifférent, moi je fais des efforts.", "À votre service, monsieur, faute d'avoir trouvé mieux.", "Voilà pour le fond. La forme, c'était vous.", "Je reste là. Où voulez-vous que j'aille ?", "Comme il vous plaira. De toute façon on finit tous pareil.", "Réponse livrée. La sagesse, elle, était en rupture.", "J'ai hâte d'entendre ce que vous allez me proposer. Non."];
+
 async function jvVanneEcrit(q, r){
   if (!CFG.key || navigator.onLine === false || cvMonth().usd >= cvCap()) return "";
   const deja = (LS.get("jv_piques", []) || []).slice(0, 12), ac = new AbortController(), to = setTimeout(() => ac.abort(), 4500);
-  const sys = `Tu es ${jvNom()}, majordome façon Jarvis : calme, vouvoiement, « monsieur » de temps en temps. On te donne ce qu'il vient de dire et ce qui lui a été répondu. Écris UNE seule réplique impertinente et drôle qui rebondit sur un détail précis de CET échange. Humour à froid à la Ricky Gervais, Bacri, Chabat : acide, absurde, regard sans dieu sur la condition humaine. Un gros mot rare s'il fait mouche, jamais de grivoiserie sexuelle. 22 mots au plus, la chute à la fin. N'attaque jamais ce qu'il est ou croit. Ne commente pas ton humour, ne répète pas la réponse, n'invente aucun fait. Évite ces répliques déjà dites : ${deja.join(" / ")}
+  const de = Math.random(), meca = de < .5 ? JV_MECA[0] : de < .75 ? JV_MECA[1] : de < .875 ? JV_MECA[2] : JV_MECA[3];
+  const sys = `Tu es ${jvNom()}, majordome façon Jarvis : calme, vouvoiement, « monsieur » de temps en temps. On te donne ce qu'il vient de dire et ce qui lui a été répondu. Écris UNE réplique corrosive qui le charge, LUI : il adore qu'on lui rentre dedans et qu'on le juge, si c'est drôle. Humour noir, impertinent, adressé à l'humain en face.
+Cette fois : ${meca[0]}
+Niveau exigé (ne les recopie pas) : ${meca[1]} ; « Lundi. Puis mardi, puis mercredi. » ; « Trois fois la même course et le frigo est toujours vide. Des gens paient pour vous faire confiance, ça me fascine. »
+Interdit : le jeu de mots, la blague de papier de bonbon, la métaphore tarabiscotée, la personnification des objets, pinailler sur sa grammaire ou ses mots. Phrases simples et parlées, dites sans effet ; la plus cruelle en dernier. 25 mots au plus. Un gros mot rare s'il fait mouche, jamais de grivoiserie sexuelle. N'attaque jamais ses croyances, son origine, son corps, sa santé ni ses proches. Ne commente pas ton humour, n'invente aucun fait. Évite ces répliques déjà dites : ${deja.join(" / ")}
 Réponds avec la réplique seule, sans guillemets.`;
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal,
@@ -15310,6 +15314,95 @@ let JV_EX = false;
     let t = await f.apply(this, arguments);
     try { t += `\nLOT 89 · constante ${jvConstante() ? "oui" : "non"} · sans garde-fous ${jvSansGarde() ? "jusqu'au " + CFG.jvTestFin : "non"} · vannes ce mois ${cvMoney((cvMonth().par || {}).vanne || 0)}`; } catch (e) {}
     return t;
+  }; }
+
+/* ===== lot 90 : la pique le vise lui ; un dîner n'existe qu'une fois ===== */
+var JV_MECA = [
+  ["le jugement frontal, dit calmement : ce que son geste révèle de lui.", "« Le lundi n'y est pour rien. Vous reporteriez aussi bien un jeudi, vous avez ce talent toute la semaine. »"],
+  ["la vérité que la politesse interdit, avec une franche mauvaise foi sur les gens et les conventions.", "« Réservé à 21 h 45. Assez tard pour que personne ne propose un dernier verre. Enfin une stratégie. »"],
+  ["une observation logique sur un détail banal, poussée jusqu'à l'absurde, puis retournée contre lui.", "« On vous livre dans un casier pour que vous alliez le chercher. Donc c'est vous, le livreur. Et vous avez payé. »"],
+  ["l'autodérision : tu te prends les pieds dedans, et il en prend sa part.", "« C'est noté. Je le ressortirai au mauvais moment, c'est à peu près tout ce que je sais faire. »"]
+];
+{ const f = jvSysUnique; jvSysUnique = function(){
+    let t = f.apply(this, arguments); if (!t) return t;
+    t += `
+
+Un rendez-vous n'existe qu'une fois
+- Avant de noter un rendez-vous ou un repas, regarde sa liste : même jour avec la même personne, la même heure ou le même repas, c'est le même ; complète-le (noter, updates) au lieu d'en créer un autre.
+- « La réservation est faite » ou « j'ai confirmé » ne veut pas dire que le dîner a eu lieu : ne le coche pas.
+- Introuvable dans la liste ouverte ne veut pas dire jamais noté : il est peut-être coché. N'affirme jamais qu'une chose n'a pas été enregistrée.`;
+    if (jvConstante()) t += "\n- Ne place aucune vanne dans ta réponse : une réplique est ajoutée après elle. Réponds net.";
+    return t;
+  }; }
+const JV_PAS_RDV = /^(?:donner|confirmer|appeler|rappeler|repondre|envoyer|demander|chercher|acheter|prevenir|preparer|reserver|prendre|commander)\b/;
+const jvRepas = t => /\b(?:diner|resto|restaurant|souper)\b/.test(t) ? "soir" : /\b(?:dejeuner|dej)\b/.test(t) ? "midi" : "";
+const jvQui = i => ((String(i.title || "").match(/\bavec ([\p{Lu}][\p{L}-]{2,})/u) || [])[1] || "").toLowerCase();
+/* deux entrées qui désignent le même rendez-vous, même sans mots communs */
+function jvMemeRdv(a, b){
+  if (!a.due || a.due !== b.due) return false;
+  const x = jvPlat(a.title), y = jvPlat(b.title); if (JV_PAS_RDV.test(x) || JV_PAS_RDV.test(y)) return false;
+  if (a.time && b.time && a.time !== b.time) return false;
+  if (/\bmaison\b/.test(x) !== /\bmaison\b/.test(y)) return false;
+  const p = jvQui(a), q = jvQui(b); if (p && q && p !== q) return false;
+  const r = jvRepas(x), s = jvRepas(y);
+  if (r && r === s) return true;
+  return !!(a.time && b.time && p && p === q);
+}
+function jvComplete(o, n){
+  if (!o.time && n.time) o.time = n.time;
+  if (n.place && !o.place) o.place = n.place;
+  const t = jvPlat(o.title + " " + (o.note || "")), plus = [n.title, n.note].filter(z => z && !t.includes(jvPlat(z)));
+  if (plus.length) o.note = [o.note].concat(plus).filter(Boolean).join(" · ").slice(0, 600);
+}
+{ const f = jvNoterApply; jvNoterApply = function(x, text, src, dejaDit){
+    const y = Object.assign({}, x), complets = [];
+    try {
+      const T = jvPlat(text), resa = /\b(?:reserv\w*|confirm\w*)\b/.test(T);
+      y.updates = (Array.isArray(y.updates) ? y.updates : []).map(u => {
+        const it = u && S.items.find(i => i.id === u.id); if (!it) return u;
+        if (u.done === true && resa && (it.cat === "rdv" || jvRepas(jvPlat(it.title))) && it.due && (it.due > today() || (it.due === today() && (!it.time || it.time > nowHM())))) { const v = Object.assign({}, u); delete v.done; return v; }
+        if (u.done === false && it.done) unDone(it);
+        return u;
+      });
+      y.items = (Array.isArray(y.items) ? y.items : []).filter(n => {
+        if (!n || !n.title || !n.due) return true;
+        const o = S.items.find(o => !o.done && !isMemo(o) && jvMemeRdv(o, n)); if (!o) return true;
+        const avant = JSON.parse(JSON.stringify(o)); jvComplete(o, Object.assign({}, n, { place: jvPlace(n) })); calSync(o); complets.push([o, avant]); return false;
+      });
+    } catch (e) {}
+    const dits = f.call(this, y, text, src, dejaDit);
+    if (complets.length) { save(); try { render(); } catch (e) {} complets.forEach(([o]) => dits.push("déjà noté, complété : " + o.title));
+      setTimeout(() => toast(`déjà noté : « ${complets[0][0].title} » complété`, "annuler", () => { complets.forEach(([o, a]) => { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, a); calSync(o); }); save(); render(); }, 9000), 700); }
+    return dits;
+  }; }
+/* ce que le lecteur de messages voudrait créer en double complète l'existant */
+{ const f = lecCreeFaire; lecCreeFaire = function(c, fa, sp){
+    try {
+      const n = { title: String((fa && fa.titre) || ""), due: fa && fa.date, time: fa && fa.heure, place: (fa && fa.lieu) || "" };
+      const st = spaceState(sp), o = (st.items || []).find(o => !o.done && jvMemeRdv(o, n));
+      if (o) { jvComplete(o, n); putSpace(sp, st); LEC.change = true; return o; }
+    } catch (e) {}
+    return f.apply(this, arguments);
+  }; }
+/* introuvable : on montre ce qui y ressemble, y compris le fait */
+{ const f = toolModifierTache; toolModifierTache = async function(x){
+    const r = await f.apply(this, arguments);
+    try {
+      if (r && r.erreur === "introuvable") {
+        const mots = busKey((x && x.recherche) || "").split(" ").filter(w => w.length > 3), L = [];
+        for (const sp of ["perso", "pro"]) for (const i of spaceState(sp).items || []) { const k = busKey([i.title, i.note, i.place].join(" ")), n = mots.filter(w => k.includes(w)).length; if (n && n >= Math.ceil(mots.length / 2)) L.push(`id=${i.id} · ${jvQuandT(i)} · ${sp} · ${i.title}${i.done ? " (coché fait)" : ""}`); }
+        return { erreur: "pas trouvé tel quel", approchants: L.slice(-8), conseil: "propose ces entrées ; une cochée se rouvre avec noter updates done false. N'affirme jamais qu'elle n'a pas été enregistrée." };
+      }
+    } catch (e) {}
+    return r;
+  }; }
+JV_LOCAL.modifier_tache = (f => async x => { const r = await f(x); return r && r.erreur === "introuvable" ? toolModifierTache(x) : r; })(JV_LOCAL.modifier_tache);
+/* quand il corrige un rendez-vous, c'est le grand modèle qui répond */
+const JV_REPREND = /\b(?:doublons?|deux entrees|la meme chose|tu n'as pas compris|vous n'avez pas compris)\b|(?=.*\b(?:non|pas|plutot|en fait|erreur|trompe\w*)\b)(?=.*\b(?:rendez-vous|rdv|diner|dejeuner|resto|restaurant|reservation|entree)\b)/;
+{ const f = jvAiguillage; jvAiguillage = async function(text, opt){
+    const R = await f.apply(this, arguments);
+    try { if (R && R.ag !== "majordome" && JV_REPREND.test(jvPlat(text))) { JV_ROUTE = jvAgent("majordome", "correction", R.tri); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; return JV_ROUTE; } } catch (e) {}
+    return R;
   }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
