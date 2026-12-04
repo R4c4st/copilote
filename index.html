@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 133;
+window.NESTOR_BUILD = 134;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 133;
+const TEMPO_BUILD = 134;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -15626,6 +15626,179 @@ function jvFcRepose(opt){
     const t = String(text || "").trim();
     if (t && jvFcOn() && !kind && !ctx && src === "voix" && !jvFcOrdre(t) && !JV.busy) { JV_SUITE = null; if (await jvCerveau(t, src)) return true; }
     return f.apply(this, arguments);
+  }; }
+
+/* ===== lot 95 : son portrait sert à anticiper ; recoupement des rendez-vous ; messages regroupés ===== */
+const JV_PO_MOTS = [["table", /plat|mange|petit-dejeuner|midis?\b|soirs en semaine|a table|restaurant|resto|cafe|apero|vins?\b|courses/], ["films", /film|serie|genres|plateforme|cinema|je regarde/], ["musique", /artiste|groupe|style|ecoute|musique|podcast|humoriste|frequence/], ["journees", /lever|coucher|matinee|soiree|journee|jours charges|reporte|en retard|bonne humeur|agace|week-end/], ["loisirs", /loisir|sport|temps libre|sortie|vacances/], ["travail", /travail|boulot|chantier|collegue/], ["envies", /envie|projet|reve|voyage|changer/], ["gens", /ami|voisin|famille|proche/]];
+/* tout son portrait : l'entretien, et les lignes « rubrique : réponse » qu'il importe */
+function jvPortraitTous(){
+  const L = jvPortrait().map(i => ({ id: i.id, th: i.po.th, t: i.t.replace(/^Portrait · [^:]+ : /, "") + (i.po.quand ? ` (${i.po.quand})` : "") + (i.po.avec ? ` avec ${i.po.avec}` : ""), q: i.q }));
+  for (const i of MEM.items.values()) {
+    if (!i || i.po || i.pe || i.g || i.s !== "import") continue;
+    const m = String(i.t || "").match(/^([^:]{3,70}) ?: *\S/); if (!m) continue;
+    const r = JV_PO_MOTS.find(x => x[1].test(jvPlat(m[1]))); if (r) L.push({ id: i.id, th: r[0], t: i.t, q: i.q });
+  }
+  return L;
+}
+/* ce qui sert maintenant d'abord : le sujet de sa phrase, puis le moment de la journée */
+function jvPortraitUtile(q, max){
+  const h = +nowHM().slice(0, 2), moment = h < 10 ? ["journees", "table", "musique"] : h < 15 ? ["table", "travail"] : h < 18 ? ["travail", "envies"] : ["table", "films", "musique", "loisirs"];
+  const mots = cvToks(q || "").map(cvStem);
+  const note = x => { const T = new Set(cvToks(x.t).map(cvStem)); return mots.filter(w => T.has(w)).length * 10 + (moment.includes(x.th) ? 3 : 0) + (mots.some(w => cvStem(x.th) === w) ? 5 : 0); };
+  let n = 0; const out = [];
+  for (const x of jvPortraitTous().map(x => [note(x), x]).sort((a, b) => b[0] - a[0] || (Date.parse(b[1].q) || 0) - (Date.parse(a[1].q) || 0)).map(z => z[1])) { const l = `- ${JV_THEME_NOM[x.th]} : ${x.t}`.slice(0, 220); if (n + l.length > (max || 1500)) break; n += l.length; out.push(l); }
+  return out.join("\n");
+}
+var JV_PO_Q = "";
+{ const f = cvContexte; cvContexte = async function(){
+    let t = await f.apply(this, arguments);
+    try { const P = jvPortraitUtile(JV_PO_Q, 1500); if (P) t += "\nSon portrait (sers-t'en pour anticiper : proposer, tenir compte de ses goûts et de ses rythmes ; ne le récite pas) :\n" + P; } catch (e) {}
+    return t;
+  }; }
+{ const f = paintProches; paintProches = function(){
+    f.apply(this, arguments);
+    try {
+      const box = $("cvProches"); if (!box) return; let d = $("cvPortrait"); if (!d) { d = document.createElement("div"); d.id = "cvPortrait"; box.after(d); }
+      const L = jvPortraitTous(); d.innerHTML = `<div class="lab" style="margin-top:14px">Mon portrait</div>` + (L.length ? JV_THEMES.map(th => { const G = L.filter(x => x.th === th); return G.length ? `<details style="margin-top:6px"><summary class="small">${JV_THEME_NOM[th]} · ${G.length}</summary>${G.map(x => `<p class="small" style="margin:6px 0">${esc(x.t)} <button data-pof="${x.id}" style="margin-left:10px">oublier</button></p>`).join("")}</details>` : ""; }).join("") : `<p class="small">Il se remplit avec « faisons connaissance » ou le questionnaire importé.</p>`);
+      d.querySelectorAll("[data-pof]").forEach(b => b.onclick = () => { if (b.dataset.sur) memForget([b.dataset.pof]).then(() => paintProches()); else { b.dataset.sur = 1; b.textContent = "confirmer"; } });
+    } catch (e) {}
+  }; }
+
+/* --- recoupement : date, heure, lieu, personnes, sujet --- */
+function jvConvives(i){
+  const S1 = new Set(), N = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)?";
+  const m = String((i && i.title) || "").match(new RegExp(`(?:[Aa]vec|[Cc]hez)\\s+(${N}(?:(?:\\s*,\\s*|\\s+et\\s+)${N})*)`, "u"));
+  if (m) m[1].split(/\s*,\s*|\s+et\s+/).forEach(x => S1.add(jvPlat(x.split(/\s+/)[0])));
+  if (!S1.size && i && i.convNom && !i.convG) S1.add(jvPlat(String(i.convNom).split(/\s+/)[0]));
+  return S1;
+}
+const jvMin = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+function jvRecoupe(a, b){
+  if (!a || !b || !a.due || a.due !== b.due) return "autre";
+  const x = jvPlat(a.title), y = jvPlat(b.title); if (JV_PAS_RDV.test(x) || JV_PAS_RDV.test(y)) return "autre";
+  if (/\bmaison\b/.test(x) !== /\bmaison\b/.test(y)) return "autre";
+  const la = busKey(a.place || ""), lb = busKey(b.place || ""), memeLieu = !!(la && lb && la.split(" ").some(w => w.length > 3 && lb.split(" ").includes(w)));
+  if (la && lb && !memeLieu) return "autre";
+  const rp = (z, i) => { const m = jvRepas(z); return m && i.time && /\b(?:resto|restaurant)\b/.test(z) ? (jvMin(i.time) < 960 ? "midi" : "soir") : m; };   // un restaurant à midi est un déjeuner
+  const r = rp(x, a), s = rp(y, b); if (r && s && r !== s) return "autre";
+  const ecart = a.time && b.time ? Math.abs(jvMin(a.time) - jvMin(b.time)) : null; if (ecart != null && ecart > 30) return "autre";
+  const P = jvConvives(a), Q = jvConvives(b), commun = [...P].some(n => Q.has(n)), deux = P.size && Q.size;
+  if (r && r === s) return deux && !commun ? "doute" : ecart ? "doute" : "meme";
+  if (ecart === 0) { if (commun) return "meme"; if (deux) return memeLieu ? "doute" : "autre"; return jvMeme(a.title, b.title) ? "meme" : "autre"; }
+  if (ecart == null && commun && (a.cat === "rdv" || b.cat === "rdv") && jvMeme(a.title, b.title)) return "meme";
+  return "autre";
+}
+jvMemeRdv = function(a, b){ return jvRecoupe(a, b) === "meme"; };
+/* une table, plusieurs convives : une seule entrée avec les noms */
+function jvAjouteNoms(o, n){
+  if (!jvConvives({ title: o.title }).size && o.convNom && !o.convG) o.title += " avec " + String(o.convNom).split(/\s+/)[0];
+  const deja = jvConvives({ title: o.title }), brut = String(n.title || "").match(/(?:[Aa]vec|[Cc]hez)\s+(.+)$/);
+  let noms = brut ? brut[1].split(/\s*,\s*|\s+et\s+/) : n.convNom && !n.convG ? [String(n.convNom).split(/\s+/)[0]] : [];
+  noms = noms.map(z => z.trim()).filter(z => /^\p{Lu}/u.test(z) && !deja.has(jvPlat(z.split(/\s+/)[0])));
+  if (!noms.length) return;
+  o.title = (o.title + (deja.size ? " et " : " avec ") + noms.join(" et ")).slice(0, 160);
+}
+function jvReunir(sp, aId, bId){
+  const st = spaceState(sp), a = (st.items || []).find(i => i.id === aId), b = (st.items || []).find(i => i.id === bId); if (!a || !b) return null;
+  const avant = JSON.parse(JSON.stringify(a)), retire = JSON.parse(JSON.stringify(b));
+  jvAjouteNoms(a, b); jvComplete(a, Object.assign({}, b, { title: "" })); delete a.table;
+  st.items.splice(st.items.indexOf(b), 1); try { calDel(b); } catch (e) {} putSpace(sp, st); try { calSync(a); render(); } catch (e) {}
+  return { a, annuler(){ const s2 = spaceState(sp), z = s2.items.find(i => i.id === aId); if (z) { Object.keys(z).forEach(k => delete z[k]); Object.assign(z, avant); calSync(z); } s2.items.unshift(retire); putSpace(sp, s2); calSync(retire); render(); } };
+}
+var JV_TABLE = null;
+const JV_TABLE_Q = "Même table, monsieur ?";
+function jvTableToast(){ const T = JV_TABLE; if (!T) return; toast(`${JV_TABLE_Q} « ${T.titre} »`, "même table", () => { jvReunir(T.sp, T.a, T.b); if (JV_TABLE === T) JV_TABLE = null; }, 12000); }
+{ const f = jvNoterApply; jvNoterApply = function(x){
+    let D = [];
+    try { D = ((x && x.items) || []).filter(n => n && n.title && n.due).map(n => { const v = Object.assign({ place: jvPlace(n) }, n); if (S.items.some(o => !o.done && !isMemo(o) && jvRecoupe(o, v) === "meme")) return null; const o = S.items.find(o => !o.done && !isMemo(o) && jvRecoupe(o, v) === "doute"); return o ? { o, n } : null; }).filter(Boolean); } catch (e) {}
+    const ids = new Set(S.items.map(i => i.id)), dits = f.apply(this, arguments);
+    try { if (D.length) { const { o, n } = D[0], b = S.items.find(i => !ids.has(i.id) && i.due === n.due); if (b) { b.table = o.id; save(); JV_TABLE = { sp: SPACE, a: o.id, b: b.id, titre: o.title, at: Date.now(), neuf: true }; setTimeout(jvTableToast, 900); } } } catch (e) {}
+    return dits;
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const t = String(text || "").trim(), T = JV_TABLE && Date.now() - JV_TABLE.at < 2 * 60000 ? JV_TABLE : null;
+    if (T && t && !JV.busy && !jvFcOn()) {
+      const n = jvPlat(t).replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
+      const oui = /^(?:oui|ouais|meme table|c est la meme|c'est la meme|exact|tout a fait|ensemble)(?: (?:monsieur|c'est la meme table|la meme|meme table))?$/.test(n), non = /^(?:non|pas du tout|separement|ce sont deux (?:tables|rendez-vous))$/.test(n);
+      if (oui || non) {
+        JV_TABLE = null; let m;
+        if (oui) { const r = jvReunir(T.sp, T.a, T.b); m = r ? `Réunis : ${r.a.title}.` : "Je ne retrouve plus les deux entrées, monsieur."; }
+        else { const st = spaceState(T.sp), b = st.items.find(i => i.id === T.b); if (b) { delete b.table; putSpace(T.sp, st); } m = "Deux tables, donc. Je garde les deux."; }
+        JV.view.push({ r: "u", t }, { r: "a", t: m, usd: 0, loc: 1 });
+        if (opt && typeof opt.phrase === "function") opt.phrase(m); if (opt && opt.voix) { try { jvVoixPhrase(m); } catch (e) {} }
+        try { cvSave(); cvPaint(); } catch (e) {} return true;
+      }
+      JV_TABLE = null;
+    }
+    JV_PO_Q = t;
+    const r = await f.apply(this, arguments);
+    try { if (JV_TABLE && JV_TABLE.neuf && !jvFcOn()) { JV_TABLE.neuf = false; JV_TABLE.at = Date.now(); JV.view.push({ r: "a", t: JV_TABLE_Q, usd: 0, loc: 1 }); if (opt && typeof opt.phrase === "function") opt.phrase(JV_TABLE_Q); if (opt && opt.voix) jvVoixPhrase(JV_TABLE_Q); cvSave(); cvPaint(); } } catch (e) {}
+    return r;
+  }; }
+
+/* --- messages sur un même sujet : une seule entrée, et un bouton pour séparer --- */
+{ const f = lecCreeFaire; lecCreeFaire = function(c, fa, sp){
+    try {
+      const n = { title: String((fa && fa.titre) || "").trim(), due: fa && fa.date, time: fa && fa.heure, place: (fa && fa.lieu) || "", convNom: c.nom, convG: !!c.g };
+      const st = spaceState(sp), L = (st.items || []).filter(o => !o.done && !isMemo(o)), o = L.find(o => jvRecoupe(o, n) === "meme");
+      if (o) {
+        if (o.conv === c.id && lecN(o.title) === lecN(n.title)) return o;
+        const avant = { title: o.title, time: o.time, place: o.place || "", note: o.note || "" };
+        jvComplete(o, n);
+        o.regroupe = (o.regroupe || []).concat({ id: uid(), de: lecNomCourt(c), conv: c.id, nom: c.nom, g: !!c.g, app: c.app || "", x: String((c.der && c.der.x) || "").slice(0, 300), f: { titre: n.title, date: fa.date, heure: fa.heure, lieu: fa.lieu }, avant, at: Date.now() }).slice(-8);
+        putSpace(sp, st); LEC.change = true;
+        const g = o.regroupe[o.regroupe.length - 1];
+        setTimeout(() => toast(`regroupé avec « ${o.title} »`, "séparer", () => jvSepare(sp, o.id, g.id), 9000), 700);
+        return o;
+      }
+      const d = L.find(o => jvRecoupe(o, n) === "doute");
+      if (d) {
+        const memeTitre = L.some(o => lecN(o.title) === lecN(n.title)), p = String(c.nom || "").split(/\s+/)[0];
+        const fa2 = memeTitre && !c.g && p ? Object.assign({}, fa, { titre: n.title + " avec " + p }) : fa;
+        const garde = jvMemeRdv; let it; jvMemeRdv = () => false; try { it = f.call(this, c, fa2, sp); } finally { jvMemeRdv = garde; }
+        if (it) { const s2 = spaceState(sp), z = s2.items.find(i => i.id === it.id); if (z) { z.table = d.id; putSpace(sp, s2); } JV_TABLE = { sp, a: d.id, b: it.id, titre: d.title, at: Date.now() }; setTimeout(jvTableToast, 900); }
+        return it;
+      }
+    } catch (e) {}
+    return f.apply(this, arguments);
+  }; }
+function jvSepare(sp, id, gid){
+  const st = spaceState(sp), o = (st.items || []).find(i => i.id === id), g = o && (o.regroupe || []).find(z => z.id === gid); if (!g) return null;
+  /* le dernier regroupement se défait exactement ; un plus ancien ne rend que son entrée */
+  if (o.regroupe[o.regroupe.length - 1] === g) Object.assign(o, g.avant);
+  o.regroupe = o.regroupe.filter(z => z !== g);
+  const f = g.f, d = /^\d{4}-\d\d-\d\d$/.test(f.date || "") ? f.date : null, h = /^\d\d:\d\d$/.test(f.heure || "") ? f.heure : null;
+  const it = { id: uid(), created: Date.now(), done: false, doneAt: null, src: "lecteur", raw: g.x, title: f.titre, cat: h ? "rdv" : "tache", ch: "", u: 2, due: d, time: d ? h : null, note: ((g.app ? g.app + " · " : "") + g.de).slice(0, 120), place: f.lieu || "", orig: null, conv: g.conv, convNom: g.nom, convG: g.g, convApp: g.app };
+  st.items.unshift(it); putSpace(sp, st); try { calSync(o); calSync(it); render(); } catch (e) {}
+  return it;
+}
+{ const f = openEdit; openEdit = function(it){
+    const r = f.apply(this, arguments);
+    try {
+      let d = $("eGroupe"); if (!d) { d = document.createElement("div"); d.id = "eGroupe"; $("eNote").after(d); }
+      const autre = it.table && S.items.find(i => i.id === it.table && !i.done);
+      d.innerHTML = (it.regroupe || []).map(g => `<p class="small" style="margin:8px 0">Regroupé : ${esc(g.de)}, « ${esc(g.f.titre || "")} » <button data-sep="${g.id}" style="margin-left:10px">séparer</button></p>`).join("") + (autre ? `<p class="small" style="margin:8px 0">${JV_TABLE_Q} « ${esc(autre.title)} » <button data-tab="1" style="margin-left:10px">réunir</button></p>` : "");
+      d.querySelectorAll("[data-sep]").forEach(b => b.onclick = () => { jvSepare(SPACE, it.id, b.dataset.sep); hide(); toast("séparé"); });
+      const t = d.querySelector("[data-tab]"); if (t) t.onclick = () => { const z = jvReunir(SPACE, autre.id, it.id); hide(); if (z) toast("réunis", "annuler", () => z.annuler()); };
+    } catch (e) {}
+    return r;
+  }; }
+{ const f = jvSysUnique; jvSysUnique = function(){ const t = f.apply(this, arguments); return t ? t + "\n- Un rendez-vous peut réunir plusieurs convives : une seule entrée avec leurs noms (« Dîner avec Julie et Marc »). Deux noms différents au même repas sans certitude : note, sans poser la question ; le téléphone demande « Même table, monsieur ? »." : t; }; }
+
+/* --- les transcriptions lentes : on mesure chaque étape avant de toucher à la dictée --- */
+var JV_VOXM = null;
+{ const f = sendVox; sendVox = function(r, o, forceWav){
+    try { if (r && !forceWav) { const e = JV_ECOUTE; JV_VOXM = { at: Date.now(), dur: Math.round(r.dur * 10) / 10, att: e ? Math.round((Date.now() - e.fin) / 100) / 10 : null, ko: Math.round(((r.blob && r.blob.size) || 0) / 1024), wav: LS.get("tempo_voxfmt", "") === "wav" || !r.blob ? 1 : 0 }; } else if (JV_VOXM && forceWav) { JV_VOXM.wav = 1; JV_VOXM.ko = Math.round(r.pcmLen * 2 / 1024); JV_VOXM.refait = 1; } } catch (e) {}
+    return f.apply(this, arguments);
+  }; }
+{ const f = capture; capture = function(text, src){
+    try { const m = JV_VOXM; if (m && src === "voix") { JV_VOXM = null; if (Date.now() - m.at < 120000) { m.tr = Math.round((Date.now() - m.at) / 100) / 10; const L = LS.get("jv_vox_mesures", []) || []; L.push(m); LS.set("jv_vox_mesures", L.slice(-15)); } } } catch (e) {}
+    return f.apply(this, arguments);
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { const L = LS.get("jv_vox_mesures", []) || []; if (L.length) t += "\n\nLOT 95 · TRANSCRIPTIONS (attente avant envoi, envoi + transcription)\n" + L.map(m => `  ${jvDt34(m.at)} · audio ${jvS(m.dur)} s · ${m.ko} Ko${m.wav ? " wav" : ""}${m.refait ? " refait" : ""} · attente ${jvS(m.att)} s · transcription ${jvS(m.tr)} s`).join("\n"); t += `\nportrait ${jvPortraitTous().length} faits`; } catch (e) {}
+    return t;
   }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
