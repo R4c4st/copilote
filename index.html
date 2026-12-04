@@ -637,6 +637,7 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .cSolHit{fill:transparent;touch-action:none}
 @keyframes solRespire{50%{transform:scale(1.25);opacity:.75}}
 .cielJourSvg .cAstre{cursor:pointer}
+.cielJourSvg .cAstre.repos path{fill:#8ea2ff;stroke:none}
 .cielJourSvg .cAstre path,.cielJourSvg .cAstre rect,.cielJourSvg .cAstre circle:not(.hit){fill:none;stroke:var(--mut);stroke-width:1.3;stroke-linecap:round}
 .cielJourSvg .cAstre.parole path{fill:#e0b24d;stroke:none;opacity:.75}
 .cielJourSvg .cAstre.proches circle:not(.hit){fill:var(--mut);stroke:none}
@@ -1091,7 +1092,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 122;
+window.NESTOR_BUILD = 123;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1214,7 +1215,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 122;
+const TEMPO_BUILD = 123;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4260,6 +4261,7 @@ async function syncReminders(){
   for (const sp of ["pro", "perso"]) {
     for (const i of spaceState(sp).items || []) {
       if (i.done || !i.due || !i.time || isMemo(i) || isList(i)) continue;
+      if (sp === "pro" && reposCalme(i, i.due, i.time)) continue;   // lot 83 : le pro souple attend la reprise
       const at = dt(i.due, i.time);
       const tag = (sp === "perso" ? "Perso · " : "") + (i.ch ? i.ch : CATS_PRO[i.cat] || "");
       if (i.cat === "rdv") {
@@ -5286,6 +5288,7 @@ async function cvContexte(){
   const d = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const pro = !!CFG.jvPro;
   const L = [`Nous sommes le ${d} (heure de Paris, date ${ymd(now)}). Espace ouvert dans l'appli : ${typeof SPACE !== "undefined" ? SPACE : "pro"}. Mode pro de Nestor : ${pro ? "activé" : "désactivé (perso seulement)"}.`];
+  if (reposA(ymd(now), nowHM())) L.push("Il est de repos en ce moment : côté pro, ne mettez en avant que l'urgent et l'heure fixe.");
   try { const ici = await pIci; if (ici) L.push(ici); } catch (e) {}
   try {
     const td = ymd(now), tm = ymd(addDays(1)), out = [];
@@ -7252,7 +7255,7 @@ function jvSanteCourt(d){
 function jvBriefNotif(d, quand){
   try {
     const tod = ymd(new Date()), jour = quand === "soir" ? jvAjoute(d, 1) : d, L = [], items = [];
-    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i)) items.push(i);
+    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i) && !(sp === "pro" && reposCalme(i, jour, i.time))) items.push(i);
     const timed = items.filter(i => i.due === jour && i.time).sort((a, b) => a.time.localeCompare(b.time));
     timed.slice(0, 6).forEach(i => {
       const al = (i.cat === "rdv" || i.jvFor) ? jvMeteoAlerte(jour, i.time) : "";
@@ -8729,7 +8732,7 @@ async function jvBrief(){
   let sante = ""; try { sante = await jvSantePrep(); } catch (e) {}
   let voix = false;   // lot 26 : écouteurs branchés → il vous le lit (sinon il s'affiche, sans déranger)
   if (NATIVE && CFG.jvBriefVoix !== false && CFG.jvParle !== false && !CFG.jvDiscret) { try { const r = await tn("sonState"); voix = !!(r && r.casque); } catch (e) {} }
-  await cvSend("Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : ""), voix ? { voix: true } : undefined);
+  await cvSend("Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : reposA(today(), nowHM()) ? " Je suis de repos : côté pro, seulement l'urgent et l'heure fixe." : ""), voix ? { voix: true } : undefined);
   // calculée dans le téléphone, montrée telle quelle : elle ne part pas chez Claude, et n'est pas gardée avec la conversation
   if (sante) { JV.view.push({ r: "a", t: sante.replace(/^Santé · /, "**Santé** · "), loc: 1 }); cvPaint(); }
 }
@@ -13542,7 +13545,7 @@ function filGlisse(){
   const bouges = [];
   for (const sp of ["pro", "perso"]) {
     const st = spaceState(sp); let ch = false;
-    const L = (st.items || []).filter(i => !i.done && !isMemo(i) && !isList(i) && i.due === t && i.time && !filRigide(i) && +i.u !== 3 && filMs(t, i.time) + 20 * 60e3 < n).sort((a, b) => a.time.localeCompare(b.time));
+    const L = (st.items || []).filter(i => !i.done && !isMemo(i) && !isList(i) && i.due === t && i.time && !filRigide(i) && +i.u !== 3 && !(sp === "pro" && reposCalme(i, t, i.time)) && filMs(t, i.time) + 20 * 60e3 < n).sort((a, b) => a.time.localeCompare(b.time));
     for (const i of L) {
       const s = filTrou(n + 5 * 60e3, 20, t, new Set([i.id])); if (!s) continue;
       i.glisse = { de: (i.glisse && i.glisse.de) || i.time, n: ((i.glisse && i.glisse.n) || 0) + 1, t: n, avant: i.time };
@@ -14680,7 +14683,7 @@ function jourPrends(id){ if (jourVue() && !JREEL && !S.items.some(i => i.id === 
 /* ---------- le moment ---------- */
 const jourWE = () => { const d = new Date().getDay(); return d === 0 || d === 6; };
 const jourDortH = () => /^\d\d:\d\d$/.test(CFG.jourDortH || "") ? CFG.jourDortH : "19:00";
-function jourNuitPro(){ const h = nowHM(); return jourWE() || h >= jourDortH() || h < "07:00"; }
+function jourNuitPro(){ const h = nowHM(); return reposA(today(), h) || jourWE() || h >= jourDortH() || h < "07:00"; }
 const jourDort = (i, sp) => jourVue() && sp === "pro" && !i.done && +i.u !== 3 && !filRigide(i) && jourNuitPro();
 function jourBlocSp(b){
   if (b.id) return jourSp(b.id);
@@ -14689,7 +14692,7 @@ function jourBlocSp(b){
   if (/\b(sav|chantier|client|intervention|vpi|devis|livraison|astreinte|reunion|visite technique|mise en service)\b/.test(t) || a(noms("pro"))) return "pro";
   if (/\b(golf|medecin|dentiste|docteur|ecole|college|lycee|anniversaire|cinema|coiffeur|enfants|famille|resto|restaurant)\b/.test(t) || a(noms("perso"))) return "perso";
   const d = new Date(b.s), h = d.getHours() + d.getMinutes() / 60;
-  return d.getDay() % 6 && h >= 7 && h < 18.5 ? "pro" : "perso";
+  return d.getDay() % 6 && h >= 7 && h < 18.5 && !reposA(ymd(d), filHM(b.s)) ? "pro" : "perso";
 }
 function jourBlocCls(b){ if (!jourVue()) return ""; const sp = jourBlocSp(b); return " jsp-" + sp + (sp === "pro" && jourNuitPro() ? " jdort" : ""); }
 function jourLieu(){ try { const e = presOn() && presEtat(); return e && Date.now() - e.t < 10 * 3600e3 ? e.k : ""; } catch (er) { return ""; } }
@@ -14698,6 +14701,7 @@ function jourMoment(){
   const n = Date.now(), t = today(), h = nowHM();
   for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (!i.done && i.cat === "rdv" && i.due === t && i.time) { const s = filMs(t, i.time); if (s <= n && n < s + 3600e3) return sp; }
   const b = (BM.ev[t] || []).find(x => x.s <= n && n < x.e); if (b) return jourBlocSp(b);
+  if (reposA(t, h)) return "perso";   // lot 83 : jour off, même en passant au bureau
   const l = jourLieu();
   if (l === "travail") return "pro";
   if (l === "maison" && (h >= "17:00" || jourWE())) return "perso";
@@ -14821,6 +14825,110 @@ document.addEventListener("visibilitychange", () => {
     return t;
   }; }
 if (CFG.jour !== false) jourMets(true); else jourPaint();
+
+/* ===== lot 83 : le jour off =====
+   « Je suis off » : la journée (ou la demi-journée, ou la période) devient perso. Rien n'est déplacé ni caché :
+   le fond de « jour » passe au bleu, le pro pâlit, ses rappels souples se taisent ; l'urgent et l'heure fixe restent. */
+function reposListe(){ return (CFG.repos || []).filter(r => r.au >= jvAjoute(today(), -7)); }
+function reposA(d, hm){ return (CFG.repos || []).some(r => d >= r.du && d <= r.au && (!hm || ((!r.de || hm >= r.de) && (!r.a || hm < r.a)))); }
+function reposCalme(i, d, hm){ return !!d && reposA(d, hm || "12:00") && +i.u !== 3 && !(i.cat === "rdv" || i.fixe || i.book); }
+const REPOS_J = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const REPOS_M = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+function reposDate(j, mois, apres){
+  const base = new Date((apres || today()) + "T12:00"); let m = mois ? REPOS_M.indexOf(mois) : base.getMonth(), y = base.getFullYear();
+  let d = new Date(y, m, +j, 12);
+  if (ymd(d) < ymd(base)) d = mois ? new Date(y + 1, m, +j, 12) : new Date(y, m + 1, +j, 12);
+  return ymd(d);
+}
+function reposProchain(nom){ const k = REPOS_J.indexOf(nom), t = today(); return jvAjoute(t, (k - new Date(t + "T12:00").getDay() + 7) % 7); }
+/* la phrase dite : { annule } ou { du, au, de, a, seule } ; null si ce n'est pas de son repos qu'il parle */
+function reposLit(text){
+  const x = norm(text).replace(/[’]/g, "'").replace(/^\s*nestor[ ,!:]*/, "").trim();
+  if (/\?\s*$/.test(x) || /^(si|quand|est[- ]ce)\b/.test(x)) return null;
+  if (/\b(finalement,? je (bosse|travaille)|je ne suis (plus|pas) (off|en repos|en conges?)|annule (mon |le |ma )?(repos|conges?|jour off|journee off)|je reprends le (boulot|travail))\b/.test(x)) return { annule: true };
+  const re = /\b(je (suis|serai) (off|en repos|de repos|en conges?|en vacances|en rtt)|je (me )?(prends|pose|prendrai|poserai) (ma |une |la |mon |un |l')?(journee( off| de repos| de conges?)?(?! (pour|a) )|jour (off|de repos|de conges?)|repos|conges?|rtt|apres[- ]midi(?! (pour|a) )|matinee(?! (pour|a) ))|(journee|jour) off|(aujourd'hui|demain),? c'est (repos|off|conges?)|je ne (travaille|bosse) pas (aujourd'hui|demain|cet apres[- ]midi|ce matin|lundi|mardi|mercredi|jeudi|vendredi))\b/;
+  const m = x.match(re); if (!m) return null;
+  const t = today(), J = REPOS_J.join("|"), M = REPOS_M.join("|"); let du = t, au = "", de = "", a = "", y;
+  if ((y = x.match(new RegExp(`\\bdu (\\d{1,2})(?:er)?(?: (${M}))? au (\\d{1,2})(?:er)?(?: (${M}))?`)))) { du = reposDate(y[1], y[2] || y[4]); au = reposDate(y[3], y[4], du); }
+  else if (/\bla semaine prochaine\b/.test(x)) { du = jvAjoute(reposProchain("lundi"), reposProchain("lundi") === t ? 7 : 0); au = jvAjoute(du, 4); }
+  else if (/\bapres[- ]demain\b/.test(x)) du = jvAjoute(t, 2);
+  else if (/\bdemain\b/.test(x)) du = jvAjoute(t, 1);
+  else if ((y = x.match(new RegExp(`(?<!jusqu'a )\\b(${J})\\b`)))) du = reposProchain(y[1]);
+  if (!au && (y = x.match(new RegExp(`jusqu'(?:a|au) (?:(${J})|(?:au )?(\\d{1,2})(?: (${M}))?)`)))) au = y[1] ? reposProchain(y[1]) : reposDate(y[2], y[3]);
+  if (!au || au < du) au = du;
+  if (du === au && /\bapres[- ]midi\b/.test(x)) de = "12:00"; else if (du === au && /\b(matin|matinee)\b/.test(x)) a = "13:00";
+  const reste = x.replace(m[0], " ").replace(new RegExp(`\\b(du \\d{1,2}(er)?( (${M}))? au \\d{1,2}(er)?( (${M}))?|jusqu'(a|au) (au )?(${J}|\\d{1,2}( (${M}))?)|la semaine prochaine|apres[- ]demain|apres[- ]midi|aujourd'hui|demain|cet?|cette|matin|matinee|journee|${J}|finalement|donc|alors|du coup|bon|moi|toute?|la)\\b`, "g"), " ").replace(/[^a-z0-9]+/g, " ").trim();
+  return { du, au, de, a, seule: reste.length < 4 };
+}
+function reposQuand(r){
+  const j = d => d === today() ? "aujourd'hui" : d === jvAjoute(today(), 1) ? "demain" : `${jvJourTxt(d)}`;
+  if (r.du !== r.au) return `du ${jvJourTxt(r.du)} au ${jvJourTxt(r.au)}`;
+  return j(r.du) + (r.de ? " après-midi" : r.a ? " matin" : "");
+}
+function reposRepeint(){ saveCfg(); schedulePushSync(); try { render(); } catch (e) {} }
+function reposPose(r){
+  const avant = (CFG.repos || []).slice();
+  CFG.repos = reposListe().filter(z => !(z.du === r.du && z.au === r.au)).concat([{ du: r.du, au: r.au, de: r.de || "", a: r.a || "" }]);
+  reposRepeint();
+  return { dit: `Repos noté ${reposQuand(r)}, monsieur. Le pro attendra, sauf l'urgent et l'heure fixe.`, annuler: () => { CFG.repos = avant; reposRepeint(); } };
+}
+/* « finalement je bosse » : le repos en cours, sinon le prochain */
+function reposAnnule(){
+  const t = today(), L = CFG.repos || [], z = L.find(r => t >= r.du && t <= r.au) || L.filter(r => r.du > t).sort((a, b) => a.du.localeCompare(b.du))[0];
+  if (!z) return null;
+  CFG.repos = L.filter(r => r !== z);
+  if (z.du < t && z.au >= t) CFG.repos.push(Object.assign({}, z, { au: jvAjoute(t, -1) }));   // les jours déjà passés restent
+  reposRepeint();
+  return { dit: "Entendu, monsieur : vous reprenez.", annuler: () => { CFG.repos = L; reposRepeint(); } };
+}
+{ const f = capture; capture = function(text, src, kind, ctx){
+    if (!kind && !ctx && (src === "voix" || src === "texte")) {
+      const conv = $("conv") && $("conv").classList.contains("show");
+      const r = conv ? null : reposLit(text);
+      if (r) {
+        const x = r.annule ? reposAnnule() : reposPose(r);
+        if (x && (r.annule || r.seule)) { idle(); flashOk(); toast(x.dit, "annuler", x.annuler, 7000); return Promise.resolve(true); }
+        if (x) setTimeout(() => toast(x.dit, "annuler", x.annuler, 7000), 2800);   // le reste de la phrase se note comme d'habitude
+      }
+    }
+    return f.apply(this, arguments);
+  }; }
+JV_FIL_TOOLS.push({ name: "repos", description: "Il dit qu'il est off, en repos, en congé (aujourd'hui, une demi-journée, un jour ou une période), ou au contraire que finalement il travaille. La journée devient perso. Ne pas créer de tâche ni de mémo pour ça.",
+  input_schema: { type: "object", properties: { action: { type: "string", enum: ["poser", "annuler"] }, du: { type: "string", description: "AAAA-MM-JJ (aujourd'hui par défaut)" }, au: { type: "string", description: "AAAA-MM-JJ, dernier jour inclus" }, moitie: { type: "string", enum: ["matin", "apres-midi"] } }, required: ["action"] } });
+JV_LOCAL.repos = async x => {
+  if (x.action === "annuler") { const r = reposAnnule(); return r ? { ok: r.dit } : { ok: "aucun repos noté" }; }
+  const ok = d => /^\d{4}-\d\d-\d\d$/.test(d || ""), du = ok(x.du) ? x.du : today(), au = ok(x.au) && x.au >= du ? x.au : du;
+  return { ok: reposPose({ du, au, de: x.moitie === "apres-midi" ? "12:00" : "", a: x.moitie === "matin" ? "13:00" : "" }).dit };
+};
+JV_ATTENTE.repos = "je note votre repos…";
+try { if (!JV_AGENTS.secretaire.outils.includes("repos")) JV_AGENTS.secretaire.outils.push("repos"); } catch (e) {}
+/* l'astre « repos » : le toucher, c'est reprendre */
+function reposAstre(){
+  const sv = $("cielJour"); if (!sv || !reposA(today(), nowHM())) return;
+  let b = $("reposB");
+  if (!b) { b = document.createElement("button"); b.id = "reposB"; b.hidden = true; document.body.appendChild(b); b.onclick = () => toast("Repos en cours, monsieur.", "je reprends", () => { reposAnnule(); }, 6000); }
+  const W = sv.viewBox && sv.viewBox.baseVal ? sv.viewBox.baseVal.width : 360, n = sv.querySelectorAll(".cAstre").length;
+  sv.insertAdjacentHTML("beforeend", `<g class="cAstre repos" data-b="reposB" transform="translate(${W - 18 - n * 30},26)"><title>repos</title><path d="M3,-6 A6.5,6.5 0 1 0 6,3 A5,5 0 0 1 3,-6 Z"/><circle r="14" class="hit"/></g>`);
+}
+{ const f = cielPeint; cielPeint = function(){ const r = f.apply(this, arguments); try { reposAstre(); } catch (e) {} return r; }; }
+/* la veille de la reprise, le soir : ce qui l'attend côté pro */
+function reposReprise(){
+  const t = today(), dem = jvAjoute(t, 1), we = d => new Date(d + "T12:00").getDay() % 6 === 0;
+  if (nowHM() < "18:00" || we(dem) || reposA(dem, "09:00")) return "";
+  let d = t, vu = false; for (let k = 0; k < 4 && !vu; k++) { if (reposA(d)) vu = true; else if (!we(d)) break; d = jvAjoute(d, -1); }
+  if (!vu) return "";
+  const L = (spaceState("pro").items || []).filter(i => !i.done && !isMemo(i) && !isList(i) && i.due && i.due <= dem).sort((a, b) => (+b.u - +a.u) || ((a.due + (a.time || "99")).localeCompare(b.due + (b.time || "99"))));
+  if (!L.length) return "";
+  const p = L.find(i => i.due === dem && i.time) || L[0];
+  return `Reprise demain : ${L.length <= 10 ? NB_F[L.length] : L.length} chose${L.length > 1 ? "s" : ""} côté pro, ${p.due === dem && p.time ? `d'abord à ${filHFr(p.time)} : ` : "dont "}${nomCourtMin(p)}.`;
+}
+{ const f = cielPhrase; cielPhrase = function(){ try { if (jourVue()) { const r = reposReprise(); if (r && !cielIntervention()) return r; } } catch (e) {} return f.apply(this, arguments); }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { t += "\n" + ["", "LOT 83 · LE JOUR OFF", `repos maintenant ${reposA(today(), nowHM()) ? "oui" : "non"} · à venir ${reposListe().filter(r => r.au >= today()).map(r => r.du.slice(5) + (r.au !== r.du ? "→" + r.au.slice(5) : "")).join(", ") || "aucun"}`].join("\n"); } catch (e) {}
+    return t;
+  }; }
+if (jourVue()) render();
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
