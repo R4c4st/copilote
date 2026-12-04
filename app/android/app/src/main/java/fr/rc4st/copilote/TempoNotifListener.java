@@ -152,6 +152,7 @@ public class TempoNotifListener extends NotificationListenerService {
     public void onListenerConnected() {
         INSTANCE = this;
         try { Conversations.rafraichir(getApplicationContext()); } catch (Exception ignored) {}   // lot 56 : les boutons « Répondre » encore affichés
+        try { FilVecu.ecoute(getApplicationContext()); FilVecu.voiture(getApplicationContext()); } catch (Throwable ignored) {}   // lot 78 : la voiture
     }
 
     /** lot 56 : la notification d'origine est partie (lue ailleurs) : la bulle de Nestor aussi */
@@ -161,6 +162,7 @@ public class TempoNotifListener extends NotificationListenerService {
             String p = sbn.getPackageName();
             if (Conversations.suivi(getApplicationContext(), p)) Conversations.retire(getApplicationContext(), sbn);
             Veilles.retire(getApplicationContext(), sbn);   // lot 71 : l'appel attendu est décroché ou manqué : la sonnerie s'arrête
+            try { FilVecu.retire(getApplicationContext(), sbn); } catch (Throwable ignored) {}   // lot 78 : la fin d'un appel, la voiture
         } catch (Exception ignored) {}
     }
 
@@ -174,6 +176,7 @@ public class TempoNotifListener extends NotificationListenerService {
             if (pkg == null || SKIP.contains(pkg)) return;
             try { Veilles.examine(getApplicationContext(), sbn); } catch (Exception ignored) {}   // lot 71 : ce que monsieur attend
             try { FicheFlash.examine(getApplicationContext(), sbn); } catch (Throwable ignored) {}   // lot 76 : ce qui est en cours avec lui
+            try { FilVecu.examine(getApplicationContext(), sbn); } catch (Throwable ignored) {}   // lot 78 : les appels, la route
             Notification n = sbn.getNotification();
             if (n == null) return;
             Bundle ex = n.extras;

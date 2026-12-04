@@ -121,6 +121,7 @@
             android:launchMode="singleTop"
             android:exported="false" />
         <receiver android:name=".VeilleRecepteur" android:exported="false" />
+        <receiver android:name=".FilEcran$FilRecepteur" android:exported="false" />
 
         <!-- lot 30 : plus de widget, le fond d'écran animé de Nestor prend le relais -->
         <receiver android:name=".GeoReceiver" android:exported="false" />
