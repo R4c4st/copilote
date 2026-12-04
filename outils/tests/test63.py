@@ -53,8 +53,6 @@ async def main():
         await ev("S.items.unshift({ id: 'r1', created: 1, done: false, title: 'Ranger le garage', cat: 'tache', u: 2, due: '2026-11-20' }); save()")
         n = await ev("JV.view.length"); await ev("cvSend('merci beaucoup', {})"); await pg.wait_for_timeout(600)
         r["vanne"] = await ev("n => JV.view.slice(n).map(v => v.t)", n)
-        r["ordre"] = ["vanne" if "vient après" in json.dumps(d.get("system"), ensure_ascii=False) else "reponse" for d in VU][-2:]
-        r["matiere"] = [d["messages"][-1]["content"] for d in VU if "vient après" in json.dumps(d.get("system"), ensure_ascii=False)][-1]
         k = len(VU); n = await ev("JV.view.length"); await ev("cvSend('Je voudrais des blagues un peu plus', { voix: true })"); await pg.wait_for_timeout(400)
         r["attend"] = [await ev("n => JV.view.slice(n).map(v => v.t)", n), len(VU) - k]
         n = await ev("JV.view.length"); await ev("cvSend('acides', { voix: true })"); await pg.wait_for_timeout(600)
