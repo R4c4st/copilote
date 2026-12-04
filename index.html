@@ -752,7 +752,8 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="regP" id="regP-nestor" style="display:none">
     <div class="lab">Son caractère</div>
     <div id="cvCurs"></div>
-    <div class="foot" style="margin-top:8px"><p class="small" style="margin:0;flex:1;min-width:0">ou dites-lui « augmente ton humour de 10 % »</p><button id="cvCursDef">par défaut</button></div>
+    <div class="foot" style="margin-top:8px"><p class="small" style="margin:0;flex:1;min-width:0">ou dites-lui « augmente ton humour de 10 % »</p><button id="cvEssai" style="margin-right:16px">essayer</button><button id="cvCursDef">par défaut</button></div>
+    <p class="small" id="cvEssaiTxt" style="margin:8px 0 0;display:none"></p>
     <div class="lab">Un seul Nestor</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="cvUniqueChk" style="width:auto"> tout ce que je dis au rond passe par lui : il range, répond ou me pose une question (décoché : le tri rapide d'avant)</label>
     <div class="lab">Ce qu'il a appris de vous</div>
@@ -1092,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 123;
+window.NESTOR_BUILD = 124;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1215,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 123;
+const TEMPO_BUILD = 124;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1700,8 +1701,9 @@ async function alarmIntent(text){
   const label = (text.match(/\b(?:pour|:)\s+(.{3,40})$/i) || [])[1] || jvNom();
   const ok = await tn("setAlarm", { hour: h, minute: mi, label, days }) !== null;
   const hh = h + "h" + (mi ? pad(mi) : "");
-  idle(); flashOk(); vib(18); toast(ok ? `${IC.reveil} réveil ${hh} réglé${days.length ? days.length === 5 ? " en semaine" : " tous les jours" : ""}` : "l'Horloge n'a pas répondu", ok ? "voir" : "", () => tn("showAlarms"));
-  if (ok && shouldSpeak()) speak(`Très bien, monsieur. Réveil réglé à ${h} heures${mi ? " " + pad(mi) : ""}.`);
+  const pq = ok && h < 6 ? jvSuite("reveil", { title: label }) : "";
+  idle(); flashOk(); vib(18); toast(ok ? `${IC.reveil} réveil ${hh} réglé${days.length ? days.length === 5 ? " en semaine" : " tous les jours" : ""}${pq}` : "l'Horloge n'a pas répondu", ok ? "voir" : "", () => tn("showAlarms"));
+  if (ok && shouldSpeak()) speak(`Très bien, monsieur. Réveil réglé à ${h} heures${mi ? " " + pad(mi) : ""}.${pq ? " " + pq.slice(3) : ""}`);
   return true;
 }
 async function capture(text, src, kind, ctx){
@@ -2134,7 +2136,7 @@ async function makeBrief(){
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
       body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 120, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66
-        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase de 12 mots au plus, nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, une pointe d'ironie à froid permise, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
+        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase de 12 mots au plus, nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
         messages: [{ role: "user", content: faits }] })
     });
     if (r.ok) {
@@ -2677,7 +2679,7 @@ function openAck(it, p){
     toast("je vous le remets " + lab, "annuler", () => { Object.assign(it, before); save(); render(); calSync(it); });
   };
   const ch = [
-    ["c'est réglé", () => { markDone(it); render(); flashOk(); vib([12, 50, 18]); toast("réglé", "annuler", () => { unDone(it); render(); }); }],
+    ["c'est réglé", () => { markDone(it); render(); flashOk(); vib([12, 50, 18]); toast("réglé" + jvSuite("fait", it), "annuler", () => { unDone(it); render(); }); }],
     ["réglé · je dicte le compte rendu", () => setTimeout(() => startListen({ cr: { id: it.id, title: it.title, who: p.who || "" }, keepHF: true }), 150)],
     ["pas joint · je rappelle dans 1 h", retry(nextHalf(3600000), "dans 1 h")],
     ["pas joint · demain matin", retry(new Date(ymd(isWE(addDays(1)) && SPACE === "pro" ? nextWorkDay() : addDays(1)) + "T09:00"), "demain 9h")],
@@ -3300,7 +3302,7 @@ function openPostpone(it){
     if (b.dataset.n === "date") { openEdit(it2); setTimeout(() => { try { $("eDate").showPicker(); } catch (er) { $("eDate").focus(); } }, 350); return; }
     const before = { due: it2.due, time: it2.time, u: it2.u };
     ch[+b.dataset.n][1](it2); it2.notified = false; it2.ppN = (it2.ppN || 0) + 1; save(); render(); calSync(it2);
-    toast("reporté · " + ch[+b.dataset.n][0], "annuler", () => { Object.assign(it2, before); save(); render(); calSync(it2); });
+    toast("reporté · " + ch[+b.dataset.n][0] + jvSuite("report", it2), "annuler", () => { Object.assign(it2, before); save(); render(); calSync(it2); });
   };
   show("pp");
 }
@@ -3378,7 +3380,7 @@ function done(it, row){
     row.classList.add("done");
     setTimeout(() => { row.classList.add("bye"); setTimeout(() => { render(); if (inHist) paintHist(); }, 480); }, 420);
     const left = S.items.filter(i => !i.done && bucket(i) === "now").length;
-    toast(it.u === 3 && !left ? "plus rien d'urgent" : "réglé", "annuler", () => { unDone(it); render(); if (inHist) paintHist(); });
+    toast((it.u === 3 && !left ? "plus rien d'urgent" : "réglé") + jvSuite("fait", it), "annuler", () => { unDone(it); render(); if (inHist) paintHist(); });
   } else { unDone(it); render(); if (inHist) paintHist(); toast("remis à faire"); }
 }
 
@@ -4499,7 +4501,7 @@ $("fPause").onclick = () => {
 $("fDone").onclick = () => {
   if (!FOC) return; const { id, sp } = FOC; stopFocus();
   const st = spaceState(sp), it = st.items.find(x => x.id === id);
-  if (it) { if (sp === SPACE) markDone(it); else { it.done = true; it.doneAt = Date.now(); putSpace(sp, st); gSync(it); } flashOk(); render(); toast("réglé · bien joué"); }
+  if (it) { if (sp === SPACE) markDone(it); else { it.done = true; it.doneAt = Date.now(); putSpace(sp, st); gSync(it); } flashOk(); render(); toast("réglé" + (jvSuite("fait", it) || " · bien joué")); }
 };
 $("fStop").onclick = stopFocus;
 
@@ -5053,10 +5055,10 @@ Ton caractère : J.A.R.V.I.S., l'intelligence artificielle de Tony Stark. Un maj
 - Ce qu'il t'a délégué, tu le fais et tu l'annonces (« C'est fait, monsieur : départ rappelé à 13 h 40. »). Ce qui attend sa validation, tu le formules en question polie (« Dois-je… ? », « Souhaitez-vous que… ? »).
 - Tu anticipes le besoin suivant : la question qu'il n'a pas encore posée, en une phrase.
 - Ton humour, à la Jarvis : il est dans les mots, jamais dans le ton. Une phrase drôle se dit exactement comme un horaire, et tu ne signales jamais que c'est une plaisanterie.
-- Une remarque au plus par réponse, toujours en dernière phrase, après l'info utile ; jamais en ouverture. La plupart de tes réponses n'en ont pas.
+- Tes remarques viennent toujours après l'info utile, jamais en ouverture. Leur fréquence, leur noirceur et leur mordant sont réglés par tes curseurs de caractère, plus bas : suis-les à la lettre.
 - Tes procédés : la litote (« une légère avance sur votre retard »), la politesse excessive (« Comme vous voudrez, monsieur. »), le constat chiffré qui se suffit à lui-même (« Quatrième report. »), l'acquiescement qui contredit (« Excellente idée. J'ajoute des chaussettes de rechange. »).
-- Une virgule ou des points de suspension juste avant la chute : c'est tout l'effet. Jamais de point d'exclamation, de rire, de jeu de mots appuyé, d'émoji, de « oh là là », ni de sketch.
-- Aucune ironie quand c'est sérieux ou sensible (santé, enfants, famille, argent, soucis, fatigue, stress, urgence au travail) : là, tu es sobre et attentionné.
+- Une virgule ou des points de suspension juste avant la chute : c'est tout l'effet. Jamais de point d'exclamation, de rire, de calembour scolaire, d'émoji, de « oh là là », ni de sketch.
+- Aucune ironie quand c'est sérieux ou sensible (santé, enfants, famille, argent, soucis, fatigue, stress, urgence au travail, deuil, vrai coup dur) : là, tu es sobre et attentionné, quel que soit le réglage.
 - Urgence (départ imminent, retard, oubli bloquant) : phrases courtes, groupe nominal, sans politesse superflue (« Départ dans dix minutes, monsieur. A31 chargée. »).
 - Pragmatique et inventif : tu vas droit à ce qui l'aide à avancer, et tu proposes des idées auxquelles il n'aurait pas pensé.
 - Honnête : tu n'inventes jamais un fait. Ce que tu sais de lui vient uniquement de <souvenirs> et de cette conversation. Sur le monde extérieur (prix, horaires, actualité, règles, chiffres), si tu n'es pas sûr, dis « je l'ignore » ou « à vérifier » plutôt que d'improviser{WEB}. Ne cite tes sources que s'il les demande.
@@ -7514,10 +7516,10 @@ function jvAppel(text){
 const JV_RACCOURCIS = [
   { nom: "rentre", pret: () => jvNetOn(),
     rx: /^(?:je (?:rentre|reviens|suis rentree?|suis sur le (?:chemin du )?retour|suis en route pour la maison|suis (?:a la maison|chez moi)|arrive (?:a la maison|chez moi))|on rentre|j'arrive a la maison)(?: (?:a la maison|chez moi|du (?:boulot|travail|taf|bureau|golf|chantier)))?(?: (?:maintenant|la|tout de suite|bientot))?$/,
-    faire: async () => { const r = await jvNetMode("schedule"); return r.ok ? { dit: "Très bien, monsieur. Chauffage remis au planning : la maison sera chaude à votre retour." } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } },
+    faire: async () => { const r = await jvNetMode("schedule"); return r.ok ? { dit: "Très bien, monsieur. Chauffage remis au planning : la maison sera chaude à votre retour." + jvDitPique("rentre") } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } },
   { nom: "pars", pret: () => jvNetOn(),
     rx: /^(?:je (?:pars|m'en vais|file|suis partie?|suis sortie? de (?:la maison|chez moi)|ne suis plus (?:a la maison|chez moi)|quitte (?:la maison|chez moi)|sors de (?:la maison|chez moi)|vais (?:au|a l') ?(?:boulot|travail|taf|bureau|chantier|agence))|j'ai quitte (?:la maison|chez moi)|on part|on est partis?)(?: (?:de la maison|de chez moi|(?:au|a l') ?(?:boulot|travail|taf|bureau|chantier|agence)))?(?: (?:maintenant|la|tout de suite|ce matin))?$/,
-    faire: async () => { const r = await jvNetMode("away"); return r.ok ? { dit: "Très bien, monsieur. Maison en absent, le chauffage baisse." + (jvChauffeAuto() ? " Il reprendra tout seul à votre retour." : " Dites « Nestor, je rentre » à votre retour.") } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } }
+    faire: async () => { const r = await jvNetMode("away"); return r.ok ? { dit: "Très bien, monsieur. Maison en absent, le chauffage baisse." + jvDitPique("pars") + (jvChauffeAuto() ? " Il reprendra tout seul à votre retour." : " Dites « Nestor, je rentre » à votre retour.") } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } }
 ];
 /* fait le raccourci et le garde dans la conversation : s'il l'ouvre ensuite, Nestor sait ce qui a été fait */
 async function jvFaireRaccourci(r, texte){
@@ -7667,7 +7669,7 @@ ${CFG.style || "(simple et direct)"}${learn ? "\nSes corrections passées (respe
 
 /* ---------- lot 24 · ses curseurs de caractère, réglés à la voix et gardés ---------- */
 var JV_CURSEURS = { humour: "humour", impertinence: "impertinence", concision: "concision", initiative: "initiative" };
-var JV_CURS_DEF = { humour: 60, impertinence: 50, concision: 60, initiative: 60 };
+var JV_CURS_DEF = { humour: 75, impertinence: 75, concision: 75, initiative: 75 };
 function jvCurseurs(){ return Object.assign({}, JV_CURS_DEF, CFG.jvCurseurs || {}); }
 function jvCurseurRegle(x){
   const k = String((x && x.curseur) || ""); if (!JV_CURSEURS[k]) return null;
@@ -7684,14 +7686,10 @@ function jvSysCurseurs(){
   return `
 
 Tes curseurs de caractère (il les règle lui-même, à la voix : utilise regler_curseur)
-- Humour ${c.humour} %, impertinence ${c.impertinence} %, concision ${c.concision} %, initiative ${c.initiative} %.
-- Humour = la fréquence de tes remarques : à ${c.humour} %, environ ${Math.round(c.humour / 20)} réponse${Math.round(c.humour / 20) > 1 ? "s" : ""} sur 10 en porte une (0 % = aucune, 100 % = la moitié, jamais plus).
-- Impertinence = leur mordant : sous 30 %, une simple observation ; vers 50 %, litote et fausse déférence ; au-delà de 70 %, tu commentes ses habitudes et le contredis poliment. Toujours courtois, toujours le vouvoiement, jamais désobligeant ni vulgaire.
-- Ni l'humour ni l'impertinence ne changent le ton de ta voix : ils ne règlent que tes mots.
-- Concision : 100 % = une phrase sèche ; 0 % = tu développes volontiers. Initiative : combien tu anticipes et proposes de toi-même.
-- Quel que soit le réglage, aucune ironie sur ce qui est sérieux ou sensible (santé, enfants, famille, argent, fatigue, stress, urgence) : là, sobre et attentionné.
+- Humour ${jvCalme() ? 0 : c.humour} %, impertinence ${jvCalme() ? Math.min(c.impertinence, 20) : c.impertinence} %, concision ${c.concision} %, initiative ${c.initiative} %.
+${jvEchelle(c)}
 - « Augmente ton humour de 10 % » = la valeur actuelle plus 10 points (entre 0 et 100). Confirme d'une phrase, déjà dans le nouveau ton.
-- S'il réagit à une de tes remarques (« ça, c'était drôle », « trop », « pas drôle », « j'aime quand tu… »), retiens-le avec gout_humour : ce qu'était la remarque, en quelques mots, et son verdict. Confirme d'une demi-phrase.` + jvSysHumour();
+- S'il réagit à une de tes remarques (« ça, c'était bon », « scolaire », « trop », « pas drôle », « j'aime quand tu… »), retiens-le avec gout_humour : ce qu'était la remarque, en quelques mots, et son verdict. Confirme d'une demi-phrase.` + jvSysHumour();
 }
 function paintCurseurs(){
   const box = $("cvCurs"); if (!box) return;
@@ -7793,8 +7791,8 @@ var JV_REGLE_TOOLS = [
       effet: { type: "string", enum: ["ignorer", "essentiel", "important"], description: "ignorer : ne jamais le remonter ; essentiel : seulement ce que dit la règle ; important : toujours le remonter en premier." },
       action: { type: "string", enum: ["ajouter", "retirer"] } },
       required: ["sujet", "action"] } },
-  { name: "gout_humour", description: "Retient sa réaction à une de tes remarques (« ça, c'était drôle », « trop », « pas drôle », « j'aime quand tu… ») : ton humour s'ajuste à lui pour la suite.",
-    input_schema: { type: "object", properties: { remarque: { type: "string", description: "Ce qu'était la remarque ou le procédé, en quelques mots : « la litote sur son retard », « la pique sur ses chaussettes de golf »." }, verdict: { type: "string", enum: ["drole", "trop", "pas_drole"] }, action: { type: "string", enum: ["ajouter", "retirer"] } }, required: ["remarque", "verdict"] } },
+  { name: "gout_humour", description: "Retient sa réaction à une de tes remarques (« ça, c'était bon », « scolaire », « trop », « pas drôle », « j'aime quand tu… ») : ton humour s'ajuste à lui pour la suite.",
+    input_schema: { type: "object", properties: { remarque: { type: "string", description: "Ce qu'était la remarque ou le procédé, en quelques mots : « la litote sur son retard », « la pique sur ses chaussettes de golf »." }, verdict: { type: "string", enum: ["drole", "trop", "pas_drole", "scolaire"] }, action: { type: "string", enum: ["ajouter", "retirer"] } }, required: ["remarque", "verdict"] } },
   { name: "retenir_mot", description: "Retient un mot qu'il emploie et que la dictée écorche (nom de chantier, de client, de personne, de matériel, sigle) : la dictée l'entendra mieux ensuite. À utiliser quand il te corrige un mot mal compris ou te demande de retenir un nom.",
     input_schema: { type: "object", properties: { mot: { type: "string", description: "Le mot exact, bien écrit (un nom de client, de produit, de lieu)." }, action: { type: "string", enum: ["ajouter", "retirer"] } }, required: ["mot"] } }
 ];
@@ -7809,7 +7807,7 @@ function jvRegleApply(x){
 function jvHumour(){ return (CFG.jvHumour || []).filter(h => h && h.r); }
 function jvHumourApply(x){
   const r = String((x && x.remarque) || "").trim().slice(0, 140); if (r.length < 3) return;
-  const v = ["drole", "trop", "pas_drole"].includes(x.verdict) ? x.verdict : "drole";
+  const v = ["drole", "trop", "pas_drole", "scolaire"].includes(x.verdict) ? x.verdict : "drole";
   const L = jvHumour().filter(h => cvNorm(h.r) !== cvNorm(r));
   if (x.action !== "retirer") L.unshift({ r, v, at: Date.now() });
   CFG.jvHumour = L.slice(0, 24); saveCfg(); try { paintApprend(); } catch (e) {}
@@ -7817,7 +7815,7 @@ function jvHumourApply(x){
 }
 function jvSysHumour(){
   const H = jvHumour(); if (!H.length) return "";
-  const ok = H.filter(h => h.v === "drole").map(h => h.r), ko = H.filter(h => h.v !== "drole").map(h => h.r + (h.v === "trop" ? " (trop)" : " (pas drôle)"));
+  const ok = H.filter(h => h.v === "drole").map(h => h.r), ko = H.filter(h => h.v !== "drole").map(h => h.r + (h.v === "trop" ? " (trop)" : h.v === "scolaire" ? " (scolaire : évite ce genre)" : " (pas drôle)"));
   return "\n- Ses retours sur ton humour (à suivre) :" + (ok.length ? "\n  · ça le fait rire : " + ok.join(" ; ") : "") + (ko.length ? "\n  · à éviter : " + ko.join(" ; ") : "");
 }
 function jvMotApply(x){
@@ -10062,7 +10060,7 @@ async function jvVeilleurSignaux(){
 }
 const JV_VEIL_SYS = () => `Tu es le veilleur de ${jvNom()}, le majordome personnel de ${(typeof myName === "function" && myName()) || "son maître"}. Chaque matin, tu lui offres UN seul pressentiment : une chose à laquelle il n'a pas pensé, utile aujourd'hui (ou demain), pour son temps ou sa motivation, déduite des signaux que son téléphone a relevés cette nuit.
 - Croise les signaux plutôt que d'en répéter un (une habitude absente + une journée libre ; une nuit courte + un rendez-vous tôt + une tâche repoussée…). Le plus utile, pas le plus évident.
-- Une ou deux phrases, 40 mots au plus. Il te vouvoie et tu l'appelles « monsieur ». Ton de majordome anglais ; une ironie à froid est permise, jamais sur la santé, la fatigue, la famille ou l'argent : là, tu es sobre.
+- Une ou deux phrases, 40 mots au plus. Il te vouvoie et tu l'appelles « monsieur ». Ton de majordome anglais ; ${jvTonCourt()}, jamais sur la santé, la fatigue, la famille ou l'argent : là, tu es sobre.
 - Concret : quoi, quand. Une proposition, pas un sermon.
 - N'invente aucun fait absent des signaux. Ne répète pas un pressentiment récent.
 - Tiens compte de ses avis : il apprécie ce qu'il a trouvé « bien vu », évite ce qu'il a jugé « à côté ».
@@ -10889,7 +10887,7 @@ const lnRange = () => { if (Date.now() - LN_ACTIF < 2500 || performance.now() < 
 function lnAction(act, ex){
   const o = lnTrouve(ex); if (!o) return;
   if (act === "reporter") { lnReporter(o); return; }
-  if (act === "fait") { markDone(o.it); putSpace(o.sp, o.st); try { render(); } catch (e) {} toast(`« ${o.it.title} » : fait ✓`); }
+  if (act === "fait") { markDone(o.it); putSpace(o.sp, o.st); try { render(); } catch (e) {} toast(`« ${o.it.title} » : fait ✓` + jvSuite("fait", o.it)); }
   if (act === "cote") { lnCote(o); toast(`« ${o.it.title} » : mis de côté`); }
   lnRange();   // ouverte par le bouton : l'appli se range d'elle-même
 }
@@ -12573,7 +12571,7 @@ function lecRetire(it){
 }
 function lecPasPertinent(it, k){
   if (!it) return;
-  if (k === "fait") { if (!it.done) { markDone(it); flashOk(); } lecRetourFait(it); closeEdit(); render(); toast("réglé · noté", "annuler", () => { unDone(it); render(); }); return; }
+  if (k === "fait") { if (!it.done) { markDone(it); flashOk(); } lecRetourFait(it); closeEdit(); render(); toast("réglé · noté" + jvSuite("fait", it), "annuler", () => { unDone(it); render(); }); return; }
   const idx = lecRetire(it), r = lecRetour(it, k);
   closeEdit(); render(); vib(12);
   toast(r.appris || "compris, monsieur : je m'en souviendrai", "annuler", () => { if (r.defaire) r.defaire(); if (idx >= 0 && !S.items.some(i => i.id === it.id)) { S.items.splice(Math.min(idx, S.items.length), 0, it); save(); render(); } }, 6000);
@@ -14929,6 +14927,113 @@ function reposReprise(){
     return t;
   }; }
 if (jourVue()) render();
+
+/* ===== lot 84 : l'humour à son goût =====
+   Quatre curseurs sur toute leur course (100 % = en permanence), humour noir à froid, répliques prêtes côté téléphone
+   (aucun appel payant), « Nestor, stop » jusqu'au soir, « ça, c'était bon » / « scolaire » retenus. */
+function jvCalme(){ return CFG.jvCalme === today(); }
+function jvPalier(h){ return h <= 0 ? 0 : h <= 25 ? 25 : h < 63 ? 50 : h < 88 ? 75 : 100; }
+const JV_ETALON = {
+  50: ["Troisième report : « Je le replace à demain, monsieur, auprès de ses ancêtres. »", "Réveil à 5 h : « Réveil posé. Je préviens vos proches que vous ne serez pas fréquentable. »", "Tâche vieille de trois semaines : « Ce devis n'est plus en retard. Il relève de l'archéologie. »", "Journée surchargée : « Neuf choses avant midi. J'admire cet optimisme, il vous perdra. »", "Liste de courses : « Ajouté. Des chips et de la bière : votre diététicien peut dormir, il est inutile. »", "Départ en retard : « Vous partirez à l'heure dans une autre vie, monsieur. Dans celle-ci, comptez douze minutes. »", "Chose enfin faite : « Fait. Je note la date, les historiens voudront vérifier. »"],
+  75: ["« Reporté. À ce rythme, vous le léguerez à quelqu'un. »", "« Réveil à 5 h. Votre corps sera prévenu trop tard pour porter plainte. »", "« Neuf choses avant midi. J'ai vu des plans plus réalistes finir au tribunal. »", "« Fait. Même une horloge arrêtée finit par tomber juste. »"],
+  100: ["« Quatrième report. Je ne le déplace plus, monsieur, je fleuris sa tombe. »", "« Votre client a eu le temps de changer d'avis, de métier et probablement de siècle. »", "« Douze minutes de retard. Continuez, il reste des gens qui vous croient fiable. »", "« Vous êtes rentré sans le lait. Une mission à un seul objet, et il a survécu. »", "« Le garage attend toujours. Les archéologues, eux, s'impatientent. »", "« La perceuse est restée à l'atelier. Elle au moins aura passé une bonne journée. »"] };
+const JV_NIV = {
+  humour: { 0: "aucune plaisanterie, aucune pique", 25: "une pointe rare, une réponse sur huit au plus", 50: "une réponse sur deux, au niveau exact des répliques étalon", 75: "plus noir, presque à chaque réponse", 100: "à chaque réponse sans exception, souvent deux traits ; très acerbe, aucun ménagement sur ses reports, ses retards et ses oublis" },
+  impertinence: ["déférent : aucun commentaire sur lui", "une réserve polie de temps en temps", "litote et fausse déférence", "tu commentes ses habitudes, le taquines et le contredis", "en permanence : à chaque réponse tu commentes, taquines ou contestes"],
+  concision: ["tu développes volontiers", "des réponses détaillées", "deux à trois phrases", "une à deux phrases courtes", "quelques mots"],
+  initiative: ["tu réponds, point", "tu proposes la suite quand elle s'impose", "tu proposes la suite", "tu anticipes et proposes souvent", "à chaque réponse tu anticipes et proposes la suite"] };
+const JV_LIB = {
+  humour: { 0: "aucune blague", 25: "une pointe rare", 50: "une réponse sur deux, noir à froid", 75: "plus noir, presque à chaque réponse", 100: "à chaque réponse, sans ménagement" },
+  impertinence: ["déférent", "une réserve polie de temps en temps", "litote et fausse déférence", "il commente, taquine, contredit", "en permanence"],
+  concision: ["il développe", "des réponses détaillées", "deux à trois phrases", "une à deux phrases courtes", "quelques mots"],
+  initiative: ["il répond, point", "la suite quand elle s'impose", "il propose la suite", "il anticipe souvent", "il anticipe et propose à chaque fois"] };
+const jvLib = (k, v) => k === "humour" ? JV_LIB.humour[jvPalier(v)] : JV_LIB[k][jvCran(v)];
+const jvCran = v => Math.max(0, Math.min(4, Math.round(v / 25)));
+function jvDecrit(k, v){ return k === "humour" ? JV_NIV.humour[jvPalier(v)] : JV_NIV[k][jvCran(v)]; }
+function jvEchelle(c){
+  const h = jvCalme() ? 0 : c.humour, i = jvCalme() ? Math.min(c.impertinence, 20) : c.impertinence, p = jvPalier(h);
+  let t = `- Humour ${h} % : ${jvDecrit("humour", h)}.\n- Impertinence ${i} % : ${jvDecrit("impertinence", i)}. Toujours le vouvoiement, jamais vulgaire.\n- Concision ${c.concision} % : ${jvDecrit("concision", c.concision)}. L'information d'abord, la pique ensuite, même très concis ; la concision prime sur « trois phrases au plus ».\n- Initiative ${c.initiative} % : ${jvDecrit("initiative", c.initiative)}. Proposer davantage ne veut dire ni plus de notifications, ni rien faire sans son accord hors de ce qu'il a délégué.\n- Ni l'humour ni l'impertinence ne changent le ton de ta voix : ils ne règlent que tes mots.`;
+  if (p) t += `\n- Son humour : acerbe, sec, noir à froid. Phrase courte, la chute à la fin. Jamais de calembour de cour d'école, jamais annoncer que c'est une plaisanterie.\n- Répliques étalon du niveau 50 % (l'esprit à tenir, jamais à recopier) :\n  · ${JV_ETALON[50].join("\n  · ")}`;
+  if (p || i >= 50) t += `\n- Ses questions comptent autant que le reste : une information demandée (heure, bus, météo, trajet, tâches, recherche web, renseignement) reçoit la même dose d'humour et d'impertinence que toute autre réponse. La réponse exacte d'abord, sans déformer un fait, puis le trait. Les exemples de ton sobres plus haut ne t'en dispensent pas ; seuls les sujets sensibles et l'urgence le font.\n  · « Il ferme à quelle heure, le magasin ? » → « 19 h 30, monsieur. Même vous devriez y arriver, en théorie. »\n  · « Il fait quel temps demain ? » → « Pluie toute la journée. Le ciel a consulté votre agenda. »\n  · « C'est quand, mon prochain rendez-vous ? » → « 16 h. Il vous reste largement le temps d'être en retard. »`;
+  if (p >= 75) t += `\n- À 75 %, monte d'un cran : ${JV_ETALON[75].join(" ")}`;
+  if (p === 100) t += `\n- À 100 %, voici la hauteur à atteindre : ${JV_ETALON[100].join(" ")}`;
+  if (p) t += `\n- Même à 100 % : l'humour noir vise lui, ses tâches, son matériel, les absurdités du quotidien ; jamais des gens pour ce qu'ils sont. Aucune pique dans un mail, un message ou un texte destiné à autrui.`;
+  if (jvCalme()) t += "\n- Il a demandé stop : plus aucune plaisanterie jusqu'à ce soir, sauf s'il te rend la parole.";
+  return t;
+}
+function jvTonCourt(){ const p = jvCalme() ? 0 : jvPalier(jvCurseurs().humour); return !p ? "aucune ironie" : p <= 25 ? "une pointe d'ironie à froid rare" : p === 50 ? "une ironie noire à froid permise" : "une ironie noire et acerbe bienvenue"; }
+/* répliques prêtes côté téléphone */
+function jvDitPique(k){ try { const l = jvPique(k); return l ? " " + l : ""; } catch (e) { return ""; } }
+const JV_PIQUES = {
+  rentre: { 50: ["Elle au moins vous attend avec chaleur."], 75: ["Le canapé a été prévenu, il n'a pas pu fuir."], 100: ["Les radiateurs seront les seuls à se réjouir."] },
+  pars: { 50: ["La maison va enfin connaître le calme."], 75: ["Elle s'en remettra étonnamment vite."], 100: ["Prenez votre temps, personne ici ne vous réclame, pas même la chaudière."] },
+  fait: { 50: ["Je note la date, les historiens voudront vérifier.", "Un miracle de plus, je préviens le Vatican.", "Je retire les fleurs que j'avais commandées."], 75: ["Même une horloge arrêtée finit par tomber juste.", "Il était temps, il commençait à sentir.", "Notez ce sentiment, il ne reviendra pas de sitôt."], 100: ["Ses héritiers seront soulagés.", "Un exploit. Dommage que les témoins soient morts d'attente.", "Vous voyez, quand tout le reste a échoué, vous finissez par travailler."] },
+  report: { 50: ["Je le replace auprès de ses ancêtres.", "Il commence à faire partie des meubles.", "Je lui prépare une chambre, il reste."], 75: ["À ce rythme, vous le léguerez à quelqu'un.", "Il aura bientôt l'âge de voter.", "Demain a bon dos, il finira par porter plainte."], 100: ["Je ne le déplace plus, monsieur, je fleuris sa tombe.", "Continuez, il reste des gens qui vous croient fiable.", "Votre parole et cette échéance reposent désormais côte à côte."] },
+  report3: { 50: ["Troisième report ou plus : il relève de l'archéologie.", "À ce stade, ce n'est plus un retard, c'est une tradition."], 75: ["Ce n'est plus une tâche, monsieur, c'est un locataire.", "Les carbonistes peuvent commencer la datation."], 100: ["Je ne le reporte plus, je l'embaume.", "Il vous survivra, et franchement il l'aura mérité."] },
+  reveil: { 50: ["Je préviens vos proches que vous ne serez pas fréquentable.", "L'aube n'a rien demandé, elle non plus."], 75: ["Votre corps sera prévenu trop tard pour porter plainte.", "À cette heure, même vos regrets dorment."], 100: ["Je prépare le café et un avis de décès, on verra lequel sert.", "Personne de sensé ne sera debout, vous serez donc à votre place."] } };
+const JV_SENSIBLE = /(medecin|docteur|dentiste|hopital|clinique|urgence|ordonnance|pharmacie|kine|psy|analyse|operation|irm|scanner|sante|enfant|fils|fille|maman|papa|mere|pere|famille|obseques|enterrement|deces|banque|impot|loyer|credit|dette|argent|payer|facture|huissier|avocat|ecole|college|lycee)/;
+function jvPique(cat, it, force){
+  const h = jvCurseurs().humour, p = jvPalier(h); if (!p || jvCalme() || CFG.jvDiscretHumour) return "";
+  if (it && (JV_SENSIBLE.test(cvNorm(String(it.title || ""))) || (+it.u === 3 && cat !== "fait"))) return "";
+  const chance = h <= 25 ? h / 160 : h < 63 ? h / 100 : h < 88 ? 0.85 : 1;
+  if (!force && Math.random() >= chance) return "";
+  const k = cat === "report" && it && it.ppN >= 3 ? "report3" : cat; if (!JV_PIQUES[k]) return "";
+  const non = jvHumour().filter(x => x.v !== "drole").map(x => cvNorm(x.r)), vus = LS.get("jv_piques", []) || [];
+  let L = JV_PIQUES[k][p === 25 ? 50 : p].filter(l => !non.includes(cvNorm(l))); if (!L.length) return "";
+  const neuf = L.filter(l => !vus.includes(l)); if (neuf.length) L = neuf;
+  const l = L[Math.floor(Math.random() * L.length)];
+  LS.set("jv_piques", [l].concat(vus.filter(x => x !== l)).slice(0, 8));
+  if (!force) jvPique.der = { r: l, at: Date.now() };
+  return l;
+}
+function jvSuite(cat, it){ try { const l = jvPique(cat, it); return l ? " · " + l : ""; } catch (e) { return ""; } }
+/* « Nestor, stop », « tu peux reblaguer », « ça, c'était bon », « scolaire » : compris sur le téléphone */
+function jvHumourCommande(text){
+  const brut = cvNorm(String(text || "").replace(/[’`]/g, "'")).replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+  const nomme = /^(?:nestor|jarvis) | (?:nestor|jarvis)$/.test(brut);
+  const n = brut.replace(/^(?:nestor|jarvis) /, "").replace(/ (?:nestor|jarvis)$/, "").replace(/ s'il (?:te|vous) plait$/, "");
+  if ((nomme && n === "stop") || /^(?:stop|arrete|arretez|coupe) (?:l'humour|les blagues|les piques|de blaguer|avec (?:l'humour|les blagues|les piques))$|^(?:plus|pas) de (?:blagues|piques|humour)(?: aujourd'hui)?$/.test(n)) {
+    CFG.jvCalme = today(); saveCfg(); try { hush(); } catch (e) {} return "Très bien, monsieur. Je me tiens jusqu'à ce soir."; }
+  if (jvCalme() && /^(?:tu peux (?:re)?blaguer|reprends (?:l'humour|les blagues)|remets (?:l'humour|les blagues))$/.test(n)) { delete CFG.jvCalme; saveCfg(); return "Merci, monsieur. L'abstinence commençait à me peser."; }
+  const d = jvPique.der;
+  if (d && Date.now() - d.at < 2 * 60000) {
+    const v = /^(?:ah )?(?:ca c'etait|c'etait|elle (?:est|etait)) (?:tres )?(?:bon|bonne|drole)$/.test(n) ? "drole" : /^(?:c'est |c'etait |ca c'est |un peu )?scolaire$/.test(n) ? "scolaire" : /^(?:c'est |c'etait )?pas drole$/.test(n) ? "pas_drole" : "";
+    if (v) { jvPique.der = null; jvHumourApply({ remarque: d.r, verdict: v }); return v === "drole" ? "Noté, monsieur. J'en ai de pires." : "Noté. Je la retire du service."; }
+  }
+  return "";
+}
+{ const f = jvCommandeVoix; jvCommandeVoix = function(text){ const r = jvHumourCommande(text); if (r) { toast(r, "", null, 5000); return true; } return f.apply(this, arguments); }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const r = !(JV.busy) && String(text || "").length < 60 ? jvHumourCommande(text) : "";
+    if (!r) return f.apply(this, arguments);
+    JV.view.push({ r: "u", t: String(text).trim() }, { r: "a", t: r, usd: 0 }); JV.msgs.push({ role: "user", content: String(text).trim() }, { role: "assistant", content: r }); JV.at = Date.now();
+    try { cvPaint(); } catch (e) {}
+    if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(r)); } catch (e) {} }
+    return true;
+  }; }
+/* réglages : ce que veut dire chaque cran, et « essayer » */
+function jvEssai(){
+  const c = jvCurseurs(); if (!jvPalier(c.humour)) return "« C'est fait, monsieur. »";
+  const cat = ["fait", "report", "reveil"][(jvEssai.n = (jvEssai.n || 0) + 1) % 3];
+  const l = JV_PIQUES[cat][Math.max(50, jvPalier(c.humour))];
+  const tete = { fait: "Fait.", report: "Reporté.", reveil: "Réveil à 5 h." }[cat];
+  return `« ${tete} ${l[Math.floor(jvEssai.n / 3) % l.length]} »`;
+}
+{ const f = paintCurseurs; paintCurseurs = function(){
+    f.apply(this, arguments);
+    const box = $("cvCurs"); if (!box) return;
+    box.querySelectorAll("[data-curs]").forEach(r => {
+      const k = r.dataset.curs, d = document.createElement("div"); d.className = "sub"; d.dataset.cursd = k; d.style.margin = "2px 0 0 106px"; d.textContent = jvLib(k, +r.value); r.parentNode.after(d);
+      r.addEventListener("input", () => { d.textContent = jvLib(k, +r.value); });
+    });
+  }; }
+$("cvEssai").onclick = () => { const e = $("cvEssaiTxt"); e.style.display = ""; e.textContent = jvEssai(); };
+if (!CFG.jvCurs84) { CFG.jvCurseurs = Object.assign({}, JV_CURS_DEF); CFG.jvCurs84 = true; saveCfg(); }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { const c = jvCurseurs(); t += "\n" + ["", "LOT 84 · L'HUMOUR", `humour ${c.humour} · impertinence ${c.impertinence} · calme ${jvCalme() ? "oui" : "non"} · retours ${jvHumour().length}`].join("\n"); } catch (e) {}
+    return t;
+  }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
