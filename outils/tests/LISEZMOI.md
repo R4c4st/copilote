@@ -55,3 +55,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test62 (lot 90, v129) : pique corrosive (nouvelle recette et réserve), rendez-vous unique, réservation faite ≠ dîner fait, recherche dans le fait, corrections au majordome.
 - test63 (lot 91, v130) : pique en parallèle et nourrie par la journée, réserve réécrite, phrase inachevée.
 - test64 (lot 92, v131) : confirmations réduites au fait, pique unique sur son étalon, « elle vous écrit beaucoup » et sa liste d'exclusion.
+- test65 (lot 93, v132) : une seule réplique J.A.R.V.I.S. écrite par le modèle, plus de second appel ; réserve contextuelle sur les confirmations du téléphone.
