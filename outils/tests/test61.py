@@ -36,7 +36,7 @@ async def main():
             if r.request.url.startswith("http://127.0.0.1"): return await r.continue_()
             if "api.anthropic.com" in r.request.url:
                 d = json.loads(r.request.post_data or "{}")
-                if "UNE réplique corrosive" in json.dumps(d.get("system"), ensure_ascii=False):
+                if "UNE seule réplique qui vient après" in json.dumps(d.get("system"), ensure_ascii=False):
                     if MODE["panne"]: return await r.fulfill(status=500, body="{}")
                     txt = "Réplique d'essai, monsieur."
                     return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": txt}], "usage": {"input_tokens": 500, "output_tokens": 40}}))

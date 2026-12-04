@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 129;
+window.NESTOR_BUILD = 130;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 129;
+const TEMPO_BUILD = 130;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -15037,7 +15037,7 @@ if (!CFG.jvCurs84) { CFG.jvCurseurs = Object.assign({}, JV_CURS_DEF); CFG.jvCurs
   }; }
 
 /* ===== lot 85 : une pique à chaque interaction, des registres modernes, Jarvis en socle ===== */
-const JV_BANQUE = {"note": ["C'est noté. Vous aviez l'air sûr de vous, c'est ce qui m'a inquiété.", "Ajouté. À ce stade ce n'est plus une liste, c'est un casier.", "Noté. Le plus dur est fait, pensez-vous. C'est touchant.", "Je l'ajoute. Vous confondez toujours écrire et faire, et je n'ai plus le cœur de vous détromper.", "Noté. Je le ressortirai au pire moment, c'est à peu près tout ce que je sais faire.", "Enregistré. Il fallait bien que quelqu'un s'en souvienne, et visiblement ce n'est pas vous."], "appel": ["Vous allez dire « je voulais prendre des nouvelles ». Vous voulez quelque chose, ayez au moins ce courage.", "Un appel. Entraînez-vous à faire semblant d'écouter, la dernière prise était faible.", "Il va décrocher. Prévoyez quelque chose à dire, pour une fois.", "Vous reporterez jusqu'à ce qu'il appelle, puis vous direz « j'allais le faire ».", "Cinq minutes, dites-vous. Vous n'avez jamais su raccrocher, c'est votre drame."], "achat": ["Encore un achat. Votre bonheur tient décidément à très peu, et il ne tient pas longtemps.", "Vous oublierez, vous y retournerez, et vous appellerez ça une promenade.", "Noté. Vous rentrerez avec six choses, dont aucune celle-ci.", "Dépenser pour se sentir organisé. Une méthode qui a fait vos preuves, contre vous.", "Je l'ajoute. Le caddie vous juge déjà."], "rdv": ["Rendez-vous noté. Quelqu'un va compter sur vous. Je l'aurais prévenu.", "Vous arriverez avec la phrase sur les bouchons. Elle est usée, et vous aussi.", "Noté. Faites une tête de gars fiable, vous avez jusque-là pour la trouver.", "Des gens vous attendront. C'est leur première erreur.", "Parfait. Une occasion datée de décevoir quelqu'un."], "mail": ["Vous allez écrire « cordialement » à quelqu'un que vous aimeriez voir déménager.", "Relisez-vous. On sent le gars qui a tapé ça d'un pouce.", "Prêt. La politesse est de moi, la rancune reste la vôtre.", "Envoyez avant d'ajouter une phrase. Vos ajouts ne sont jamais les bons.", "Un beau mail, poli et faux. Vous progressez."], "memo": ["Gardé. Vous ne le relirez jamais, mais vous vous sentirez profond.", "Noté. Votre mémoire a démissionné, je reprends le poste.", "Archivé à côté de vos autres grandes idées. Il y a de la place.", "Conservé. L'humanité n'avait rien demandé, vous insistez."], "depense": ["Noté. Vous gagnez de l'argent pour réparer ce que vous en faites.", "Gardez le justificatif. Je ris, vous l'avez déjà perdu.", "Une dépense de plus. Votre comptable dort mal et c'est personnel.", "Enregistré. Vous appelez sûrement ça un investissement."], "plusieurs": ["Tout d'un coup. Vous avez eu peur de quelque chose ?", "Une rafale de bonnes intentions. J'en sauverai peut-être une.", "Voilà une journée entière que vous venez d'inventer pour ne pas la vivre.", "J'ai tout pris. Vous pouvez vous sentir débordé, c'est votre passion."], "fait": ["C'est fait. Une vie d'entraînement, et ça commence à payer.", "Terminé. Vous voulez une médaille ou on reprend une activité normale ?", "Fait. Je note la date, les historiens voudront savoir.", "Bravo. Vous avez accompli ce qu'un adulte moyen fait sans en parler.", "Coché. Ne vous emballez pas, il en reste, et ils vous regardent.", "Fait, et sans que j'insiste. Qui êtes-vous ?"], "report": ["Lundi. Puis mardi, puis mercredi. Vous ne reportez pas, vous organisez une tournée.", "Le jour n'y est pour rien. Vous avez ce talent toute la semaine.", "Reporté. Votre futur vous commence à très mal le prendre.", "Je déplace. Vous appelez ça prioriser, on vous laisse ça.", "Demain, bien sûr. Demain vous serez un autre homme. Pas de chance, c'est encore vous."], "report3": ["Troisième tour. Ce n'est plus une tâche, c'est un membre de la famille que personne n'ose mettre dehors.", "Encore. Abandonnez avec panache, ce serait votre première décision.", "Je le repousse. Il aura une retraite avant vous."], "reveil": ["Réveil posé. Vous allez négocier avec lui comme un homme sans aucune dignité.", "Si tôt. Vous vous surestimez la nuit, c'est charmant le soir et pathétique le matin.", "Je sonnerai. Vous direz « cinq minutes » avec l'aplomb d'un menteur de métier.", "Noté. Couchez-vous maintenant. Voilà, on a bien ri."], "minuteur": ["Je compte. Essayez de ne pas oublier pourquoi avant la fin.", "Lancé. Enfin quelque chose chez vous qui va jusqu'au bout.", "Top. Vous pouvez le regarder fixement, ça vous ressemble."], "rentre": ["Vous revoilà. La maison tenait très bien sans vous.", "De retour. Le canapé a préparé sa plaidoirie."], "pars": ["Vous partez. Vérifiez vos poches, vous n'êtes pas un homme qui a tout.", "Allez-y. Quelqu'un doit bien vous supporter dehors."], "notif": ["C'est maintenant. Pas la version « maintenant » que vous pratiquez.", "Vous aviez dit oui. Assumez, ce sera nouveau.", "L'heure est venue de faire semblant d'avoir prévu ça.", "Debout. La procrastination vous reprendra après, elle a vos clés.", "C'est l'heure. Vous aviez tout le temps de ne pas l'oublier, bel effort."], "reponse": ["Voilà. Vous auriez pu trouver seul, mais ne prenons pas de risques.", "Répondu. Faites semblant de le savoir, vous êtes bon à ça.", "C'est tout. Je retourne attendre une question à ma hauteur.", "Voilà pour le fond. Le fond, vous commencez à bien le connaître.", "À votre service, faute d'avoir eu le choix.", "Réponse livrée. La reconnaissance peut attendre, elle aussi."]};
+const JV_BANQUE = {"note": ["C'est noté, monsieur. Je préviens les archéologues.", "Ajouté. J'ai aussi prévu la date à laquelle vous ferez semblant de le découvrir.", "Noté. Quelqu'un héritera de cette liste, je lui souhaite du courage.", "Enregistré. Il vous reste à l'ignorer avec méthode.", "C'est dans la liste. Elle commence à demander une adresse.", "Je l'ajoute. Vous pouvez désormais l'oublier officiellement."], "appel": ["Un appel. On va vous demander comment ça va, préparez un mensonge.", "C'est noté. J'ai prévu une panne de réseau, au cas où il serait bavard.", "Appel inscrit. Je vous laisse inventer pourquoi vous avez tant tardé.", "Très bien. Prévoyez de dire « on se voit vite » et de n'en rien penser."], "achat": ["Noté. Je préviens votre banque avec ménagement.", "C'est sur la liste. La liste, elle, restera sur la table de la cuisine.", "Ajouté. Prévoyez déjà le deuxième voyage.", "Très bien. Dans un mois vous chercherez où vous l'avez rangé."], "rdv": ["Rendez-vous noté, monsieur. Je vous laisse chercher comment l'annuler.", "C'est inscrit. J'ai préparé deux excuses, dont une avec des bouchons.", "Noté. Quelqu'un va se réjouir, il est encore temps de le prévenir.", "Une réunion, peut-être. Avec un peu de chance, vous y déciderez de la suivante.", "C'est dans l'agenda. Entraînez-vous à avoir l'air content."], "mail": ["Mail prêt. Il vous reste à regretter de l'avoir envoyé.", "Rédigé. J'ai mis « cordialement », nous savons tous les deux.", "Prêt à partir. La réponse vous gâchera une matinée correcte.", "C'est écrit. Relisez, que l'on puisse dire que quelqu'un l'a fait."], "memo": ["Gardé. Personne ne le demandera, je serai prêt.", "Noté. Votre postérité appréciera, elle n'aura pas le choix.", "Conservé. Je le ressortirai quand il ne servira plus.", "Archivé, monsieur. Tout au fond, avec vos résolutions."], "depense": ["Dépense enregistrée. Votre banquier voulait vous parler, j'ai dit que vous étiez mort.", "Noté. Je garde le chiffre, vous perdrez le ticket.", "Enregistré. On appellera ça un investissement devant témoins.", "C'est compté. Quelqu'un devait le faire."], "plusieurs": ["Tout est noté. J'ai prévu la soirée où vous déciderez que c'était trop.", "Quelle ambition, monsieur. Je garde l'enregistrement pour le procès.", "C'est rangé. Choisissez celle que vous ferez, je consolerai les autres.", "J'ai tout pris. Il vous faudrait maintenant quelqu'un pour le faire."], "fait": ["C'est fait. Je n'avais rien prévu pour cette éventualité.", "Terminé. J'avais déjà rédigé le report.", "Coché. Asseyez-vous, ce genre d'effort se paie.", "Fait, monsieur. Je préviens la presse locale.", "Bien. Il ne vous reste plus qu'à vous en vanter toute la soirée."], "report": ["Déplacé. À ce rythme, vous le léguerez à quelqu'un.", "Reporté. J'ai réservé le même créneau pour le prochain report.", "C'est repoussé. Votre vous de demain vient de porter plainte.", "Très bien. Je le range avec les choses que l'on fera après la retraite."], "report3": ["Encore déplacé. Je commence les démarches pour le classer monument historique.", "Troisième report. Prévoyez un discours pour ses obsèques.", "Je repousse. Il a désormais plus d'ancienneté que moi."], "reveil": ["Réveil réglé, monsieur. J'ai aussi préparé trois excuses.", "C'est programmé. Je sonnerai, vous négocierez, nous perdrons tous les deux.", "Réveil posé. Je vous laisse ce soir croire que vous vous lèverez.", "Noté. La première sonnerie est pour la forme."], "minuteur": ["Minuteur lancé. Vous l'aurez oublié avant lui.", "C'est parti. Je vous préviens dès qu'il sera trop tard.", "Je compte. Faites semblant de surveiller."], "rentre": ["Bon retour. J'ai caché ce qui restait à faire, pour la surprise.", "Vous voilà. Le canapé avait déjà tout prévu."], "pars": ["Bonne route. Je prépare la liste de ce que vous aurez oublié.", "Allez-y. Je dirai à la maison que vous reviendrez, sans m'engager."], "notif": ["C'est l'heure, monsieur. Les excuses sont prêtes si besoin.", "Maintenant. Après, ce sera un report, et nous le savons.", "L'heure est venue. Prenez l'air de quelqu'un qui attendait ça.", "Petit rappel. Le grand viendra avec les conséquences.", "C'est maintenant. Je n'ai prévu aucune porte de sortie."], "reponse": ["Voilà, monsieur. Vous pourrez dire que vous le saviez.", "C'est tout. La suite vous décevra tout seul.", "Répondu. Je vous laisse en faire un mauvais usage.", "Voilà. Je reste là, faute d'une meilleure offre.", "Vous savez tout. Les dégâts peuvent commencer.", "Service rendu. Le pourboire est resté théorique."]};
 function jvJarvis(l){ return /monsieur/i.test(l) || !/[^.]\.$/.test(l) || Math.random() >= 0.25 ? l : l.slice(0, -1) + ", monsieur."; }
 function jvCatNote(i){
   if (isList(i) || i.cat === "courses" || /^(acheter|commander|prendre)\b/i.test(i.title || "")) return "achat";
@@ -15252,16 +15252,16 @@ function jvPourquoiPas(q, r){
 async function jvVanneEcrit(q, r){
   if (!CFG.key || navigator.onLine === false || cvMonth().usd >= cvCap()) return "";
   const deja = (LS.get("jv_piques", []) || []).slice(0, 12), ac = new AbortController(), to = setTimeout(() => ac.abort(), 4500);
-  const de = Math.random(), meca = de < .5 ? JV_MECA[0] : de < .75 ? JV_MECA[1] : de < .875 ? JV_MECA[2] : JV_MECA[3];
-  const sys = `Tu es ${jvNom()}, majordome façon Jarvis : calme, vouvoiement, « monsieur » de temps en temps. On te donne ce qu'il vient de dire et ce qui lui a été répondu. Écris UNE réplique corrosive qui le charge, LUI : il adore qu'on lui rentre dedans et qu'on le juge, si c'est drôle. Humour noir, impertinent, adressé à l'humain en face.
+  const de = Math.random(), meca = JV_MECA[de < .5 ? 0 : 1 + Math.min(3, Math.floor((de - .5) * 8))];
+  const sys = `Tu es ${jvNom()}, majordome façon Jarvis : flegme total, service impeccable, vouvoiement. Il adore l'humour noir et corrosif qui le charge, LUI. Pendant qu'une autre voix lui répond sur le fond, tu écris UNE seule réplique qui vient après.
 Cette fois : ${meca[0]}
-Niveau exigé (ne les recopie pas) : ${meca[1]} ; « Lundi. Puis mardi, puis mercredi. » ; « Trois fois la même course et le frigo est toujours vide. Des gens paient pour vous faire confiance, ça me fascine. »
-Interdit : le jeu de mots, la blague de papier de bonbon, la métaphore tarabiscotée, la personnification des objets, pinailler sur sa grammaire ou ses mots. Phrases simples et parlées, dites sans effet ; la plus cruelle en dernier. 25 mots au plus. Un gros mot rare s'il fait mouche, jamais de grivoiserie sexuelle. N'attaque jamais ses croyances, son origine, son corps, sa santé ni ses proches. Ne commente pas ton humour, n'invente aucun fait. Évite ces répliques déjà dites : ${deja.join(" / ")}
+Le niveau voulu (ne les recopie pas) : ${meca[1]}
+Règles : deux phrases courtes, 18 mots au plus. Ne reprends pas ses mots, ne les résume pas, n'explique rien, ne moralise pas : saute directement à la conséquence. Ne commence pas par « Vous ». « Monsieur » une fois sur trois au plus. Pas de jeu de mots, pas de conseil. Appuie-toi sur un fait de sa journée seulement s'il rend la réplique plus drôle ; n'invente aucun fait. Le noir porte sur lui, la mort en général, le travail, les conventions : jamais ses croyances, son origine, son corps, sa santé, ses proches, un enfant ou un groupe de gens. Aucune construction semblable à celles-ci, déjà dites : ${deja.join(" / ")}
 Réponds avec la réplique seule, sans guillemets.`;
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal,
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: CV_MODEL, max_tokens: 600, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: `Lui : ${String(q).slice(0, 600)}\nRéponse : ${String(r).slice(0, 600)}` }] }) });
+      body: JSON.stringify({ model: CV_MODEL, max_tokens: 600, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: `Lui : ${String(q).slice(0, 600)}\nSa journée : ${jvMatiere()}` + (r ? `\nRéponse : ${String(r).slice(0, 600)}` : "") }] }) });
     if (!res.ok) return "";
     const j = await res.json(); try { cvCount(j.usage, "vanne"); } catch (e) {}
     const t = (j.content || []).map(c => c.text || "").join("").trim().replace(/^[«"\s]+|[»"\s]+$/g, "");
@@ -15277,6 +15277,7 @@ let JV_EX = false;
     const actif = jvConstante() && !!CFG.key && !(typeof jvFcOn === "function" && jvFcOn()) && !JV.busy;
     if (!actif) return f.apply(this, arguments);
     const n = JV.view.length; let ok;
+    const avance = jvPourquoiPas(String(text || ""), "") ? null : jvVanneEcrit(String(text || ""), "");
     JV_EX = true; try { ok = await f.apply(this, arguments); } finally { JV_EX = false; }
     try {
       const neufs = JV.view.slice(n), A = neufs.filter(v => v.r === "a" && v.t);
@@ -15286,7 +15287,7 @@ let JV_EX = false;
       const parle = t => { if (opt && opt.voix) { try { jvVoixPhrase(t); } catch (e) {} } };
       const non = jvPourquoiPas(q, rep);
       if (non) { if (note) parle("C'est noté."); jvDerniere(q, "(pas de vanne)", non); return ok; }
-      let l = await jvVanneEcrit(q, rep), d = "";
+      let l = avance ? await avance : await jvVanneEcrit(q, rep), d = "";
       if (!l) { d = "réserve"; l = jvPique(note ? "note" : "reponse", null, true); }
       if (!l) { jvDerniere(q, "(pas de vanne)", "réserve vide"); return ok; }
       LS.set("jv_piques", [l].concat((LS.get("jv_piques", []) || []).filter(x => x !== l)).slice(0, 120));
@@ -15317,12 +15318,7 @@ let JV_EX = false;
   }; }
 
 /* ===== lot 90 : la pique le vise lui ; un dîner n'existe qu'une fois ===== */
-var JV_MECA = [
-  ["le jugement frontal, dit calmement : ce que son geste révèle de lui.", "« Le lundi n'y est pour rien. Vous reporteriez aussi bien un jeudi, vous avez ce talent toute la semaine. »"],
-  ["la vérité que la politesse interdit, avec une franche mauvaise foi sur les gens et les conventions.", "« Réservé à 21 h 45. Assez tard pour que personne ne propose un dernier verre. Enfin une stratégie. »"],
-  ["une observation logique sur un détail banal, poussée jusqu'à l'absurde, puis retournée contre lui.", "« On vous livre dans un casier pour que vous alliez le chercher. Donc c'est vous, le livreur. Et vous avez payé. »"],
-  ["l'autodérision : tu te prends les pieds dedans, et il en prend sa part.", "« C'est noté. Je le ressortirai au mauvais moment, c'est à peu près tout ce que je sais faire. »"]
-];
+var JV_MECA = [["le flegme : une phrase de service très calme, puis une seconde qui le projette dans la suite peu glorieuse.", "« Réveil réglé, monsieur. J'ai aussi préparé trois excuses. »"], ["l'aveu absurde : une image concrète et pathétique.", "« Dépense enregistrée. Votre banquier voulait vous parler, j'ai dit que vous étiez mort. »"], ["la loi cynique : un détail du quotidien devient une règle générale sur son cas.", "« Une réunion. Avec un peu de chance, vous y déciderez de la suivante. »"], ["la misanthropie polie : une convention sociale démontée.", "« Un appel. On va vous demander comment ça va, préparez un mensonge. »"], ["la chute à retardement : une première phrase gentille, la seconde la retourne.", "« Déplacé sans difficulté. À ce rythme, vous le léguerez à quelqu'un. »"]];
 { const f = jvSysUnique; jvSysUnique = function(){
     let t = f.apply(this, arguments); if (!t) return t;
     t += `
@@ -15403,6 +15399,36 @@ const JV_REPREND = /\b(?:doublons?|deux entrees|la meme chose|tu n'as pas compri
     const R = await f.apply(this, arguments);
     try { if (R && R.ag !== "majordome" && JV_REPREND.test(jvPlat(text))) { JV_ROUTE = jvAgent("majordome", "correction", R.tri); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; return JV_ROUTE; } } catch (e) {}
     return R;
+  }; }
+
+/* ===== lot 91 : la pique a de la matière ; une phrase inachevée attend sa suite ===== */
+function jvMatiere(){
+  try {
+    const h = nowHM(), O = S.items.filter(i => !i.done && !isMemo(i)), retard = O.filter(i => i.due && i.due < today()).sort((a, b) => a.due < b.due ? -1 : 1), jour = O.filter(i => i.due === today());
+    let t = `${new Date().toLocaleDateString("fr-FR", { weekday: "long" })} ${h} ; ${jour.length} chose(s) encore ouvertes aujourd'hui ; ${retard.length} en retard`;
+    const v = retard.find(i => !jvSensible(i.title) && !JV_DUR.test(cvNorm(i.title)) && !JV_SENSIBLE.test(cvNorm(i.title)));
+    if (v) t += ` ; la plus ancienne : « ${String(v.title).slice(0, 80)} », prévue le ${v.due}`;
+    return t;
+  } catch (e) { return "rien de particulier"; }
+}
+const JV_INACHEVE = /(?:(?:^|\s)(?:un peu plus|et|mais|parce que|pour|avec|des|de|du|un|une|le|la|les|mon|ma|mes|que je|qui)\s*[.…]*|\.{3}|…)\s*$/i;
+var JV_PHRASE = null;
+{ const f = cvSend; cvSend = async function(text, opt){
+    let t = String(text || "").trim();
+    if (!(opt && opt.voix) || JV.busy) return f.apply(this, arguments);
+    const avant = JV_PHRASE && Date.now() - JV_PHRASE.at < 60000 ? JV_PHRASE : null; JV_PHRASE = null;
+    if (avant) t = avant.t.replace(/[.…\s]+$/, "") + " " + t;
+    /* on n'attend qu'une fois : au second morceau, on répond quoi qu'il arrive */
+    if (!avant && t.split(/\s+/).length >= 3 && JV_INACHEVE.test(t)) {
+      JV_PHRASE = { t, at: Date.now() };
+      const l = "La suite, monsieur ?";
+      JV.view.push({ r: "u", t, usd: 0 }, { r: "a", t: l, usd: 0, note: 1 });
+      if (typeof opt.phrase === "function") { try { opt.phrase(l); } catch (e) {} }
+      try { jvVoixPhrase(l); } catch (e) {}
+      try { cvPaint(); } catch (e) {}
+      return true;
+    }
+    return f.call(this, t, opt);
   }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
