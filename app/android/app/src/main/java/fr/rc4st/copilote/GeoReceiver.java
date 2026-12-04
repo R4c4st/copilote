@@ -101,6 +101,7 @@ public class GeoReceiver extends BroadcastReceiver {
             if (dep > 0) {
                 long min = Math.round((dep - now) / 60000.0);
                 if (min < -1) continue;                       // le bus est déjà passé
+                if (min > 40) continue;                       // lot 88 : un bus plus tardif (ou d'un autre jour) ne sonne pas encore
                 body = body.replace("{min}", String.valueOf(Math.max(0, min)));
             }
             p.edit().putLong("geo_last_" + id, now).apply();
