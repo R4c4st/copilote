@@ -554,6 +554,7 @@ final class Veilles {
 
     /** Android Auto branché (ou le téléphone en mode voiture) */
     static boolean enVoiture(Context c) {
+        try { if (Presence.btVoiture(c)) return true; } catch (Throwable ignored) {}   // lot 81 : le Bluetooth de la voiture, même sans Android Auto
         try (Cursor q = c.getContentResolver().query(Uri.parse("content://androidx.car.app.connection"), new String[] { "CarConnectionState" }, null, null, null)) {
             if (q != null && q.moveToFirst() && q.getInt(0) > 0) return true;
         } catch (Exception ignored) {}

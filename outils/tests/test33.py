@@ -33,7 +33,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
 window.__emit = (ev, d) => (__L[ev] || []).forEach(f => f(d));
-localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, profile: 'Raphaël Castellanos, technicien' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, ciel: false, profile: 'Thomas Exemple, technicien' }));
 """
 SAMEDI = (datetime.date.today() + datetime.timedelta(days=(5 - datetime.date.today().weekday()) % 7 or 7)).isoformat()
 API = {"n": 0, "sys": []}
@@ -161,7 +161,7 @@ async def main():
             pb.on("pageerror", lambda e: err2.append(str(e)))
             await pb.route("**/*", route)
             await pb.add_init_script("""
-              window.__nb = []; localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', profile: 'Raphaël Castellanos' }));
+              window.__nb = []; localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', profile: 'Thomas Exemple', ciel: false }));
               localStorage.setItem('copilote_theme', JSON.stringify({ sheet: '#070d1f', fg: '#e4e8f2', mut: '#8a95ad', faint: '#141b30', nuit: true, t: Date.now() }));
               const now = Date.now();
               const F = { id: 'cJ', nom: 'Julie Martin', app: 'WhatsApp', g: false, peut: true, m: [ { t: now - 60e3, moi: false, de: 'Julie Martin', x: 'On dîne ensemble jeudi ?' } ] };

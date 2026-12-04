@@ -21,7 +21,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
 }});
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'LocalNotifications' ? lnm : k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, jvMeteo: true }));
+localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, jvMeteo: true, ciel: false }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 """
 REPONSE = {"content": [{"type": "text", "text": "Bien noté. Et votre frère, comment s'appelle-t-il ?"},

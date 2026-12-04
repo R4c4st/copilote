@@ -8,8 +8,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import com.google.android.gms.location.GeofencingClient;
+import com.google.android.gms.location.GeofencingRequest;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.tasks.Tasks;
+import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
 import androidx.core.app.NotificationManagerCompat;
 import com.google.android.gms.location.Geofence;
 import com.google.android.gms.location.GeofenceStatusCodes;
@@ -27,6 +36,8 @@ import org.json.JSONObject;
  * on affiche la notification préparée par l'appli.
  * Seule exception, déléguée par lui : les zones « chauffage » autour de la maison (il s'éloigne → absent,
  * il rentre → planning) envoient l'ordre à sa fonction serveur, puis préviennent avec de quoi annuler.
+ * Lot 81 : les zones de présence (maison, travail, client) passent à Presence ; « absent » n'est pas envoyé
+ * tant que le téléphone est sur le Wi-Fi de la maison (le GPS qui saute) ; tout se fait dans un seul fil de travail.
  */
 public class GeoReceiver extends BroadcastReceiver {
 
@@ -34,6 +45,15 @@ public class GeoReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        final PendingResult pr = goAsync();
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try { traite(app, intent); } catch (Throwable ignored) {}
+            if (pr != null) pr.finish();
+        }).start();
+    }
+
+    private static void traite(Context ctx, Intent intent) {
         GeofencingEvent ev = GeofencingEvent.fromIntent(intent);
         if (ev == null) return;
         if (ev.hasError()) {
@@ -66,7 +86,10 @@ public class GeoReceiver extends BroadcastReceiver {
             }
             if (f == null) continue;
             if (f.optBoolean("exit", false) != (tr == Geofence.GEOFENCE_TRANSITION_EXIT)) continue;
-            if (f.has("hook")) { hook(ctx, p, id, f); continue; }
+            if (f.has("pres")) { try { Presence.zone(ctx, f.optJSONObject("pres"), tr == Geofence.GEOFENCE_TRANSITION_EXIT); } catch (Throwable ignored) {} }
+            else if (!f.has("hook") && tr == Geofence.GEOFENCE_TRANSITION_ENTER) { try { Presence.vu(ctx, id); } catch (Throwable ignored) {} }
+            if (f.has("hook")) { hook(ctx, p, id, f, ""); continue; }
+            if (f.optString("body", "").isEmpty()) continue;
             long until = f.optLong("until", 0);
             if (until > 0 && until < now) continue;
             // pas deux fois la même alerte en 45 min (on passe souvent plusieurs fois devant)
@@ -85,8 +108,20 @@ public class GeoReceiver extends BroadcastReceiver {
         }
     }
 
-    /** zone chauffage : un seul ordre par changement (rien si le dernier ordre était déjà le même), en tâche de fond */
-    private void hook(Context ctx, SharedPreferences p, String id, JSONObject f) {
+    /** lot 81 : l'ordre d'une zone chauffage, sans passer par la zone (le Wi-Fi de la maison) */
+    static void chauffeParId(Context ctx, String id, String pourquoi) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(TempoNativePlugin.PREFS, Context.MODE_PRIVATE);
+            JSONArray fences = new JSONArray(p.getString("geo_fences", "[]"));
+            for (int i = 0; i < fences.length(); i++) {
+                JSONObject o = fences.optJSONObject(i);
+                if (o != null && id.equals(o.optString("id")) && o.has("hook")) { hook(ctx, p, id, o, pourquoi); return; }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** zone chauffage : un seul ordre par changement (rien si le dernier ordre était déjà le même) ; appelé hors du fil principal */
+    private static void hook(Context ctx, SharedPreferences p, String id, JSONObject f, String pourquoi) {
         JSONObject h = f.optJSONObject("hook");
         if (h == null) return;
         JSONObject body = h.optJSONObject("body");
@@ -94,12 +129,13 @@ public class GeoReceiver extends BroadcastReceiver {
         final String mode = body.optString("mode", "");
         long now = System.currentTimeMillis();
         if (mode.isEmpty()) return;
-        if (mode.equals(p.getString("chauffe_etat", ""))) { journal(p, id, "déjà " + mode); return; }
+        if (mode.equals(p.getString("chauffe_etat", ""))) { if (pourquoi.isEmpty()) journal(p, id, "déjà " + mode); return; }
         if (now - p.getLong("chauffe_t", 0) < 3 * 60 * 1000L) { journal(p, id, "ignoré (moins de 3 min)"); return; }   // pas d'aller-retour en rafale
+        // lot 81 : toujours sur le Wi-Fi de la maison = pas parti (le GPS saute parfois de plusieurs centaines de mètres)
+        if ("away".equals(mode)) { try { if (Presence.actif(ctx) && Presence.wifiDe(ctx, "maison")) { journal(p, id, "pas parti (Wi-Fi de la maison)"); return; } } catch (Throwable ignored) {} }
         p.edit().putString("chauffe_etat", mode).putLong("chauffe_t", now).apply();
-        final PendingResult pr = goAsync();
         final Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        {
             boolean ok = false;
             HttpURLConnection c = null;
             try {
@@ -118,14 +154,50 @@ public class GeoReceiver extends BroadcastReceiver {
             } finally {
                 if (c != null) c.disconnect();
             }
-            journal(p, id, (ok ? "envoyé " : "échec ") + mode);
+            journal(p, id, (ok ? "envoyé " : "échec ") + mode + (pourquoi.isEmpty() ? "" : " (" + pourquoi + ")"));
             if (ok) show(app, id, f.optString("title", "Nestor"), f.optString("body", ""), f.optString("url", "./"));
             else {
                 p.edit().remove("chauffe_etat").apply();   // on retentera au prochain passage
                 show(app, id, "Chauffage : Netatmo n'a pas répondu", "away".equals(mode) ? "Tu t'es éloigné de la maison, mais le chauffage n'a pas pu passer en absent." : "Tu rentres, mais le chauffage n'a pas pu reprendre son planning.", "./");
             }
-            if (pr != null) pr.finish();
-        }).start();
+        }
+    }
+
+    /** lot 81 : après un redémarrage du téléphone, Android a oublié les zones : on les repose telles que la page les a laissées
+        (la page reposera tout elle-même à sa prochaine ouverture) */
+    static void rearmer(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(TempoNativePlugin.PREFS, Context.MODE_PRIVATE);
+        p.edit().remove("geo_sig").apply();
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            JSONArray fences = new JSONArray(p.getString("geo_fences", "[]"));
+            long now = System.currentTimeMillis();
+            java.util.List<Geofence> entree = new ArrayList<>(), sortie = new ArrayList<>();
+            for (int i = 0; i < fences.length() && entree.size() + sortie.size() < 90; i++) {
+                JSONObject f = fences.optJSONObject(i);
+                if (f == null || !f.has("lat") || !f.has("lon")) continue;
+                long until = f.optLong("until", 0);
+                if (until > 0 && until <= now) continue;
+                boolean exit = f.optBoolean("exit", false);
+                Geofence g = new Geofence.Builder()
+                    .setRequestId(f.optString("id", "f" + i))
+                    .setCircularRegion(f.optDouble("lat"), f.optDouble("lon"), (float) Math.max(100, Math.min(5000, f.optDouble("r", 200))))
+                    .setExpirationDuration(until > 0 ? until - now : Geofence.NEVER_EXPIRE)
+                    .setTransitionTypes(exit ? Geofence.GEOFENCE_TRANSITION_EXIT : Geofence.GEOFENCE_TRANSITION_ENTER)
+                    .build();
+                (exit ? sortie : entree).add(g);
+            }
+            Intent i = new Intent(ctx, GeoReceiver.class);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 7301, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+            GeofencingClient gc = LocationServices.getGeofencingClient(ctx);
+            if (!entree.isEmpty()) Tasks.await(gc.addGeofences(new GeofencingRequest.Builder().setInitialTrigger(0).addGeofences(entree).build(), pi), 15, TimeUnit.SECONDS);
+            if (!sortie.isEmpty()) Tasks.await(gc.addGeofences(new GeofencingRequest.Builder().setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_EXIT).addGeofences(sortie).build(), pi), 15, TimeUnit.SECONDS);
+            journal(p, "-", "zones reposées après redémarrage (" + (entree.size() + sortie.size()) + ")");
+        } catch (SecurityException ignored) {
+        } catch (Exception e) {
+            journal(p, "-", "zones à reposer : ouvrez l'appli");
+        }
     }
 
     /** les 20 derniers passages, pour que l'appli puisse dire ce qui s'est passé */

@@ -55,14 +55,14 @@ async def main():
         r["affiche"] = await pg.evaluate("[...document.querySelectorAll('#liste .r')].map(x => x.textContent.replace(/\\s+/g, ' ').trim().slice(0, 70))")
         f = await pg.evaluate("NESTOR_REP.tn('fil', { id: 'gm_t1' })")
         r["fil"] = [f["nom"], f["sujet"], f["mail"], f["m"][0]["x"]]
-        r["sans_droit"] = await pg.evaluate("NESTOR_REP.tn('repondre', { id: 'gm_t1', texte: 'Bonjour Marc, jeudi 10 h ça me va. Raphaël' })")
+        r["sans_droit"] = await pg.evaluate("NESTOR_REP.tn('repondre', { id: 'gm_t1', texte: 'Bonjour Marc, jeudi 10 h ça me va. Thomas' })")
         r["reglage_sans_droit"] = await pg.evaluate("(sources(), [...document.querySelectorAll('#srcV .sr')].filter(x => /Mails/.test(x.textContent)).map(x => x.textContent.replace(/\\s+/g, ' ').trim()))")
         await pg.click("#srcV [data-a=gmail]"); await pg.wait_for_timeout(200)
         r["autoriser"] = await pg.evaluate("[localStorage.getItem('copilote_msg_mails_envoi'), localStorage.getItem('copilote_msg_mails')]")
         await pg.evaluate("fermePanneaux()")
         # Nestor a reconnecté Google avec l'envoi ; le jeton est périmé : Messages le rafraîchit lui-même
         await pg.evaluate("(() => { const G = JSON.parse(localStorage.getItem('tempo_g')); G.exp = 0; G.scope += ' https://www.googleapis.com/auth/gmail.send'; localStorage.setItem('tempo_g', JSON.stringify(G)); delete MAILS.fils['gm_t1']; })()")
-        r["envoi"] = await pg.evaluate("NESTOR_REP.tn('repondre', { id: 'gm_t1', texte: 'Bonjour Marc, jeudi 10 h ça me va. Raphaël' })")
+        r["envoi"] = await pg.evaluate("NESTOR_REP.tn('repondre', { id: 'gm_t1', texte: 'Bonjour Marc, jeudi 10 h ça me va. Thomas' })")
         r["jeton"] = await pg.evaluate("[JSON.parse(localStorage.getItem('tempo_g')).at, appels => 0][0]")
         r["refresh_appele"] = "refresh" in appels
         e = envois[0] if envois else {}

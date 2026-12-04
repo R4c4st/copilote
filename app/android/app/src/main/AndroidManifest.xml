@@ -126,6 +126,18 @@
         <!-- lot 30 : plus de widget, le fond d'écran animé de Nestor prend le relais -->
         <receiver android:name=".GeoReceiver" android:exported="false" />
 
+        <!-- lot 81 : où est monsieur — la voiture (Bluetooth), le redémarrage du téléphone (zones et Wi-Fi à reposer) -->
+        <receiver android:name=".Presence$Systeme" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- lot 81 : le Wi-Fi qui se connecte, le mouvement (« en véhicule ») -->
+        <receiver android:name=".Presence$Interne" android:exported="false" />
+
 
         <!-- lot 29 : le fond d'écran animé de Nestor (boucle vidéo choisie dans les réglages) -->
         <service
@@ -173,6 +185,13 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- lot 81 : la voiture (Bluetooth), le Wi-Fi de la maison, le mouvement, et tout reposer au redémarrage -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Nestor : santé, en lecture seule (montre Garmin, balance Withings, via Health Connect) -->
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
