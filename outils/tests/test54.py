@@ -10,7 +10,7 @@ HIER = (datetime.date.fromisoformat(T) - datetime.timedelta(days=1)).isoformat()
 INIT = """
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? new Proxy({}, { get: (a, m) => m === 'then' ? undefined : (m === 'addListener' ? () => Promise.resolve({ remove(){} }) : async () => (m === 'info' ? { native: 43 } : { ok: true })) }) : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, ciel: true, pasAuto: true }));
+localStorage.setItem('zap_cfg', JSON.stringify({ jour: false,  cvFlux: false, vSay: '0', jvParle: false, ciel: true, pasAuto: true }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 localStorage.setItem('zap_space', '"perso"'); localStorage.setItem('tempo_hint_ring', '1');
 localStorage.setItem('copilote_paroles', JSON.stringify({ L: [{ id: 'pr1', sens: 'eux', qui: 'Thomas', quoi: "le plan de l'Hôtel du Parc", date: '%(H)s', heure: '10:00', etat: 'ouverte', sp: 'perso', cree: Date.now() - 2 * 864e5 }] }));

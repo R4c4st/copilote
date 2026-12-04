@@ -9,7 +9,7 @@ async def main():
             if r.request.url.startswith("file://"): return await r.continue_()
             return await r.fulfill(status=200, content_type="application/json", body="{}")
         await pg.route("**/*", route)
-        await pg.add_init_script("""localStorage.setItem('zap_cfg', JSON.stringify({key:'sk-test', cvFlux:false, vSay:'0', jvParle:false, jvUnique:true}));
+        await pg.add_init_script("""localStorage.setItem('zap_cfg', JSON.stringify({ jour: false, key:'sk-test', cvFlux:false, vSay:'0', jvParle:false, jvUnique:true}));
         const n=Date.now(); localStorage.setItem('copilote_histo', JSON.stringify([
           {kind:'sms', who:'Marc', body:'Tu peux m envoyer le devis Dupont avant midi ?', at:n-3600e3},
           {kind:'whatsapp', who:'Léo', body:'Je rentre à 18h', at:n-1800e3},

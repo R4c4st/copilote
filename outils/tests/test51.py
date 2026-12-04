@@ -42,7 +42,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
     return {}; };
 }});
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Cédric, Tom', key: 'cle-de-test' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ jour: false,  cvFlux: false, vSay: '0', jvParle: false, team: 'Cédric, Tom', key: 'cle-de-test' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 if (!sessionStorage.getItem('pret')) { sessionStorage.setItem('pret', '1'); localStorage.setItem('zap_space', '"perso"'); }
 """ % (json.dumps(CONVS), json.dumps(FILS))

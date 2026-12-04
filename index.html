@@ -11,7 +11,7 @@
 :root{
   --sat:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
   --bg:#f7fbfc;--fg:#0f2229;--mut:#8aa3ac;--faint:#e1edf0;--sheet:#ffffff;
-  --u3:#ec5f5f;--u2:#eea64c;--u1:#c3d3d8;--glow:46,184,196;--ok:#36c08f;
+  --u3:#ec5f5f;--u2:#eea64c;--u1:#c3d3d8;--glow:46,184,196;--ok:#36c08f;--gPro:46,184,196;--gPerso:96,140,232;
   --air1:#e6f6f7;--air2:#f7fbfc;--air3:#e6f6f7;
 }
 @property --bg{syntax:"<color>";inherits:true;initial-value:#f7fbfc}
@@ -46,6 +46,15 @@ body{background:radial-gradient(700px 460px at 50% 26%,rgba(var(--glow),.10),tra
 .spc{display:flex;gap:4px;margin-left:auto;margin-right:6px;border:1px solid var(--faint);border-radius:999px;padding:3px}
 .spc button{font-size:12px;letter-spacing:1px;padding:5px 12px;border-radius:999px;color:var(--mut)}
 .spc button.on{background:var(--fg);color:var(--bg)}
+.spc button[data-sp]{padding:5px 10px}
+.top #date{white-space:nowrap}
+/* lot 82 : « jour », chaque chose dans sa couleur */
+.jsp-pro{--glow:var(--gPro)}.jsp-perso{--glow:var(--gPerso)}
+body.vueJour{transition:--bg 2.6s ease,--fg 2.6s ease,--mut 2.6s ease,--faint 2.6s ease,--sheet 2.6s ease,--u1 2.6s ease,--air1 2.6s ease,--air2 2.6s ease,--air3 2.6s ease}
+.jpt{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:2px;background:rgb(var(--glow));box-shadow:0 0 5px rgba(var(--glow),.8)}
+.it.jdort{opacity:.45}
+.cielJourSvg .fP.jdort{opacity:.3}
+.cielJourSvg .cBloc.jdort{stroke-opacity:.4}
 .point{padding:14px 26px 0;font-size:17px;line-height:1.45;min-height:24px;transition:opacity .4s}
 .point.load{opacity:.45}
 .glance{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 8px;padding:16px 20px 0}
@@ -654,7 +663,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 </head>
 <body class="tirCache">
 
-<div class="top"><span id="date"></span><span class="spc" id="spc"><button data-sp="pro">pro</button><button data-sp="perso">perso</button></span><button id="bSet" aria-label="Réglages">···</button></div>
+<div class="top"><span id="date"></span><span class="spc" id="spc"><button data-sp="pro">pro</button><button data-sp="jour">jour</button><button data-sp="perso">perso</button></span><button id="bSet" aria-label="Réglages">···</button></div>
 <p class="point" id="point"></p>
 <div class="fil" id="fil" hidden></div>
 <div class="glance" id="glance"></div>
@@ -886,6 +895,8 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <p class="small" id="filNatSt"></p>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="cielChk" style="width:auto"> Le ciel du jour : la journée traverse la constellation, chaque chose s'allume à son heure (décoché : le fil au-dessus)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="pasChk" style="width:auto"> Pas à pas tout seul les jours chargés (une chose allumée à la fois)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="jourChk" style="width:auto"> Ouvrir sur « jour » : pro et perso dans un seul ciel (décoché : le dernier espace ouvert, comme avant)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px">Sur « jour », le pro s'endort à <input type="time" id="jourDortH" style="width:auto"> en semaine (et tout le week-end)</label>
   <div hidden>
   <label><input type="checkbox" id="repChk"></label><label><input type="checkbox" id="repGrp"></label>
   <p id="repSt"></p><button id="repAut"></button>
@@ -1080,7 +1091,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 121;
+window.NESTOR_BUILD = 122;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1203,7 +1214,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 121;
+const TEMPO_BUILD = 122;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1924,7 +1935,7 @@ function render(fresh){
   fresh = fresh || [];
   nettoieHeures(S);
   const d = new Date();
-  $("date").textContent = WD[d.getDay()] + " " + d.getDate() + " " + MO[d.getMonth()];
+  $("date").textContent = WD[d.getDay()].slice(0, 3) + ". " + d.getDate() + " " + (MO[d.getMonth()].length > 4 ? MO[d.getMonth()].slice(0, 3) + "." : MO[d.getMonth()]);   // lot 82 : trois positions à côté, la date tient sur une ligne
   const open = S.items.filter(i => !i.done && !isList(i) && !isMemo(i)), shop = S.items.filter(i => !i.done && isList(i)).sort((a, b) => a.created - b.created);
   const memoN = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length, fraisN = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).length;   // lot 64 : le nombre, pas la somme
   const doneT = S.items.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
@@ -1939,12 +1950,12 @@ function render(fresh){
     if (k === "tard" && farN) h += `</div>`;
   }
   if (doneT.length) h += `<button class="donebar" id="doneBar" style="width:100%">${doneT.length} réglé${doneT.length > 1 ? "s" : ""} aujourd'hui${streak() > 1 ? " · " + streak() + " jours d'affilée" : ""}</button><div class="donelist${showDone ? " show" : ""}">${doneT.map(i => itHTML(i)).join("")}</div>`;
-  if (SPACE === "perso") h = colisSection() + h;
+  if (SPACE === "perso" || jourVue()) h = colisSection() + h;
   if (shop.some(i => fresh.includes(i.id))) showListe = true;   // ce qu'on vient d'y ajouter se voit
   if (shop.length) h = `<section class="grp liste${showListe ? " ouverte" : ""}" id="g-liste"><button class="listebar" id="listeBar" aria-expanded="${showListe}">liste<span class="ap">${esc(shop.map(i => { const t = i.title.replace(/\s*\([^)]*\)/g, "").trim(); return t.charAt(0).toLowerCase() + t.slice(1); }).join(", "))}</span><span class="chev" aria-hidden="true">›</span></button><div class="listecorps">${shop.map(i => itHTML(i, fresh.includes(i.id))).join("")}</div></section>` + h;
   $("list").innerHTML = h;
   const GL = { now: "mnt", matin: "mat", aprem: "aprm", soir: "soir", today: "auj", demain: "dem", semaine: "sem", tard: "+tard" };
-  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + (SPACE === "perso" && colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${fraisN || memoN}</b>${fraisN ? "frais" : "mem"}</button>` : "");
+  $("glance").innerHTML = SLOTS.filter(([k]) => APERCU.includes(k)).map(([k]) => { const a = open.filter(i => bucket(i) === k); return a.length ? `<button class="gl${a.some(i => i.u === 3) ? " hot" : ""}" data-g="${k}"><b>${a.length}</b>${GL[k]}</button>` : ""; }).join("") + (shop.length ? `<button class="gl" data-g="liste"><b>${shop.length}</b>liste</button>` : "") + ((SPACE === "perso" || jourVue()) && colisOpen().length ? `<button class="gl${colisOpen().some(colisHot) ? " hot" : ""}" data-g="colis"><b>${colisOpen().length}</b>colis</button>` : "") + (memoN ? `<button class="gl" data-g="memos"><b>${fraisN || memoN}</b>${fraisN ? "frais" : "mem"}</button>` : "");
   $("glance").classList.toggle("serre", $("glance").children.length > 6);   // rare : au-delà de six, tout se resserre pour rester sur une ligne
   try { tiroirMaj(open, fresh); } catch (e) {}
   try { paintPoint(); } catch (e) { try { $("point").textContent = localPoint(); } catch (e2) {} }
@@ -1976,7 +1987,7 @@ function tiroirMaj(open, fresh){
   $("tiroir").classList.toggle("vide", !reste.length && !autre);
   $("tirTxt").textContent = reste.length ? `tout voir · ${reste.length} de plus` : "tout voir";
   const nC = document.querySelectorAll("#list #g-liste .it").length;
-  $("tirRes").innerHTML = SLOTS.filter(([k]) => par[k]).map(([k]) => `<button class="t-g" data-g="${k}">${TIR_COURT[k]} ${par[k]}</button>`).concat(nC ? [`<button class="t-g" data-g="liste">liste ${nC}</button>`] : []).concat((() => { try { if (!filOn()) return []; const x = []; const c = SPACE === "perso" ? colisOpen().length : 0; if (c) x.push(`<button class="t-g" data-g="colis">${c} colis</button>`); const m = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length; if (m) x.push(`<button class="t-g" data-g="memos">${m} mémo${m > 1 ? "s" : ""}</button>`); return x; } catch (e) { return []; } })()).join(" · ");
+  $("tirRes").innerHTML = SLOTS.filter(([k]) => par[k]).map(([k]) => `<button class="t-g" data-g="${k}">${TIR_COURT[k]} ${par[k]}</button>`).concat(nC ? [`<button class="t-g" data-g="liste">liste ${nC}</button>`] : []).concat((() => { try { if (!filOn()) return []; const x = []; const c = SPACE === "perso" || jourVue() ? colisOpen().length : 0; if (c) x.push(`<button class="t-g" data-g="colis">${c} colis</button>`); const m = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length; if (m) x.push(`<button class="t-g" data-g="memos">${m} mémo${m > 1 ? "s" : ""}</button>`); return x; } catch (e) { return []; } })()).join(" · ");
   requestAnimationFrame(tiroirAjuste);
 }
 /* sur un petit écran, l'aperçu rétrécit pour que le tiroir reste visible sans rien couper */
@@ -4238,7 +4249,7 @@ async function enablePush(){
   }
   toast("les rappels sonnent dans l'appli Android de Nestor");   // lot 41 : plus de notifications par le navigateur
 }
-function spaceState(sp){ return sp === SPACE ? S : (LS.get(SKEY(sp), null) || { items: [], doneDays: [] }); }
+function spaceState(sp){ return sp === SPACE ? (JREEL || S) : (LS.get(SKEY(sp), null) || { items: [], doneDays: [] }); }
 function putSpace(sp, st){ if (sp === SPACE) { S = st; save(); } else { LS.set(SKEY(sp), st); schedulePushSync(); } }   // l'autre espace aussi : les rappels du téléphone suivent (plus de rappel fantôme)
 const RIT = () => Object.assign({ on: true, matin: "08:00", soir: "18:30", semaine: "19:00" }, LS.get("tempo_ritcfg", {}));
 var pushT = null;
@@ -6512,7 +6523,7 @@ function jvTriEspaces(){
   return `DEUX ESPACES : il a une vie pro et une vie perso, et il les mélange souvent dans une même phrase. L'espace ouvert dans l'appli est ${SPACE === "perso" ? "PERSO" : "PRO"}. Range CHAQUE élément dans le bon espace avec "sp".
 - "pro" = son travail : chantiers, clients, collègues et équipe, matériel, interventions, devis, dépenses à se faire rembourser.
 - "perso" = sa vie privée : ses enfants, sa famille, ses amis, la maison, sa voiture, le golf, les courses, la santé, ses factures et papiers perso, ses sorties.
-- En cas de vrai doute, garde l'espace ouvert (${SPACE}). Un plein d'essence ou un trajet : perso s'il parle de sa voiture, du soir ou du week-end ; pro s'il parle de la camionnette ou d'un chantier.
+${jourVue() ? "- Il est sur la vue « jour » (pro et perso mêlés) : l'espace ouvert ci-dessus a été choisi d'après l'heure et le lieu.\n" : ""}- En cas de vrai doute, garde l'espace ouvert (${SPACE}). Un plein d'essence ou un trajet : perso s'il parle de sa voiture, du soir ou du week-end ; pro s'il parle de la camionnette ou d'un chantier.
 - Élément pro : cat parmi ${Object.keys(CATS_PRO).join("|")}, ch = un chantier. Élément perso : cat parmi ${Object.keys(CATS_PERSO).join("|")}, ch = un thème.
 Chantiers pro : ${jvNomsCh("pro") || "(aucun)"}.
 Thèmes perso : ${jvNomsCh("perso") || "(aucun)"}.
@@ -11106,7 +11117,7 @@ function sejWaze(x, hotel){
 function sejBande(){
   let b = $("sejB");
   if (!b) { const p = $("point"); if (!p) return; b = document.createElement("button"); b.id = "sejB"; b.className = "sejB"; b.hidden = true; p.parentNode.insertBefore(b, p); b.onclick = () => sejFeuille(b.dataset.id); }
-  const t = today(), x = typeof SPACE !== "undefined" && SPACE === "pro" ? sejDuJour(t) : null, n = x ? sejNuitDu(t) : null;
+  const t = today(), x = typeof SPACE !== "undefined" && (SPACE === "pro" || jourVue()) ? sejDuJour(t) : null, n = x ? sejNuitDu(t) : null;
   if (!x) { b.hidden = true; return; }
   const tot = jvEcart(x.du, x.au) + 1, j = jvEcart(x.du, t) + 1;
   b.dataset.id = x.id;
@@ -11958,9 +11969,9 @@ function veilQuand(t){
 function veilBande(){
   try {
     let b = $("veilB");
-    if (!b) { const p = $("point"); if (!p) return; b = document.createElement("button"); b.id = "veilB"; b.className = "veilB"; b.hidden = true; p.parentNode.insertBefore(b, p); b.onclick = () => { const a = veilArrivees().filter(v => (v.sp || "perso") === SPACE); if (a.length === 1) veilArrivee(a[0].id, false); else veilFeuille(); }; }
+    if (!b) { const p = $("point"); if (!p) return; b = document.createElement("button"); b.id = "veilB"; b.className = "veilB"; b.hidden = true; p.parentNode.insertBefore(b, p); b.onclick = () => { const a = veilArrivees().filter(v => jourVue() || (v.sp || "perso") === SPACE); if (a.length === 1) veilArrivee(a[0].id, false); else veilFeuille(); }; }
     const sp = typeof SPACE !== "undefined" ? SPACE : "perso";
-    const ar = veilArrivees().filter(v => (v.sp || "perso") === sp), en = veilEnCours().filter(v => (v.sp || "perso") === sp);
+    const ar = veilArrivees().filter(v => jourVue() || (v.sp || "perso") === sp), en = veilEnCours().filter(v => jourVue() || (v.sp || "perso") === sp);
     if (!ar.length && !en.length) { b.hidden = true; return; }
     b.classList.toggle("ar", !!ar.length);
     b.innerHTML = ar.length ? `${VEIL_SAB}c'est arrivé : ${ar.map(v => esc(veilNom(v))).join(", ")}`
@@ -12958,8 +12969,8 @@ function promBande(){
     const ref = $("veilB") || $("sejB"); if (ref && ref.parentNode === b.parentNode && ref.nextSibling !== b) ref.parentNode.insertBefore(b, ref.nextSibling);
     if (!promOn()) { b.hidden = true; return; }
     const sp = typeof SPACE !== "undefined" ? SPACE : "perso", t = today();
-    const L = promOuv().filter(p => (p.sp || "perso") === sp);
-    const or = PROM.L.filter(p => p.sens === "lui" && p.etat === "tenue" && (p.sp || "perso") === sp && p.fin && ymd(new Date(p.fin)) === t);
+    const L = promOuv().filter(p => jourVue() || (p.sp || "perso") === sp);
+    const or = PROM.L.filter(p => p.sens === "lui" && p.etat === "tenue" && (jourVue() || (p.sp || "perso") === sp) && p.fin && ymd(new Date(p.fin)) === t);
     const chaud = L.filter(p => promRetard(p) || (p.sens === "lui" && p.date && p.date <= t));
     if (!chaud.length && !or.length) { b.hidden = true; return; }
     b.classList.toggle("ar", !chaud.length);
@@ -13336,7 +13347,7 @@ function cielBande(){
     let b = $("cielB");
     if (!b) { const pt = $("point"); if (!pt) return; b = document.createElement("button"); b.id = "cielB"; b.className = "veilB cielB"; b.hidden = true; pt.parentNode.insertBefore(b, pt); }
     const ref = $("promB") || $("veilB") || $("sejB"); if (ref && ref.parentNode === b.parentNode && ref.nextSibling !== b) ref.parentNode.insertBefore(b, ref.nextSibling);
-    if (typeof SPACE === "undefined" || SPACE !== "perso") { b.hidden = true; return; }
+    if (typeof SPACE === "undefined" || (SPACE !== "perso" && !jourVue())) { b.hidden = true; return; }
     const z = cielEtoiles().filter(s => s.fiche && s.etat === "s'endort" && s.since >= 7 && Date.now() - (LIENS.mot[s.k] || 0) > 3 * 864e5).sort((a, c) => a.eclat - c.eclat)[0];
     if (!z) { b.hidden = true; return; }
     b.innerHTML = `<span class="cielBe">✦</span>${esc(z.nom)} pâlit dans votre ciel <span class="sejS">·</span> un mot ?`;
@@ -14188,7 +14199,7 @@ function cielPeint(){
   const pas = estAuj && pasOn(), f = pasFocus(), iv = estAuj ? cielIntervention() : null;
   const allume = new Set();
   if (f.i) allume.add(f.i.id);
-  if (!pas) { const nx = [...D.timed.filter(i => !estAuj || i.time >= h)][0]; if (nx) allume.add(nx.id); }
+  if (!pas) { const nx = [...D.timed.filter(i => (!estAuj || i.time >= h) && !(jourVue() && jourDort(i, jourSp(i.id))))][0]; if (nx) allume.add(nx.id); }
   for (const i of D.timed) if (filRigide(i) && estAuj && i.time >= h && filMs(day, i.time) - n <= 2 * 3600e3) allume.add(i.id);
   // l'arc : le passé doré, le reste en pointillés
   const A = (p) => `A${G.rx.toFixed(1)},${G.ry.toFixed(1)} 0 0 1 ${p.x.toFixed(1)},${p.y.toFixed(1)}`;
@@ -14196,7 +14207,7 @@ function cielPeint(){
   if (estAuj && tn0 > 0) h1 += `<path class="cArcPasse" d="M${G.P0.x.toFixed(1)},${G.P0.y.toFixed(1)} ${A(Pn)}"/>`;
   // les blocs : agenda, imprévus, vécu
   const seg = (s, e, cls) => { const a = cielT(D, s), b = cielT(D, e); if (b <= 0 || a >= 1) return ""; return `<polyline class="${cls}" points="${cielSous(G, Math.max(0, a), Math.min(1, b))}"/>`; };
-  for (const b of D.busy) h1 += seg(b.s, b.e, "cBloc" + (iv && b.e === iv.e ? " iv" : ""));
+  for (const b of D.busy) h1 += seg(b.s, b.e, "cBloc" + (iv && b.e === iv.e ? " iv" : "") + jourBlocCls(b));
   for (const b of D.imp) h1 += seg(b.s, b.e, "cBloc imp");
   for (const v of D.vecu || []) h1 += seg(v.s, v.e, "cBloc vecu" + (v.vif ? " vif" : ""));
   // le double fil du soir : le prévu, un peu à l'intérieur de l'arc
@@ -14466,7 +14477,8 @@ function presReagit(r){
   LS.set("copilote_pres_vu", e.t);
   if (Date.now() - e.t > 2 * 3600e3 || !presOn()) return;
   const d = new Date(), h = d.getHours(), we = d.getDay() === 0 || d.getDay() === 6;
-  if (CFG.presEspace !== false) {
+  if (jourVue()) { try { render(); } catch (er) {} }   // lot 82 : l'ordre change, pas l'onglet
+  else if (CFG.presEspace !== false) {
     if (e.k === "travail" && SPACE !== "pro") { switchSpace("pro"); toast(`Au bureau${e.nom ? " · " + e.nom : ""} : l'espace pro.`, "perso", () => switchSpace("perso"), 6000); }
     else if (e.k === "maison" && SPACE === "pro" && (h >= 17 || we)) { switchSpace("perso"); toast("À la maison : l'espace perso.", "pro", () => switchSpace("pro"), 6000); }
     else if (e.k === "client") { const x = presItem(e.id); if (x && x.sp !== SPACE) switchSpace(x.sp); }
@@ -14638,6 +14650,177 @@ setTimeout(async () => {
     }
   } catch (e) {}
 }, 2600);
+
+/* ===== lot 82 : « jour », pro et perso dans un seul ciel =====
+   Rien ne change dans le stockage : SPACE reste l'espace de rangement. « jour » n'est qu'une vue : le temps d'un dessin,
+   S porte les deux espaces ; au premier toucher d'une chose de l'autre côté, le rangement la suit sans changer de vue. */
+var JREEL = null, JOUR = { on: false, m: "", cache: 0 };
+function jourVue(){ return !!(JOUR && JOUR.on); }
+const jourAutre = () => SPACE === "pro" ? "perso" : "pro";
+{ const f = LS.set; LS.set = function(k, v){ if (JREEL && v === S && k === SKEY(SPACE)) v = JREEL; return f.call(this, k, v); }; }   // jamais la vue mêlée dans le stockage
+function jourMele(fn, ctx, args){
+  if (!jourVue() || JREEL) return fn.apply(ctx, args);
+  const reel = S, ailleurs = (spaceState(jourAutre()).items || []).filter(i => !isMemo(i));
+  nettoieHeures({ items: ailleurs });
+  JREEL = reel; S = Object.assign({}, reel, { items: reel.items.concat(ailleurs) });
+  try { return fn.apply(ctx, args); } finally { S = JREEL; JREEL = null; }
+}
+const jourReel = () => JREEL || S;
+function jourSp(id){ return (jourReel().items || []).some(i => i.id === id) ? SPACE : jourAutre(); }
+/* le rangement suit, en silence : ni la vue ni les feuilles ne bougent */
+function jourBascule(sp){
+  if (sp === SPACE || JREEL) return;
+  save(); saveCfg();
+  SPACE = sp; LS.set("zap_space", sp);
+  Object.assign(CFG, CFG.sp[sp] || PERSO_DEFAULTS);
+  CATS = sp === "perso" ? CATS_PERSO : CATS_PRO;
+  S = nettoieHeures(LS.get(SKEY(sp), null) || { items: [], doneDays: [] });
+}
+function jourPrends(id){ if (jourVue() && !JREEL && !S.items.some(i => i.id === id) && (spaceState(jourAutre()).items || []).some(i => i.id === id)) jourBascule(jourAutre()); }
+/* ---------- le moment ---------- */
+const jourWE = () => { const d = new Date().getDay(); return d === 0 || d === 6; };
+const jourDortH = () => /^\d\d:\d\d$/.test(CFG.jourDortH || "") ? CFG.jourDortH : "19:00";
+function jourNuitPro(){ const h = nowHM(); return jourWE() || h >= jourDortH() || h < "07:00"; }
+const jourDort = (i, sp) => jourVue() && sp === "pro" && !i.done && +i.u !== 3 && !filRigide(i) && jourNuitPro();
+function jourBlocSp(b){
+  if (b.id) return jourSp(b.id);
+  const t = " " + norm(b.t) + " ", a = (l) => l.some(x => x && x.length > 2 && t.includes(norm(x)));
+  const noms = sp => (jvNomsCh(sp) + "," + String(jvPer(sp, "team")).split("\n").map(l => l.split(":")[0]).join(",")).split(",").map(x => x.trim());
+  if (/\b(sav|chantier|client|intervention|vpi|devis|livraison|astreinte|reunion|visite technique|mise en service)\b/.test(t) || a(noms("pro"))) return "pro";
+  if (/\b(golf|medecin|dentiste|docteur|ecole|college|lycee|anniversaire|cinema|coiffeur|enfants|famille|resto|restaurant)\b/.test(t) || a(noms("perso"))) return "perso";
+  const d = new Date(b.s), h = d.getHours() + d.getMinutes() / 60;
+  return d.getDay() % 6 && h >= 7 && h < 18.5 ? "pro" : "perso";
+}
+function jourBlocCls(b){ if (!jourVue()) return ""; const sp = jourBlocSp(b); return " jsp-" + sp + (sp === "pro" && jourNuitPro() ? " jdort" : ""); }
+function jourLieu(){ try { const e = presOn() && presEtat(); return e && Date.now() - e.t < 10 * 3600e3 ? e.k : ""; } catch (er) { return ""; } }
+/* pro ou perso, là, maintenant : ce qui est en cours, puis le lieu, puis l'heure */
+function jourMoment(){
+  const n = Date.now(), t = today(), h = nowHM();
+  for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (!i.done && i.cat === "rdv" && i.due === t && i.time) { const s = filMs(t, i.time); if (s <= n && n < s + 3600e3) return sp; }
+  const b = (BM.ev[t] || []).find(x => x.s <= n && n < x.e); if (b) return jourBlocSp(b);
+  const l = jourLieu();
+  if (l === "travail") return "pro";
+  if (l === "maison" && (h >= "17:00" || jourWE())) return "perso";
+  return jourNuitPro() ? "perso" : "pro";
+}
+/* ---------- la teinte et le sélecteur ---------- */
+function jourPaint(){
+  document.body.classList.toggle("vueJour", jourVue());
+  if (!jourVue()) { [...$("spc").children].forEach(b => b.classList.toggle("on", b.dataset.sp === SPACE)); return; }
+  const m = jourMoment(), change = document.body.dataset.space !== m;
+  JOUR.m = m; document.body.dataset.space = m;
+  [...$("spc").children].forEach(b => b.classList.toggle("on", b.dataset.sp === "jour"));
+  if (change) applyVisual();
+}
+{ const f = paintSpace; paintSpace = function(){ f.apply(this, arguments); jourPaint(); }; }
+{ const f = switchSpace; switchSpace = function(sp){
+    if (!jourVue()) return f.apply(this, arguments);
+    if (sp === SPACE) return;
+    hide(); jourBascule(sp); render();   // un lien, un rappel : on reste sur « jour »
+  }; }
+function jourMets(on){
+  JOUR.on = !!on; showFar = false; showDone = false; showListe = false; PAS.id = null; PAS.idx = 0;
+  paintSpace(); applyVisual(); render();
+}
+$("spc").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; const sp = b.dataset.sp;
+  if (listening || typing) { stopListen(); idle(); }
+  if (sp === "jour") { if (!jourVue()) { hide(); jourMets(true); vib(10); } return; }
+  if (!jourVue()) return switchSpace(sp);
+  hide(); jourBascule(sp); jourMets(false); vib(10);
+};
+/* ---------- l'ordre : la journée ; à heure égale ou sans heure, le moment d'abord, le pro endormi en dernier ---------- */
+{ const f = filEnsuite; filEnsuite = function(open){
+    const L = f.apply(this, arguments); if (!jourVue()) return L;
+    const m = jourMoment(), t = today(), cle = i => i.time ? (i.due === t ? i.time : "99") : (i.moment === "libre" && BM.prevu[i.id] ? filHM(BM.prevu[i.id]) : "98");
+    return L.sort((a, b) => cle(a).localeCompare(cle(b)) || (+(+b.u === 3) - +(+a.u === 3)) || (+(jourSp(b.id) === m) - +(jourSp(a.id) === m)) || (+b.u - +a.u) || (a.created - b.created));
+  }; }
+{ const f = pasListe; pasListe = function(){
+    return jourMele(function(){
+      const L = f.apply(this, arguments); if (!jourVue()) return L;
+      const dort = L.filter(i => jourDort(i, jourSp(i.id)));
+      return L.filter(i => !dort.includes(i)).concat(dort);
+    }, this, arguments);
+  }; }
+/* ---------- la phrase annonce les bascules ---------- */
+function jourBascules(){
+  const n = Date.now(), t = today(); if (filJour() !== t) return "";
+  const L = [];
+  for (const i of S.items) if (!i.done && !isMemo(i) && !isList(i) && i.due === t && i.time && !jourDort(i, jourSp(i.id))) { const s = filMs(t, i.time); L.push({ s, e: s + (i.cat === "rdv" ? 3600e3 : 1800e3), sp: jourSp(i.id), nom: nomCourtMin(i) }); }
+  for (const b of BM.ev[t] || []) L.push({ s: b.s, e: b.e, sp: jourBlocSp(b), nom: filCourt(b.t) });
+  const pro = L.filter(x => x.sp === "pro" && x.e > n), per = L.filter(x => x.sp === "perso" && x.s > n).sort((a, b) => a.s - b.s);
+  if (!pro.length) return "";
+  const fin = Math.max(...pro.map(x => x.e)), apres = per.find(x => x.s >= fin - 5 * 60e3);
+  if (apres && fin - n <= 45 * 60e3 && pro.some(x => x.s <= n + 15 * 60e3)) return `Fin de la partie pro à ${filHFr(filHM(fin))} ; ensuite : ${apres.nom} à ${filHFr(filHM(apres.s))}.`;
+  const reprise = pro.filter(x => x.s > n).sort((a, b) => a.s - b.s)[0];
+  if (reprise && reprise.s - n <= 30 * 60e3 && !pro.some(x => x.s <= n) && L.some(x => x.sp === "perso" && x.s <= n && x.e > n - 45 * 60e3)) return `Place au pro à ${filHFr(filHM(reprise.s))} : ${reprise.nom}.`;
+  return "";
+}
+{ const f = cielPhrase; cielPhrase = function(){
+    return jourMele(function(){
+      const p = f.apply(this, arguments); if (!jourVue() || /^(Vous y êtes|Sur place)/.test(p)) return p;
+      return jourBascules() || p;
+    }, this, arguments);
+  }; }
+/* ---------- les dessins, les deux espaces ensemble ---------- */
+{ const f = filDonnees; filDonnees = function(){ return jourMele(f, this, arguments); }; }
+{ const f = cielIntervention; cielIntervention = function(){ return jourMele(f, this, arguments); }; }
+{ const f = filPhrase; filPhrase = function(){ return jourMele(f, this, arguments); }; }
+{ const f = filEcranDessin; filEcranDessin = function(){ return jourMele(f, this, arguments); }; }
+{ const f = idleHint; idleHint = function(){ return jourMele(f, this, arguments); }; }
+{ const f = paintPoint; paintPoint = function(){ return jourMele(f, this, arguments); }; }
+{ const f = scheduleBrief; scheduleBrief = function(){ if (jourVue()) return; return f.apply(this, arguments); }; }   // la phrase de « jour » est locale : rien à payer
+{ const f = cielPeint; cielPeint = function(){
+    return jourMele(function(){
+      const r = f.apply(this, arguments);
+      if (jourVue()) { jourPaint(); document.querySelectorAll(".stage .fP[data-id]").forEach(g => { const id = g.dataset.id, i = S.items.find(x => x.id === id); if (!i) return; const sp = jourSp(id); g.classList.add("jsp-" + sp); g.classList.toggle("jdort", jourDort(i, sp)); }); }
+      return r;
+    }, this, arguments);
+  }; }
+{ const f = itHTML; itHTML = function(i){
+    if (!jourVue()) return f.apply(this, arguments);
+    const sp = jourSp(i.id), c = CATS; CATS = sp === "perso" ? CATS_PERSO : CATS_PRO;
+    try { return f.apply(this, arguments).replace('<div class="tt">', `<div class="tt"><i class="jpt jsp-${sp}" title="${sp}"></i>`).replace('<div class="it ', `<div class="it ${jourDort(i, sp) ? "jdort " : ""}`); } finally { CATS = c; }
+  }; }
+{ const f = render; render = function(){ const r = jourMele(f, this, arguments); try { if (jourVue()) jourPaint(); } catch (e) {} return r; }; }
+/* ---------- agir dans l'autre espace ---------- */
+["pointerdown", "click"].forEach(ev => document.addEventListener(ev, e => { const x = jourVue() && e.target.closest && e.target.closest("[data-id]"); if (x) jourPrends(x.dataset.id); }, true));
+function jourChose(it){ if (!jourVue() || !it || !it.id || S.items.includes(it)) return it; jourPrends(it.id); return S.items.find(i => i.id === it.id) || it; }
+{ const f = filPop; filPop = function(it){ return f.call(this, jourChose(it)); }; }
+{ const f = openEdit; openEdit = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
+{ const f = openFiche; openFiche = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
+{ const f = markDone; markDone = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
+{ const f = filCaser; filCaser = function(){
+    if (!jourVue()) return f.apply(this, arguments);
+    const L = jourMele(() => { const D = filDonnees(today()); return [...D.retard, ...D.flott].filter(i => !i.time).map(i => ({ id: i.id, sp: jourSp(i.id) })); }, this, []);
+    if (L.length && !L.some(x => x.sp === SPACE)) jourBascule(L[0].sp);
+    return f.apply(this, arguments);
+  }; }
+/* ajouter depuis « jour » : le rangement part du moment (heure, lieu, bloc en cours) ; le tri fait le reste */
+function jourAligne(){ if (jourVue() && !listening && !typing && !document.querySelector(".sheet.show")) jourBascule(jourMoment()); }
+{ const f = startListen; startListen = function(){ jourAligne(); return f.apply(this, arguments); }; }
+{ const f = capture; capture = function(){ jourAligne(); return f.apply(this, arguments); }; }
+/* ---------- réglages, ouverture, rapport ---------- */
+{ const f = lecRegPeint; lecRegPeint = async function(){ const r = await f.apply(this, arguments); try { $("jourChk").checked = CFG.jour !== false; $("jourDortH").value = jourDortH(); } catch (e) {} return r; }; }
+try {
+  $("jourChk").onchange = () => { CFG.jour = $("jourChk").checked; saveCfg(); jourMets(CFG.jour); };
+  $("jourDortH").onchange = () => { CFG.jourDortH = $("jourDortH").value || "19:00"; saveCfg(); render(); };
+} catch (e) {}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { JOUR.cache = Date.now(); return; }
+  if (CFG.jour !== false && !jourVue() && JOUR.cache && Date.now() - JOUR.cache > 30 * 60e3 && !listening && !typing && !document.querySelector(".sheet.show")) jourMets(true);   // après une vraie coupure, on revient à « jour »
+});
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try {
+      const n = sp => (spaceState(sp).items || []).filter(i => !i.done && !isMemo(i) && !isList(i)).length;
+      t += "\n" + ["", "LOT 82 · LA JOURNÉE",
+        `vue ${jourVue() ? "jour" : SPACE} · ouvre sur jour ${CFG.jour !== false ? "oui" : "non"} · moment ${jourMoment()} · lieu ${jourLieu() || "inconnu"}`,
+        `rangement ${SPACE} · ouvertes pro ${n("pro")}, perso ${n("perso")} · pro endormi ${jourNuitPro() ? "oui" : "non"} (dès ${jourDortH()})`].join("\n");
+    } catch (e) {}
+    return t;
+  }; }
+if (CFG.jour !== false) jourMets(true); else jourPaint();
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
