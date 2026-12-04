@@ -56,3 +56,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test63 (lot 91, v130) : pique en parallèle et nourrie par la journée, réserve réécrite, phrase inachevée.
 - test64 (lot 92, v131) : confirmations réduites au fait, pique unique sur son étalon, « elle vous écrit beaucoup » et sa liste d'exclusion.
 - test65 (lot 93, v132) : une seule réplique J.A.R.V.I.S. écrite par le modèle, plus de second appel ; réserve contextuelle sur les confirmations du téléphone.
+- test66 (lot 94, v133) : J.A.R.V.I.S. dès 50 (rythme des piques), réponses de deux phrases, « Faisons connaissance » élargi (portrait, numéros rattachés seuls et jamais lus, relance si pas de question, fin seulement sur son stop).
