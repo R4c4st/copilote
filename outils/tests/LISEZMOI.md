@@ -59,3 +59,5 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test66 (lot 94, v133) : J.A.R.V.I.S. dès 50 (rythme des piques), réponses de deux phrases, « Faisons connaissance » élargi (portrait, numéros rattachés seuls et jamais lus, relance si pas de question, fin seulement sur son stop).
 - test67 (lot 95, v134) : portrait utilisé et affiché, recoupement des rendez-vous (« Même table ? »), messages regroupés avec bouton séparer.
 - test68 (lot 96, v135) : carnet du jour (gardé au-delà de six échanges, figé en cache chez Claude), fils d'événement (noter avec fil, outil fil, déroulé envoyé), grand modèle sur ce qui touche un fil, fil dans la fiche.
+- test69 (lot 97, v136) : réflexion anticipée (gardée, annulée, pendant l'entretien), dictée en direct avec WebSocket simulé (fin de tour, coupure → dictée classique), réflexes (fait, reporte, rappelle-moi ; ambigu → Claude), voix basse fermée seule, réglage, rapport.
+- relais/ (lot 97) : test local du relais supabase/functions/copilote-direct avec un faux Mistral (voir relais/LISEZMOI.md).
