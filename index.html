@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 135;
+window.NESTOR_BUILD = 136;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 135;
+const TEMPO_BUILD = 136;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -15963,6 +15963,229 @@ function jvFilConcerne(text){
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
     try { const C = LS.get(JV_CARNET_LS, null), A = jvFilsActifs(); t += `\n\nLOT 96 · CONTEXTE\ncarnet du jour ${C && C.d === jvCarnetCle() ? C.L.length : 0} phrase(s) · figé ${C && C.fige ? hm(new Date(C.fige.at)) : "—"}\nfils actifs ${A.length}${A.length ? " : " + A.map(f => `${f.titre.length} car., ${jvFilItems(f).length} étape(s), ${f.faits.length} fait(s)`).join(" · ") : ""}`; } catch (e) {}
+    return t;
+  }; }
+
+/* ===== lot 97 : réfléchir pendant qu'il parle — dictée en direct (Mistral temps réel), réflexion anticipée, réflexes ===== */
+const V_RT = V_FN.replace(/^https:/, "wss:").replace("tempo-voice", "copilote-direct");
+const jvDirectOn = () => !!CFG.vDirect && voxOn() && typeof WebSocket === "function";
+const jvStat = (k, x) => { try { const L = LS.get(k, []) || []; L.push(Object.assign({ at: Date.now() }, x)); LS.set(k, L.slice(-20)); } catch (e) {} };
+var JV_RT_V = null;
+function jvRtOuvre(V){
+  let ws; try { ws = new WebSocket(V_RT); } catch (e) { return; }
+  ws.binaryType = "arraybuffer";
+  const rt = V.rt = { ws, txt: "", ok: false, ko: false, fin: false, done: false, at: Date.now(), file: [] }; JV_RT_V = V;
+  const envoie = a => { if (rt.ko || rt.fin) return; try { if (ws.readyState === 1) ws.send(a); else if (rt.file.length < 300) rt.file.push(a); } catch (e) {} };
+  V.pcm.forEach(a => rt.file.push(a));
+  const push = V.pcm.push.bind(V.pcm);
+  V.pcm.push = (...a) => { a.forEach(envoie); return push(...a); };
+  ws.onopen = () => { try { ws.send(JSON.stringify({ type: "start", key: CFG.mkey, device: DEVICE, bias: voxBias(), delay: 480 })); rt.file.splice(0).forEach(x => ws.send(x)); } catch (e) { jvRtKo(V, "ouverture"); } };
+  ws.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (er) { return; } try { jvRtEvt(V, m); } catch (er) {} };
+  ws.onerror = () => jvRtKo(V, "réseau");
+  ws.onclose = () => { if (!rt.done) jvRtKo(V, "fermé"); };
+  setTimeout(() => { if (!rt.ok && !rt.ko && !rt.done) jvRtKo(V, "délai"); }, 4000);
+}
+function jvRtKo(V, why){
+  const rt = V && V.rt; if (!rt || rt.ko || rt.done) return;
+  rt.ko = true; try { rt.ws.close(); } catch (e) {}
+  try { jvBN("erreur", "écoute", "direct : " + why); } catch (e) {}
+  jvSpecAnnule("direct coupé");
+  if (rt.attend) rt.attend();
+}
+function jvRtEvt(V, m){
+  const rt = V.rt; if (!rt || rt.ko) return;
+  if (m.t === "pret") { rt.ok = true; return; }
+  if (m.t === "d") { rt.txt += m.x || ""; if (VOICE === V) { try { $("live").textContent = rt.txt.trim(); } catch (e) {} } return; }
+  if (m.t === "tour") {
+    if (m.e === "start") { rt.parle = true; V.spoke = true; }
+    else if (m.e === "eager_end") { rt.eager = Date.now(); if (!rt.fin) jvSpecDebut(rt.txt.trim(), V); }
+    else if (m.e === "resume") { rt.eager = 0; jvSpecAnnule("reprise"); }
+    else if (m.e === "end") { rt.tour = Date.now(); jvRtFin(V); }
+    return;
+  }
+  if (m.t === "fin") { rt.done = true; rt.final = String(m.x || "").trim(); try { voxStore(m); voxWarn(); } catch (e) {} if (rt.attend) rt.attend(); try { rt.ws.close(); } catch (e) {} return; }
+  if (m.t === "capped") { try { voxStore(Object.assign({ ok: true }, m)); } catch (e) {} jvRtKo(V, "plafond du mois"); return; }
+  if (m.t === "err") jvRtKo(V, m.e || "erreur");
+}
+/* la fin de son tour : le texte est déjà là, il n'y a plus rien à transcrire */
+async function jvRtFin(V, r){
+  const rt = V && V.rt; if (!rt || rt.fin || rt.ko) return false; rt.fin = true;
+  const o = V.opts || {}, fin = V.lastLoud || Date.now();
+  try { jvEcouteFin(fin, "direct"); } catch (e) {}
+  if (VOICE === V) { listening = false; clearTimeout(silT); try { $("acts").classList.remove("show"); ringState("think"); } catch (e) {} vib(8); }
+  rt.rec = r || await stopRec();
+  try { rt.ws.send(JSON.stringify({ type: "fin" })); } catch (e) {}
+  if (!rt.done && !rt.ko) await new Promise(res => { rt.attend = res; setTimeout(res, 1800); });
+  if (rt.ko) { jvSpecAnnule("direct coupé"); if (rt.rec && (rt.rec.blob || rt.rec.pcmLen)) return jvSendVox0(rt.rec, o); idle(); return true; }
+  const t = String(rt.final || rt.txt).replace(/[\s.,]*(c'?est tout|fin de la note)[\s.!]*$/i, "").trim();
+  const M = { dur: rt.rec ? Math.round(rt.rec.dur * 10) / 10 : null, ecoute: Math.round((Date.now() - fin) / 100) / 10, tour: rt.tour ? Math.round((rt.tour - fin) / 100) / 10 : null, final: rt.done ? 1 : 0 }, S0 = JV_SPEC;
+  if (!t) { jvSpecAnnule("vide"); jvStat("jv_direct", Object.assign(M, { spec: "-" })); idle(); toast("je n'ai rien entendu"); return true; }
+  try { $("live").textContent = t; } catch (e) {}
+  await jvSpecFin(t, o);
+  jvStat("jv_direct", Object.assign(M, { spec: !S0 ? "non" : S0.etat === "ok" ? "gardée" : "refaite" }));
+  return true;
+}
+/* la batterie de secours : l'enregistrement complet part comme avant si le direct ne répond pas */
+var jvSendVox0 = sendVox;
+{ const f = sendVox; jvSendVox0 = f; sendVox = function(r, o, forceWav){
+    try {
+      const V = JV_RT_V, rt = V && V.rt;
+      if (rt && !rt.ko && !rt.fin && !rt.done && !forceWav) { if (rt.ok) { jvRtFin(V, r); return; } jvRtKo(V, "pas prêt"); }
+    } catch (e) {}
+    return f.apply(this, arguments);
+  }; }
+{ const f = startRec; startRec = async function(opts){
+    const r = await f.apply(this, arguments);
+    try { const V = VOICE; if (V && V.proc && V.opts === opts && jvDirectOn() && !V.rt) jvRtOuvre(V); } catch (e) {}
+    return r;
+  }; }
+/* la fin de phrase : en direct, c'est Mistral qui la dit ; sinon, une voix basse ferme quand même, et un long récit a droit à son souffle */
+{ const f = recTick; recTick = function(V){
+    const sil = CFG.silence;
+    try {
+      if (VOICE === V && V.rt && V.rt.ok && !V.rt.ko && !V.rt.fin) {
+        if (V.spoke && Date.now() - (V.lastLoud || V.t0) > 4500) { jvRtFin(V); return; }   // le tour ne vient pas : on n'attend pas plus
+        CFG.silence = 0;
+      } else if (VOICE === V && V.proc && sil > 0) {
+        const n = Date.now();
+        if (!V.spoke && (V.loud || 0) >= 4 && (V.lastLoud || V.t0) - V.t0 > 400 && n - V.lastLoud > sil * 1000 + 1200) { jvStat("jv_voixbasse", { loud: V.loud }); validate(); return; }
+        if (V.spoke && n - V.t0 > 7000) CFG.silence = Math.max(sil, 2.3);
+      }
+      return f.apply(this, arguments);
+    } finally { CFG.silence = sil; }
+  }; }
+
+/* --- la réflexion anticipée : Claude part à la « fin probable » ; rien n'est dit ni fait avant la vraie fin --- */
+var JV_SPEC = null;
+const JV_SPEC_LOCAL = /\b(?:reveil\w*|alarme|minuteur|chrono\w*|colis|rapport|bilan|recap\w*|stop|tais[- ]toi|silence|plus fort|moins fort|nouvelle conversation)\b/;
+function jvSpecOk(t){
+  const n = norm(t);
+  return CFG.jvSpec !== false && !!CFG.key && jvUniqueOn() && !JV.busy && !JV_SPEC && t.length >= 18 && t.split(/\s+/).length >= 4
+    && !(JV_TABLE && Date.now() - JV_TABLE.at < 120000) && !(JV_PHRASE && Date.now() - JV_PHRASE.at < 60000) && !JV_INACHEVE.test(t)
+    && !JV_SPEC_LOCAL.test(n) && !jvReflexeVoit(t) && !(typeof jvAppel === "function" && jvAppel(t) !== null) && !(typeof jvSuiteOn === "function" && jvSuiteOn());
+}
+const jvSpecErr = () => { const e = new Error("réflexion anticipée annulée"); e.spec = true; return e; };
+function jvSpecDebut(t, V){
+  t = String(t || "").replace(/[\s.,]*(c'?est tout|fin de la note)[\s.!]*$/i, "").trim();
+  if (!jvSpecOk(t)) return null;
+  let rep; const gate = new Promise(r => rep = r);
+  const S = JV_SPEC = { t, at: Date.now(), etat: "attente", gate, av: new Set(JV.view), am: new Set(JV.msgs) };
+  S.oui = () => { if (S.etat === "attente") { S.etat = "ok"; rep(true); } };
+  S.non = () => { if (S.etat === "attente") { S.etat = "annule"; rep(false); } };
+  try { jvEcouteFin(V && V.lastLoud, "direct"); jvEcoutePrete(); } catch (e) {}
+  S.p = Promise.resolve().then(() => cvVisible() ? cvSend(t, { voix: true }) : jvCerveau(t, "voix")).catch(() => false);
+  try { if (V && VOICE === V) { ringState("on"); hint(listenHint(V.opts || {})); } } catch (e) {}
+  return S;
+}
+function jvSpecAnnule(why){
+  const S = JV_SPEC; if (!S) return Promise.resolve();
+  if (S.etat !== "attente") return S.fini || Promise.resolve();
+  S.non(); S.why = why || "";
+  S.fini = S.p.then(() => { try { JV.view = JV.view.filter(v => S.av.has(v)); JV.msgs = JV.msgs.filter(m => S.am.has(m)); cvSave(); cvPaint(); } catch (e) {} }).catch(() => {}).finally(() => { if (JV_SPEC === S) JV_SPEC = null; });
+  jvStat("jv_spec", { r: "annulée", why: S.why, ms: Date.now() - S.at });
+  return S.fini;
+}
+const jvSpecNorm = t => norm(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+async function jvSpecFin(t, o){
+  const S = JV_SPEC;
+  if (S && S.etat === "attente" && jvSpecNorm(S.t) === jvSpecNorm(t)) {
+    S.oui(); jvStat("jv_spec", { r: "gardée", ms: Date.now() - S.at });
+    const r = await S.p; if (JV_SPEC === S) JV_SPEC = null;
+    if (r === false) return capture(t, "voix", undefined, o && o.cr ? { cr: o.cr } : undefined);
+    return r;
+  }
+  if (S) await jvSpecAnnule("texte différent");
+  return capture(t, "voix", undefined, o && o.cr ? { cr: o.cr } : undefined);
+}
+/* tant qu'il n'a pas fini : la réponse se prépare, rien ne s'affiche ni ne se dit, aucun outil ne tourne */
+{ const f = cvCallFlux; cvCallFlux = async function(extras, surTexte, effort){
+    const S = JV_SPEC;
+    if (!S || S.etat === "ok") return f.apply(this, arguments);
+    if (S.etat === "annule") { JV_CHRONO = null; throw jvSpecErr(); }
+    const buf = []; let lache = false;
+    const st = typeof surTexte === "function" ? (x => { if (lache) surTexte(x); else buf.push(x); }) : surTexte;
+    const p = f.call(this, extras, st, effort); p.catch(() => {});
+    const r = await Promise.race([p, S.gate.then(v => v ? p : Promise.reject(jvSpecErr()))]).catch(e => { if (e && e.spec) JV_CHRONO = null; throw e; });
+    if (!(await S.gate)) { JV_CHRONO = null; throw jvSpecErr(); }
+    lache = true; buf.forEach(x => surTexte(x));
+    return r;
+  }; }
+{ const f = jvBN; jvBN = function(k, etape){ if (JV_SPEC && JV_SPEC.etat === "annule" && (k === "erreur" || k === "lenteur") && etape !== "écoute") return null; return f.apply(this, arguments); }; }
+
+/* --- les réflexes : ce qu'il dit tout le temps se fait sur le téléphone, sans attendre Claude --- */
+function jvReflexeUn(q){
+  const T = [...new Set(cvToks(q).map(cvStem))]; if (!T.length) return null;
+  const L = S.items.filter(i => !i.done && !isMemo(i) && (() => { const K = new Set(cvToks(i.title).map(cvStem)); return T.every(w => K.has(w)); })());
+  if (L.length !== 1) return null;
+  const it = L[0]; return it.fil || jvSensible(it.title) ? null : it;
+}
+const JV_RX_FAIT = [/^(?:c'?est fait|c est fait|fait|j'ai fini|termine)\s*[:,]?\s+(.{3,80})$/, /^(.{3,80}?)\s*,?\s*(?:c'?est fait|c est fait|c'?est regle|c est regle|est fait|est faite|fini|termine)$/];
+const JV_RX_REPORT = /^(?:reporte|decale|repousse|deplace)\s+(.{3,60}?)\s+(?:a|au|pour|jusqu'a|jusqu a)\s+(.{2,40})$/;
+const JV_RX_RAPPEL = /^rappelle[- ]moi\s+(?:de\s+|d'|qu'|que\s+)?(.{3,140})$/;
+const jvReflexeN = t => norm(t).replace(/[’]/g, "'").replace(/[.!?]+$/, "").replace(/\s+/g, " ").trim();
+function jvReflexeVoit(t){ const n = jvReflexeN(t); return CFG.jvReflexes !== false && (JV_RX_FAIT.some(r => r.test(n)) || JV_RX_REPORT.test(n) || JV_RX_RAPPEL.test(n)); }
+function jvReflexe(t){
+  const n = jvReflexeN(t); let m, it, base, cat, undo, trace;
+  if ((m = JV_RX_FAIT.map(r => n.match(r)).find(Boolean))) {
+    it = jvReflexeUn(m[1]); if (!it) return false;
+    const snap = JSON.parse(JSON.stringify(it)); markDone(it);
+    undo = () => { if (it.done) unDone(it); Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); };
+    base = "C'est fait, monsieur."; cat = "fait"; trace = "coché fait : " + it.title;
+  } else if ((m = n.match(JV_RX_REPORT))) {
+    const w = parseWhen(m[2]); if (!w.due && !w.time) return false;
+    it = jvReflexeUn(m[1]); if (!it) return false;
+    const snap = JSON.parse(JSON.stringify(it));
+    if (w.due) it.due = w.due; if (w.time) { it.time = w.time; if (!it.due) it.due = today(); } it.notified = false; it.ppN = (+it.ppN || 0) + 1; calSync(it);
+    undo = () => { Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); };
+    base = "Reporté, monsieur."; cat = "report"; trace = "reporté : " + it.title + " → " + (it.due || "") + (it.time ? " " + it.time : "");
+  } else if ((m = n.match(JV_RX_RAPPEL))) {
+    const w = parseWhen(t); if (!w.due && !w.time) return false;
+    const P = localParse(t); if (!P || P.length !== 1 || !P[0].title || P[0].title.length < 3 || !(P[0].due || P[0].time)) return false;
+    it = Object.assign({ id: uid(), created: Date.now(), done: false, doneAt: null, src: "voix", raw: t, orig: null }, P[0]);
+    it.title = String(it.title).replace(/^rappelle[- ]moi\s+(?:de\s+|d['’]\s*|qu['’]\s*|que\s+)?/i, "").replace(/^./, c => c.toUpperCase()); if (it.title.length < 3) return false;
+    if (it.time && !it.due) it.due = today();
+    S.items.unshift(it); calSync(it); LAST = { ids: [it.id], at: Date.now() };
+    undo = () => { try { calDel(it); } catch (e) {} S.items = S.items.filter(i => i.id !== it.id); };
+    base = "Noté, monsieur."; cat = jvCatSecours(t, true); trace = "noté : " + it.title + " (" + (it.due || "") + (it.time ? " " + it.time : "") + ", id=" + it.id + ")";
+  } else return false;
+  save(); try { render([it.id]); } catch (e) {}
+  const l = jvTourPique() ? String(jvPique(cat, it, true) || jvPique("note", it, true) || "").replace("{h}", (it.time || nowHM()).replace(":", " h ")) : "";
+  const dit = l || base;
+  try { flashOk(); idle(); } catch (e) {}
+  toast(dit, "annuler", () => { undo(); save(); render(); }, 8000);
+  try { if (CFG.jvParle !== false && CFG.vSay !== "0") { jvVoixDebut(); jvVoixPhrase(dit); } } catch (e) {}
+  try { cvFraiche(); JV.msgs.push({ role: "user", content: t }, { role: "assistant", content: "(" + trace + ") " + dit }); JV.view.push({ r: "u", t }, { r: "a", t: dit, usd: 0, loc: 1 }); JV.at = Date.now(); cvSave(); jvCarnetNote(t, trace); } catch (e) {}
+  const e = JV_ECOUTE; jvStat("jv_reflexes", { k: cat === "fait" ? "fait" : cat === "report" ? "report" : "rappel", ms: e && e.fin ? Date.now() - e.fin : null });
+  return true;
+}
+{ const f = capture; capture = async function(text, src, kind, ctx){
+    const t = String(text || "").trim();
+    if (t && !kind && !ctx && (src === "voix" || src === "texte") && CFG.jvReflexes !== false && jvUniqueOn() && !JV.busy && !jvFcOn() && !(JV_TABLE && Date.now() - JV_TABLE.at < 120000) && !cvVisible() && !(typeof jvSuiteOn === "function" && jvSuiteOn())) {
+      try { if (jvReflexeVoit(t) && jvReflexe(t)) return true; } catch (e) {}
+    }
+    return f.apply(this, arguments);
+  }; }
+
+/* --- réglage et rapport --- */
+{ const f = paintVox; paintVox = function(){
+    const r = f.apply(this, arguments);
+    try {
+      let l = $("vDirectL"); const box = $("vBox");
+      if (!l && box) { l = document.createElement("label"); l.id = "vDirectL"; l.className = "small"; l.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:12px"; l.innerHTML = `<input type="checkbox" id="vDirect" style="width:auto"> dictée en direct : Nestor réfléchit pendant que vous finissez (relais Mistral temps réel, environ 0,008 $ la minute)`; box.appendChild(l); $("vDirect").onchange = () => { CFG.vDirect = $("vDirect").checked; saveCfg(); }; }
+      if ($("vDirect")) $("vDirect").checked = !!CFG.vDirect;
+    } catch (e) {}
+    return r;
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try {
+      const D = LS.get("jv_direct", []) || [], P = LS.get("jv_spec", []) || [], X = LS.get("jv_reflexes", []) || [], B = LS.get("jv_voixbasse", []) || [];
+      t += `\n\nLOT 97 · RÉFLEXION ANTICIPÉE\ndictée en direct ${CFG.vDirect ? "activée" : "coupée"} · relais ${V_RT.split("/").pop()}`;
+      if (D.length) t += "\n" + D.slice(-10).map(m => `  ${jvDt34(m.at)} · audio ${jvS(m.dur)} s · fin du tour ${jvS(m.tour)} s · texte prêt ${jvS(m.ecoute)} s · anticipée ${m.spec}`).join("\n");
+      const g = P.filter(x => x.r === "gardée").length; if (P.length) t += `\nréflexions anticipées : ${g} gardée(s), ${P.length - g} annulée(s)` + (P.length - g ? " (" + [...new Set(P.filter(x => x.r !== "gardée").map(x => x.why))].join(", ") + ")" : "");
+      if (X.length) t += `\nréflexes : ${X.length} (${["fait", "report", "rappel"].map(k => k + " " + X.filter(x => x.k === k).length).join(", ")}) · délai médian ${jvS((jvQuant(X.map(x => x.ms), .5) || 0) / 1000)} s`;
+      if (B.length) t += `\nvoix basse fermée seule : ${B.length}`;
+    } catch (e) {}
     return t;
   }; }
 
