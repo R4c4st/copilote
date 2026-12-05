@@ -58,3 +58,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test65 (lot 93, v132) : une seule réplique J.A.R.V.I.S. écrite par le modèle, plus de second appel ; réserve contextuelle sur les confirmations du téléphone.
 - test66 (lot 94, v133) : J.A.R.V.I.S. dès 50 (rythme des piques), réponses de deux phrases, « Faisons connaissance » élargi (portrait, numéros rattachés seuls et jamais lus, relance si pas de question, fin seulement sur son stop).
 - test67 (lot 95, v134) : portrait utilisé et affiché, recoupement des rendez-vous (« Même table ? »), messages regroupés avec bouton séparer.
+- test68 (lot 96, v135) : carnet du jour (gardé au-delà de six échanges, figé en cache chez Claude), fils d'événement (noter avec fil, outil fil, déroulé envoyé), grand modèle sur ce qui touche un fil, fil dans la fiche.
