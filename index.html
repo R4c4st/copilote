@@ -1093,7 +1093,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 134;
+window.NESTOR_BUILD = 135;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1216,7 +1216,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 134;
+const TEMPO_BUILD = 135;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5298,9 +5298,9 @@ async function cvContexte(){
     const td = ymd(now), tm = ymd(addDays(1)), out = [];
     for (const sp of (pro ? ["pro", "perso"] : ["perso"])) for (const i of (spaceState(sp).items || [])) {
       if (i.done || isMemo(i) || (i.due !== td && i.due !== tm)) continue;
-      out.push(`${i.due === td ? "aujourd'hui" : "demain"}${i.time ? " " + i.time : ""} · ${sp} · ${i.title}${i.place ? " (" + i.place + ")" : ""}`);
+      out.push(`${i.due === td ? "aujourd'hui" : "demain"}${i.time ? " " + i.time : ""} · ${sp} · ${i.title}${i.place ? " (" + i.place + ")" : ""}${i.convNom && !i.convG ? " · avec " + i.convNom : ""}${i.fil ? " · fil « " + jvFilNom(i.fil) + " »" : ""}${i.note ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 90) : ""}`);   // lot 96 : la note, qui, le fil
     }
-    if (out.length) L.push("Ses tâches datées :\n" + out.slice(0, 15).join("\n"));
+    if (out.length) L.push("Ses tâches datées :\n" + out.slice(0, 25).join("\n"));
   } catch (e) {}
   try {
     const co = colisOpen();
@@ -5319,7 +5319,7 @@ async function cvContexte(){
   try { const w = jvWebContexte(); if (w) L.push(w); } catch (e) {}
   try {   // lot 24 : un seul Nestor, il voit sa liste (avec les id) pour cocher ou corriger sans doublon
     if (jvUniqueOn()) {
-      const ligne = i => `- id=${i.id} : ${i.title}${i.ch ? " [" + i.ch + "]" : ""}${i.due ? " (" + i.due + (i.time ? " " + i.time : "") + ")" : ""}`;
+      const ligne = i => `- id=${i.id} : ${i.title}${i.ch ? " [" + i.ch + "]" : ""}${i.due ? " (" + i.due + (i.time ? " " + i.time : "") + ")" : ""}${i.fil ? " [fil « " + jvFilNom(i.fil) + " »]" : ""}${i.note && (i.fil || jvProcheDate(i.due)) ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 70) : ""}`;
       const open = S.items.filter(i => !i.done && !isMemo(i)).slice(0, 30).map(ligne);
       if (open.length) L.push(`Sa liste ouverte (espace ${SPACE}), avec les id pour noter.updates :\n` + open.join("\n"));
       const last = lastItems(); if (last.length) L.push("Ce qu'il vient de noter (il y a moins de 3 min) :\n" + last.map(ligne).join("\n"));
@@ -5742,7 +5742,7 @@ async function cvSend(text, opt){
       for (const t of uses) {
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
-        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter|noter_deplacement|veiller)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien|portrait)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
+        else out = /^(proposer_(rappel|rappel_lieu|courses)|noter|noter_deplacement|veiller)$/.test(t.name) ? { ok: "ajouté tout de suite (il peut annuler)" } : /^(regler_curseur|partager|noter_evolution|regle_tri|retenir_mot|fiche_proche|gout_humour|fin_entretien|portrait|fil)$/.test(t.name) ? { ok: "fait" } : { ok: "proposé à l'utilisateur : il validera lui-même" };
         const js = JSON.stringify(out);
         if (t.name === "recherche_web" && out && !out.erreur) rech.push({ q: (t.input || {}).requete || "", o: out });
         results.push({ type: "tool_result", tool_use_id: t.id, content: (js.length > 8000 && out && out.consigne ? JSON.stringify(Object.assign({ consigne: out.consigne }, out)) : js).slice(0, 8000) });   // la consigne passe avant d'être coupée
@@ -5775,6 +5775,7 @@ async function cvSend(text, opt){
       if (t.name === "fiche_proche") { try { if (await jvProcheApply(x)) JV_FC.n++; } catch (e) {} }
       if (t.name === "fin_entretien" && jvFcArretVoulu(text)) jvFcFin();
       if (t.name === "portrait") { try { if (await jvPortraitApply(x)) JV_FC.n++; } catch (e) {} }
+      if (t.name === "fil") { try { jvFilApply(x); } catch (e) {} }   // lot 96
       if (t.name === "noter_deplacement") { try { jvSejApply(x); } catch (e) {} }   // lot 63
       if (t.name === "veiller") { try { veilApply(x); } catch (e) {} }   // lot 71
       if (t.name === "proposer_souvenir" && x.texte) JV.view.push({ r: "p", k: "retenir", t: String(x.texte).slice(0, 2000), d: x.domaine === "pro" ? "pro" : "perso", pin: !!x.epingle, st: "" });
@@ -15798,6 +15799,170 @@ var JV_VOXM = null;
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
     try { const L = LS.get("jv_vox_mesures", []) || []; if (L.length) t += "\n\nLOT 95 · TRANSCRIPTIONS (attente avant envoi, envoi + transcription)\n" + L.map(m => `  ${jvDt34(m.at)} · audio ${jvS(m.dur)} s · ${m.ko} Ko${m.wav ? " wav" : ""}${m.refait ? " refait" : ""} · attente ${jvS(m.att)} s · transcription ${jvS(m.tr)} s`).join("\n"); t += `\nportrait ${jvPortraitTous().length} faits`; } catch (e) {}
+    return t;
+  }; }
+
+/* ===== lot 96 : le contexte — le carnet du jour, les fils d'événement, le grand modèle sur les fils ===== */
+const JV_FILS_LS = "jv_fils", JV_CARNET_LS = "jv_carnet";
+const jvFils = () => { const L = LS.get(JV_FILS_LS, []); return Array.isArray(L) ? L : []; };
+const jvFilsSet = L => LS.set(JV_FILS_LS, L.filter(f => f && (!f.clos || Date.now() - (f.maj || 0) < 30 * 864e5)).slice(-30));
+const jvProcheDate = d => !!d && Math.abs((Date.parse(d + "T12:00:00") - Date.now()) / 864e5) < 2.6;
+function jvFilNom(id){ const f = jvFils().find(f => f.id === id); return f ? f.titre : "?"; }
+function jvFilTrouve(ref){
+  ref = String(ref || "").trim(); if (!ref) return null; const k = busKey(ref), L = jvFils();
+  return L.find(f => f.id === ref) || L.find(f => busKey(f.titre) === k) || L.find(f => !f.clos && k.length > 3 && (busKey(f.titre).includes(k) || k.includes(busKey(f.titre)))) || null;
+}
+function jvFilPour(ref, date){
+  let f = jvFilTrouve(ref); if (f) return f;
+  ref = String(ref || "").trim(); if (ref.length < 3 || /^fil[a-z0-9]{6,}$/.test(ref)) return null;
+  f = { id: "fil" + uid(), titre: ref.slice(0, 80), date: /^\d{4}-\d\d-\d\d$/.test(date || "") ? date : today(), qui: [], faits: [], at: Date.now(), maj: Date.now() };
+  const L = jvFils(); L.push(f); jvFilsSet(L); return f;
+}
+function jvFilMaj(f){ const L = jvFils(), i = L.findIndex(z => z.id === f.id); f.maj = Date.now(); if (i >= 0) L[i] = f; else L.push(f); jvFilsSet(L); }
+function jvFilItems(f){
+  const out = []; for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (i.fil === f.id) out.push(Object.assign({ _sp: sp }, i));
+  return out.sort((a, b) => ((a.due || "9") + (a.time || "99")).localeCompare((b.due || "9") + (b.time || "99")));
+}
+const jvFilsActifs = () => jvFils().filter(f => !f.clos && ((f.date || "") >= ymd(addDays(-1)) || Date.now() - (f.maj || 0) < 2 * 864e5 || jvFilItems(f).some(i => !i.done && (i.due || "") >= today())));
+function jvFilLier(f, ids, retire){
+  const I = new Set((ids || []).map(String)); if (!I.size) return 0; let n = 0;
+  for (const sp of ["pro", "perso"]) { const st = spaceState(sp); let ch = false;
+    for (const i of st.items || []) if (I.has(i.id)) { if (retire) { if (i.fil) { delete i.fil; ch = true; n++; } } else if (i.fil !== f.id) { i.fil = f.id; ch = true; n++; } }
+    if (ch) putSpace(sp, st); }
+  return n;
+}
+const jvUniq = (A, B, max) => { const out = [], vu = new Set(); for (const x of [...(A || []), ...(B || [])].map(z => String(z || "").trim().slice(0, 160)).filter(Boolean)) { const k = busKey(x); if (!vu.has(k)) { vu.add(k); out.push(x); } } return out.slice(-max); };
+function jvFilApply(x){
+  if (!x) return null;
+  const a = x.action || "completer", ref = x.fil || x.titre;
+  const f = a === "creer" ? jvFilPour(x.titre || x.fil, x.date) : jvFilTrouve(ref) || (x.titre ? jvFilPour(x.titre, x.date) : null);
+  if (!f) return null;
+  if (x.titre && a === "renommer") f.titre = String(x.titre).slice(0, 80);
+  if (/^\d{4}-\d\d-\d\d$/.test(x.date || "")) f.date = x.date;
+  f.qui = jvUniq(f.qui, x.qui, 12); f.faits = jvUniq(f.faits, x.faits, 15);
+  if (a === "clore") f.clos = true;
+  jvFilMaj(f);
+  jvFilLier(f, x.ids); jvFilLier(f, x.detacher_ids, true);
+  try { render(); } catch (e) {}
+  return f;
+}
+CV_TOOLS.push({ name: "fil", description: "Les fils d'événement : plusieurs entrées qui servent un même événement (une fête : les courses, la préparation de la salle, le restaurant après, le VTC d'un invité). Crée le fil, rattache les entrées existantes (ids), garde qui y participe et les faits qu'il explique (« le VTC est pour Thomas »). Pour une entrée que tu crées avec noter, mets plutôt le titre du fil dans son champ fil.",
+  input_schema: { type: "object", properties: {
+    action: { type: "string", enum: ["creer", "completer", "renommer", "clore"] },
+    fil: { type: "string", description: "id ou titre d'un fil existant (voir <fils>)" },
+    titre: { type: "string", description: "Titre court de l'événement (« Anniversaire de Thomas »)." },
+    date: { type: "string", description: "AAAA-MM-JJ, le jour de l'événement." },
+    qui: { type: "array", items: { type: "string" }, description: "Les personnes qui y participent." },
+    faits: { type: "array", items: { type: "string" }, description: "Ce qu'il a expliqué, une phrase courte chacun (qui fait quoi, pour qui, l'enchaînement)." },
+    ids: { type: "array", items: { type: "string" }, description: "Entrées existantes à rattacher." },
+    detacher_ids: { type: "array", items: { type: "string" } } } } });
+try {
+  const nt = CV_TOOLS.find(t => t.name === "noter"), P = nt && nt.input_schema.properties.items.items.properties;
+  if (P && !P.fil) P.fil = { type: "string", description: "Titre (ou id) du fil d'événement que sert cette entrée, s'il y en a un ; un fil absent est créé." };
+  Object.values(JV_AGENTS).forEach(a => { if (a.outils && a.outils.includes("noter") && !a.outils.includes("fil")) a.outils.push("fil"); });
+} catch (e) {}
+/* une entrée créée avec un fil y est rattachée */
+{ const f = jvNoterApply; jvNoterApply = function(x){
+    const avant = new Set(); try { ["pro", "perso"].forEach(sp => (spaceState(sp).items || []).forEach(i => avant.add(i.id))); } catch (e) {}
+    const dits = f.apply(this, arguments);
+    try {
+      const L = ((x && x.items) || []).filter(n => n && n.fil && n.title);
+      if (L.length) {
+        const neufs = []; ["pro", "perso"].forEach(sp => (spaceState(sp).items || []).forEach(i => { if (!avant.has(i.id)) neufs.push(i); }));
+        for (const i of neufs) {
+          const n = L.find(n => busKey(n.title) === busKey(i.title)) || (L.length === 1 && neufs.length === 1 ? L[0] : null) || L.find(n => busKey(i.title).includes(busKey(n.title)) || busKey(n.title).includes(busKey(i.title)));
+          if (!n) continue; const fl = jvFilPour(n.fil, n.due || i.due); if (fl) jvFilLier(fl, [i.id]);
+        }
+      }
+      const U = ((x && x.updates) || []).filter(u => u && u.id && u.fil); U.forEach(u => { const fl = jvFilPour(u.fil); if (fl) jvFilLier(fl, [u.id]); });
+    } catch (e) {}
+    return dits;
+  }; }
+function jvFilsContexte(){
+  const A = jvFilsActifs().slice(-4); if (!A.length) return "";
+  const td = today(), dm = ymd(addDays(1)), q = d => d === td ? "aujourd'hui" : d === dm ? "demain" : d || "sans date";
+  const T = A.map(f => {
+    const it = jvFilItems(f).map(i => `  - ${q(i.due)}${i.time ? " " + i.time : ""} · ${i.title}${i.place ? " (" + i.place + ")" : ""}${i.note ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 80) : ""}${i.done ? " · fait" : ""} · id=${i.id}`);
+    return `Fil « ${f.titre} » (${q(f.date)}) · id=${f.id}${f.qui.length ? " · avec " + f.qui.join(", ") : ""}${f.faits.length ? "\n  ce qu'il a expliqué : " + f.faits.join(" ; ") : ""}${it.length ? "\n  le déroulé :\n" + it.join("\n") : ""}`;
+  }).join("\n");
+  return "Ses fils d'événement (les étapes liées) :\n" + T.slice(0, 2600);
+}
+/* le carnet du jour : ce qu'il explique reste jusqu'au soir, même après 30 min de pause ou plus de six échanges */
+const jvCarnetCle = () => ymd(new Date(Date.now() - 4 * 3600e3));
+function jvCarnetNote(t, r){
+  t = String(t || "").replace(/\s+/g, " ").trim(); if (!t || /^Mon brief du jour/.test(t)) return;
+  let C = LS.get(JV_CARNET_LS, null); if (!C || C.d !== jvCarnetCle()) C = { d: jvCarnetCle(), L: [] };
+  C.L.push({ at: Date.now(), t: t.slice(0, 300), r: String(r || "").replace(/\s+/g, " ").trim().slice(0, 160) }); C.L = C.L.slice(-60);
+  LS.set(JV_CARNET_LS, C);
+}
+const jvCarnetLigne = e => `- ${hm(new Date(e.at))} lui : « ${e.t} »${e.r ? ` → Nestor : « ${e.r} »` : ""}`;
+function jvCarnetTexte(L, max){ const out = []; let n = 0; for (const e of L.slice().reverse()) { const l = jvCarnetLigne(e); if (n + l.length > max) break; n += l.length; out.unshift(l); } return out.join("\n"); }
+/* la partie figée (mise en cache chez Claude) ne se refait que tous les huit échanges ou toutes les 50 minutes */
+function jvCarnetPrepare(){
+  const C = LS.get(JV_CARNET_LS, null); if (!C || C.d !== jvCarnetCle() || !C.L.length) return [];
+  let F = C.fige; const apres = C.L.filter(e => !F || e.at > F.jusqua);
+  if (!F || apres.length >= 8 || Date.now() - F.at > 50 * 60e3) { C.fige = { at: Date.now(), jusqua: C.L[C.L.length - 1].at, txt: jvCarnetTexte(C.L, 3200) }; LS.set(JV_CARNET_LS, C); return []; }
+  return apres;
+}
+{ const f = cvContexte; cvContexte = async function(){
+    let t = await f.apply(this, arguments);
+    try { const F = jvFilsContexte(); if (F) t += "\n" + F; } catch (e) {}
+    try {
+      const fen = JV.msgs.slice(JV.from != null ? JV.from : cvFenetre()).map(m => typeof m.content === "string" ? m.content : "").join("\n");
+      const Q = jvCarnetPrepare().filter(e => !fen.includes(e.t.slice(0, 80)));
+      if (Q.length) t += "\nIl vient aussi de dire (suite du carnet du jour) :\n" + Q.map(jvCarnetLigne).join("\n");
+    } catch (e) {}
+    return t;
+  }; }
+{ const f = cvCorps; cvCorps = function(from, niv){
+    const c = f.apply(this, arguments);
+    try {
+      const C = LS.get(JV_CARNET_LS, null), tx = !jvFcOn() && C && C.d === jvCarnetCle() && C.fige && C.fige.txt;
+      if (tx) { const b = "\n\nLe carnet du jour (ce qu'il t'a dit aujourd'hui, du plus ancien au plus récent ; sers-t'en pour relier ce qu'il dit maintenant)\n" + tx;
+        if (Array.isArray(c.system)) c.system = c.system.concat({ type: "text", text: b, cache_control: { type: "ephemeral", ttl: "1h" } }); else c.system = String(c.system) + b; }
+    } catch (e) {}
+    return c;
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    const t = String(text || "").trim(), n = JV.view.length, fc = jvFcOn() || jvFcDemande(t);
+    const r = await f.apply(this, arguments);
+    try { if (t && !fc && !(opt && opt.spec) && r !== false) { const A = JV.view.slice(n).filter(v => v.r === "a" && v.t && !v.vanne).map(v => v.t); jvCarnetNote(t, A.join(" ")); } } catch (e) {}
+    return r;
+  }; }
+/* ce qui touche à un fil part au grand modèle : il voit tout le déroulé */
+const JV_FIL_VIDES = new Set(["deman", "soir", "matin", "midi", "heure", "faire", "aller", "passe", "monsi", "nesto", "rappe", "note"]);
+function jvFilConcerne(text){
+  const A = jvFilsActifs(); if (!A.length) return null;
+  const T = new Set(cvToks(text).map(cvStem).filter(w => !JV_FIL_VIDES.has(w)));
+  for (const f of A) {
+    const K = new Set(); [f.titre].concat(f.qui || []).forEach(z => cvToks(z).forEach(w => K.add(cvStem(w))));
+    jvFilItems(f).forEach(i => cvToks(i.title).forEach(w => K.add(cvStem(w))));
+    if ([...T].some(w => K.has(w))) return f;
+  }
+  return null;
+}
+{ const f = jvAiguillage; jvAiguillage = async function(text, opt){
+    const R = await f.apply(this, arguments);
+    try { if (R && R.ag !== "majordome" && jvFilConcerne(text)) { JV_ROUTE = jvAgent("majordome", "fil", R.tri); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; return JV_ROUTE; } } catch (e) {}
+    return R;
+  }; }
+{ const f = jvSysUnique; jvSysUnique = function(){ const t = f.apply(this, arguments); return t ? t + `
+- Les fils d'événement (<fils> dans le contexte) : quand plusieurs entrées servent un même événement (les courses pour la fête, la préparation de la salle, l'accueil, le restaurant après, le VTC d'un invité), rattache-les à un fil (champ fil de noter pour une nouvelle entrée, outil fil pour les existantes) et range dans faits ce qu'il explique : qui participe, pour qui est quoi, l'enchaînement. Une chose isolée n'a pas de fil.
+- Quand il change une étape d'un fil, regarde les autres étapes et dis en une ligne ce que ça change pour elles, ou rien. Les liens sont évidents : ne demande pas. Un vrai doute : une seule question.
+- Le carnet du jour te dit ce qu'il a expliqué plus tôt : relie-le à ce qu'il dit maintenant, ne lui fais jamais répéter.` : t; }; }
+{ const f = openEdit; openEdit = function(it){
+    const r = f.apply(this, arguments);
+    try {
+      let d = $("eFil"); if (!d) { d = document.createElement("div"); d.id = "eFil"; ($("eGroupe") || $("eNote")).after(d); }
+      const fl = it.fil && jvFils().find(f => f.id === it.fil);
+      d.innerHTML = fl ? `<p class="small" style="margin:8px 0">Fil : ${esc(fl.titre)}${fl.qui.length ? " · " + esc(fl.qui.join(", ")) : ""} <button id="eFilX" style="margin-left:10px">détacher</button></p>` : "";
+      const b = $("eFilX"); if (b) b.onclick = () => { jvFilLier(fl, [it.id], true); hide(); toast("détaché du fil"); };
+    } catch (e) {}
+    return r;
+  }; }
+{ const f = jvRapportTech; jvRapportTech = async function(){
+    let t = await f.apply(this, arguments);
+    try { const C = LS.get(JV_CARNET_LS, null), A = jvFilsActifs(); t += `\n\nLOT 96 · CONTEXTE\ncarnet du jour ${C && C.d === jvCarnetCle() ? C.L.length : 0} phrase(s) · figé ${C && C.fige ? hm(new Date(C.fige.at)) : "—"}\nfils actifs ${A.length}${A.length ? " : " + A.map(f => `${f.titre.length} car., ${jvFilItems(f).length} étape(s), ${f.faits.length} fait(s)`).join(" · ") : ""}`; } catch (e) {}
     return t;
   }; }
 
