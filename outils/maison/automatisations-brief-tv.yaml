@@ -1,0 +1,168 @@
+# Automatisations Home Assistant du brief sur la TV (lot F). À copier puis adapter :
+#   media_player.lg_webos_tv  → le nom réel de la LG (Outils de développement › États)
+#   person.raphael            → la personne suivie (appli Home Assistant sur le téléphone, ou appareil Freebox)
+#   AA:BB:CC:DD:EE:FF         → l'adresse MAC Ethernet de la TV (TV › Paramètres › Général › À propos › Infos réseau)
+#   192.168.1.50:8123         → l'adresse locale de Home Assistant
+# Le téléphone ne pilote PAS l'extinction : c'est Home Assistant qui compte les minutes, même si le téléphone dort.
+
+# ---------- 1. dans configuration.yaml (Paramètres › Modules complémentaires › File editor, ou Studio Code Server) ----------
+# wake_on_lan:
+#
+# input_boolean:
+#   nestor_tv_brief:
+#     name: TV allumée pour le brief
+#     icon: mdi:television-classic
+#
+# script:                      # seulement si le jeton de Nestor n'est PAS administrateur (voir LISEZMOI, étape 2)
+#   nestor_brief:
+#     alias: Nestor · recevoir le brief
+#     mode: queued
+#     sequence:
+#       - event: nestor_brief
+#         event_data:
+#           etat: "{{ etat }}"
+#           texte: "{{ texte }}"
+#           date: "{{ date }}"
+#           maj: "{{ maj }}"
+#           rdv: "{{ rdv }}"
+#           trajet: "{{ trajet }}"
+#           meteo: "{{ meteo }}"
+#           mode: "{{ mode }}"
+#           tv: "{{ tv }}"
+#           duree_min: "{{ duree_min }}"
+#           declenche: "{{ declenche }}"
+#
+# template:                    # va avec le script : l'entité sensor.nestor_brief remplie par l'évènement
+#   - trigger:
+#       - trigger: event
+#         event_type: nestor_brief
+#     sensor:
+#       - name: nestor_brief
+#         unique_id: nestor_brief
+#         state: "{{ trigger.event.data.etat }}"
+#         attributes:
+#           texte: "{{ trigger.event.data.texte }}"
+#           date: "{{ trigger.event.data.date }}"
+#           maj: "{{ trigger.event.data.maj }}"
+#           rdv: "{{ trigger.event.data.rdv }}"
+#           trajet: "{{ trigger.event.data.trajet }}"
+#           meteo: "{{ trigger.event.data.meteo }}"
+#           mode: "{{ trigger.event.data.mode }}"
+#           tv: "{{ trigger.event.data.tv }}"
+#           duree_min: "{{ trigger.event.data.duree_min }}"
+#           declenche: "{{ trigger.event.data.declenche }}"
+
+# ---------- 2. automatisations (Paramètres › Automatisations › Créer › ⋮ › Modifier en YAML), une par une ----------
+
+# a) La LG ne sait pas s'allumer seule par le réseau : Home Assistant envoie le paquet Wake-on-LAN quand on lui demande « allumer ».
+alias: "LG : allumer par Wake-on-LAN"
+triggers:
+  - trigger: webostv.turn_on
+    entity_id: media_player.lg_webos_tv
+actions:
+  - action: wake_on_lan.send_magic_packet
+    data:
+      mac: "AA:BB:CC:DD:EE:FF"
+      broadcast_address: 192.168.1.255
+mode: single
+---
+# b) Le brief arrive (le téléphone a coché « allumer la télé ») : allumer, ouvrir la page, éteindre au bout de la durée choisie.
+alias: "Nestor : brief sur la TV"
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: sensor.nestor_brief
+    attribute: declenche
+conditions:
+  - condition: template
+    value_template: "{{ state_attr('sensor.nestor_brief', 'tv') in [true, 'True', 'true'] and (state_attr('sensor.nestor_brief', 'declenche') or '') != '' }}"
+  - condition: state
+    entity_id: person.raphael
+    state: home
+actions:
+  - action: media_player.turn_on
+    target:
+      entity_id: media_player.lg_webos_tv
+  - wait_template: "{{ is_state('media_player.lg_webos_tv', 'on') }}"
+    timeout: "00:01:30"
+    continue_on_timeout: false
+  - delay: "00:00:10"            # le temps que webOS finisse de démarrer
+  - action: webostv.command
+    data:
+      entity_id: media_player.lg_webos_tv
+      command: system.launcher/open
+      payload:
+        target: "http://192.168.1.50:8123/local/nestor/brief-tv.html"
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.nestor_tv_brief
+  - delay:
+      minutes: "{{ state_attr('sensor.nestor_brief', 'duree_min') | int(20) }}"
+  - condition: state             # s'il a éteint ou changé d'usage entre-temps, on ne touche à rien
+    entity_id: input_boolean.nestor_tv_brief
+    state: "on"
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.lg_webos_tv
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.nestor_tv_brief
+---
+# c) Il quitte la maison : la TV du brief s'éteint (seulement si c'est le brief qui l'a allumée).
+alias: "Nestor : TV du brief éteinte quand je pars"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: person.raphael
+    from: home
+conditions:
+  - condition: state
+    entity_id: input_boolean.nestor_tv_brief
+    state: "on"
+actions:
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.lg_webos_tv
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.nestor_tv_brief
+---
+# d) La TV est éteinte à la main, ou il change de source : ce n'est plus « la TV du brief » (rien ne l'éteindra ensuite).
+alias: "Nestor : la TV n'est plus au brief"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: media_player.lg_webos_tv
+    to: "off"
+  - trigger: state
+    entity_id: media_player.lg_webos_tv
+    attribute: source
+conditions:
+  - condition: state
+    entity_id: input_boolean.nestor_tv_brief
+    state: "on"
+  - condition: template          # le nom exact de la source du navigateur est à relever sur la TV (voir LISEZMOI)
+    value_template: "{{ is_state('media_player.lg_webos_tv', 'off') or state_attr('media_player.lg_webos_tv', 'source') not in ['Web Browser', 'Navigateur Web', 'com.webos.app.browser'] }}"
+actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.nestor_tv_brief
+---
+# e) Page de test (étape 0 du LISEZMOI-test-tv) : à lancer à la main depuis la liste des automatisations (⋮ › Exécuter).
+alias: "Nestor : test TV"
+mode: single
+triggers: []
+actions:
+  - action: media_player.turn_on
+    target:
+      entity_id: media_player.lg_webos_tv
+  - wait_template: "{{ is_state('media_player.lg_webos_tv', 'on') }}"
+    timeout: "00:01:30"
+    continue_on_timeout: false
+  - delay: "00:00:10"
+  - action: webostv.command
+    data:
+      entity_id: media_player.lg_webos_tv
+      command: system.launcher/open
+      payload:
+        target: "http://192.168.1.50:8123/local/nestor/test-tv.html?auto=1"

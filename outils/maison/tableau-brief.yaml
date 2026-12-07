@@ -1,0 +1,47 @@
+# Tableau de bord « Brief » (solution de secours, sans la page TV)
+# Home Assistant › Paramètres › Tableaux de bord › Ajouter › « Nouveau tableau de bord vierge » › nom « Brief »,
+# puis ouvrir le tableau › ⋮ › Modifier › ⋮ › Éditeur de configuration brut › tout remplacer par ce qui suit.
+# À adapter : weather.forecast_maison et calendar.mon_agenda (noms réels dans Outils de développement › États).
+# Limite honnête : Home Assistant garde son bandeau en haut (pas de vrai mode kiosque sans module externe) ;
+# le plein écran propre, c'est la page brief-tv.html (vue « Page TV » ci-dessous, ou ouverte directement).
+title: Brief
+views:
+  - title: Brief
+    path: brief
+    icon: mdi:account-tie
+    type: masonry
+    cards:
+      - type: markdown
+        title: Brief de Nestor
+        content: >
+          {% set b = 'sensor.nestor_brief' %}
+          {% if states(b) in ['unknown', 'unavailable'] %}
+          *Le brief n'est pas encore arrivé.*
+          {% else %}
+          **{{ state_attr(b, 'date') }} · reçu à {{ states(b) }}**
+
+          {{ state_attr(b, 'texte') }}
+
+          {% for r in state_attr(b, 'rdv') or [] %}
+          - **{{ r.h }}** {{ r.t }}
+          {% endfor %}
+          {% set t = state_attr(b, 'trajet') %}
+          {% if t and t.minutes is not none %}
+          Trajet vers {{ t.vers }} : {{ t.minutes }} min ({{ t.source }})
+          {% endif %}
+          {% endif %}
+      - type: weather-forecast
+        entity: weather.forecast_maison
+        forecast_type: daily
+      - type: calendar
+        initial_view: listWeek
+        entities:
+          - calendar.mon_agenda
+  - title: Page TV
+    path: tv
+    icon: mdi:television
+    type: panel
+    cards:
+      - type: iframe
+        url: /local/nestor/brief-tv.html
+        aspect_ratio: "56.25%"

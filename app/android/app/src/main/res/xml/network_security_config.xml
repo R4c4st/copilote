@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- lot F (appli 46) : Home Assistant en http sur le réseau de la maison.
+     Le http en clair n'est autorisé QUE vers 192.168.1.50 (tous ports : la config réseau d'Android ne regarde pas le port),
+     sans sous-domaine. Partout ailleurs : https obligatoire, comme avant (c'est déjà le défaut pour targetSdk 28+,
+     on l'écrit pour que ce soit explicite). Si l'adresse de Home Assistant change, il faut changer ce fichier
+     et refaire l'appli : Nestor le dit (« le téléphone refuse le http en clair vers cette adresse »). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.1.50</domain>
+    </domain-config>
+</network-security-config>
