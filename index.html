@@ -941,7 +941,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="lab">Google Agenda</div>
   <p class="small" id="gState"></p>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="gAll" style="width:auto"> aussi les tâches avec une heure (rappels), pas seulement les rendez-vous</label>
-  <div class="foot" style="margin-top:10px"><div class="l"><button id="gGo" style="color:var(--fg)">connecter Google Agenda</button><button id="gOff">déconnecter</button></div></div>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="gGo" style="color:var(--fg)">connecter Google Agenda</button><button id="gOff">déconnecter</button><button id="gMen">Nettoyer l'agenda (tâches faites)</button></div></div>
   <div id="msBox">
   <div class="lab">Outlook perso (lecture des mails)</div>
   <input id="sMsId" placeholder="ID d'application (client) Azure">
@@ -1121,7 +1121,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 145;
+window.NESTOR_BUILD = 146;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1244,7 +1244,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 145;
+const TEMPO_BUILD = 146;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -2425,9 +2425,13 @@ async function gToken(){
   return null;
 }
 const gWants = i => !!(i && i.due && !isMemo(i) && !isList(i) && !(i.book && !i.gForce) && (i.cat === "rdv" || i.gForce || (CFG.gAll !== false && i.time)));
-async function gSync(it){
+/* v146 : un seul appel Google à la fois par tâche (un report ne peut plus créer un doublon) */
+const G_FILE = {};
+function gFile(it, f){ const k = (it && it.id) || "?", p = (G_FILE[k] || Promise.resolve()).catch(() => {}).then(f); G_FILE[k] = p; p.finally(() => { if (G_FILE[k] === p) delete G_FILE[k]; }).catch(() => {}); return p; }
+function gSync(it){ return gFile(it, () => gSync1(it)); }
+async function gSync1(it){
   if (!gOn() || !it) return;
-  if (!gWants(it)) { if (it.gId) gDel(it); return; }
+  if (it.done || !gWants(it)) { if (it.gId) await gDel1(it); return; }   // v146 : une tâche faite quitte l'agenda (plus de « grisé », Waze n'y va plus)
   const t = await gToken(); if (!t) return;
   const dur = it.cat === "rdv" ? 60 : 30;
   let start, end;
@@ -2442,11 +2446,12 @@ async function gSync(it){
     reminders: { useDefault: false, overrides: [] }   // pas de notification de l'agenda : c'est Nestor qui prévient
   };
   if (it.done) ev.colorId = "8";
-  try { const l = typeof jvLieuDans === "function" ? jvLieuDans(it) : null; if (l && l.g && l.g.label) ev.location = l.g.label; else if (it.place) ev.location = it.place; } catch (e) {}   // l'adresse complète : Waze et la carte s'en servent
+  if (it.cat === "rdv") try { const l = typeof jvLieuDans === "function" ? jvLieuDans(it) : null; if (l && l.g && l.g.label) ev.location = l.g.label; else if (it.place) ev.location = it.place; } catch (e) {}   // l'adresse complète pour les vrais rendez-vous seulement : Waze n'en propose plus pour un simple rappel
+  else if (it.gId) ev.location = "";
   const base = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
   try {
     const r = await fetch(base + (it.gId ? "/" + encodeURIComponent(it.gId) : ""), { method: it.gId ? "PATCH" : "POST", headers: { Authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify(ev) });
-    if ((r.status === 404 || r.status === 410) && it.gId) { it.gId = null; save(); return gSync(it); }
+    if ((r.status === 404 || r.status === 410) && it.gId) { it.gId = null; save(); return gSync1(it); }
     if (r.ok && !it.gId) { it.gId = (await r.json()).id; save(); render(); }
     if (!r.ok) {
       let msg = ""; try { msg = ((await r.json()).error || {}).message || ""; } catch (e2) {}
@@ -2469,24 +2474,49 @@ async function gSansRappels(){
   if (ok) LS.set("copilote_g_sansrappel", true);
 }
 setTimeout(() => { try { gSansRappels(); } catch (e) {} }, 4000);
-async function gDel(it){
+function gDel(it){ return gFile(it, () => gDel1(it)); }
+async function gDel1(it){
   if (!it || !it.gId || !gOn()) return;
   const t = await gToken(); if (!t) return;
-  try { await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(it.gId), { method: "DELETE", headers: { Authorization: "Bearer " + t } }); } catch (e) {}
-  it.gId = null; save();
+  const id = it.gId;
+  try { await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(id), { method: "DELETE", headers: { Authorization: "Bearer " + t } }); } catch (e) {}
+  if (it.gId === id) { it.gId = null; save(); }
 }
+/* v146 : ménage de l'agenda, une seule fois (et à la demande) : les tâches faites quittent Google Agenda, les adresses posées sur autre chose qu'un rendez-vous partent.
+   Ne vise QUE les événements dont Nestor a le gId. Renvoie le nombre d'événements retirés, ou -1 si une requête a échoué. */
+async function gMenage(force){
+  if (!gOn() || (!force && LS.get("copilote_g_menage_fait", false))) return 0;
+  const t = await gToken(); if (!t) return -1;
+  const base = "https://www.googleapis.com/calendar/v3/calendars/primary/events/", H = { Authorization: "Bearer " + t, "content-type": "application/json" };
+  let ok = true, n = 0;
+  for (const sp of ["pro", "perso"]) {
+    const st = spaceState(sp); let ch = false;
+    for (const it of (st.items || [])) {
+      if (!it.gId) continue;
+      try {
+        if (it.done) { const r = await fetch(base + encodeURIComponent(it.gId), { method: "DELETE", headers: H }); if (r.ok || r.status === 404 || r.status === 410) { it.gId = null; ch = true; n++; } else ok = false; }
+        else if (it.cat !== "rdv") { const r = await fetch(base + encodeURIComponent(it.gId), { method: "PATCH", headers: H, body: JSON.stringify({ location: "" }) }); if (!r.ok && r.status !== 404 && r.status !== 410) ok = false; }
+      } catch (e) { ok = false; }
+    }
+    if (ch) putSpace(sp, st);
+  }
+  if (ok) LS.set("copilote_g_menage_fait", true);
+  return ok ? n : -1;
+}
+setTimeout(() => { try { gMenage(false); } catch (e) {} }, 5000);
 function paintG(){
-  $("gState").textContent = (G.lastErr ? "dernière erreur : " + G.lastErr + " — " : "") + (gOn() ? "connecté ✓ — vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, passent en « ✓ » quand c'est fait et bougent quand vous reportez." : "Vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, sans aucune touche.");
-  $("gGo").style.display = gOn() ? "none" : ""; $("gOff").style.display = gOn() ? "" : "none"; $("gAll").checked = CFG.gAll !== false;
+  $("gState").textContent = (G.lastErr ? "dernière erreur : " + G.lastErr + " — " : "") + (gOn() ? "connecté ✓ — vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, disparaissent de l’agenda quand c’est fait (elles restent dans Nestor) et bougent quand vous reportez." : "Vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, sans aucune touche.");
+  $("gGo").style.display = gOn() ? "none" : ""; $("gOff").style.display = gOn() ? "" : "none"; $("gAll").checked = CFG.gAll !== false; $("gMen").style.display = gOn() ? "" : "none";
 }
 $("gGo").onclick = gLogin;
+$("gMen").onclick = async () => { $("gState").textContent = "nettoyage…"; const n = await gMenage(true); paintG(); if (n >= 0) $("gState").textContent = n + " tâche" + (n > 1 ? "s" : "") + " faite" + (n > 1 ? "s" : "") + " retirée" + (n > 1 ? "s" : "") + " de l'agenda. " + $("gState").textContent; else $("gState").textContent = "nettoyage incomplet (réseau ou accès), à relancer. " + $("gState").textContent; };
 $("gOff").onclick = () => { G = {}; saveG(); paintG(); toast("Google Agenda déconnecté"); };
 
 const calOn = () => CFG.calSync !== false && CFG.msId && (MS.rt || MS.at);
 async function calSync(it){
   if (gOn()) return gSync(it);
   if (!it || !calOn()) return;
-  if (!it.due) { if (it.evId) calDel(it); return; }
+  if (!it.due || it.done) { if (it.evId) calDel(it); return; }   // v146 : une tâche faite quitte aussi l'agenda Microsoft
   const t = await msToken(); if (!t) return;
   let start, end, allDay = !it.time;
   if (allDay) { start = { dateTime: it.due + "T00:00:00", timeZone: "Europe/Paris" }; end = { dateTime: ymd(addDays(1, new Date(it.due + "T12:00"))) + "T00:00:00", timeZone: "Europe/Paris" }; }
