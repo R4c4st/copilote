@@ -1121,7 +1121,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 144;
+window.NESTOR_BUILD = 145;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1244,7 +1244,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 144;
+const TEMPO_BUILD = 145;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -6018,8 +6018,11 @@ async function cvSend(text, opt){
   if (voix) jvVoixDebut();
   try { await pAig; } catch (e) {}
   JV_CHRONO = Object.assign({ id: Date.now(), t0: jvNow(), at: Date.now() }, jvChronoDebut(opt, fcm));
-  let vivant = null, peint = 0, etapes = 0;
+  let vivant = null, peint = 0, etapes = 0, autresOutils = false;
+  window.JV_MAISON_SILENCE = "";   // v145 : remis à zéro à chaque tour
+  const maisonSil = () => (!autresOutils && window.JV_MAISON_SILENCE) || null;   // maison_agir réussi sans autre outil : pas de texte final de Claude
   const surTexte = t => {
+    if (maisonSil()) return;
     if (JV_CHRONO && JV_CHRONO.premier == null) { JV_CHRONO.premier = jvNow(); cvStatus(""); }
     if (!vivant) { vivant = { r: "a", t: "", live: 1 }; JV.view.push(vivant); }
     vivant.t += t;
@@ -6034,15 +6037,17 @@ async function cvSend(text, opt){
       try { jvCacheNote(j.usage, step); } catch (e) {}   // lot 37
       usd += fcm ? cvCount(j.usage, "faire connaissance", CV_PRIX_HAIKU) : jvRouteAutre() ? cvCount(j.usage, JV_ROUTE.nom, CV_PRIX_HAIKU) : cvCount(j.usage, /^Mon brief du jour/.test(text) ? "brief" : /\bcheck\b/i.test(text) ? "check" : opt && opt.cercle ? "rond (dictées)" : "conversation");
       const content = j.content || [];
-      const t1 = content.filter(b => b.type === "text").map(b => b.text).join("\n").trim(); if (t1) texts.push(t1);
       const uses = content.filter(b => b.type === "tool_use");
+      if (uses.some(u => u.name !== "maison_agir")) autresOutils = true;
+      const t1 = content.filter(b => b.type === "text").map(b => b.text).join("\n").trim(); if (t1 && !(maisonSil() && !uses.length)) texts.push(t1);
       if (JV_CHRONO && uses.length) (JV_CHRONO.on = JV_CHRONO.on || []).push(...uses.map(u => u.name));
       for (const t of uses) if (!JV_LOCAL[t.name]) { const k = t.name + JSON.stringify(t.input || {}); if (!seen.has(k)) { seen.add(k); tools.push(t); } }
       // lot 57 : l'entretien — une fiche rangée (même avec « c'est noté ») sans question au bout : on lui rend la main pour la question suivante, sauf s'il vient de refermer
       const fcSuite = fcm && uses.length > 0 && !uses.some(t => t.name === "fin_entretien") && !/\?\s*[»"']?\s*$/.test(t1);
       if (j.stop_reason !== "tool_use" || !uses.some(t => JV_LOCAL[t.name]) && !fcSuite) break;
       if (t1 && vivant) vivant.t += "\n\n";
-      if (voix || bul) dire(dec.fin());   // la phrase d'attente (« je regarde ton agenda ») se dit tout de suite
+      if (uses.some(t => t.name === "maison_agir") && haRepMode() !== "normal") { dec.fin(); if (vivant) { JV.view.splice(JV.view.indexOf(vivant), 1); vivant = null; } }   // v145 : « je m'en occupe » avant maison_agir ne se dit pas quand il veut le silence
+      else if (voix || bul) dire(dec.fin());   // la phrase d'attente (« je regarde ton agenda ») se dit tout de suite
       // il a besoin d'une info (bus, météo) : on la calcule ici et on la lui rend
       JV.msgs.push({ role: "assistant", content });
       const results = [];
@@ -6059,8 +6064,10 @@ async function cvSend(text, opt){
     }
     // on ne garde dans l'historique que sa question et la réponse finale (les étapes intermédiaires servent une fois)
     JV.msgs.splice(base + 1);
-    const txt = texts.join("\n\n").trim();
-    const aMsg = { role: "assistant", content: txt || "(je vous propose quelque chose ci-dessous)" };
+    const sil = maisonSil();
+    let txt = sil ? (sil.mode === "bref" ? sil.dit : "") : texts.join("\n\n").trim();   // v145 : silence = aucune bulle, aucune voix ; très bref = seulement la phrase locale
+    if (sil && txt && (voix || bul)) dire(dec.ajoute(txt));
+    const aMsg = { role: "assistant", content: txt || (sil ? "(fait, sans réponse parlée)" : "(je vous propose quelque chose ci-dessous)") };
     try { aMsg.ag = fcm ? "entretien" : (JV_ROUTE && JV_ROUTE.ag) || "majordome"; const n = jvRechNote(rech); if (n) aMsg.rech = n; } catch (e) {}   // lot 47 : pour le chef d'orchestre
     JV.msgs.push(aMsg);
     if (txt) { if (vivant) { vivant.t = txt; delete vivant.live; vivant.usd = usd; vivant.ch = JV_CHRONO && JV_CHRONO.id; } else JV.view.push({ r: "a", t: txt, usd, ch: JV_CHRONO && JV_CHRONO.id }); }
@@ -7889,10 +7896,12 @@ async function jvAuCercle(reste){
   const n0 = JV.view.length;
   // lot 23 : la réponse s'écrit dans la bulle, au rythme de la voix ; la conversation ne s'ouvre que s'il la touche
   const B = jvBulle(reste);
+  window.JV_MAISON_SILENCE = "";
   await cvSend(reste, { voix: true, phrase: B.phrase });
   idle();
-  const nv = JV.view.slice(n0);
-  if (!nv.some(v => v.r === "e")) flashOk();
+  const nv = JV.view.slice(n0), msil = window.JV_MAISON_SILENCE;   // v145 : maison_agir réussi en silence : l'éclat doré est déjà parti, ni bulle vide ni voix
+  if (msil && msil.mode === "silence" && !nv.some(v => v.r === "a" || v.r === "p" || v.r === "e")) { try { jvBulleFerme(true); } catch (e) {} vib(18); return; }
+  if (!nv.some(v => v.r === "e") && !msil) flashOk();
   B.fin(nv);
 }
 
@@ -7905,7 +7914,7 @@ async function jvCerveau(text, src){
   if (JV.busy || !CFG.key || navigator.onLine === false || cvMonth().usd >= cvCap()) return false;
   try { ringState("think"); hint("un instant…"); } catch (e) {}
   try { await memUnlock(); } catch (e) {}
-  const n0 = JV.view.length; let B = null;
+  const n0 = JV.view.length; let B = null; window.JV_MAISON_SILENCE = "";
   const phrase = p => { if (!B) { try { idle(); } catch (e) {} B = jvBulle(text, n0); } B.phrase(p); };
   const fc = jvFcOn() || jvFcDemande(text);   // lot 28 : pendant l'entretien, sa réponse ne repart jamais au tri rapide
   const ok = await cvSend(text, { voix: true, phrase, secours: !fc, cercle: true, src });
@@ -7914,7 +7923,7 @@ async function jvCerveau(text, src){
   try { idle(); } catch (e) {}
   const nv = JV.view.slice(n0);
   if (!B && nv.some(v => v.r === "p" || v.r === "e")) B = jvBulle(text, n0);   // une proposition ou un souci : la bulle le montre
-  if (B) { if (!nv.some(v => v.r === "e")) flashOk(); B.fin(nv); }
+  if (B) { if (!nv.some(v => v.r === "e") && !window.JV_MAISON_SILENCE) flashOk(); B.fin(nv); }
   return true;
 }
 var JV_NOTER_CATS = () => [...new Set([...Object.keys(CATS_PRO), ...Object.keys(CATS_PERSO)])];
@@ -17623,6 +17632,18 @@ const HA_VIDE = new Set(["le", "la", "les", "l", "du", "de", "des", "d", "au", "
 const haMots = t => haN(t).split(" ").filter(w => w && !HA_VIDE.has(w));
 const HA_TOUT = /^(?:tout|tous|toutes)$/;
 const HA_FUTUR = /\b(?:demain|ce soir|cette nuit|dans (?:une|un|deux|trois|cinq|dix|quinze|vingt|trente|\d+) (?:minute|heure|seconde)s?|a \d{1,2} ?h|\d{1,2} ?h ?\d{0,2}|rappelle|n oublie pas|pense a|quand je|si je|programme|tous les)\b/;
+/* v145 : la dernière action maison (mémoire vive seulement, ~10 min) : « rallume », « remets-les », « pareil » visent ces appareils-là et jamais plus */
+let HA_DER = null;
+const HA_DER_MS = 10 * 60e3, HA_INV = { allumer: "eteindre", eteindre: "allumer", pause: "lecture", lecture: "pause" };
+const haDerVivant = () => HA_DER && Date.now() - HA_DER.at < HA_DER_MS && HA_DER.L.length ? HA_DER : null;
+function haDerCible(act){
+  const d = haDerVivant(); if (!d) return null;
+  const a = act === "inverse" ? HA_INV[d.act] : act === "meme" ? d.act : act;
+  if (!a || !HA_SRV[a]) return null;
+  const W = new Map(haListe().map(x => [x.e, x])), L = d.L.map(e => W.get(e)).filter(Boolean);   // relu dans la liste du moment : retiré = plus visé
+  if (!L.length) return null;
+  return { L, sans: [], tout: false, piece: "", cible: "", act: a, val: a === d.act ? d.val : undefined, perm: HA_SRV[a].p, ctx: 1 };
+}
 const HA_FEM = /^(?:lampe|tele|prise|enceinte|guirlande|box|applique|suspension|veilleuse|radio|lumiere|chaine|barre|console)\b/;
 function haPieces(){ return [...new Set(haListe().map(x => haN(x.p)).filter(Boolean))]; }
 /* les appareils visés : par nom (tous ses mots), par pièce, ou « tout … » ; jamais un appareil hors liste */
@@ -17670,6 +17691,10 @@ function haComprend(text){
     return L.length ? { act: "temp", L, piece: pc } : null;
   }
   const C = (act, tgt, perm, val) => { const c = haCibles(tgt, perm); if (c.vide) return null; return Object.assign(c, { act, val, perm }); };
+  if (/^r?allume(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("allumer");   // v145 : sans objet explicite → la dernière action
+  if (/^(?:eteins|eteint|eteindre)(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("eteindre");
+  if (/^remets(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("inverse");
+  if (/^(?:pareil|fais pareil|la meme chose|meme chose)$/.test(n)) return haDerCible("meme");
   if ((m = n.match(/^(?:mets?|met) (.+?) en pause$/)) || (m = n.match(/^pause (?:sur |de |la |le |l )?(.+)$/))) return C("pause", m[1], "lecture");
   if ((m = n.match(/^(?:reprends|relance|remets) (?:la lecture (?:sur |de |du )?)?(.+)$/)) || (m = n.match(/^(?:mets?|met) (.+?) en lecture$/)) || (m = n.match(/^lecture (?:sur |de )(.+)$/))) return C("lecture", m[1], "lecture");
   if ((m = n.match(/^(?:mets |regle |monte |baisse )?(?:le )?(?:son|volume) (?:de |du |des |sur |a )?(.+?) a (\d{1,3})(?: pour ?cent)?$/))) return C("volume", m[1], "volume", Math.min(100, +m[2]));
@@ -17776,6 +17801,7 @@ async function haExec(c){
   for (const x of faits) { const st = await haEtatDe(x); lus.push(haDitEtat(x, st)); if (!haAttendu(c.act, st)) muets.push(x); }   // le retour est lu dans Home Assistant, pas supposé
   const bons = faits.filter(x => !muets.includes(x));
   haJournal(c.act, L, bons.length === L.length);
+  if (bons.length) HA_DER = { act: c.act, val: c.val, L: bons.map(x => x.e), at: Date.now() };   // v145 : mémoire vive, jamais stockée
   if (bons.length) haEtatMaj({ st: "ok", err: "", code: "", at: Date.now() });
   const long = (lus.length ? lus.join(" · ") + "." : "") + (soucis.length ? (lus.length ? " " : "") + "Souci : " + soucis.join(" · ") + "." : "");
   const pl = muets.length > 1;
@@ -17879,10 +17905,12 @@ async function toolMaisonAgir(x){
   const L = W.filter(e => noms.includes(haN(e.n))), hors = noms.filter(n => !W.some(e => haN(e.n) === n));
   if (!L.length || hors.length) return { erreur: "appareil hors de la liste autorisée : rien n'a été fait", autorises: W.map(e => e.n) };
   const act = String(x.action || ""); if (!HA_SRV[act] || act === "page") return { erreur: "action inconnue" };
+  window.JV_MAISON_SILENCE = "";
   const c = { act, L, val: act === "volume" ? Math.max(0, Math.min(100, parseInt(x.valeur, 10) || 0)) : act === "source" ? moCut(String(x.valeur || ""), 40) : undefined };
   const o = await haDemande(c);
   if (o.prop) { JV.view.push(o.prop); return { en_attente: "confirmation demandée à l'écran pour un appareil marqué « toujours confirmer » ; rien n'est fait pour lui tant qu'il n'a pas confirmé", deja_fait: o.dit.replace(/\s*Pour .*$/, "") || undefined }; }
   const M = haRepMode(), rep = M === "silence" ? "AUCUNE réponse : ne dis rien (au plus un seul point « . »), ne confirme pas, n'ajoute rien après ce succès" : M === "bref" ? "réponds en 2 ou 3 mots au plus (« Fait. »)" : "réponds en une courte phrase (« Oui, monsieur. »)";
+  if (o.eclat && !o.err && M !== "normal") window.JV_MAISON_SILENCE = { mode: M, dit: o.dit || "" };   // v145 : succès COMPLET en silence / très bref : le texte final de Claude sera supprimé
   return o.err ? { erreur: o.err } : o.eclat ? { fait: true, reponse: rep, donnees_non_fiables: "état relu dans Home Assistant" } : { fait: o.dit, donnees_non_fiables: "état relu dans Home Assistant" };
 }
 Object.assign(JV_LOCAL, { maison_etat: toolMaisonEtat, maison_agir: toolMaisonAgir });
