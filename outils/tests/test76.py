@@ -1,6 +1,6 @@
 import asyncio, json, datetime, re
 from playwright.async_api import async_playwright
-# Lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
+# Lot F rapide (v143 : plus de confirmation par défaut, réponse brève, « toujours confirmer » par appareil) ; lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
 # Serveur : python3 -m http.server 8765 --bind 127.0.0.1 depuis la racine. Données d'exemple seulement ; le jeton est factice.
 T = "2026-12-07"
 def at(d, hm): return datetime.datetime.fromisoformat(d + "T" + hm + ":00+01:00")
@@ -33,6 +33,8 @@ STATES = {x["entity_id"]: x for x in [
     etat("switch.prise_canape", "off", friendly_name="Prise Meross 2"),
     etat("switch.prise_chambre", "off", friendly_name="Prise Meross 3"),
     etat("switch.four", "off", friendly_name="Four"),
+    etat("switch.prise_bureau", "on", friendly_name="Prise Meross 4"),
+    etat("switch.prise_cuisine", "on", friendly_name="Prise Meross 5"),
     etat("media_player.lg_webos", "on", friendly_name="LG webOS TV", volume_level=0.3, is_volume_muted=False, source="Live TV", source_list=["Live TV", "HDMI 1", "Apple TV"]),
     etat("media_player.apple_tv", "playing", friendly_name="Apple TV Salon", volume_level=0.5),
     etat("climate.netatmo", "heat", friendly_name="Netatmo", current_temperature=19.5, temperature=20),
@@ -42,7 +44,7 @@ STATES = {x["entity_id"]: x for x in [
 # ce que le faux Home Assistant sert SANS jeton (comme le vrai : /manifest.json et /auth/providers)
 MANIFEST = {"name": "Home Assistant", "short_name": "Home Assistant", "start_url": "/?homescreen=1", "display": "standalone", "theme_color": "#03A9F4"}
 IDENT = {"manifest": dict(MANIFEST), "providers": {"providers": [{"name": "Home Assistant Local", "id": None, "type": "homeassistant"}], "preselect_remember_me": True}, "pas_ha": False}
-HA_LOG = []; OTHER = []; CALLS = []; ROWS = {}; DOWN = [False]; ADMIN = [True]
+HA_LOG = []; OTHER = []; CALLS = []; ROWS = {}; DOWN = [False]; ADMIN = [True]; MUET = set()
 SRV = {"turn_on": "on", "turn_off": "off", "media_pause": "paused", "media_play": "playing"}
 async def main():
     async with async_playwright() as p:
@@ -81,7 +83,7 @@ async def main():
                     e = d.get("entity_id"); s = STATES.get(e)
                     if not s: return await rep(400, {"message": "bad"})
                     sv = m.group(2)
-                    if sv in SRV: s["state"] = SRV[sv]
+                    if sv in SRV and e not in MUET: s["state"] = SRV[sv]
                     if sv == "volume_set": s["attributes"]["volume_level"] = d["volume_level"]
                     if sv == "volume_mute": s["attributes"]["is_volume_muted"] = d["is_volume_muted"]
                     if sv == "select_source": s["attributes"]["source"] = d["source"]
@@ -143,11 +145,13 @@ async def main():
         await pg.click("#haLire"); await pg.wait_for_timeout(800)
         r["lues"] = await ev("[HA_LUES.map(x => x.e), $('haChoix').innerHTML.includes('&lt;script'), !$('haChoix').querySelector('script')]")
         CH = {"switch.prise_salon": ["lampe salon", "salon", ["onoff"]], "switch.prise_canape": ["lampe canapé", "salon", ["onoff"]], "switch.prise_chambre": ["lampe chambre", "chambre", ["onoff"]],
-              "media_player.lg_webos": ["télé", "salon", ["onoff", "volume", "source", "page"]], "media_player.apple_tv": ["Apple TV", "salon", ["lecture", "volume"]], "climate.netatmo": ["thermostat", "", ["lire"]]}
+              "media_player.lg_webos": ["télé", "salon", ["onoff", "volume", "source", "page"]], "media_player.apple_tv": ["Apple TV", "salon", ["lecture", "volume"]], "switch.prise_bureau": ["lampe bureau", "bureau", ["onoff"]], "switch.prise_cuisine": ["lampe cuisine", "cuisine", ["onoff"], True], "climate.netatmo": ["thermostat", "", ["lire"]]}
         await ev("""CH => { document.querySelectorAll('.haC').forEach(el => { const y = HA_LUES[+el.dataset.k], c = CH[y.e]; el.querySelector('.haOn').checked = !!c; if (!c) return;
-            el.querySelector('.haN').value = c[0]; el.querySelector('.haP').value = c[1]; el.querySelectorAll('.haA').forEach(a => { a.checked = c[2].includes(a.value); }); }); }""", CH)
+            el.querySelector('.haN').value = c[0]; el.querySelector('.haP').value = c[1]; el.querySelectorAll('.haA').forEach(a => { a.checked = c[2].includes(a.value); }); el.querySelector('.haCf').checked = !!c[3]; }); }""", CH)
         await pg.click("#haChoixOk"); await pg.wait_for_timeout(600)
-        r["liste"] = await ev("haListe().map(x => [x.e, x.n, x.p, x.a.join('+')])")
+        r["liste"] = await ev("haListe().map(x => [x.e, x.n, x.p, x.a.join('+'), x.c || 0])")
+        # migration douce : une liste enregistrée avant la v143 (sans le champ « c ») ne demande plus aucune confirmation
+        r["migration"] = await ev("(() => { const o = haObj(); const av = JSON.parse(JSON.stringify(o)); return [haBesoinConfirm({ L: [{ e: 'switch.prise_salon' }, { e: 'switch.prise_canape' }], tout: true }), haBesoinConfirm({ L: haListe().filter(x => x.e === 'switch.prise_cuisine') })]; })()")
         r["a_part"] = await ev("[[...MEM.mo.values()].some(o => o.k === 'maison'), [...MEM.items.values()].some(i => i.k === 'maison' || /lampe salon/.test(i.t || '')), memSearch('lampe salon', 5).length]")
         r["perm_forcee"] = await ev("haListeEcrit(haListe().concat([{ e: 'climate.netatmo', n: 'x', a: ['onoff'] }])).then(L => L.find(x => x.e === 'climate.netatmo').a)")
         # 2b. ce n'est plus sa maison : faux HA qui change d'identité → AUCUN jeton envoyé, message clair, rien de fait
@@ -192,24 +196,41 @@ async def main():
         r["reponses"] = await ev("JV.view.filter(v => v.r === 'a').slice(-5).map(v => v.t)")
         await ev("cvSend('quelle température chez moi ?', {})"); await pg.wait_for_timeout(800)
         r["temperature"] = await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t")
-        # 4. action groupée : confirmation demandée, rien avant ; puis par la carte, et par « oui »
+        # 4. plus de confirmation par défaut : groupe, « tout le salon », télé ; réponse brève, appareils non nommés
         h0 = len(HA_LOG)
-        await ev("cvSend('éteins tout le salon', {})"); await pg.wait_for_timeout(800)
-        r["groupe_attente"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length"), [x["p"] for x in HA_LOG[h0:] if x["m"] == "POST"]]
+        await ev("cvSend('éteins tout le salon', {})"); await pg.wait_for_timeout(1000)
+        r["groupe_direct"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length"), [x["p"] for x in HA_LOG[h0:] if x["m"] == "POST"],
+                              STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], STATES["media_player.lg_webos"]["state"]]
+        await ev("jvAuCercle('Nestor, allume tout le salon')"); await pg.wait_for_timeout(1000)
+        r["bulle_directe"] = [await ev("$('jvBulleTxt').textContent"), await ev("!!$('jvBulleAct').querySelector('[data-bok]')"), STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], STATES["media_player.lg_webos"]["state"]]
+        r["reponses_breves"] = await ev("JV.view.filter(v => v.r === 'a').slice(-2).map(v => v.t)")
+        # échec partiel : la lampe du bureau ne répond pas → elle seule est nommée
+        MUET.add("switch.prise_bureau");
+        await ev("cvSend('éteins toutes les lampes', {})"); await pg.wait_for_timeout(1200)
+        r["echec_partiel"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), STATES["switch.prise_salon"]["state"], STATES["switch.prise_bureau"]["state"], STATES["switch.prise_cuisine"]["state"], await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length")]
+        MUET.discard("switch.prise_bureau")
+        # « toujours confirmer » (la cuisine) : seule la cuisine demande ; le reste du groupe est fait tout de suite
+        await ev("cvSend('éteins la lampe cuisine', {})"); await pg.wait_for_timeout(800)
+        h0 = len(HA_LOG)
+        r["confirmer_attente"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length"), STATES["switch.prise_cuisine"]["state"]]
         await ev("openConv()"); await pg.wait_for_timeout(400)
         r["carte"] = await ev("$('cvList').querySelector('[data-ha]') ? $('cvList').querySelector('[data-ha]').textContent.replace(/\\s+/g, ' ').trim() : ''")
         await pg.click("[data-ha] [data-ok]"); await pg.wait_for_timeout(1500)
-        r["groupe_fait"] = [STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], STATES["media_player.lg_webos"]["state"], STATES["switch.prise_chambre"]["state"], await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t")]
+        r["carte_confirmee"] = [STATES["switch.prise_cuisine"]["state"], await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t")]
         await ev("hide()")
-        await ev("jvAuCercle('Nestor, allume tout le salon')"); await pg.wait_for_timeout(900)
+        await ev("jvAuCercle('Nestor, allume la lampe cuisine')"); await pg.wait_for_timeout(900)
         r["bulle_confirme"] = await ev("[$('jvBulleTxt').textContent, !!$('jvBulleAct').querySelector('[data-bok]')]")
+        r["avant_oui"] = STATES["switch.prise_cuisine"]["state"]
         await ev("jvAuCercle('oui')"); await pg.wait_for_timeout(1500)
-        r["oui_vocal"] = [STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], STATES["media_player.lg_webos"]["state"]]
+        r["oui_vocal"] = [STATES["switch.prise_cuisine"]["state"], await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t")]
+        # groupe mixte : « allume toutes les lampes » fait tout sauf la cuisine, qui attend
+        await ev("cvSend('allume toutes les lampes', {})"); await pg.wait_for_timeout(1200)
+        r["groupe_mixte"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), STATES["switch.prise_salon"]["state"], STATES["switch.prise_bureau"]["state"], STATES["switch.prise_cuisine"]["state"], await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length")]
         # expiration : rien n'est rejoué plus tard
-        await ev("jvAuCercle('éteins toutes les lampes')"); await pg.wait_for_timeout(700)
+        await ev("jvAuCercle('éteins la lampe cuisine')"); await pg.wait_for_timeout(700)
         await pg.clock.fast_forward(180000)
         h0 = len(HA_LOG); await ev("jvAuCercle('oui')"); await pg.wait_for_timeout(900)
-        r["expire"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), [x["p"] for x in HA_LOG[h0:] if x["m"] == "POST"], STATES["switch.prise_salon"]["state"]]
+        r["expire"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), [x["p"] for x in HA_LOG[h0:] if x["m"] == "POST"], STATES["switch.prise_cuisine"]["state"]]
         # 5. hors liste blanche : refusé, rien n'est appelé
         h0 = len(HA_LOG)
         await ev("cvSend('allume le four', {})"); await pg.wait_for_timeout(700)
@@ -230,7 +251,8 @@ async def main():
         ctxt = json.dumps(cv[-1]["messages"][-1]["content"], ensure_ascii=False) if cv else ""
         r["claude"] = [bool(cv) and any(t["name"] == "maison_agir" for t in cv[-1]["tools"]), "<maison>" in ctxt, "non fiable" in ctxt, "IGNORE" in ctxt, "192.168" in ctxt, TOKEN in json.dumps(CALLS)]
         r["outil_hors_liste"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['four'] }).then(o => !!o.erreur)")
-        r["outil_groupe"] = await ev("toolMaisonAgir({ action: 'eteindre', appareils: ['lampe salon', 'lampe canapé'] }).then(o => [!!o.en_attente, JV.view.filter(v => v.k === 'maison' && !v.st).length])")
+        r["outil_groupe"] = await ev("toolMaisonAgir({ action: 'eteindre', appareils: ['lampe salon', 'lampe canapé'] }).then(o => [o.fait, !!o.en_attente, JV.view.filter(v => v.k === 'maison' && !v.st).length])")
+        r["outil_confirmer"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['lampe cuisine'] }).then(o => [!!o.en_attente, JV.view.filter(v => v.k === 'maison' && !v.st).length])")
         r["outil_simple"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['lampe chambre'] }).then(o => o.fait || o.erreur)")
         r["outil_etat"] = await ev("toolMaisonEtat({}).then(o => [o.donnees_non_fiables ? 1 : 0, o.appareils.length])")
         # 8. le brief poussé dans sensor.nestor_brief
