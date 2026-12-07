@@ -4840,7 +4840,7 @@ const CV_HIST = 13;                                       // messages gardés da
 const CV_PAUSE = 30 * 60e3, CV_GARDE = 24 * 3600e3;      // 30 min sans échange : écran vierge ; l'ancienne reste 24 h à reprendre
 const TE = new TextEncoder(), TD = new TextDecoder();
 const cvVisible = () => { const e = document.getElementById("conv"); return !!(e && e.classList.contains("show")); };
-const MEM = { key: null, tok: null, items: new Map(), last: "1970-01-01T00:00:00Z", busy: false, again: false };
+const MEM = { key: null, tok: null, items: new Map(), jrn: new Map(), last: "1970-01-01T00:00:00Z", busy: false, again: false };
 const JV = { tab: "parler", msgs: [], view: [], notes: [], at: 0, busy: false, loaded: false };
 
 /* ---------- petits outils ---------- */
@@ -4901,11 +4901,13 @@ async function memUnlock(){
 async function memLoad(){
   MEM.items.clear();
   try { MEM.last = (await kvGet("last")) || "1970-01-01T00:00:00Z"; } catch (e) {}
-  for (const r of await rowsAll().catch(() => [])) { try { MEM.items.set(r.id, Object.assign(await memOpenRow(r), { id: r.id })); } catch (e) {} }
+  MEM.jrn.clear();
+  for (const r of await rowsAll().catch(() => [])) { try { memPlace(r.id, await memOpenRow(r)); } catch (e) {} }
   await cvLoad();
+  jrnFlush();
 }
 async function memLock(){
-  MEM.key = null; MEM.tok = null; MEM.items.clear(); MEM.last = "1970-01-01T00:00:00Z";
+  MEM.key = null; MEM.tok = null; MEM.items.clear(); MEM.jrn.clear(); MEM.last = "1970-01-01T00:00:00Z";
   JV.msgs = []; JV.view = []; JV.loaded = false;
   try { await kvDel("cle"); await kvDel("last"); await kvDel("conv"); await rowsDo(s => s.clear()); } catch (e) {}
 }
@@ -4919,21 +4921,25 @@ async function memSync(){
   MEM.busy = true; MEM.again = false;
   try {
     let q = null; await memQ(x => { q = { w: [...x.w], o: [...x.o] }; });
+    const sent = new Map();   // id → iv envoyé : ce qui a changé pendant l'envoi reste dans la file
     if (q.w.length) {
       const want = new Set(q.w), rows = (await rowsAll()).filter(r => want.has(r.id) && r.ct);
+      rows.forEach(r => sent.set(r.id, r.iv));
       for (let i = 0; i < rows.length; i += 100) {   // par paquets : le serveur en prend 200 au plus par envoi
         const j = await memApi({ action: "ecrire", jeton: MEM.tok, items: rows.slice(i, i + 100).map(r => ({ id: r.id, iv: r.iv, ct: r.ct })) }); if (!j.ok) throw j;
       }
     }
     for (let i = 0; i < q.o.length; i += 100) { const j = await memApi({ action: "oublier", jeton: MEM.tok, ids: q.o.slice(i, i + 100) }); if (!j.ok) throw j; }
-    await memQ(q2 => { q2.w = q2.w.filter(id => !q.w.includes(id)); q2.o = q2.o.filter(id => !q.o.includes(id)); });   // ce qui a été ajouté pendant l'envoi reste dans la file
+    const ivNow = new Map(sent.size ? (await rowsAll()).map(r => [r.id, r.iv]) : []);
+    await memQ(q2 => { q2.w = [...new Set(q2.w.filter(id => !q.w.includes(id) || (sent.has(id) && ivNow.get(id) !== sent.get(id))))]; q2.o = q2.o.filter(id => !q.o.includes(id)); });   // ce qui a été ajouté ou modifié pendant l'envoi reste dans la file
     for (let n = 0, plus = true; plus && n < 10; n++) {
       const j = await memApi({ action: "liste", jeton: MEM.tok, depuis: MEM.last });
       if (!j.ok) { if (j.error === "phrase") { await memLock(); if (cvVisible()) cvLockUI(); } throw j; }
-      const put = [], del = [];
+      const put = [], del = [], pend = new Set((await memQueue()).w);   // modifié ici et pas encore envoyé : la version locale gagne
       for (const r of j.rows) {
-        if (r.supprime) { del.push(r.id); MEM.items.delete(r.id); }
-        else { try { MEM.items.set(r.id, Object.assign(await memOpenRow(r), { id: r.id })); put.push({ id: r.id, iv: r.iv, ct: r.ct }); } catch (e) {} }
+        if (!r.supprime && pend.has(r.id)) { MEM.last = r.maj; continue; }
+        if (r.supprime) { del.push(r.id); MEM.items.delete(r.id); MEM.jrn.delete(r.id); }
+        else { try { memPlace(r.id, await memOpenRow(r)); put.push({ id: r.id, iv: r.iv, ct: r.ct }); } catch (e) {} }
         MEM.last = r.maj;
       }
       if (put.length) await rowsPut(put);
@@ -5004,6 +5010,48 @@ async function memPin(id){
   await rowsPut([await memSeal(id, o)]);
   MEM.items.set(id, Object.assign(o, { id }));
   await memQ(q => { if (!q.w.includes(id)) q.w.push(id); });
+  memSync();
+}
+
+/* ---------- journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'espace ----------
+   Un objet par jour { k: "jrn", j, n, e: [...] }, chiffré et synchronisé comme un souvenir, mais rangé à part (MEM.jrn) :
+   jamais dans la recherche, chez Claude, la liste, les comptes ni « oublier ». Nouvelle part avant ~12 ko (le serveur
+   refuse plus de 24000 caractères chiffrés). Sans mémoire ouverte, les entrées attendent (au plus 300) puis partent. */
+const JRN_MAX = 12000, JRN_ATT = "copilote_jrn_att";
+let JRNQ = Promise.resolve();
+function memPlace(id, o){
+  if (o && o.k === "jrn") { MEM.items.delete(id); MEM.jrn.set(id, Object.assign(o, { id })); }
+  else { MEM.jrn.delete(id); MEM.items.set(id, Object.assign(o, { id })); }
+}
+const jrnSrc = it => String((it && (it.convApp || (it.mail ? "mail" : "") || it.src)) || "tache").toLowerCase();
+function jrnAdd(type, info){
+  try {
+    const i = info || {}, cut = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
+    const e = { t: Date.now(), ty: cut(type, 24) || "?" };
+    const so = cut(i.src, 20), r = cut(i.raison, 60), x = cut(i.x, 160);
+    if (so) e.so = so; if (i.sp === "pro" || i.sp === "perso") e.sp = i.sp; if (r) e.r = r; if (x) e.x = x;
+    LS.set(JRN_ATT, (LS.get(JRN_ATT, []) || []).concat([e]).slice(-300));
+    jrnFlush();
+  } catch (e) {}
+}
+function jrnFlush(){ JRNQ = JRNQ.then(jrnVide).catch(() => {}); return JRNQ; }
+async function jrnVide(){
+  if (!MEM.key) return;
+  const att = LS.get(JRN_ATT, []) || []; if (!att.length) return;
+  const parts = new Map(), taille = o => TE.encode(JSON.stringify(o)).length;
+  for (const e of att) {
+    const j = ymd(new Date(e.t || Date.now()));
+    let cur = [...parts.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0];
+    if (!cur) { const m = [...MEM.jrn.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0]; if (m) { cur = JSON.parse(JSON.stringify(m)); parts.set(m.id, cur); } }
+    if (!cur || taille(cur) + taille(e) + 1 > JRN_MAX) { const n = cur ? cur.n + 1 : 0; cur = { id: uuid4(), k: "jrn", j, n, e: [] }; parts.set(cur.id, cur); }
+    cur.e.push(e);
+  }
+  const rows = [];
+  for (const o of parts.values()) { const c = Object.assign({}, o); delete c.id; rows.push(await memSeal(o.id, c)); }
+  await rowsPut(rows);
+  parts.forEach(o => MEM.jrn.set(o.id, o));
+  LS.set(JRN_ATT, (LS.get(JRN_ATT, []) || []).slice(att.length));
+  await memQ(q => { parts.forEach((o, id) => { if (!q.w.includes(id)) q.w.push(id); }); });
   memSync();
 }
 
@@ -6582,6 +6630,7 @@ function jvChangeEspace(it){
   S.items.splice(S.items.indexOf(it), 1); save();
   const st = spaceState(vers); st.items = st.items || []; st.items.unshift(it); LS.set(SKEY(vers), st); schedulePushSync();
   const L = (CFG.jvSpLearn || []).filter(l => l.t !== it.title); L.push({ t: it.title, sp: vers }); CFG.jvSpLearn = L.slice(-30); saveCfg();
+  jrnAdd("correction_espace", { src: jrnSrc(it), sp: vers, raison: "était en " + (vers === "pro" ? "perso" : "pro"), x: it.title });
   hide(); try { render(); } catch (e) {}
   jvApresDeplacement(it.id, vers);
   toast(`passée en ${vers} · je m'en souviendrai`, "voir", () => switchSpace(vers), 6000);
@@ -7806,6 +7855,7 @@ function jvRegleApply(x){
   const eff = ["ignorer", "essentiel", "important"].includes(x.effet) ? x.effet : "essentiel";
   if (x.action !== "retirer") L.unshift({ s: sujet, t: String(x.regle || "").trim().slice(0, 200) || (eff === "ignorer" ? "ne jamais le remonter" : eff === "important" ? "toujours le remonter en premier" : "seulement l'essentiel"), e: eff, at: Date.now() });
   CFG.jvRegles = L.slice(0, 40); saveCfg(); try { paintApprend(); } catch (e) {}
+  jrnAdd("regle_tri", { src: "conversation", raison: x.action === "retirer" ? "retirée" : eff, x: sujet + (x.regle ? " : " + x.regle : "") });
   try { toast(x.action === "retirer" ? `règle retirée : ${sujet}` : `règle retenue : ${sujet}`, "", null, 3500); } catch (e) {}
 }
 function jvHumour(){ return (CFG.jvHumour || []).filter(h => h && h.r); }
@@ -12326,7 +12376,8 @@ function lecPoseRegle(c, quoi, sp){
   if (sp !== undefined) r.sp = sp;
   if (!r.quoi && !r.sp) delete LEC.regles[k]; else LEC.regles[k] = r;
   lecSauve();
-  return () => { if (avant) LEC.regles[k] = avant; else delete LEC.regles[k]; lecSauve(); };   // pour « annuler »
+  jrnAdd("regle", { src: r.app || (c.g ? "groupe" : "personne"), sp: r.sp, raison: quoi === undefined ? "espace " + (sp || "") : quoi || "retirée", x: c.nom });
+  return () => { if (avant) LEC.regles[k] = avant; else delete LEC.regles[k]; lecSauve(); jrnAdd("annulation", { raison: "regle", x: c.nom }); };   // pour « annuler »
 }
 function lecEspace(c, propose){
   const r = lecRegleDe(c); if (r && (r.sp === "pro" || r.sp === "perso")) return r.sp;
@@ -12554,6 +12605,7 @@ function lecRetour(it, k){
   const c = lecConvDe(it);
   LEC.retours.push({ t: Date.now(), k, titre: String(it.title || "").slice(0, 80), src: it.src || "", conv: c.id, nom: c.nom, g: c.g });
   LEC.retours = LEC.retours.slice(-60);
+  jrnAdd("pas_pertinent", { src: jrnSrc(it), sp: SPACE, raison: LEC_RAISONS[k] || k, x: it.title });
   if (c.id) LEC.vu[c.id] = Math.max(LEC.vu[c.id] || 0, Date.now());   // ce message-là ne reviendra pas
   let appris = "", defaire = null;
   const deConv = !!c.id || (it.cat === "message" && /^répondre à /i.test(it.title || ""));
@@ -12567,6 +12619,7 @@ function lecRetour(it, k){
 }
 function lecRetourFait(it){
   LEC.faits = (LEC.faits || 0) + 1;
+  jrnAdd("fait", { src: jrnSrc(it), sp: SPACE, x: it.title });
   if (it.conv) LEC.vu[it.conv] = Math.max(LEC.vu[it.conv] || 0, Date.now());
   if (LEC_AUTO_SRC.includes(it.src)) { LEC.retours.push({ t: Date.now(), k: "oui", titre: String(it.title || "").slice(0, 80), src: it.src, conv: it.conv || "", nom: lecConvDe(it).nom, g: !!it.convG }); LEC.retours = LEC.retours.slice(-60); }
   lecSauve();
@@ -12578,10 +12631,10 @@ function lecRetire(it){
 }
 function lecPasPertinent(it, k){
   if (!it) return;
-  if (k === "fait") { if (!it.done) { markDone(it); flashOk(); } lecRetourFait(it); closeEdit(); render(); toast("réglé · noté" + jvSuite("fait", it), "annuler", () => { unDone(it); render(); }); return; }
+  if (k === "fait") { if (!it.done) { markDone(it); flashOk(); } lecRetourFait(it); closeEdit(); render(); toast("réglé · noté" + jvSuite("fait", it), "annuler", () => { jrnAdd("annulation", { raison: "fait", x: it.title }); unDone(it); render(); }); return; }
   const idx = lecRetire(it), r = lecRetour(it, k);
   closeEdit(); render(); vib(12);
-  toast(r.appris || "compris, monsieur : je m'en souviendrai", "annuler", () => { if (r.defaire) r.defaire(); if (idx >= 0 && !S.items.some(i => i.id === it.id)) { S.items.splice(Math.min(idx, S.items.length), 0, it); save(); render(); } }, 6000);
+  toast(r.appris || "compris, monsieur : je m'en souviendrai", "annuler", () => { jrnAdd("annulation", { raison: "pas_pertinent", x: it.title }); if (r.defaire) r.defaire(); if (idx >= 0 && !S.items.some(i => i.id === it.id)) { S.items.splice(Math.min(idx, S.items.length), 0, it); save(); render(); } }, 6000);
 }
 /* glisser à gauche une chose que Nestor a créée seul : « pourquoi ? » en un geste, sans obligation */
 function lecPourquoi(it){
@@ -12641,6 +12694,7 @@ function lecPileGeste(id, a, carte){
     if (p.k !== "regle") LEC.retours.push({ t: Date.now(), k: p.k === "repondre" ? "info" : "compris", titre: String(p.titre || "").slice(0, 80), src: "pile", conv: c.id, nom: c.nom, g: c.g });
   }
   LEC.retours = LEC.retours.slice(-60);
+  jrnAdd(a === "oui" ? "pile_oui" : "pile_non", { src: c.app || "pile", sp: p.sp, raison: p.k, x: p.titre || p.nom });
   LEC.pile = LEC.pile.filter(x => x.id !== id); lecSauve(); vib(10);
   if (carte) carte.classList.add("part");
   setTimeout(() => { lecPilePeint(); render(); if (!LEC.pile.length) { flashOk(); vib([12, 50, 18]); setTimeout(() => { hide(); toast("tout est trié, monsieur · bien joué"); }, 700); } }, 260);
@@ -12653,7 +12707,7 @@ $("eFait").onclick = () => {
   closeEdit();
   if (!it.done) { markDone(it); vib([12, 50, 18]); flashOk(); }
   lecRetourFait(it); render();
-  toast(it.u === 3 && !S.items.some(i => !i.done && bucket(i) === "now") ? "plus rien d'urgent · bien joué" : "réglé · bien joué", "annuler", () => { unDone(it); render(); });
+  toast(it.u === 3 && !S.items.some(i => !i.done && bucket(i) === "now") ? "plus rien d'urgent · bien joué" : "réglé · bien joué", "annuler", () => { jrnAdd("annulation", { raison: "fait", x: it.title }); unDone(it); render(); });
 };
 $("eNon").onclick = () => { const r = $("eRaisons"); r.hidden = !r.hidden; };
 $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[data-r]"); if (bt && cur) lecPasPertinent(cur, bt.dataset.r); });
