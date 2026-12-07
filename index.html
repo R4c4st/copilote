@@ -5067,7 +5067,7 @@ async function jrnVide(){
    ranger en souvenir (s: "claude", un seul par sujet, mis à jour sur place si la révision est plus récente), puis seulement
    demander au serveur d'effacer le dépôt. Le contenu est une DONNÉE : il devient du texte de mémoire, jamais une consigne. */
 const D_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/copilote-depot";
-const DEP = { busy: false, at: 0, kp: null };
+const DEP = { busy: false, at: 0, kp: null, pub: false };
 const DEP_SU = /^[A-Za-z0-9._-]{1,80}$/;
 /* le lecteur de l'enveloppe (outils/depot/envelope.md) : RSA-OAEP-SHA256 enveloppe une clé AES-256-GCM tirée au hasard */
 const DEPOT = (() => {
@@ -5159,7 +5159,7 @@ async function depSync(force){
   let neufs = 0;
   try {
     const K = await depCles();
-    if (K.publie !== K.cur) { const j = await depApi({ action: "cle", jeton: MEM.tok, kid: K.cur, jwk: K.pub[K.cur] }); if (j.ok) { K.publie = K.cur; await kvSet("depot_cles", K); } }
+    if (K.publie !== K.cur || !DEP.pub) { const j = await depApi({ action: "cle", jeton: MEM.tok, kid: K.cur, jwk: K.pub[K.cur] }); if (j.ok) { DEP.pub = true; if (K.publie !== K.cur) { K.publie = K.cur; await kvSet("depot_cles", K); } } }   // une fois par ouverture : la clé reste publiée même si le serveur a été remis à zéro
     for (let n = 0; n < 5; n++) {
       const j = await depApi({ action: "liste", jeton: MEM.tok, kids: Object.keys(K.cles) });
       if (!j.ok || !Array.isArray(j.rows) || !j.rows.length) break;
