@@ -1116,7 +1116,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 141;
+window.NESTOR_BUILD = 142;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1239,7 +1239,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 141;
+const TEMPO_BUILD = 142;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -17367,7 +17367,13 @@ let HA_CX = null, HA_CXLU = false, HA_ATT = null, HA_LUES = null;
 const HA_PERM = { light: ["onoff"], switch: ["onoff"], input_boolean: ["onoff"], fan: ["onoff"], media_player: ["onoff", "volume", "lecture", "source", "page"], climate: ["lire"], sensor: ["lire"] };
 const HA_PERM_NOM = { onoff: "allumer / éteindre", volume: "volume", lecture: "lecture / pause", source: "source", page: "ouvrir une page (LG)", lire: "lire" };
 const HA_MIXTE = "Dans le navigateur, Nestor est servi en https et Home Assistant en http local : le navigateur bloque l'appel (contenu mixte, réseau privé). Pilotez la maison depuis l'appli Android de Nestor, ou donnez une adresse https de Home Assistant.";
-const HA_CLEAR = "L'appli Android refuse encore le http en clair vers Home Assistant : il faut la prochaine version de l'appli (autorisation du réseau local). Rien n'a été fait.";
+/* appli 46 : le http en clair est autorisé par l'appli vers cette seule adresse (res/xml/network_security_config.xml) */
+const HA_NATIF_MIN = 46, HA_IP_CLAIR = "192.168.1.50", HA_ID_MS = 60000;
+const HA_CLEAR = "L'appli Android refuse le http en clair vers Home Assistant : mettez l'appli à jour (réglages › Appli). Rien n'a été fait.";
+const HA_CLEAR_IP = "L'appli n'autorise le http en clair que vers " + HA_IP_CLAIR + " (Home Assistant de la maison). Pour une autre adresse, il faut une nouvelle version de l'appli, ou une adresse https. Rien n'a été fait.";
+const HA_PASHA = "À cette adresse, ce n'est pas Home Assistant (ou il ne répond pas comme lui) : le jeton n'a pas été envoyé.";
+const HA_PASMAISON = "Ce n'est pas votre maison : l'appareil à cette adresse ne répond plus comme le Home Assistant reconnu au premier test. Le jeton n'a pas été envoyé. Si vous avez changé Home Assistant, réenregistrez la connexion (adresse et jeton) puis « tester ».";
+let HA_IDOK = null;   // dernière vérification d'identité réussie { url, at } : en mémoire vive seulement, 60 s
 const haHttp = () => (NATIVE && CAP && CAP.Plugins && CAP.Plugins.CapacitorHttp && typeof CAP.Plugins.CapacitorHttp.request === "function") ? CAP.Plugins.CapacitorHttp : null;
 /* par où passe la requête : « natif » (appli), « fetch » (même protocole), « mixte » (https → http : bloqué, rien ne part) */
 function haVoie(proto, url, natif){ if (natif) return "natif"; return proto === "https:" && /^http:/i.test(String(url || "")) ? "mixte" : "fetch"; }
@@ -17393,50 +17399,99 @@ async function haCxEcrit(url, tok){
   const u = haUrlNet(url); if (!u) return { st: "adresse" };
   await haCxLit();
   tok = String(tok || "").trim();
-  if (!tok && HA_CX && HA_CX.tok) tok = HA_CX.tok;   // changer l'adresse sans recoller le jeton
+  const garde = !tok && HA_CX && HA_CX.tok;
+  if (garde) tok = HA_CX.tok;   // changer l'adresse sans recoller le jeton
   if (tok.length < 20 || tok.length > 2000 || /\s/.test(tok)) return { st: "jeton" };
   const o = { url: u, tok, at: Date.now() };
+  if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;   // même adresse, même jeton : l'empreinte reconnue reste
   await kvSet(HA_KV, await memSeal(HA_KV, o));
-  HA_CX = o; HA_CXLU = true; haEtatMaj({ st: "", err: "", at: 0 });
+  HA_CX = o; HA_CXLU = true; HA_IDOK = null; haEtatMaj({ st: "", err: "", at: 0 });
   return { st: "ok" };
 }
-async function haCxOublie(){ HA_CX = null; HA_CXLU = true; HA_ATT = null; HA_LUES = null; try { await kvDel(HA_KV); } catch (e) {} haEtatMaj({ st: "", err: "", at: 0 }); }
+async function haCxOublie(){ HA_CX = null; HA_CXLU = true; HA_ATT = null; HA_LUES = null; HA_IDOK = null; try { await kvDel(HA_KV); } catch (e) {} haEtatMaj({ st: "", err: "", at: 0 }); }
 { const f = memLoad; memLoad = async function(){ HA_CXLU = false; HA_CX = null; const r = await f.apply(this, arguments); try { await haCxLit(); } catch (e) {} return r; }; }
-{ const f = memLock; memLock = async function(){ HA_CX = null; HA_CXLU = true; HA_ATT = null; try { await kvDel(HA_KV); } catch (e) {} return f.apply(this, arguments); }; }
+{ const f = memLock; memLock = async function(){ HA_CX = null; HA_CXLU = true; HA_ATT = null; HA_IDOK = null; try { await kvDel(HA_KV); } catch (e) {} return f.apply(this, arguments); }; }
 
 /* ---------- la requête : timeout court, erreurs lisibles, jamais le jeton dans un message ---------- */
 const haDelai = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+/* le transport seul (natif ou fetch), sans redirection suivie : le jeton ne part jamais ailleurs que vers l'adresse donnée */
+async function haEnvoi(voie, url, method, headers, body, t){
+  if (voie === "natif") {
+    const o = { url, method, headers, connectTimeout: t, readTimeout: t, responseType: "json", disableRedirects: true };
+    if (body !== undefined) o.data = body;
+    const r = await haDelai(haHttp().request(o), t + 800);
+    let data = r ? r.data : null;
+    if (typeof data === "string") { try { data = data ? JSON.parse(data) : null; } catch (e) {} }
+    return { status: +(r && r.status) || 0, data };
+  }
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), t);
+  try {
+    const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+    const tx = await r.text(); let data; try { data = tx ? JSON.parse(tx) : null; } catch (e) { data = tx; }
+    return { status: r.status, data };
+  } finally { clearTimeout(to); }
+}
+function haErrTransport(e, voie, t, url){
+  const m = String((e && e.message) || e || "");
+  if (/cleartext/i.test(m)) {
+    const ip = (/^http:\/\/([^/:\]]+)/i.exec(String(url || "")) || [])[1] || "";
+    return { ok: false, err: "cleartext", dit: NV && NV >= HA_NATIF_MIN && ip !== HA_IP_CLAIR ? HA_CLEAR_IP : HA_CLEAR };
+  }
+  if ((e && e.name === "AbortError") || /timeout|timed out|abort/i.test(m)) return { ok: false, err: "delai", dit: "Home Assistant ne répond pas (plus de " + Math.round(t / 1000) + " s). Rien n'a été fait." };
+  return { ok: false, err: "injoignable", dit: voie === "natif" ? "Home Assistant injoignable : le téléphone est-il sur le Wi-Fi de la maison ? Rien n'a été fait." : "Home Assistant injoignable depuis le navigateur (réseau, adresse, ou CORS). Rien n'a été fait." };
+}
+/* ---------- contrôle d'identité, SANS jeton, avant tout envoi du jeton ----------
+   Home Assistant ne publie sans authentification aucun identifiant propre à l'instance (l'ancien /api/discovery_info
+   et son uuid sont retirés ; l'uuid ne sort que par mDNS). On lit donc ce qu'il sert à tout le monde :
+   /manifest.json (requires_auth = False : name « Home Assistant », short_name, start_url) et /auth/providers
+   (types des fournisseurs de connexion). L'empreinte = SHA-256 de l'adresse + ces champs stables, apprise au premier
+   appel réussi avec le jeton (premier « tester »), gardée chiffrée avec la connexion. Limite : ces champs sont
+   les mêmes chez tous les Home Assistant ; ça écarte un autre appareil qui aurait pris l'adresse (box, imprimante,
+   autre service) ou un HA reconfiguré, PAS un appareil malveillant qui imiterait Home Assistant. */
+async function haHache(t){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].slice(0, 16).map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function haIdentite(cx, voie){
+  const t = 4000;
+  let man, prov = null;
+  try {
+    [man, prov] = await Promise.all([haEnvoi(voie, cx.url + "/manifest.json", "GET", {}, undefined, t), haEnvoi(voie, cx.url + "/auth/providers", "GET", {}, undefined, t).catch(() => null)]);
+  } catch (e) { return haErrTransport(e, voie, t, cx.url); }
+  const m = man && man.data;
+  if (!(man && man.status === 200 && m && typeof m === "object" && m.name === "Home Assistant" && typeof m.start_url === "string")) return { ok: false, err: "pas_ha", dit: HA_PASHA };
+  let types = "";
+  if (prov && prov.status === 200) {
+    const d = prov.data, P = Array.isArray(d) ? d : d && Array.isArray(d.providers) ? d.providers : null;
+    if (!P || !P.length || P.some(p => !p || typeof p.type !== "string")) return { ok: false, err: "pas_ha", dit: HA_PASHA };
+    types = [...new Set(P.map(p => p.type.slice(0, 40)))].sort().join(",");
+  }
+  return { ok: true, h: await haHache([cx.url, m.name, String(m.short_name || "").slice(0, 60), m.start_url.slice(0, 100)].join("|")), t: types };
+}
+async function haVerifie(cx, voie){
+  if (HA_IDOK && HA_IDOK.url === cx.url && Date.now() - HA_IDOK.at < HA_ID_MS && Date.now() >= HA_IDOK.at) return { ok: true, id: HA_IDOK.id };
+  const id = await haIdentite(cx, voie);
+  if (!id.ok) { HA_IDOK = null; return id; }
+  const E = cx.emp;
+  if (E && (E.h !== id.h || (E.t && id.t && E.t !== id.t))) { HA_IDOK = null; return { ok: false, err: "pas_maison", dit: HA_PASMAISON }; }
+  HA_IDOK = { url: cx.url, at: Date.now(), id };
+  return { ok: true, id };
+}
 async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
   if (!/^\/api\/[A-Za-z0-9_.\/-]*$/.test(path)) return { ok: false, err: "chemin", dit: "demande refusée" };
   const url = cx.url + path, voie = haVoie(location.protocol, cx.url, !!haHttp()), t = ms || HA_TO;
   if (voie === "mixte") return { ok: false, err: "mixte", dit: HA_MIXTE };
+  const v = await haVerifie(cx, voie);   // sans jeton : est-ce bien SA maison ? sinon le jeton ne part pas
+  if (!v.ok) return v;
   const headers = { Authorization: "Bearer " + cx.tok, "Content-Type": "application/json" };
   let status = 0, data = null;
-  try {
-    if (voie === "natif") {
-      const o = { url, method, headers, connectTimeout: t, readTimeout: t, responseType: "json" };
-      if (body !== undefined) o.data = body;
-      const r = await haDelai(haHttp().request(o), t + 800);
-      status = +(r && r.status) || 0; data = r ? r.data : null;
-      if (typeof data === "string") { try { data = data ? JSON.parse(data) : null; } catch (e) {} }
-    } else {
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), t);
-      try {
-        const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
-        status = r.status; const tx = await r.text(); try { data = tx ? JSON.parse(tx) : null; } catch (e) { data = tx; }
-      } finally { clearTimeout(to); }
-    }
-  } catch (e) {
-    const m = String((e && e.message) || e || "");
-    if (/cleartext/i.test(m)) return { ok: false, err: "cleartext", dit: HA_CLEAR };
-    if ((e && e.name === "AbortError") || /timeout|timed out|abort/i.test(m)) return { ok: false, err: "delai", dit: "Home Assistant ne répond pas (plus de " + Math.round(t / 1000) + " s). Rien n'a été fait." };
-    return { ok: false, err: "injoignable", dit: voie === "natif" ? "Home Assistant injoignable : le téléphone est-il sur le Wi-Fi de la maison ? Rien n'a été fait." : "Home Assistant injoignable depuis le navigateur (réseau, adresse, ou CORS). Rien n'a été fait." };
-  }
+  try { ({ status, data } = await haEnvoi(voie, url, method, headers, body, t)); }
+  catch (e) { return haErrTransport(e, voie, t, cx.url); }
   if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
   if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
   if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
+  if (!cx.emp && v.id && HA_CX === cx) {   // premier appel accepté avec le jeton (le premier « tester ») : l'empreinte est apprise
+    try { cx.emp = { h: v.id.h, t: v.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {}
+  }
   return { ok: true, status, data };
 }
 async function haTester(){
@@ -17580,7 +17635,8 @@ function haDitEtat(x, s){
   if (d === "sensor") { const v = +st; return x.n + " : " + (isFinite(v) && st !== "" ? String(Math.round(v * 10) / 10).replace(".", ",") + " °C" : "valeur illisible"); }
   return x.n + " : " + t + (plus.length ? " (" + plus.join(", ") + ")" : "");
 }
-async function haEtatDe(x){ const r = await haReq("GET", "/api/states/" + x.e, undefined, 4000); return r.ok ? r.data : null; }
+let HA_DERR = null;   // la raison du dernier échec de lecture (jamais le jeton)
+async function haEtatDe(x){ const r = await haReq("GET", "/api/states/" + x.e, undefined, 4000); HA_DERR = r.ok ? null : r; return r.ok ? r.data : null; }
 function haJournal(act, L, ok){ try { jrnAdd("maison", { src: "maison", x: act + " · " + L.map(x => x.n).join(", "), raison: ok ? "fait" : "échec" }); } catch (e) {} try { const e = haEtat(); haEtatMaj({ nAct: (e.nAct || 0) + 1 }); } catch (e) {} }
 const haPause = ms => new Promise(r => setTimeout(r, ms));
 async function haExec(c){
@@ -17616,7 +17672,7 @@ async function haExec(c){
     if ((c.act === "allumer" || c.act === "eteindre") && !["light", "switch", "input_boolean", "fan", "media_player"].includes(d)) { soucis.push(x.n + " : ne s'allume pas"); continue; }
     const r = await haReq("POST", "/api/services/" + def.s(d), data);
     if (!r.ok) {
-      if (["injoignable", "delai", "mixte", "cleartext", "non_configure", "jeton"].includes(r.err)) { haJournal(c.act, L, false); haEtatMaj({ st: "erreur", err: r.dit, code: r.err, at: Date.now() }); return { err: r.dit }; }   // rien d'autre ne part, rien n'est gardé pour plus tard
+      if (["injoignable", "delai", "mixte", "cleartext", "non_configure", "jeton", "pas_ha", "pas_maison"].includes(r.err)) { haJournal(c.act, L, false); haEtatMaj({ st: "erreur", err: r.dit, code: r.err, at: Date.now() }); return { err: r.dit }; }   // rien d'autre ne part, rien n'est gardé pour plus tard
       soucis.push(x.n + " : " + r.dit); continue;
     }
     faits.push(x);
@@ -17631,7 +17687,7 @@ async function haExec(c){
 }
 async function haLire(c){
   const L = c.L.slice(0, 8), lus = [];
-  for (const x of L) { const s = await haEtatDe(x); if (s === null) { const e = haEtat(); return { err: "Home Assistant ne répond pas, monsieur." + (e.code === "cleartext" ? " " + HA_CLEAR : "") }; } lus.push(haDitEtat(x, s)); }
+  for (const x of L) { const s = await haEtatDe(x); if (s === null) { const d = HA_DERR; return { err: d && ["pas_ha", "pas_maison", "cleartext"].includes(d.err) ? d.dit : "Home Assistant ne répond pas, monsieur." }; } lus.push(haDitEtat(x, s)); }
   try { jrnAdd("maison", { src: "maison", x: "lire · " + L.map(x => x.n).join(", ") }); } catch (e) {}
   return { dit: (c.act === "temp" ? "Chez vous : " : "") + lus.join(" · ") + "." };
 }
@@ -17825,8 +17881,11 @@ async function haPaint(){
   const cx = await haCxLit(), e = haEtat(), S2 = s => esc(String(s == null ? "" : s)), L = haListe(), Bj = haBonjourCfg(), Br = haBriefCfg();
   const voie = cx ? haVoie(location.protocol, cx.url, !!haHttp()) : haVoie(location.protocol, "http://x", !!haHttp());
   const quand = t => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " à") : "";
-  const st = !cx ? "Pas encore relié." : e.st === "ok" ? `Relié · vérifié le ${quand(e.at)}.` : e.st === "erreur" ? `Échec le ${quand(e.at)} : ${S2(e.err)}` : "Enregistré, pas encore testé.";
-  const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mettez l'appli à jour." : "";
+  const st = !cx ? "Pas encore relié." : e.st === "ok" ? `Relié · vérifié le ${quand(e.at)}${cx.emp ? " · maison reconnue" : ""}.` : e.st === "erreur" ? `Échec le ${quand(e.at)} : ${S2(e.err)}` : "Enregistré, pas encore testé.";
+  const nat = NATIVE ? await jvNative() : 0, ipClair = cx ? ((/^http:\/\/([^/:\]]+)/i.exec(cx.url) || [])[1] || "") : "";
+  const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mettez l'appli à jour."
+    : NATIVE && nat < HA_NATIF_MIN ? "Mettez l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
+    : NATIVE && ipClair && ipClair !== HA_IP_CLAIR ? HA_CLEAR_IP.replace(" Rien n'a été fait.", "") : "";
   const tvs = L.filter(x => haDom(x.e) === "media_player" && x.a.includes("onoff")), lps = L.filter(x => x.a.includes("onoff") && haDom(x.e) !== "media_player");
   const ligne = x => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(x.n)}</span>${x.p ? " · " + S2(x.p) : ""} · ${S2(x.a.map(a => HA_PERM_NOM[a]).join(", "))}${x.c ? " · toujours confirmer" : ""} <button data-har="${S2(x.e)}" style="margin-left:8px">retirer</button></p>`;
   const choix = HA_LUES ? `<div id="haChoix" style="margin-top:8px">${HA_LUES.length ? HA_LUES.map((y, k) => { const deja = L.find(x => x.e === y.e), P = HA_PERM[y.d];
@@ -17891,7 +17950,7 @@ try { haSection(); } catch (e) {}
 { const f = paintMem; paintMem = function(){ const r = f.apply(this, arguments); try { if (HAR.ouvert && regVu("connexions")) haPaint(); } catch (e) {} return r; }; }
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
-    try { const e = haEtat(); t += `\n\nLOT F · MAISON\nconnexion ${HA_CX ? "oui (" + haVoie(location.protocol, HA_CX.url, !!haHttp()) + ")" : "non"} · dernier test ${e.st || "jamais"}${e.code ? " (" + e.code + ")" : ""} · ${haListe().length} appareils autorisés · ${e.nAct || 0} actions · brief vers HA ${haBriefCfg().on ? "oui" : "non"} · scène bonjour ${haBonjourCfg().on ? "oui" : "non"}`; } catch (e) {}
+    try { const e = haEtat(); t += `\n\nLOT F · MAISON\nconnexion ${HA_CX ? "oui (" + haVoie(location.protocol, HA_CX.url, !!haHttp()) + ")" + (HA_CX.emp ? " · maison reconnue" : " · maison pas encore reconnue") : "non"} · dernier test ${e.st || "jamais"}${e.code ? " (" + e.code + ")" : ""} · ${haListe().length} appareils autorisés · ${e.nAct || 0} actions · brief vers HA ${haBriefCfg().on ? "oui" : "non"} · scène bonjour ${haBonjourCfg().on ? "oui" : "non"}`; } catch (e) {}
     return t;
   }; }
 

@@ -28,8 +28,13 @@ Honnêtement : dans Home Assistant, un compte non administrateur peut quand mêm
 
 ### L'appli Android et le http local (point bloquant à connaître)
 Nestor est une page https ; Home Assistant est en http sur le réseau local. Le navigateur bloque l'appel (contenu mixte). L'appli Android fait donc la requête elle-même (requête native).
-**Mais** Android refuse aussi le http « en clair » tant que l'appli ne l'autorise pas : il faut une nouvelle version de l'appli (APK) avec cette autorisation. Tant qu'elle n'est pas installée, le bouton « tester » dit « il faut la prochaine version de l'appli » et rien n'est envoyé.
+**Mais** Android refuse aussi le http « en clair » tant que l'appli ne l'autorise pas. L'appli 46 (0.9.24) l'autorise **vers 192.168.1.50 seulement** (n'importe quel port), et nulle part ailleurs : voir `LISEZMOI-apk.md` pour l'installer. Tant qu'elle n'est pas installée, Réglages › Connexions › Maison dit « mettez l'appli à jour » et rien n'est envoyé. Si Home Assistant change d'adresse, il faut une nouvelle version de l'appli (ou une adresse https) : Nestor le dit.
 Dans un navigateur seul (sans l'appli), Nestor l'explique aussi et n'envoie rien (sauf si Home Assistant a une adresse https).
+
+### Le contrôle « c'est bien ta maison » (v142)
+Avant d'envoyer le jeton, Nestor interroge Home Assistant **sans jeton** (`/manifest.json` et `/auth/providers`, que HA sert à tout le monde) et vérifie que c'est bien un Home Assistant. Au premier « tester » réussi, il retient une empreinte (adresse + ces réponses, hachées, gardées chiffrées avec la connexion). Si ça ne correspond plus : « Ce n'est pas votre maison », et le jeton ne part pas.
+Limite honnête : Home Assistant ne donne aucun identifiant propre à l'instance sans authentification. Ce contrôle écarte un autre appareil qui aurait pris l'adresse (box, imprimante…) ou un HA reconfiguré ; il n'arrête **pas** un appareil malveillant qui imiterait Home Assistant sur ton réseau. La vraie parade, c'est https avec un certificat épinglé (à voir à l'audit).
+Si tu changes de Home Assistant volontairement : réenregistre la connexion (adresse + jeton recollé) puis « tester ».
 
 ## 2. Choisir les appareils
 
