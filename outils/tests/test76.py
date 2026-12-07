@@ -1,6 +1,6 @@
 import asyncio, json, datetime, re
 from playwright.async_api import async_playwright
-# Lot F rapide (v143 : plus de confirmation par défaut, réponse brève, « toujours confirmer » par appareil) ; lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
+# Lot F discret (v144 : réponse maison silencieuse par défaut + éclat doré ; réglage « Réponse maison ») ; lot F rapide (v143 : plus de confirmation par défaut, réponse brève, « toujours confirmer » par appareil) ; lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
 # Serveur : python3 -m http.server 8765 --bind 127.0.0.1 depuis la racine. Données d'exemple seulement ; le jeton est factice.
 T = "2026-12-07"
 def at(d, hm): return datetime.datetime.fromisoformat(d + "T" + hm + ":00+01:00")
@@ -231,6 +231,71 @@ async def main():
         await pg.clock.fast_forward(180000)
         h0 = len(HA_LOG); await ev("jvAuCercle('oui')"); await pg.wait_for_timeout(900)
         r["expire"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), [x["p"] for x in HA_LOG[h0:] if x["m"] == "POST"], STATES["switch.prise_cuisine"]["state"]]
+        # 4b. v144 : « Réponse maison » : silence (défaut) / très bref / phrase normale ; éclat doré plein écran à chaque réussite ; échec parlé sans éclat
+        await ev("CFG.jvParle = true; CFG.vSay = '1'; window.__spk = []; { const sp = speak; speak = function(t){ window.__spk.push(String(t)); }; }")
+        await ev("haPaint()"); await pg.wait_for_timeout(200)
+        r["rep_defaut"] = [await ev("haRepMode()"), await ev("$('haRep').value"), await ev("[...$('haRep').options].map(o => o.value)")]
+        na = "JV.view.filter(v => v.r === 'a').length"
+        await ev("try { jvBulleFerme(true); } catch (e) {}"); await pg.wait_for_timeout(300)
+        e0 = await ev("JV_ECLATS"); a0 = await ev(na); s0 = await ev("__spk.length")
+        await ev("jvAuCercle('éteins la lampe salon')"); await pg.wait_for_timeout(1000)
+        r["silence_accueil"] = [STATES["switch.prise_salon"]["state"], await ev("JV_ECLATS") - e0, await ev("JV_ECLAT_DERN"), await ev(na) - a0, await ev("__spk.length") - s0, await ev("!!JV_BULLE"),
+                                await ev("(() => { const v = document.getElementById('eclatVoile'); return v ? [getComputedStyle(v).pointerEvents, getComputedStyle(v).position, +getComputedStyle(v).zIndex > 1000000] : null; })()")]
+        await pg.wait_for_timeout(1200)
+        r["voile_retombe"] = await ev("document.getElementById('eclatVoile').style.opacity")
+        # dans la conversation (constellation cachée) : le voile est tout de même là
+        await ev("openConv()"); await pg.wait_for_timeout(300); e0 = await ev("JV_ECLATS"); a0 = await ev(na)
+        await ev("cvSend('allume la lampe salon', {})"); await pg.wait_for_timeout(1000)
+        r["silence_conversation"] = [STATES["switch.prise_salon"]["state"], await ev("JV_ECLATS") - e0, await ev("JV_ECLAT_DERN"), await ev(na) - a0]
+        await ev("hide()")
+        # rond (pulsar) : la pulsation du rond
+        await ev("CFG.visual = 'rond'; applyVisual()"); e0 = await ev("JV_ECLATS")
+        await ev("cvSend('éteins la lampe salon', {})"); await pg.wait_for_timeout(300)
+        r["silence_rond"] = [await ev("JV_ECLATS") - e0, await ev("JV_ECLAT_DERN"), await ev("$('ring').classList.contains('eclat')")]
+        await ev("CFG.visual = 'const'; applyVisual()")
+        # mouvement réduit : simple fondu
+        await pg.emulate_media(reduced_motion="reduce"); await ev("cvSend('allume la lampe salon', {})"); await pg.wait_for_timeout(300)
+        r["silence_mouvement_reduit"] = [await ev("JV_ECLAT_DERN"), await ev("document.getElementById('eclatVoile').style.opacity !== '1'")]
+        await pg.emulate_media(reduced_motion="no-preference")
+        # très bref : une phrase de la liste, jamais deux fois la même d'affilée
+        await ev("haEcrit({ rep: 'bref' })"); await pg.wait_for_timeout(300)
+        ph = []
+        for i in range(8):
+            await ev("cvSend('" + ("éteins" if i % 2 == 0 else "allume") + " la lampe salon', {})"); await pg.wait_for_timeout(500)
+            ph.append(await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"))
+        r["bref"] = [await ev("haRepMode()"), ph, all(x in ["Fait.", "C'est fait.", "OK.", "Voilà.", "Entendu.", "Ok monsieur."] for x in ph), all(ph[i] != ph[i + 1] for i in range(7)), await ev("JV_ECLATS") > e0]
+        # phrase normale : les phrases v143
+        await ev("haEcrit({ rep: 'normal' })"); await pg.wait_for_timeout(300)
+        ph = []
+        for i in range(4):
+            await ev("cvSend('" + ("éteins" if i % 2 == 0 else "allume") + " la lampe salon', {})"); await pg.wait_for_timeout(500)
+            ph.append(await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"))
+        r["normal"] = [await ev("haRepMode()"), ph, all(x in ["Oui, monsieur.", "C'est fait.", "Très bien, monsieur.", "Voilà, monsieur.", "Fait, monsieur.", "Bien sûr, monsieur."] for x in ph)]
+        # le réglage est enregistré (liste blanche conservée), et la valeur inconnue retombe sur silence
+        r["rep_stocke"] = [await ev("haListe().length"), await ev("haObj().rep")]
+        await ev("haEcrit({ rep: 'nimporte' })"); await pg.wait_for_timeout(200)
+        r["rep_inconnu"] = await ev("haRepMode()")
+        # le choix dans Réglages
+        await ev("haPaint()"); await pg.wait_for_timeout(200); await ev("(() => { const e = $('haRep'); e.value = 'bref'; e.dispatchEvent(new Event('change')); })()"); await pg.wait_for_timeout(400)
+        r["rep_ui"] = [await ev("haRepMode()"), await ev("haListe().length")]
+        await ev("(() => { const e = $('haRep'); e.value = 'silence'; e.dispatchEvent(new Event('change')); })()"); await pg.wait_for_timeout(400)
+        # échec partiel en silence : parlé, nomme l'appareil, pas d'éclat de réussite
+        await ev("cvSend('allume la lampe salon', {})"); await pg.wait_for_timeout(500)
+        MUET.add("switch.prise_bureau"); e0 = await ev("JV_ECLATS"); a0 = await ev(na)
+        await ev("cvSend('éteins toutes les lampes', {})"); await pg.wait_for_timeout(1000)
+        r["echec_partiel_silence"] = [await ev("haRepMode()"), await ev("JV_ECLATS") - e0, await ev(na) - a0, await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t")]
+        e0 = await ev("JV_ECLATS"); await ev("jvAuCercle('éteins la lampe bureau')"); await pg.wait_for_timeout(900)
+        r["echec_total_silence"] = [await ev("JV_ECLATS") - e0, await ev("$('jvBulleTxt').textContent"), await ev("__spk.slice(-1)[0]")]
+        MUET.discard("switch.prise_bureau"); await ev("try { jvBulleFerme(true); } catch (e) {}")
+        # outil Claude : consigne selon le réglage ; sécurité inchangée
+        await ev("haEcrit({ rep: 'silence' })"); await pg.wait_for_timeout(200)
+        r["outil_silence"] = await ev("toolMaisonAgir({ action: 'eteindre', appareils: ['lampe chambre'] }).then(o => [o.fait, /AUCUNE/.test(o.reponse), !o.erreur])")
+        await ev("haEcrit({ rep: 'bref' })"); await pg.wait_for_timeout(200)
+        r["outil_bref"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['lampe chambre'] }).then(o => /2 ou 3 mots/.test(o.reponse))")
+        r["outil_description"] = await ev("JV_MAISON_TOOLS.find(t => t.name === 'maison_agir').description.includes('AUCUN mot')")
+        r["outil_hors_liste_v144"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['four'] }).then(o => !!o.erreur)")
+        await ev("haEcrit({ rep: 'silence' })"); await pg.wait_for_timeout(200)
+        await ev("CFG.jvParle = false; CFG.vSay = '0'")
         # 5. hors liste blanche : refusé, rien n'est appelé
         h0 = len(HA_LOG)
         await ev("cvSend('allume le four', {})"); await pg.wait_for_timeout(700)
