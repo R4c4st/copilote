@@ -84,3 +84,58 @@ Sans root ni modification de la TV : le **mode développeur officiel** de LG.
 4. Une appli « hébergée » minuscule (quelques ko) : `appinfo.json` (type `web`, plein écran) + un `index.html` qui ouvre `http://IP-DE-HA:8123/local/nestor/brief-tv.html`. `ares-package` puis `ares-install`.
 5. Elle se lance en vrai plein écran, et Home Assistant peut l'ouvrir par son identifiant (`webostv.command` › `system.launcher/launch` avec `id`).
 Limite honnête : la session du mode développeur expire au bout de 50 heures si on ne la prolonge pas (bouton dans l'appli Developer Mode) ; à l'expiration, les applis de développement sont retirées. Ne pas rooter ni flasher la TV.
+
+## Voie B · Apple TV (la LG devient le plan B)
+
+Idée : ne plus compter sur le vieux navigateur de la LG. Le brief du jour devient une **vidéo** (mp4 H.264, image fixe + voix), servie par Home Assistant et lue par l'**Apple TV**. L'Apple TV est aussi une voie honnête pour la voix : c'est son son qui sort par la TV, pas celui d'un HomePod.
+
+### Test de 5 minutes (avant tout le reste)
+
+1. Prendre n'importe quel mp4 **H.264** (une vidéo filmée au téléphone convient, ou `python3 brief-video.py --exemple --duree 30 --sortie essai.mp4` qui en fabrique un).
+2. Home Assistant › **Médias** › « Mes médias » (dossier `/media` ; module complémentaire Samba ou File editor) › déposer `essai.mp4` dans un dossier `nestor`.
+3. L'intégration **Apple TV** doit être installée (Paramètres › Appareils et services), appairée avec le code affiché sur la TV.
+4. Mettre la LG en veille, l'Apple TV en veille aussi.
+5. Outils de développement › **Actions** › mode YAML :
+   ```yaml
+   action: media_player.play_media
+   target:
+     entity_id: media_player.apple_tv_salon
+   data:
+     media_content_type: video
+     media_content_id: "http://192.168.1.50:8123/media/local/nestor/essai.mp4"
+   ```
+   Adresse de Home Assistant **en IP**, jamais `homeassistant.local` (l'Apple TV ne la résout pas toujours).
+   Si l'Apple TV refuse cette adresse (accès protégé), passer par le dossier `/config/www/nestor/` et l'adresse `http://192.168.1.50:8123/local/nestor/essai.mp4` (ce dossier est public sur le réseau local, comme dit plus haut).
+6. À noter (oui / non) :
+   - l'Apple TV se réveille et lit la vidéo en **plein écran** ;
+   - le **son** sort par la TV ;
+   - la **LG s'allume toute seule** et passe sur l'entrée de l'Apple TV (HDMI-CEC : sur la LG « SIMPLINK (HDMI-CEC) » activé ; sur l'Apple TV Réglages › Télécommandes et appareils › « Contrôler les téléviseurs et récepteurs » activé) ;
+   - avec un fichier 4K (`--hauteur 2160`), la lecture tient.
+   Si la LG ne s'allume pas par HDMI-CEC : l'automatisation peut l'allumer par Wake-on-LAN avant (automatisation a), puis passer sur la bonne entrée (`media_player.select_source`).
+
+### Principe
+
+1. Le matin, le téléphone pousse le brief dans `sensor.nestor_brief` (déjà fait par le lot F).
+2. Quelque chose fabrique `brief.mp4` : image fixe (fond, heure du brief, météo, rendez-vous, trajet, texte) + piste audio = la voix du brief en mode « voix » ou « les deux », du silence en mode « texte ».
+3. Home Assistant le lit sur l'Apple TV (`media_player.play_media`), puis éteint tout au bout de la durée choisie ou quand tu pars (mêmes automatisations, en remplaçant l'ouverture de page par la lecture du fichier).
+Le brief est un instantané du jour : une vidéo non interactive suffit. Le ciel animé n'y est pas (image fixe) : c'est le prix de la simplicité.
+
+### Où fabriquer la vidéo (comparaison honnête)
+
+| Option | Pour | Limites |
+|---|---|---|
+| **Sur le téléphone** (la page de Nestor dessine sur un canvas, `MediaRecorder` enregistre) | rien à installer de plus, le vrai visuel de Nestor (ciel animé) possible | Chrome Android n'enregistre en général que du **WebM** (VP8/VP9) ; le **H.264** en mp4 dépend de la version et du téléphone ; l'enregistrement dure le temps réel de la vidéo, écran allumé et appli au premier plan ; puis il faut envoyer le fichier à Home Assistant (dossier média : demande un accès en écriture, donc un compte administrateur ou un partage Samba). Fragile au réveil. |
+| **Petit service ffmpeg** (une VM ou un conteneur sur la Freebox Delta, ou un module complémentaire Home Assistant) | H.264 + AAC garanti, rapide (quelques secondes pour 1080p), ne dépend pas du téléphone, l'image est fixe donc le fichier est léger (moins de 1 Mo) | une machine de plus à entretenir ; la mise en page est simple (texte sur fond), pas la constellation animée. |
+| **Navigateur sans écran + ffmpeg** (Chromium sans écran dans la même VM, qui ouvre `brief-tv.html` et filme la page) | le vrai visuel animé de la page TV, encodé en H.264 propre | lourd pour la Freebox (Chromium + encodage : plusieurs centaines de Mo de mémoire, une à deux minutes de calcul pour une minute de vidéo) ; plus de pièces qui peuvent casser. |
+| **Voix** | la voix fabriquée par Home Assistant (`tts`, fichier mp3) ou la voix Mistral de Nestor, en fichier | dans tous les cas un fichier son à récupérer avant l'encodage ; à décider avec le choix ci-dessus. |
+
+Recommandation : commencer par le **service ffmpeg avec image fixe** (le prototype ci-dessous), parce qu'il ne dépend ni du téléphone ni du vieux navigateur. Le visuel animé viendra plus tard si l'image fixe paraît trop pauvre.
+
+### Prototype : `brief-video.py`
+
+Python 3 (bibliothèque standard) et ffmpeg. Lit le brief (fichier JSON, ou `sensor.nestor_brief` en lecture seule avec le jeton dans la variable `HA_TOKEN`, jamais dans un fichier), et sort un mp4 H.264 High / AAC, 1080p (ou 4K avec `--hauteur 2160`), prêt pour l'Apple TV (`+faststart`).
+```
+python3 brief-video.py --exemple --sortie essai.mp4                       # données factices
+HA_TOKEN=… python3 brief-video.py --ha http://192.168.1.50:8123 --fond nuit.jpg --voix voix.mp3 --sortie /media/nestor/brief.mp4
+```
+Le texte du brief est mis tel quel sur l'image (aucune interprétation). Ce prototype n'est branché à rien : ni dans Nestor, ni dans Home Assistant. Le brancher (quelle machine, quand le lancer, d'où vient la voix) est un choix à faire après le test de 5 minutes.
