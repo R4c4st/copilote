@@ -1712,6 +1712,7 @@ async function alarmIntent(text){
 }
 async function capture(text, src, kind, ctx){
   text = (text || "").trim(); if (!text) { idle(); return; }
+  if (src === "partage" && !kind && typeof depPartage === "function" && depEstSynthese(text)) return depPartage(text);   // lot A : une synthèse partagée va en mémoire
   if (typeof jvCommandeVoix === "function" && text.length < 60 && jvCommandeVoix(text)) { idle(); return true; }
   /* Jarvis : quand l'écran de conversation est ouvert, la dictée va à la conversation */
   { const cv = document.getElementById("conv"); if (cv && cv.classList.contains("show") && src === "voix" && !(ctx && ctx.cr)) { idle(); cvSend(text, { voix: true }); return true; } }
@@ -5176,6 +5177,41 @@ async function depSync(force){
   finally { DEP.busy = false; }
   if (neufs) { memSync(); try { if (regVu("memoire")) paintMem(); } catch (e) {} }
   return neufs;
+}
+
+/* ---------- lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des lignes « clé: valeur ») ----------
+   Même chemin que les dépôts : un souvenir par sujet, mis à jour sur place. Sans « rev », la minute courante (comme deposer.mjs). */
+const DEP_ENTETE = /(?:^|\n|\s—\s)NESTOR-SYNTHESE v1[ \t]*(?:\r?\n|$)/;
+const depEstSynthese = t => { const m = DEP_ENTETE.exec(String(t || "")); return !!m && m.index < 200; };
+function depLitSynthese(t){
+  const m = DEP_ENTETE.exec(String(t || "")); if (!m) return null;
+  const CLES = { sujet: "sujet", subject: "subject", rev: "rev", statut: "statut", date: "date", espace: "espace", resume: "resume", resultat: "resultat", suite: "suite", liens: "liens", lien: "liens" };
+  const o = {}; let k = "";
+  for (const l of String(t).slice(m.index + m[0].length).replace(/\r/g, "").split("\n")) {
+    const x = /^\s*([A-Za-zÀ-ÿ]{3,10})\s*:\s?(.*)$/.exec(l), c = x && CLES[cvNorm(x[1])];
+    if (c) { k = c; o[k] = (o[k] ? o[k] + "\n" : "") + x[2]; }
+    else if (k && l.trim()) o[k] += "\n" + l;
+  }
+  const sujet = String(o.sujet || "").trim(); if (!sujet) return null;
+  const su = (String(o.subject || "").trim() || cvNorm(sujet).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")).slice(0, 80);
+  const ex = depDe(su);   // sans « rev » : c'est lui qui partage, la plus récente gagne
+  const rev = /^\s*\d{1,10}\s*$/.test(o.rev || "") ? +o.rev : Math.max(Math.floor(Date.now() / 60000), ex ? (+ex.rev || 0) + 1 : 1);
+  const liens = String(o.liens || "").split(/\s*[,;\n]\s*|\s+(?=https?:\/\/)/).map(x => x.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+  return { subject: su, rev, sujet, statut: o.statut, date: String(o.date || "").trim(), espace: String(o.espace || "").trim().toLowerCase(), resume: o.resume, resultat: o.resultat, suite: o.suite, liens };
+}
+async function depPartage(text){
+  try { idle(); } catch (e) {}
+  const rec = depLitSynthese(text);
+  if (!rec || !depChamps(rec)) { toast("synthèse illisible : il faut au moins « sujet: … »", "", null, 5000); return true; }
+  try { await memUnlock(); } catch (e) {}
+  if (!MEM.key) { toast("mémoire verrouillée : synthèse non rangée", "", null, 5000); return true; }
+  let x = null; try { x = await depRange(rec, "partage"); } catch (e) { toast("je n'ai pas pu la ranger, monsieur", "", null, 5000); return true; }
+  if (x.st === "vieux") { toast("déjà à jour · " + ((MEM.items.get(x.id) || {}).cl || {}).sujet, "", null, 4000); return true; }
+  memSync(); flashOk(); vib(14);
+  try { if (regVu("memoire")) paintMem(); } catch (e) {}
+  const id = x.id, avant = x.avant;
+  toast((avant ? "synthèse mise à jour · " : "synthèse rangée · ") + x.f.sujet, "annuler", () => { (avant ? memRestore(id, avant) : memForget([id])).then(() => { try { if (regVu("memoire")) paintMem(); } catch (e) {} }); }, 7000);
+  return true;
 }
 
 /* ---------- recherche locale ---------- */

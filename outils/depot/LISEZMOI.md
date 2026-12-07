@@ -24,6 +24,14 @@ Nestor relève la boîte à l'ouverture, au retour dans l'appli (au plus toutes 
 
 `encrypt.mjs` peut aussi servir seul : `node encrypt.mjs cle.jwk.json record.json` affiche l'enveloppe JSON (le record doit contenir `subject` et `rev`).
 
+## Sans serveur : le partage Android
+
+Un texte partagé vers Nestor qui commence par la ligne `NESTOR-SYNTHESE v1`, suivie de lignes `clé: valeur`
+(`sujet`, `statut`, `date`, `espace`, `resume`, `resultat`, `suite`, `liens` ; facultatifs : `subject`, `rev`),
+est rangé de la même façon (un souvenir par sujet). Sans `subject`, l'identifiant vient du sujet ; sans `rev`, le partage
+remplace la version précédente. Une valeur peut tenir sur plusieurs lignes. Ce chemin ne chiffre rien pendant le transport :
+il passe par le téléphone lui-même.
+
 ## À déployer sur Supabase avant que ça marche
 
 - `supabase/migrations/20261207120000_copilote_depot.sql` (tables `copilote_depot` et `copilote_depot_cle`, RLS sans règle) ;
