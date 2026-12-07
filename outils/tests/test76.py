@@ -1,6 +1,6 @@
 import asyncio, json, datetime, re
 from playwright.async_api import async_playwright
-# Lot F discret (v144 : réponse maison silencieuse par défaut + éclat doré ; réglage « Réponse maison ») ; lot F rapide (v143 : plus de confirmation par défaut, réponse brève, « toujours confirmer » par appareil) ; lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
+# Lot F contexte (v145 : « rallume s'il te plaît » reste local grâce au contexte de la dernière action ; silence garanti quand Claude exécute maison_agir) ; lot F discret (v144 : réponse maison silencieuse par défaut + éclat doré ; réglage « Réponse maison ») ; lot F rapide (v143 : plus de confirmation par défaut, réponse brève, « toujours confirmer » par appareil) ; lot F (v141, étendu v142 : contrôle d'identité sans jeton, appli 46) : la maison (Home Assistant). Faux Home Assistant simulé ici (aucune requête réelle), Claude et copilote-memoire simulés.
 # Serveur : python3 -m http.server 8765 --bind 127.0.0.1 depuis la racine. Données d'exemple seulement ; le jeton est factice.
 T = "2026-12-07"
 def at(d, hm): return datetime.datetime.fromisoformat(d + "T" + hm + ":00+01:00")
@@ -44,7 +44,7 @@ STATES = {x["entity_id"]: x for x in [
 # ce que le faux Home Assistant sert SANS jeton (comme le vrai : /manifest.json et /auth/providers)
 MANIFEST = {"name": "Home Assistant", "short_name": "Home Assistant", "start_url": "/?homescreen=1", "display": "standalone", "theme_color": "#03A9F4"}
 IDENT = {"manifest": dict(MANIFEST), "providers": {"providers": [{"name": "Home Assistant Local", "id": None, "type": "homeassistant"}], "preselect_remember_me": True}, "pas_ha": False}
-HA_LOG = []; OTHER = []; CALLS = []; ROWS = {}; DOWN = [False]; ADMIN = [True]; MUET = set()
+AGIR = [None]; HA_LOG = []; OTHER = []; CALLS = []; ROWS = {}; DOWN = [False]; ADMIN = [True]; MUET = set()
 SRV = {"turn_on": "on", "turn_off": "off", "media_pause": "paused", "media_play": "playing"}
 async def main():
     async with async_playwright() as p:
@@ -103,6 +103,12 @@ async def main():
                 return await r.fulfill(status=200, content_type="application/json", body=json.dumps(out))
             if "api.anthropic.com" in u:
                 bd = json.loads(body or "{}"); CALLS.append(bd)
+                _m = bd.get("messages") or []; _l = _m[-1]["content"] if _m else ""
+                _res = isinstance(_l, list) and any(isinstance(b_, dict) and b_.get("type") == "tool_result" for b_ in _l)
+                if AGIR[0] and not _res and any(t_["name"] == "maison_agir" for t_ in (bd.get("tools") or [])):   # v145 : Claude (simulé) appelle maison_agir
+                    return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": "Je m'en occupe."}, {"type": "tool_use", "id": "tu1", "name": "maison_agir", "input": AGIR[0]}], "stop_reason": "tool_use", "usage": {"input_tokens": 3000, "output_tokens": 200}}))
+                if AGIR[0] and _res:
+                    return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": "Voilà, tout est fait, monsieur."}], "stop_reason": "end_turn", "usage": {"input_tokens": 3000, "output_tokens": 200}}))
                 sysm = json.dumps(bd.get("system"), ensure_ascii=False)
                 txt = "M" if "Tu tries une demande" in sysm else ("Bonjour monsieur. Dentiste à 11h. Le code portail est 4521." if "brief" in json.dumps(bd.get("messages"), ensure_ascii=False).lower() else "Bien, monsieur.")
                 return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": txt}], "stop_reason": "end_turn", "usage": {"input_tokens": 3000, "output_tokens": 200}}))
@@ -295,6 +301,79 @@ async def main():
         r["outil_description"] = await ev("JV_MAISON_TOOLS.find(t => t.name === 'maison_agir').description.includes('AUCUN mot')")
         r["outil_hors_liste_v144"] = await ev("toolMaisonAgir({ action: 'allumer', appareils: ['four'] }).then(o => !!o.erreur)")
         await ev("haEcrit({ rep: 'silence' })"); await pg.wait_for_timeout(200)
+        # 4c. v145 : contexte de la dernière action (« rallume s'il te plaît » reste local) et silence garanti quand Claude exécute maison_agir
+        await ev("haEcrit({ rep: 'silence' })"); await pg.wait_for_timeout(200)
+        await ev("HA_DER = null; CFG.key = 'sk-test'; try { jvBulleFerme(true); } catch (e) {}")
+        STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_canape"]["state"] = "on"
+        r["ctx_sans_contexte"] = await ev("['rallume', 'rallume-les', 'remets-les', 'éteins', 'pareil', 'éteins-les s’il te plaît'].map(t => !!haComprend(t))")
+        r["ctx_inchange"] = await ev("[haComprend('éteins la lampe salon').L.length, haComprend('rallume toutes les lampes').L.length, !!haComprend('rallume la lampe du garage').L.length]")
+        k0 = len(CALLS); e0 = await ev("JV_ECLATS"); s0 = await ev("__spk.length"); a0 = await ev(na); h0 = len(HA_LOG)
+        await ev("cvSend('éteins toutes les lampes du salon', { voix: true })"); await pg.wait_for_timeout(1000)
+        r["ctx_1_eteins"] = [STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], len(CALLS) - k0, await ev("JV_ECLATS") - e0, await ev("__spk.length") - s0, await ev(na) - a0, await ev("haDerVivant().L"), await ev("haDerVivant().act")]
+        r["ctx_stockage"] = await ev("[typeof HA_DER, JSON.stringify(Object.assign({}, localStorage)).includes('prise_salon')]")
+        e0 = await ev("JV_ECLATS"); h1 = len(HA_LOG)
+        await ev("cvSend('rallume s’il te plaît', { voix: true })"); await pg.wait_for_timeout(1000)
+        r["ctx_2_rallume"] = [STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], len(CALLS) - k0, await ev("JV_ECLATS") - e0, await ev("__spk.length") - s0, await ev(na) - a0,
+                              sorted(x["p"] + " " + json.loads(x["b"])["entity_id"] for x in HA_LOG[h1:] if x["m"] == "POST"), await ev("JV.msgs.slice(-1)[0].content"), await ev("JV.msgs.slice(-2)[0].content")]
+        for t, att in [("éteins-les", "off"), ("remets-les", "on"), ("remets", "off"), ("rallume-les, merci", "on"), ("éteins", "off"), ("pareil", "off"), ("rallume stp", "on")]:
+            e0 = await ev("JV_ECLATS"); await ev("t => cvSend(t, { voix: true })", t); await pg.wait_for_timeout(700)
+            r["ctx_serie " + t] = [STATES["switch.prise_salon"]["state"] == att, STATES["switch.prise_canape"]["state"] == att, len(CALLS) - k0, await ev("JV_ECLATS") - e0]
+        # par le rond : ni bulle ni voix, éclat unique
+        e0 = await ev("JV_ECLATS"); s0 = await ev("__spk.length")
+        await ev("jvAuCercle('Nestor, éteins-les s’il te plaît')"); await pg.wait_for_timeout(1000)
+        r["ctx_rond"] = [STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], await ev("JV_ECLATS") - e0, await ev("__spk.length") - s0, await ev("!!JV_BULLE"), len(CALLS) - k0]
+        # la lampe du bureau, jamais dans le contexte tant qu'elle n'a pas été visée ; « toujours confirmer » respecté
+        STATES["switch.prise_cuisine"]["state"] = "off"; STATES["switch.prise_bureau"]["state"] = "off"
+        await ev("HA_DER = { act: 'eteindre', L: ['switch.prise_cuisine', 'switch.prise_bureau'], at: Date.now() }"); h1 = len(HA_LOG)
+        await ev("for (const v of JV.view) if (v.k === 'maison' && !v.st) v.st = 'exp'; HA_ATT = null")
+        await ev("cvSend('rallume s’il te plaît', { voix: true })"); await pg.wait_for_timeout(1000)
+        r["ctx_confirmer"] = [STATES["switch.prise_cuisine"]["state"], STATES["switch.prise_bureau"]["state"], await ev("!!HA_ATT"), await ev("JV.view.filter(v => v.k === 'maison' && !v.st).length"), await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), len(CALLS) - k0, sorted(json.loads(x["b"])["entity_id"] for x in HA_LOG[h1:] if x["m"] == "POST")]
+        await ev("for (const v of JV.view) if (v.k === 'maison' && !v.st) v.st = 'exp'; HA_ATT = null")
+        # contexte vide ou expiré : le comportement d'avant (Claude)
+        await ev("HA_DER = null"); k1 = len(CALLS)
+        await ev("cvSend('rallume s’il te plaît', {})"); await pg.wait_for_timeout(1000)
+        r["ctx_vide"] = [len(CALLS) - k1 > 0, STATES["switch.prise_salon"]["state"]]
+        await ev("cvSend('éteins la lampe canapé', {})"); await pg.wait_for_timeout(800)
+        await pg.clock.fast_forward(9 * 60000); k1 = len(CALLS)
+        r["ctx_9min"] = [await ev("!!haDerVivant()"), await ev("!!haComprend('rallume')")]
+        await pg.clock.fast_forward(2 * 60000)
+        await ev("cvSend('rallume s’il te plaît', {})"); await pg.wait_for_timeout(1000)
+        r["ctx_expire"] = [await ev("!!haDerVivant()"), len(CALLS) - k1 > 0, STATES["switch.prise_canape"]["state"]]
+        # Claude exécute maison_agir : silence = texte final supprimé, ni bulle ni voix, message gardé avec le marqueur
+        STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_canape"]["state"] = "on"; STATES["switch.prise_bureau"]["state"] = "on"
+        AGIR[0] = {"action": "eteindre", "appareils": ["lampe salon", "lampe canapé"]}; await ev("HA_DER = null")
+        k1 = len(CALLS); e0 = await ev("JV_ECLATS"); s0 = await ev("__spk.length"); a0 = await ev(na); h1 = len(HA_LOG)
+        await ev("cvSend('plonge le salon dans le noir', { voix: true })"); await pg.wait_for_timeout(1200)
+        r["claude_silence"] = [len(CALLS) - k1, STATES["switch.prise_salon"]["state"], STATES["switch.prise_canape"]["state"], await ev("JV_ECLATS") - e0, await ev("__spk.length") - s0, await ev(na) - a0,
+                               await ev("JV.msgs.slice(-2).map(m => m.content)"), await ev("JV.view.filter(v => v.r === 'u').slice(-1)[0].t"), await ev("JV_MAISON_SILENCE.mode"), await ev("JV.view.some(v => v.r === 'a' && !String(v.t || '').trim())"),
+                               len([x for x in HA_LOG[h1:] if x["m"] == "POST"]), await ev("JV.busy")]
+        r["claude_contexte"] = await ev("haDerVivant() && [haDerVivant().act, haDerVivant().L]")
+        STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_canape"]["state"] = "on"
+        e0 = await ev("JV_ECLATS"); s0 = await ev("__spk.length")
+        await ev("jvAuCercle('plonge le salon dans le noir')"); await pg.wait_for_timeout(1200)
+        r["claude_silence_rond"] = [STATES["switch.prise_salon"]["state"], await ev("JV_ECLATS") - e0, await ev("__spk.length") - s0, await ev("!!JV_BULLE"), await ev("$('jvBulleTxt') ? $('jvBulleTxt').textContent : ''"), await ev("JV_MAISON_SILENCE.mode")]
+        # tour suivant sans maison : le drapeau est remis à zéro et Claude parle
+        AGIR[0] = None; a0 = await ev(na)
+        await ev("cvSend('raconte-moi une blague', { voix: true })"); await pg.wait_for_timeout(800)
+        r["claude_drapeau_reset"] = [await ev("JV_MAISON_SILENCE"), await ev(na) - a0]
+        # très bref : seulement la phrase locale ; normal : inchangé (Claude parle)
+        AGIR[0] = {"action": "eteindre", "appareils": ["lampe salon", "lampe canapé"]}
+        await ev("haEcrit({ rep: 'bref' })"); await pg.wait_for_timeout(200); STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_canape"]["state"] = "on"; e0 = await ev("JV_ECLATS"); a0 = await ev(na)
+        await ev("cvSend('plonge le salon dans le noir', {})"); await pg.wait_for_timeout(1200)
+        r["claude_bref"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), await ev(na) - a0, await ev("JV_ECLATS") - e0, STATES["switch.prise_salon"]["state"]]
+        await ev("haEcrit({ rep: 'normal' })"); await pg.wait_for_timeout(200); STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_canape"]["state"] = "on"; a0 = await ev(na)
+        await ev("cvSend('plonge le salon dans le noir', {})"); await pg.wait_for_timeout(1200)
+        r["claude_normal"] = [await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), await ev(na) - a0, await ev("JV_MAISON_SILENCE")]
+        # échec partiel en silence : Claude parle, rien n'est supprimé, pas d'éclat
+        await ev("haEcrit({ rep: 'silence' })"); await pg.wait_for_timeout(200)
+        MUET.add("switch.prise_bureau"); STATES["switch.prise_salon"]["state"] = "on"; STATES["switch.prise_bureau"]["state"] = "on"
+        AGIR[0] = {"action": "eteindre", "appareils": ["lampe salon", "lampe bureau"]}; e0 = await ev("JV_ECLATS"); a0 = await ev(na); k1 = len(CALLS)
+        await ev("cvSend('plonge le salon et le bureau dans le noir', { voix: true })"); await pg.wait_for_timeout(1200)
+        tr = json.dumps(CALLS[-1]["messages"][-1]["content"], ensure_ascii=False) if len(CALLS) > k1 else ""
+        r["claude_partiel"] = [await ev("JV_MAISON_SILENCE"), await ev("JV_ECLATS") - e0, await ev(na) - a0, await ev("JV.view.filter(v => v.r === 'a').slice(-1)[0].t"), "sauf lampe bureau" in tr.lower()]
+        MUET.discard("switch.prise_bureau")
+        # un autre outil dans le même tour : la réponse de Claude n'est jamais supprimée (test direct de la règle)
+        AGIR[0] = None; await ev("window.JV_MAISON_SILENCE = ''")
         await ev("CFG.jvParle = false; CFG.vSay = '0'")
         # 5. hors liste blanche : refusé, rien n'est appelé
         h0 = len(HA_LOG)
@@ -349,6 +428,7 @@ async def main():
         r["rapport"] = (re.search(r"LOT F[^\n]*\n[^\n]*", rap) or [""])[0]
         # 11. après redémarrage : connexion relue, liste gardée, commande toujours possible
         await pg.reload(); await pg.wait_for_timeout(4000)
+        r["ctx_reload"] = await ev("HA_DER")
         await ev("haFaireTexte('éteins la lampe chambre')"); await pg.wait_for_timeout(800)
         r["relu"] = [await ev("!!HA_CX"), await ev("haListe().length"), STATES["switch.prise_chambre"]["state"]]
         # 12. navigateur seul (PWA) : même page servie en http → fetch direct (CORS) ; la limite https est dite
