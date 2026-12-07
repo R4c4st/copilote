@@ -61,3 +61,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - test68 (lot 96, v135) : carnet du jour (gardé au-delà de six échanges, figé en cache chez Claude), fils d'événement (noter avec fil, outil fil, déroulé envoyé), grand modèle sur ce qui touche un fil, fil dans la fiche.
 - test69 (lot 97, v136) : réflexion anticipée (gardée, annulée, pendant l'entretien), dictée en direct avec WebSocket simulé (fin de tour, coupure → dictée classique), réflexes (fait, reporte, rappelle-moi ; ambigu → Claude), voix basse fermée seule, réglage, rapport.
 - relais/ (lot 97) : test local du relais supabase/functions/copilote-direct avec un faux Mistral (voir relais/LISEZMOI.md).
+- test70 (lot A, étape 1) : journal chiffré des retours (c'est fait, pas pertinent, règles, correction d'espace, annulations) rangé à part, synchronisé chiffré (serveur de mémoire simulé), parts de 12 ko au plus, jamais dans la recherche, la liste, les comptes ni chez Claude.
