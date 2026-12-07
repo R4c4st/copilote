@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nestor · test de la TV</title>
+<!-- Lot F · test de 10 minutes pour la LG (webOS 4.x, Chromium ~53) AVANT le reste. ES5 seulement.
+     Rien n'est envoyé nulle part : la page lit seulement /api/ pour vérifier l'accès, si une session ou un jeton existe. -->
+<style>
+html,body{margin:0;padding:0;background:#05080f;color:#e8eef2;font-family:Arial,sans-serif;font-size:22px;overflow:hidden}
+#tete{padding:20px 40px 0}
+h1{font-size:34px;color:#2eb8c4;margin:0 0 6px;font-weight:normal;letter-spacing:4px}
+#lignes{padding:10px 40px}
+.l{display:-webkit-box;display:-webkit-flex;display:flex;padding:9px 0;border-bottom:1px solid #1c2a35}
+.l .n{width:36%;color:#9fb3bd}
+.l .v{-webkit-box-flex:1;-webkit-flex:1;flex:1}
+.ok{color:#58d68d}.ko{color:#ec5f5f}.att{color:#f2c14e}
+#boutons{padding:14px 40px}
+button{font-size:22px;padding:12px 22px;margin:0 14px 10px 0;background:#10202c;color:#e8eef2;border:2px solid #2eb8c4;border-radius:8px}
+button:focus{background:#2eb8c4;color:#05080f;outline:none}
+#cv{position:absolute;right:30px;bottom:30px;width:640px;height:360px;border:1px solid #1c2a35}
+#resume{padding:6px 40px;font-size:24px}
+</style>
+</head>
+<body>
+<div id="tete"><h1>TEST DE LA TV · NESTOR</h1><div>Télécommande : flèches pour choisir, OK pour appuyer. Notez le récapitulatif en bas (photo avec le téléphone).</div></div>
+<div id="lignes"></div>
+<div id="boutons">
+  <button id="bPlein">1 · plein écran</button><button id="bSon">2 · jouer un son</button><button id="bVoix">3 · voix du navigateur</button><button id="bTts">4 · voix de Home Assistant</button><button id="b4k">5 · fluidité</button>
+</div>
+<div id="resume"></div>
+<canvas id="cv" width="640" height="360"></canvas>
+<audio id="aud" preload="auto"></audio>
+<script src="nestor-tv-config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.NESTOR_TV || {}, R = {};
+  function $(id) { return document.getElementById(id); }
+  function ligne(cle, nom, val, cls) {
+    R[cle] = { n: nom, v: val, c: cls || "" };
+    var box = $("lignes"), el = $("l_" + cle);
+    if (!el) { el = document.createElement("div"); el.className = "l"; el.id = "l_" + cle; el.innerHTML = "<div class='n'></div><div class='v'></div>"; box.appendChild(el); }
+    el.childNodes[0].textContent = nom; el.childNodes[1].textContent = val; el.childNodes[1].className = "v " + (cls || "");
+    resume();
+  }
+  function resume() {
+    var ok = [], ko = [], k;
+    for (k in R) { if (!R.hasOwnProperty(k)) continue; if (R[k].c === "ok") ok.push(k); else if (R[k].c === "ko") ko.push(k); }
+    $("resume").textContent = "RÉCAP · marche : " + (ok.join(", ") || "—") + " · ne marche pas : " + (ko.join(", ") || "—");
+  }
+  var q = window.location.search || "";
+  // (1) ouverture automatique : l'automatisation ouvre cette page avec ?auto=1 (webostv.command system.launcher/open)
+  ligne("ouverture", "1. ouverte par Home Assistant", q.indexOf("auto=1") >= 0 ? "oui, ouverte toute seule" : "ouverte à la main (relancer avec l'automatisation de test)", q.indexOf("auto=1") >= 0 ? "ok" : "att");
+  var ua = navigator.userAgent || "", m = /Chrome\/(\d+)/.exec(ua), w = /Web0S|webOS/i.test(ua);
+  ligne("navigateur", "navigateur", (w ? "webOS · " : "") + (m ? "Chromium " + m[1] : "inconnu") + " · " + ua.slice(0, 90), m ? "ok" : "att");
+  ligne("ecran", "taille de la page", (window.innerWidth || 0) + " × " + (window.innerHeight || 0) + " (écran " + screen.width + " × " + screen.height + ", densité " + (window.devicePixelRatio || 1) + ")", "");
+  // (2) plein écran : la barre d'adresse se voit si la page est plus petite que l'écran
+  function plein() {
+    var vraie = (window.innerHeight || 0) >= (screen.height || 0) - 2 && (window.innerWidth || 0) >= (screen.width || 0) - 2;
+    var api = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    ligne("plein_ecran", "2. plein écran", (vraie ? "oui, la page occupe tout l'écran" : "non, il reste une barre (" + (screen.height - window.innerHeight) + " px)") + (api ? " · bouton plein écran disponible" : " · pas d'API plein écran"), vraie ? "ok" : "ko");
+  }
+  plein(); window.addEventListener("resize", plein);
+  $("bPlein").onclick = function () {
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!f) { ligne("plein_ecran", "2. plein écran", "pas d'API plein écran dans ce navigateur", "ko"); return; }
+    try { var p = f.call(d); if (p && p.then) p.then(null, function () { ligne("plein_ecran", "2. plein écran", "refusé par le navigateur", "ko"); }); } catch (e) { ligne("plein_ecran", "2. plein écran", "erreur : " + e.message, "ko"); }
+    setTimeout(plein, 1500);
+  };
+  ligne("canvas", "canvas 2D", (document.createElement("canvas").getContext ? "oui" : "non"), document.createElement("canvas").getContext ? "ok" : "ko");
+  ligne("stockage", "session Home Assistant dans ce navigateur", (function () { try { return window.localStorage.getItem("hassTokens") ? "oui (connecté une fois)" : "non (se connecter une fois à Home Assistant ici)"; } catch (e) { return "stockage local indisponible"; } })(), "");
+  // (3) son : un bip fabriqué ici (WAV), joué sans appui puis avec appui
+  function bip() {
+    var n = 8000, d = 0.6, k = Math.floor(n * d), b = new Uint8Array(44 + k), v = new DataView(b.buffer), i;
+    function s(o, t) { for (var j = 0; j < t.length; j++) b[o + j] = t.charCodeAt(j); }
+    s(0, "RIFF"); v.setUint32(4, 36 + k, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, n, true); v.setUint32(28, n, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, "data"); v.setUint32(40, k, true);
+    for (i = 0; i < k; i++) b[44 + i] = 128 + Math.round(60 * Math.sin(2 * Math.PI * 660 * i / n));
+    var str = ""; for (i = 0; i < b.length; i++) str += String.fromCharCode(b[i]);
+    return "data:audio/wav;base64," + btoa(str);
+  }
+  function joue(auto) {
+    var a = $("aud"); a.src = bip();
+    var cle = auto ? "son_auto" : "son_appui", nom = auto ? "3. son sans appui (autoplay)" : "3. son après appui";
+    try {
+      var p = a.play();
+      if (p && p.then) p.then(function () { ligne(cle, nom, "joué : l'avez-vous entendu ?", "ok"); }, function (e) { ligne(cle, nom, "bloqué (" + (e && e.name) + ")", "ko"); });
+      else ligne(cle, nom, "lancé (ancien navigateur, pas de réponse) : l'avez-vous entendu ?", "att");
+    } catch (e) { ligne(cle, nom, "erreur : " + e.message, "ko"); }
+  }
+  setTimeout(function () { joue(true); }, 1200);
+  $("bSon").onclick = function () { joue(false); };
+  var vx = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  ligne("voix_nav", "voix du navigateur", vx ? "disponible (bouton 3 pour l'entendre)" : "absente : la voix viendra de Home Assistant", vx ? "att" : "ko");
+  $("bVoix").onclick = function () {
+    if (!vx) return;
+    var u = new SpeechSynthesisUtterance("Bonjour monsieur. Ceci est un test de la voix de Nestor."); u.lang = "fr-FR";
+    u.onend = function () { ligne("voix_nav", "voix du navigateur", "lue jusqu'au bout : l'avez-vous entendue ?", "ok"); };
+    u.onerror = function () { ligne("voix_nav", "voix du navigateur", "erreur de lecture", "ko"); };
+    window.speechSynthesis.speak(u);
+  };
+  // accès à Home Assistant (lecture de /api/ seulement)
+  function jeton() { try { var s = JSON.parse(window.localStorage.getItem("hassTokens") || "null"); if (s && s.access_token && s.expires > new Date().getTime()) return s.access_token; } catch (e) {} return C.jeton || ""; }
+  function api(meth, url, corps, fini) {
+    var j = jeton(); if (!j) { fini(0, null); return; }
+    var x = new XMLHttpRequest(); x.open(meth, url, true); x.timeout = 6000; x.setRequestHeader("Authorization", "Bearer " + j); if (corps) x.setRequestHeader("Content-Type", "application/json");
+    x.onreadystatechange = function () { if (x.readyState === 4) { var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} fini(x.status, d); } };
+    x.ontimeout = function () { fini(-1, null); }; x.send(corps || null);
+  }
+  api("GET", "/api/", null, function (st) { ligne("acces_ha", "accès à Home Assistant", st === 200 ? "oui" : st === 0 ? "ni session ni jeton (normal au premier essai)" : "refusé ou injoignable (" + st + ")", st === 200 ? "ok" : st === 0 ? "att" : "ko"); });
+  $("bTts").onclick = function () {
+    if (!C.tts_moteur) { ligne("voix_ha", "voix de Home Assistant", "renseignez tts_moteur dans nestor-tv-config.js", "att"); return; }
+    api("POST", "/api/tts_get_url", JSON.stringify({ engine_id: C.tts_moteur, message: "Bonjour monsieur. Test de la voix de Home Assistant.", language: "fr" }), function (st, d) {
+      if (st !== 200 || !d || !d.url) { ligne("voix_ha", "voix de Home Assistant", "son non fabriqué (" + st + ")", "ko"); return; }
+      var a = $("aud"); a.src = d.url; var p = a.play();
+      if (p && p.then) p.then(function () { ligne("voix_ha", "voix de Home Assistant", "jouée : l'avez-vous entendue ?", "ok"); }, function () { ligne("voix_ha", "voix de Home Assistant", "bloquée par le navigateur", "ko"); });
+      else ligne("voix_ha", "voix de Home Assistant", "lancée : l'avez-vous entendue ?", "att");
+    });
+  };
+  // (4) fluidité : le même ciel en 1080p puis à la taille de l'écran, images par seconde mesurées 6 s chacun
+  function mesure(w, h, fini) {
+    var cv = $("cv"), cx = cv.getContext("2d"), P = [], i, n = 0, t0 = 0, N = C.points || 60;
+    cv.width = w; cv.height = h;
+    for (i = 0; i < N; i++) P.push({ x: Math.random() * w, y: Math.random() * h, vx: Math.random() - 0.5, vy: Math.random() - 0.5 });
+    var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(new Date().getTime()); }, 16); };
+    function im(t) {
+      if (!t0) t0 = t; n++;
+      cx.clearRect(0, 0, w, h);
+      var a, b, j, d2, M = 150 * w / 1920;
+      for (i = 0; i < N; i++) { a = P[i]; a.x = (a.x + a.vx + w) % w; a.y = (a.y + a.vy + h) % h; }
+      cx.strokeStyle = "rgba(46,184,196,.2)";
+      for (i = 0; i < N; i++) for (j = i + 1; j < N; j++) { a = P[i]; b = P[j]; d2 = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y); if (d2 < M * M) { cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); } }
+      cx.fillStyle = "#2eb8c4"; for (i = 0; i < N; i++) { cx.beginPath(); cx.arc(P[i].x, P[i].y, 2 * w / 1920 + 1, 0, 6.283); cx.fill(); }
+      if (t - t0 < 6000) raf(im); else fini(Math.round(n * 1000 / (t - t0)));
+    }
+    raf(im);
+  }
+  $("b4k").onclick = function () {
+    ligne("fluidite", "4. fluidité", "mesure en cours (12 s)…", "att");
+    mesure(1920, 1080, function (a) {
+      var W = Math.round(screen.width * (window.devicePixelRatio || 1)), H = Math.round(screen.height * (window.devicePixelRatio || 1));
+      mesure(W, H, function (b) {
+        ligne("fluidite", "4. fluidité", "1080p : " + a + " images/s · " + W + "×" + H + " : " + b + " images/s (fluide si ≥ 20)", a >= 20 ? "ok" : "ko");
+        $("cv").width = 640; $("cv").height = 360;
+      });
+    });
+  };
+  try { $("bPlein").focus(); } catch (e) {}
+})();
+</script>
+</body>
+</html>
