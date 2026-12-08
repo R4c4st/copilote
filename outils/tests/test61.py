@@ -65,7 +65,7 @@ async def main():
         await ev("CFG.jvCurseurs.humour = 75; CFG.jvCurseurs.impertinence = 75")
         r["a75"] = await dis("merci bien")
         r["fusion"] = await ev("(async () => { S.items.unshift({ id: 'f1', created: 1, done: false, title: 'Courses Intermarché', cat: 'tache', u: 2, place: 'x', note: 'y' }, { id: 'f2', created: 2, done: false, title: 'Courses Intermarché', cat: 'tache', u: 2, due: today(), time: '17:30' }, { id: 'f3', created: 3, done: false, title: 'Départ à 17h25 pour Intermarché', cat: 'tache', u: 2, due: today(), time: '17:20' }); save(); const L0 = S.items.filter(i => /^f\\d/.test(i.id)).map(i => i.id); await jvFusionne(SPACE, ['f1', 'f2', 'f3']); return [spaceState(SPACE).items.filter(i => /^f\\d/.test(i.id)).map(i => [i.id, i.due, i.time, i.done]), L0] })()")
-        r["rond"] = await ev("(async () => { CFG.jvCurseurs.humour = 100; await jvCerveau('ranger la cave', 'voix'); return [$('jvBulleTxt').textContent, document.body.classList.contains('jv-bulle')] })()")
+        r["rond"] = await ev("(async () => { CFG.jvCurseurs.humour = 100; await jvCerveau('ranger la cave', 'voix'); return [($('jvBulleTxt') || {}).textContent || '(pas de bulle : v148, pas de pique sans munition)', document.body.classList.contains('jv-bulle')] })()")
         r["rapport"] = await ev("(async () => { const t = await jvRapportTech(7); return t.slice(t.indexOf('LOT 89')) })()")
         r["errors"] = errors
         for k, v in r.items(): print(k, json.dumps(v, ensure_ascii=False))
