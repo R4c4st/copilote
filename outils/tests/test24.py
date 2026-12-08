@@ -16,7 +16,7 @@ async def main():
         r = {}
         r["proches_txt"] = await pg.evaluate("[typeof jvProchesTxt('perso'), Array.isArray(jvProches())]")
         r["entretien"] = await pg.evaluate("""[jvFcDemande('Faisons connaissance.'), jvFcDemande('Nestor, faisons connaissance'), jvFcDemande('Rappelle-moi de faire connaissance avec le nouveau voisin samedi'), jvFcDemande('apprends à me connaître')]""")
-        r["cadeaux"] = await pg.evaluate("""[(JV_CAD_RX.exec('idée cadeau pour Marie-Claire : un livre') || [])[1] || null, JV_CAD_RX.exec('Cadeau pour Sacha, commander avant vendredi'), (JV_CAD_RX.exec('idée cadeau pour Sacha, un livre de golf') || [])[2] || null]""")
+        r["cadeaux"] = await pg.evaluate("""[(JV_CAD_RX.exec('idée cadeau pour Marie-Claire : un livre') || [])[1] || null, JV_CAD_RX.exec('Cadeau pour Léo, commander avant vendredi'), (JV_CAD_RX.exec('idée cadeau pour Léo, un livre de golf') || [])[2] || null]""")
         r["dans_2_heures"] = await pg.evaluate("parseWhen('rappelle-moi dans 2 heures de sortir le linge').time")
         r["a_15h"] = await pg.evaluate("parseWhen('demain à 15h dentiste').time")
         r["pret"] = await pg.evaluate("[JV_SANS_VOITURE.test('rdv garage : pas de voiture de prêt'), JV_SANS_VOITURE.test('pas de voiture demain, je prends le bus')]")

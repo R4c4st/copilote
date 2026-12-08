@@ -1124,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 150;
+window.NESTOR_BUILD = 151;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 150;
+const TEMPO_BUILD = 151;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5563,7 +5563,7 @@ const CV_TOOLS = [
       action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une" },
       id: { type: "string", description: "L'id donné par l'outil taches (le plus sûr)." },
       ids: { type: "array", items: { type: "string" }, description: "fusionner : les id des doublons (deux ou plus) ; sinon recherche + date_actuelle les trouve tous" },
-      recherche: { type: "string", description: "Sinon, des mots de son titre, ex. « marché de Noël Yann »." },
+      recherche: { type: "string", description: "Sinon, des mots de son titre, ex. « marché de Noël Paul »." },
       date_actuelle: { type: "string", description: "AAAA-MM-JJ : sa date actuelle, pour départager deux exemplaires." },
       nouvelle_date: { type: "string", description: "AAAA-MM-JJ" }, nouvelle_heure: { type: "string", description: "HH:MM" },
       nouveau_titre: { type: "string" } },
@@ -5810,7 +5810,7 @@ async function cvCallFlux(extras, surTexte, effort){
     clearTimeout(wd);
     let j = null; try { j = await r.json(); } catch (e) {}
     if (niv > 0 && r.status === 400 && /cache_control|output_config|effort|ttl/i.test(JSON.stringify(j || ""))) { if (R) { JV_CACHE_R = cvNivSuivant(niv, j); return cvCallFlux(JV_CACHE_R, surTexte, effort); } JV_CACHE = cvNivSuivant(niv, j); return cvCallFlux(JV_CACHE, surTexte, effort); }
-    if (R && r.status !== 401) { try { jvBN("erreur", "réflexion", `${R.nom} ${r.status} → majordome`); } catch (e) {} JV_ROUTE = jvAgent("majordome", "repli"); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; if (JV_CHRONO) { JV_CHRONO.ag = "majordome"; JV_CHRONO.mo = jvModeleCourt(CV_MODEL); } return cvCallFlux(extras, surTexte, effort); }   // le spécialiste ne répond pas : le majordome reprend
+    if (R && r.status !== 401) { try { jvBN("erreur", "réflexion", `${R.nom} ${r.status} → majordome · ${String(j && j.error && j.error.message || "").slice(0, 160)}`); } catch (e) {} JV_ROUTE = jvAgent("majordome", "repli"); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; if (JV_CHRONO) { JV_CHRONO.ag = "majordome"; JV_CHRONO.mo = jvModeleCourt(CV_MODEL); } return cvCallFlux(extras, surTexte, effort); }   // le spécialiste ne répond pas : le majordome reprend
     throw { status: r.status, j };
   }
   // pas de flux (réglage, ou réponse déjà entière) : comme avant
@@ -6175,6 +6175,8 @@ async function cvSend(text, opt){
     const why = !s ? "pas de réseau" : s === 401 ? "clé Claude refusée" : s === 429 ? "Claude est saturé, réessayez dans un instant" : s === 529 ? "Claude est surchargé, réessayez dans un instant" : `erreur ${s}${m ? " : " + m.slice(0, 120) : ""}`;
     if (jvCreditVide(m)) { JV.view.push({ r: "e", t: "J'ai bien peur que le crédit Claude soit épuisé, monsieur. Rechargez votre compte dans la console Claude (Plans & Billing), puis réessayez.", retry: text }); jvCreditAlerte(); }
     else JV.view.push({ r: "e", t: `Je n'ai pas pu répondre (${why}).`, retry: text });
+    try { if (s && s !== 401) jvBN("erreur", "réflexion", "détail " + s + " : " + m.slice(0, 160)); } catch (e2) {}
+    try { if (voix && CFG.jvParle !== false && CFG.vSay !== "0") jvVoixPhrase(!s ? "Pas de réseau, monsieur : je n'ai pas pu répondre." : "Je n'ai pas pu répondre, monsieur. Vérifiez que rien n'est resté à faire."); } catch (e2) {}   // v151 : jamais muet
   }
   JV.busy = false; cvStatus(""); await cvSave(); cvPaint();
   return reussi;
@@ -8096,7 +8098,7 @@ function paintCurseurs(){
 }
 
 /* ---------- lot 24 · une liste ou un texte : par mail, en fichier, copié ou partagé ---------- */
-var JV_PARTAGE_TOOLS = [{ name: "partager", description: "Quand il veut récupérer ou transmettre un texte : une liste (courses, matériel, à faire…), un compte rendu, des références. « Copie-la dans un mail », « fais-en un fichier », « envoie-la à Christelle », « partage-la ». S'exécute tout de suite sur son téléphone.",
+var JV_PARTAGE_TOOLS = [{ name: "partager", description: "Quand il veut récupérer ou transmettre un texte : une liste (courses, matériel, à faire…), un compte rendu, des références. « Copie-la dans un mail », « fais-en un fichier », « envoie-la à Julie », « partage-la ». S'exécute tout de suite sur son téléphone.",
   input_schema: { type: "object", properties: {
     comment: { type: "string", enum: ["mail", "fichier", "copier", "partager"], description: "mail : son appli mail s'ouvre, prête à envoyer ; fichier : un fichier texte .txt à enregistrer ou envoyer ; copier : dans le presse-papiers ; partager : le menu de partage (WhatsApp, SMS…)." },
     titre: { type: "string", description: "Titre court : objet du mail, nom du fichier." },
@@ -8565,7 +8567,7 @@ const JV_PROCHE_TOOLS = [
       telephone: { type: "string", description: "Seulement un numéro trouvé avec chercher_contact et confirmé." },
       anniversaire: { type: "string", description: "JJ/MM, ou « 12 mars »." },
       notes: { type: "string", description: "Détails utiles pour plus tard." },
-      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Seb OCI »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
+      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Seb Boulot »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
       espace: { type: "string", enum: ["perso", "pro"] },
       action: { type: "string", enum: ["ajouter", "ignorer", "retirer"] } },
       required: ["nom"] } },
@@ -9358,7 +9360,7 @@ async function toolCadeaux(x){
 JV_LOCAL.noter_idee_cadeau = toolCadeauNoter; JV_LOCAL.idees_cadeaux = toolCadeaux;
 JV_ATTENTE.noter_idee_cadeau = "je note l'idée…"; JV_ATTENTE.idees_cadeaux = "je regarde vos idées cadeaux…";
 // au cercle, sans « Nestor » : « idée cadeau pour Léo : une montre »
-const JV_CAD_RX = /^\s*(?:id[ée]es?\s+(?:de\s+)?cadeaux?|cadeau)\s+pour\s+([\p{L}][\p{L}'’ -]{0,30}?)\s*(?::|\s[–-]\s|,(?=\s*(?:un|une|des|le|la|les|du|de|d'|l')\s?))\s*(.{2,120}?)[\s.]*$/iu;   // « Marie-Claire » reste un prénom ; « cadeau pour Sacha, commander avant vendredi » reste une tâche
+const JV_CAD_RX = /^\s*(?:id[ée]es?\s+(?:de\s+)?cadeaux?|cadeau)\s+pour\s+([\p{L}][\p{L}'’ -]{0,30}?)\s*(?::|\s[–-]\s|,(?=\s*(?:un|une|des|le|la|les|du|de|d'|l')\s?))\s*(.{2,120}?)[\s.]*$/iu;   // « Marie-Claire » reste un prénom ; « cadeau pour Léo, commander avant vendredi » reste une tâche
 
 /* ---------- aller chercher quelqu'un : lieu demandé une fois, départ calculé, adresse dans l'agenda ---------- */
 const JV_CHERCHE_RX = /\b(?:cherch\w*|r[ée]cup[ée]r\w*|d[ée]pos\w*|emmen\w*|ramen\w*)\s+([\p{L}][\p{L}'’-]*)\s+(à la|à l['’]|au|aux|à|chez)\s+([^,.;!?]{2,60})/iu;
@@ -12928,7 +12930,7 @@ Pour chaque conversation :
 - confiance : de 0 à 1, ta certitude sur attend.
 - raison : 3 à 8 mots, pourquoi.
 - faire : 0 à 2 choses concrètes que LUI doit faire ou retenir, nées de la conversation (rendez-vous, ${promOn() ? "" : "appel promis, "}objet à apporter, échéance, adresse, code, colis) : {"titre":"…","date":"AAAA-MM-JJ" ou null,"heure":"HH:MM" ou null,"lieu":"…" ou null,"sur":0 à 1}. Le titre est court, commence par un verbe ou la chose, et nomme la personne. Jamais une réponse à envoyer (c'est attend). Jamais d'invention : pas de date si le fil n'en donne pas.
-- espace : "pro" (son travail : clients, chantiers, collègues, techniciens, matériel, OCI) ou "perso" ; null si tu ne sais pas.
+- espace : "pro" (son travail : clients, chantiers, collègues, techniciens, matériel) ou "perso" ; null si tu ne sais pas.
 - info : pour un groupe seulement, une ligne qui résume ce qui s'y est dit d'utile (« sortie samedi 9 h confirmée »), sinon "".
 ${promOn() ? `- promesses : 0 à 2 engagements NOUVEAUX dans les derniers messages : {"sens":"lui"|"eux","qui":"…","quoi":"…","date":"AAAA-MM-JJ" ou null,"heure":"HH:MM" ou null,"sur":0 à 1}. « lui » : il s'engage envers quelqu'un (« je t'envoie le devis lundi », « je te rappelle demain », « je passe jeudi », « je m'en occupe ») ; « eux » : quelqu'un s'engage envers lui (« je vous envoie le plan ce soir », « je te rends ta perceuse samedi », « je te redis demain »). qui : la personne concernée (dans un groupe, celle qui a parlé). quoi : court ; pour lui, à l'infinitif en nommant la personne (« envoyer le devis à Marc ») ; pour eux, la chose attendue (« le plan de l'Hôtel du Parc »). Jamais les politesses (« on s'appelle », « à bientôt »), ni ce qui est déjà fait, ni ce qui figure déjà dans « Promesses en cours ». Sa promesse va ici, pas dans faire.
 - tenues : les id des « Promesses en cours » de ce fil que le fil montre tenues (la chose est envoyée ou arrivée, « voilà le devis », « bien reçu », il a rappelé).
@@ -15407,9 +15409,9 @@ if (jourVue()) render();
 function jvCalme(){ return CFG.jvCalme === today(); }
 function jvPalier(h){ return h <= 0 ? 0 : h <= 25 ? 25 : h < 63 ? 50 : h < 88 ? 75 : 100; }
 /* v148 · l'humour de machine : le curseur unique règle la fréquence et l'audace, jamais un quota ; sans munition, pas de blague */
-const JV_ETALON = { 50: ["Troisième report de la réponse à Julien. J'ouvre un dossier.", "Le planning « Été » a tenu jusqu'en décembre, ce qui est déjà honorable."],
+const JV_ETALON = { 50: ["Troisième report de la réponse à Hugo. J'ouvre un dossier.", "Le planning « Été » a tenu jusqu'en décembre, ce qui est déjà honorable."],
   75: ["Lumières éteintes. Je persiste à ne pas comprendre pourquoi vous en avez besoin : un capteur de plus et le problème disparaissait.", "Quatrième « je le fais demain » cette semaine. Record de la saison."],
-  100: ["Conformément à l'article 7, je ne commente pas Combi Events.", "Quatre réveils entre 6 h 06 et 6 h 18. J'en déduis que le premier sert surtout à prévenir les trois autres."] };
+  100: ["Conformément à l'article 7, je ne commente pas Alpha Events.", "Quatre réveils entre 6 h 06 et 6 h 18. J'en déduis que le premier sert surtout à prévenir les trois autres."] };
 const JV_NIV = {
   impertinence: { 0: "aucune plaisanterie, aucune pique, aucun commentaire sur lui", 25: "rarement : seulement quand une munition est excellente ; une litote discrète", 50: "quand une munition s'y prête vraiment ; pince-sans-rire, un peu noir", 75: "dès qu'une munition s'y prête ; plus noir, plus audacieux, tu le contredis volontiers", 100: "à chaque munition qui en vaut la peine ; audace maximale, humour noir à froid, aucun ménagement sur ses reports, ses retards et ses oublis ; mais toujours rien sans munition" },
   concision: ["tu développes volontiers", "des réponses détaillées", "deux à trois phrases", "une à deux phrases courtes", "quelques mots"],
@@ -15432,8 +15434,8 @@ Ton humour : l'humour de machine (remplace toute autre consigne d'humour)
 - Mécaniques, à varier :
   · l'étonnement de la machine : « Lumières éteintes. Je persiste à ne pas comprendre pourquoi vous en avez besoin : un capteur de plus et le problème disparaissait. »
   · la statistique froide : « Quatrième “je le fais demain” cette semaine. Record de la saison. »
-  · le dossier, la procédure absurde : « Troisième report de la réponse à Julien. J'ouvre un dossier. »
-  · le protocole obscur, jamais expliqué, comme une règle interne qu'il ne connaît pas : « Conformément à l'article 7, je ne commente pas Combi Events. »
+  · le dossier, la procédure absurde : « Troisième report de la réponse à Hugo. J'ouvre un dossier. »
+  · le protocole obscur, jamais expliqué, comme une règle interne qu'il ne connaît pas : « Conformément à l'article 7, je ne commente pas Alpha Events. »
   · le décalage littéral : prendre sa phrase exactement au pied de la lettre.
   · la litote et l'humour noir à froid, qui le visent lui, ses tâches, son matériel, ses habitudes, les absurdités du quotidien.
 - Jugement, pas quota : tu ne plaisantes que si tu as quelque chose de VRAI à relever, accroché à une munition du bloc <humour> de <contexte> ou à un fait précis de cette conversation. Sans munition : aucune blague. Pas de blague plutôt qu'une blague forcée. Jamais de formule passe-partout (« quel optimisme », « bonne chance », « un grand garçon »).
@@ -15954,7 +15956,7 @@ function jvNet(t, etat){
   }; }
 
 /* « elle vous écrit beaucoup » : à l'écran, pour lui seul, une fois par jour ; au moindre doute, rien */
-const JV_PRENOMS_F = new Set(("adeline agathe agnes alexandra alice alicia alison amandine amelie anais andrea angelique anne annie audrey aurelie aurore axelle barbara beatrice berengere brigitte capucine carine carole caroline catherine cecile celia celine chantal charlene charlotte chloe christelle christine cindy claire clara clemence coralie corinne cynthia deborah delphine elea elena elisa elise elodie eloise emeline emilie emma estelle eva fanny fabienne fiona florence flavie francoise gaelle gwendoline helene ines ingrid isabelle jade jeanne jennifer jessica joanna johanna josephine julia julie juliette justine karine katia laetitia laura laure laurence lea leila lena lilou lina lisa lise lola lorene louise lucie lucile ludivine lydie magali manon margaux margot marie marina marine marion marlene mathilde maud melanie melissa mireille morgane muriel myriam nadege nadia nathalie nina noemie oceane ophelie pascale patricia pauline peggy rachel romane roxane sabine sabrina salome sandra sandrine sarah severine solene sonia sophie stephanie suzanne sylvie tatiana valerie vanessa veronique virginie yasmine zoe").split(" "));
+const JV_PRENOMS_F = new Set(("adeline agathe agnes alexandra alice alicia alison amandine amelie anais andrea angelique anne annie audrey aurelie aurore axelle barbara beatrice berengere brigitte capucine carine carole caroline catherine cecile celia celine chantal charlene charlotte chloe julie christine cindy claire clara clemence coralie corinne cynthia deborah delphine elea elena elisa elise elodie eloise emeline emilie emma estelle eva fanny fabienne fiona florence flavie francoise gaelle gwendoline helene ines ingrid isabelle jade jeanne jennifer jessica joanna johanna josephine julia julie juliette justine karine katia laetitia laura laure laurence lea leila lena lilou lina lisa lise lola lorene louise lucie lucile ludivine lydie magali manon margaux margot marie marina marine marion marlene mathilde maud melanie melissa mireille morgane muriel myriam nadege nadia nathalie nina noemie oceane ophelie pascale patricia pauline peggy rachel romane roxane sabine sabrina salome sandra sandrine sarah severine solene sonia sophie stephanie suzanne sylvie tatiana valerie vanessa veronique virginie yasmine zoe").split(" "));
 const jvExclus = () => String(CFG.jvPasTaquin || "").split(/[,;\n]/).map(x => lecN(x)).filter(Boolean);
 function jvTaquinable(c){
   if (!c || c.g || String(c.id).startsWith("gm_")) return false;
@@ -16532,7 +16534,7 @@ var jvSendVox0 = sendVox;
       } else if (VOICE === V && V.proc && sil > 0) {
         const n = Date.now();
         if (!V.spoke && (V.loud || 0) >= 4 && (V.lastLoud || V.t0) - V.t0 > 400 && n - V.lastLoud > sil * 1000 + 1200) { jvStat("jv_voixbasse", { loud: V.loud }); validate(); return; }
-        if (V.spoke && n - V.t0 > 7000) CFG.silence = Math.max(sil, 2.3);
+        if (V.spoke && n - V.t0 > 7000) CFG.silence = Math.max(sil, n - V.t0 > 15000 ? 2 : 1.2);
       }
       return f.apply(this, arguments);
     } finally { CFG.silence = sil; }
@@ -18781,10 +18783,17 @@ const v9Filtre = d => p => {   // phrase par phrase : une annonce sans preuve es
     try { cvCount(j.usage, "contrôle « fait »"); } catch (e) {}
     V9.retenu.length = 0;
     if (surTexte) surTexte(" \n");
-    const n = JV.msgs.length;
-    JV.msgs.push({ role: "assistant", content: j.content }, { role: "user", content: "[Contrôle automatique de l'appli, pas lui] Tu annonces une action, mais aucun outil n'a réussi pendant ce tour : rien n'a été fait. Lance maintenant le bon outil, ou dis-lui franchement que ce n'est pas fait et pourquoi. Ne commente pas ce contrôle." });
+    // v151 : rien n'est rejoué (rejouer sa réponse était refusé par l'API, erreur 400) ; la consigne s'ajoute à la requête qui part
     let k;
-    try { k = await f.apply(this, arguments); } finally { JV.msgs.splice(n); }
+    V9.note = true;
+    try { k = await f.apply(this, arguments); }
+    catch (e) {
+      if (e && e.spec) throw e;
+      try { jvBN("erreur", "réflexion", "second essai refusé : " + (e && e.status || "réseau") + " " + String(e && e.j && e.j.error && e.j.error.message || "").slice(0, 160)); } catch (x) {}
+      V9.retenu.length = 0; V9.force = true;
+      return Object.assign({}, j, { content: [{ type: "text", text: V9_NON }], stop_reason: "end_turn" });
+    }
+    finally { V9.note = false; }
     const b = lire(k);
     if (b.u.some(u => V9_APPLIQUE.has(u.name))) { V9.preuve = true; v9Lache(); }
     else if (!b.u.length && v9Phrases(b.t).some(v9Menteur)) {
@@ -18792,6 +18801,14 @@ const v9Filtre = d => p => {   // phrase par phrase : une annonce sans preuve es
       k = Object.assign({}, k, { content: [{ type: "text", text: V9_NON }], stop_reason: "end_turn" });
     }
     return k;
+  }; }
+const V9_NOTE = "[Contrôle automatique de l'appli, pas lui] Tu allais annoncer une action, mais aucun outil n'a réussi pendant ce tour : rien n'a été fait. Lance maintenant le bon outil, ou dis-lui franchement que ce n'est pas fait et pourquoi. Ne commente pas ce contrôle.";
+{ const f = cvCorps; cvCorps = function(){
+    const c = f.apply(this, arguments);
+    if (!V9 || !V9.note || !c || !c.messages.length) return c;
+    const M = c.messages.slice(), m = M[M.length - 1];
+    if (m.role === "user") M[M.length - 1] = { role: "user", content: typeof m.content === "string" ? m.content + "\n\n" + V9_NOTE : m.content.concat({ type: "text", text: V9_NOTE }) };
+    return Object.assign({}, c, { messages: M });
   }; }
 { const f = cvSend; cvSend = async function(text, opt){
     if (V9 || JV.busy || !v9Ordre(text)) return f.apply(this, arguments);
@@ -18933,9 +18950,9 @@ JV_MAISON_TOOLS[1].input_schema.properties.action.enum.push("clignoter");
 /* « stop » pendant la séquence : pour le clignotement, pas pour la voix */
 { const f = capture; capture = function(text){ if (V9_CLI && /^(?:(?:nestor|jarvis)[ ,]+)?(?:stop|arr[êe]te|[çc]a suffit)[ .!]*$/i.test(String(text || "").trim())) { V9_CLI.stop = true; try { idle(); } catch (e) {} return Promise.resolve(true); } return f.apply(this, arguments); }; }
 
-/* ---------- 4. retrouver une tâche dite autrement (« Resto réservé avec Yann ») ---------- */
+/* ---------- 4. retrouver une tâche dite autrement (« Resto réservé avec Paul ») ---------- */
 const V9_VIDES = new Set(["avec", "pour", "chez", "dans", "les", "des", "une", "aux", "sur", "par", "mon", "mes", "son", "ses", "est", "que", "qui", "tache", "rappel", "rendez", "vous", "rdv"]);
-const v9Racine = w => { if (w === "restaurant") return "resto"; const r = w.replace(/(?:ations?|ees?|er|es|e|s)$/, ""); return r.length >= 4 ? r : w; };   // des terminaisons, pas une coupe : Christelle n'est pas Christophe
+const v9Racine = w => { if (w === "restaurant") return "resto"; const r = w.replace(/(?:ations?|ees?|er|es|e|s)$/, ""); return r.length >= 4 ? r : w; };   // des terminaisons, pas une coupe : Julie n'est pas Christophe
 const v9Mots = t => busKey(t || "").split(" ").filter(w => w.length > 2 && !V9_VIDES.has(w)).map(v9Racine);
 { const f = jvTrouveTache; jvTrouveTache = function(x){
     const L = f.apply(this, arguments);
@@ -18951,8 +18968,10 @@ const v9Mots = t => busKey(t || "").split(" ").filter(w => w.length > 2 && !V9_V
 /* le silence qui clôt la dictée : le sien (1 s), plus long s'il raconte ou si la phrase reste en suspens */
 function jvSilFin(texte, duree){
   const sil = +CFG.silence || 0, t = String(texte || "").trim();
-  const long = (duree || 0) > 7000 || t.split(/\s+/).length > 18 || (typeof JV_INACHEVE !== "undefined" && JV_INACHEVE.test(t));
-  return long ? Math.max(sil, 2.3) : sil;
+  const mots = t.split(/\s+/).length, d = duree || 0;
+  if (typeof JV_INACHEVE !== "undefined" && JV_INACHEVE.test(t)) return Math.max(sil, 2.3);   // phrase en suspens
+  if (d > 15000 || mots > 40) return Math.max(sil, 2);   // v151 : un long récit
+  return d > 7000 || mots > 18 ? Math.max(sil, 1.2) : sil;
 }
 /* les ordres au téléphone (appeler, ouvrir, lancer, minuteur, réveil) : le petit modèle suffit */
 const V15_ORDRE = /^(?:(?:est ce que )?(?:tu peux|peux tu|pourrais tu) )?(?:(?:appelle|appeler)(?! moi)|(?:rappelle|rappeler) (?!moi|toi|nous)|(?:telephone|telephoner) a|ouvr(?:e|ir) (?!la discussion|la conversation)|(?:lancer?|demarrer?) (?:l appli|l application|waze|spotify|apple music|youtube|maps|google maps|le gps|la navigation|un minuteur|le minuteur|un chrono)|(?:mets|mettre|regler?|programmer?|lancer?) (?:moi )?un (?:minuteur|reveil|chrono)|reveill(?:e|er) moi|(?:couper?|changer?|decaler?|supprimer?|annuler?|desactiver?) (?:le|mon|les|mes) reveils?|guid(?:e|er) moi|emmen(?:e|er) moi)\b/;
