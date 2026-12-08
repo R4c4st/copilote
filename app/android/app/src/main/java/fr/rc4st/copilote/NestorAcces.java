@@ -268,7 +268,7 @@ public class NestorAcces extends AccessibilityService {
         List<AccessibilityNodeInfo> sous = new ArrayList<>();
         parcours(der, sous, 0);
         StringBuilder descs = new StringBuilder();
-        String texte = "", duree = "";
+        String texte = "", duree = "", heureMsg = "";
         boolean coche = false, lecteur = false, recent = false, heureVue = false;
         Rect bulle = null;
         for (AccessibilityNodeInfo n : sous) {
@@ -277,7 +277,7 @@ public class NestorAcces extends AccessibilityService {
             if (id.endsWith("/status") || id.endsWith("/message_status") || ETAT.matcher(d).matches()) coche = true;
             if (!d.isEmpty()) descs.append(d).append(" | ");
             if (t.isEmpty()) continue;
-            if (HEURE.matcher(t).matches()) { heureVue = true; if (heureRecente(t)) recent = true; else if (duree.isEmpty()) duree = t; continue; }
+            if (HEURE.matcher(t).matches()) { if (t.matches("\\d{2}[:h]\\d{2}")) heureMsg = t; heureVue = true; if (heureRecente(t)) recent = true; else if (duree.isEmpty()) duree = t; continue; }
             if (ETAT.matcher(t).matches()) { coche = true; continue; }
             if (t.length() > texte.length()) texte = t;
             n.getBoundsInScreen(r);
@@ -297,7 +297,8 @@ public class NestorAcces extends AccessibilityService {
         // un message ancien qui remonte en faisant défiler ne compte pas : heure toute proche, ou liste tout en bas
         boolean basDeListe = !liste.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
         o.recent = recent || (!heureVue && basDeListe) || (heureVue && basDeListe && "vocal".equals(o.type));
-        o.sig = o.type + "|" + court(texte, 120) + "|" + duree + "|" + court(descs.toString(), 80);
+        // v151 : le compteur d'un vocal (écoute, enregistrement) change chaque seconde : seule l'heure du message le distingue
+        o.sig = "vocal".equals(o.type) ? "vocal|" + heureMsg : o.type + "|" + court(texte, 120) + "|" + duree + "|" + court(descs.toString(), 80);
         o.info = "[" + (bulle == null ? "-" : bulle.left * 100 / W + "-" + bulle.right * 100 / W + "%") + (coche ? " coche" : "") + (lecteur ? " lecteur" : "") + (basDeListe ? " bas" : " défile") + "] " + court(descs.toString(), 80);
         return o;
     }
@@ -344,6 +345,7 @@ public class NestorAcces extends AccessibilityService {
             JSONObject o = l.optJSONObject(i);
             if (o == null || !nom.equals(o.optString("c")) || t - o.optLong("t") > 5 * 60000L) continue;
             if (o.optString("x").equals(court(x, 300)) && (o.optString("k").equals(type) || "texte".equals(type))) return;
+            if ("vocal".equals(type) && type.equals(o.optString("k")) && t - o.optLong("t") < 20000L) return;
         }
         String id = null;
         try { id = Conversations.envoiVu(getApplicationContext(), pkg, nom, type, x, t); } catch (Exception ignored) {}
