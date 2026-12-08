@@ -873,6 +873,9 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvEchChk" style="width:auto"> repérer les échéances dans mes mails et SMS</label>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvRelChk" style="width:auto"> relancer une fois les tâches qui traînent</label>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvEspChk" style="width:auto"> ranger tout seul chaque chose en pro ou en perso</label>
+  <div class="lab">Pourquoi pas de brief ?</div>
+  <div class="foot" style="margin-top:6px"><div class="l"><button id="bDiag">diagnostic des briefs</button><button id="bDiagCopy" style="display:none">copier</button></div></div>
+  <textarea id="bDiagTxt" readonly style="display:none;width:100%;height:260px;font:12px/1.4 monospace;margin-top:8px"></textarea>
   <div class="lab">Rituels</div>
   <label class="small" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="rOn" style="width:auto"> point du matin, bilan du soir et bilan du dimanche</label>
   <div class="two"><div><div class="lab">Matin</div><input type="time" id="rM"></div><div><div class="lab">Soir</div><input type="time" id="rS"></div><div><div class="lab">Dimanche</div><input type="time" id="rW"></div></div>
@@ -1121,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 146;
+window.NESTOR_BUILD = 147;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1244,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 146;
+const TEMPO_BUILD = 147;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -2121,16 +2124,18 @@ function localPoint(){
    le bon nombre devant « en retard » et « urgente(s) », pas de retard, d'urgence ou de rendez-vous inventés */
 const PT_NB = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20 };
 function pointValide(t, F){
+  const no = r => { pointValide.raison = r; return false; }; pointValide.raison = "";
   t = String(t || "").trim();
-  if (!t || /\n/.test(t) || t.length > 120 || t.split(/\s+/).length > 16) return false;
-  if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return false;   // lot 73 : « vous attendent », « attendra » ne sont pas des hésitations
+  if (!t || /\n/.test(t) || t.length > 120 || t.split(/\s+/).length > 16) return no(!t ? "vide" : "trop longue");
+  if (/[;,:\-–—(]$/.test(t)) return no("inachevée (finit par « " + t.slice(-1) + " »)");   // v147 : seule une phrase coupée est écartée pour sa fin
+  if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return no("hésitation ou signe interdit");   // lot 73 : « vous attendent », « attendra » ne sont pas des hésitations
   const k = " " + busKey(t).replace(/dix[ -]sept/g, "17").replace(/dix[ -]huit/g, "18").replace(/dix[ -]neuf/g, "19") + " ";
   const ok = new Set([0, F.n, F.retard, F.urg, F.dem, F.total]);
   [F.rdv, F.premier, F.demPremier].filter(Boolean).map(String).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
   const vus = [...k.matchAll(/\d+/g)].map(m => +m[0]);
   for (const w of k.split(/[^a-z0-9]+/)) if (w in PT_NB && w !== "un" && w !== "une") vus.push(PT_NB[w]);
-  if (vus.some(v => !ok.has(v))) return false;
-  if (F.n > 1 && !vus.includes(F.n)) return false;
+  if (vus.some(v => !ok.has(v))) return no("nombre qui n'est pas dans les faits");
+  if (F.n > 1 && !vus.includes(F.n)) return no("le nombre de choses manque");
   const W = k.trim().split(/\s+/);
   const nAvant = mot => { const i = W.findIndex(w => w.startsWith(mot)); if (i < 0) return null;
     for (const j of [i - 1, i - 2, i - 3]) { const w = W[j]; if (!w) continue; if (/^\d+$/.test(w)) return +w; if (w in PT_NB) return PT_NB[w]; if (/^(aucune?|rien|pas|sans)$/.test(w)) return 0; }
@@ -2138,10 +2143,10 @@ function pointValide(t, F){
     if (W.slice(Math.max(0, i - 3), i).includes("ni")) for (let j = i - 4; j >= Math.max(0, i - 8); j--) if (/^(aucune?|rien|pas|sans)$/.test(W[j])) return 0;
     return NaN; };
   const dit = (mot, vrai) => { const v = nAvant(mot); if (v === null) return true; return isNaN(v) ? vrai > 0 : v === vrai; };
-  if (!dit("retard", F.retard) || (F.retard && !/retard/.test(k))) return false;
-  if (!dit("urgen", F.urg)) return false;
-  if (!F.rdv && !F.premier && /rendez|rdv/.test(k)) return false;
-  if (!F.rdv && !F.premier && !F.demPremier && /\d+ ?h/.test(k)) return false;
+  if (!dit("retard", F.retard) || (F.retard && !/retard/.test(k))) return no("retard faux");
+  if (!dit("urgen", F.urg)) return no("urgence fausse");
+  if (!F.rdv && !F.premier && /rendez|rdv/.test(k)) return no("rendez-vous inventé");
+  if (!F.rdv && !F.premier && !F.demPremier && /\d+ ?h/.test(k)) return no("heure inventée");
   return true;
 }
 function paintPoint(){
@@ -2165,15 +2170,16 @@ async function makeBrief(){
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 120, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66
-        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase de 14 mots au plus, trait d'esprit compris. Ne dis jamais ce qu'il n'y a pas (ni « aucun retard » ni « rien d'urgent »). Nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 220, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66 ; v147 : 120 coupait parfois la phrase en route
+        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase courte et complète, de 14 mots au plus, trait d'esprit compris, qui se termine par un point. Ne dis jamais ce qu'il n'y a pas (ni « aucun retard » ni « rien d'urgent »). Nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
         messages: [{ role: "user", content: faits }] })
     });
     if (r.ok) {
       const jb = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jb.usage, "phrase du jour"); } catch (e) {}
       const t = (jb.content || []).map(c => c.text || "").join("").replace(/\s+/g, " ").trim().replace(/^[«"]\s*|\s*[»"]$/g, "").replace(/\s*:\s+/g, " ; ");   // lot 73 : le deux-points devient un point-virgule
-      const bon = pointValide(t, F);
-      if (t && !bon) { try { jvBN("incompris", "phrase du jour", "écartée : « " + t.slice(0, 70) + " »"); } catch (e) {} }
+      const coupee = jb.stop_reason === "max_tokens";   // v147 : coupée par la limite de sortie = incomplète, quoi qu'elle dise
+      const bon = !coupee && pointValide(t, F);
+      if (t && !bon) { try { jvBN("incompris", "phrase du jour", `écartée (${coupee ? "coupée par la limite de sortie" : pointValide.raison}) · arrêt ${jb.stop_reason || "?"} · « ${t.slice(0, 160)} »`); } catch (e) {} }
       S.brief = { v: 4, sig, text: bon ? t : "" }; save();
     }
   } catch (e) {}
@@ -2435,18 +2441,24 @@ async function gSync1(it){
   const t = await gToken(); if (!t) return;
   const dur = it.cat === "rdv" ? 60 : 30;
   let start, end;
-  if (it.time) { const b = new Date(`${it.due}T${it.time}:00`), e = new Date(b.getTime() + dur * 60000);
+  /* v147 : une date ou une heure mal formée donnait « erreur 400 » chez Google : on la remet d'aplomb, sinon on n'envoie rien */
+  const dOk = /^\d{4}-\d{2}-\d{2}$/.test(String(it.due || "")) && !isNaN(new Date(it.due + "T12:00").getTime());
+  if (!dOk) { G.lastErr = "date invalide, rien envoyé : « " + String(it.due).slice(0, 20) + " » (" + it.id + ")"; saveG(); return; }
+  const tm = String(it.time || "").match(/^(\d{1,2}):(\d{1,2})/), hOk = tm && +tm[1] < 24 && +tm[2] < 60, hh = hOk ? pad(+tm[1]) + ":" + pad(+tm[2]) : "";
+  if (hh) { const b = new Date(`${it.due}T${hh}:00`), e = new Date(b.getTime() + dur * 60000);
     const f = d => `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
     start = { dateTime: f(b), timeZone: "Europe/Paris" }; end = { dateTime: f(e), timeZone: "Europe/Paris" }; }
   else { start = { date: it.due }; end = { date: ymd(addDays(1, new Date(it.due + "T12:00"))) }; }
+  /* v147 : en PATCH, Google fusionne start/end avec l'existant : passer de « avec heure » à « sans heure » (ou l'inverse) laissait date ET dateTime, d'où l'erreur 400. On annule explicitement l'autre forme. */
+  if (it.gId) { if (start.dateTime) { start.date = null; end.date = null; } else { start.dateTime = null; start.timeZone = null; end.dateTime = null; end.timeZone = null; } }
   const ev = {
-    summary: (it.done ? "✓ " : "") + (it.ch ? "[" + it.ch + "] " : "") + it.title,
-    description: (it.note ? it.note + "\n\n" : "") + (it.done ? "Fait le " + new Date(it.doneAt).toLocaleString("fr-FR") + "\n" : "") + "— " + jvNom(),
+    summary: ((it.done ? "✓ " : "") + (it.ch ? "[" + it.ch + "] " : "") + (it.title || "(sans titre)")).slice(0, 900),   // v147 : bornes de Google
+    description: ((it.note ? String(it.note).slice(0, 7000) + "\n\n" : "") + (it.done ? "Fait le " + new Date(it.doneAt).toLocaleString("fr-FR") + "\n" : "") + "— " + jvNom()).slice(0, 8000),
     start, end, transparency: it.done ? "transparent" : "opaque",
     reminders: { useDefault: false, overrides: [] }   // pas de notification de l'agenda : c'est Nestor qui prévient
   };
   if (it.done) ev.colorId = "8";
-  if (it.cat === "rdv") try { const l = typeof jvLieuDans === "function" ? jvLieuDans(it) : null; if (l && l.g && l.g.label) ev.location = l.g.label; else if (it.place) ev.location = it.place; } catch (e) {}   // l'adresse complète pour les vrais rendez-vous seulement : Waze n'en propose plus pour un simple rappel
+  if (it.cat === "rdv") try { const l = typeof jvLieuDans === "function" ? jvLieuDans(it) : null; if (l && l.g && l.g.label) ev.location = l.g.label; else if (it.place) ev.location = it.place; if (ev.location) ev.location = String(ev.location).slice(0, 900); } catch (e) {}   // l'adresse complète pour les vrais rendez-vous seulement : Waze n'en propose plus pour un simple rappel
   else if (it.gId) ev.location = "";
   const base = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
   try {
@@ -2454,8 +2466,10 @@ async function gSync1(it){
     if ((r.status === 404 || r.status === 410) && it.gId) { it.gId = null; save(); return gSync1(it); }
     if (r.ok && !it.gId) { it.gId = (await r.json()).id; save(); render(); }
     if (!r.ok) {
-      let msg = ""; try { msg = ((await r.json()).error || {}).message || ""; } catch (e2) {}
-      G.lastErr = r.status + " " + msg; saveG();
+      let msg = "", corps = ""; try { corps = (await r.text()).slice(0, 700); const j = JSON.parse(corps); msg = ((j.error || {}).message || ""); } catch (e2) {}
+      // v147 : le corps d'erreur complet et la requête sans donnée sensible (ni titre, ni note, ni lieu)
+      const dbg = { m: it.gId ? "PATCH" : "POST", due: it.due || "", time: it.time || "", cat: it.cat || "", gId: it.gId ? "oui" : "non", debut: start.dateTime || start.date || "", fin: end.dateTime || end.date || "", at: new Date().toISOString().slice(0, 16), titre: (ev.summary || "").length, desc: (ev.description || "").length, lieu: (ev.location || "").length };
+      G.lastErr = r.status + " " + msg + " | requête " + JSON.stringify(dbg) + " | corps " + corps.replace(/\s+/g, " "); saveG();
       if (r.status === 403 || r.status === 401) toast("agenda refusé : reconnectez Google et cochez l'accès à l'agenda", "", null, 9000);
       else toast("agenda : erreur " + r.status, "", null, 6000);
     }
@@ -4350,26 +4364,33 @@ async function lnSetup(){
   if (!LN) return false; if (lnReady) return true;
   try {
     let p = await LN.checkPermissions(); if (p.display !== "granted") p = await LN.requestPermissions();
-    if (p.display !== "granted") return false;
+    if (p.display !== "granted") { LS.set("copilote_ln_setup", { t: Date.now(), ok: false, msg: "autorisation refusée (" + p.display + ")" }); return false; }
     await LN.createChannel({ id: "rappels", name: "Rappels " + jvNom(), description: "Rappels, rendez-vous et rituels", importance: 5, visibility: 1, vibration: true, lights: true, lightColor: "#2EB8C4" });
-    lnReady = true;
-  } catch (e) {}
+    lnReady = true; LS.set("copilote_ln_setup", { t: Date.now(), ok: true, msg: "" });
+  } catch (e) { try { LS.set("copilote_ln_setup", { t: Date.now(), ok: false, msg: String((e && e.message) || e).slice(0, 200) }); } catch (x) {} }
   return lnReady;
 }
 const nid = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (Math.abs(h) % 2000000000) + 1; };
 async function nativeSchedule(list){
   if (!(await lnSetup())) return;
   if (typeof lnTrie === "function") { try { list = lnTrie(list) || list; } catch (e) {} }   // lot 60 : niveaux, boutons, jours chargés, suivis
+  let visees = 0, prog = 0, etape = "lecture";   // v147 : le journal de la programmation (diagnostic des briefs)
+  const nowT = Date.now(), brs = list.filter(r => /^rit-(matin|soir)$/.test(String(r.tag || "")) && Date.parse(r.at) > nowT + 3000).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  try { LS.set("copilote_ln_briefs", brs.slice(0, 8).map(r => ({ at: r.at, tag: r.tag, canal: r.canal || "rappels", title: r.title }))); } catch (e) {}
   try {
     const pend = await LN.getPending();
+    etape = "annulation";
     if (pend && pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
     const now = Date.now(), used = new Set();
     const ns = list.filter(r => Date.parse(r.at) > now + 3000).slice(0, 250).map(r => {
       let id = nid((r.tag || "") + "|" + r.at); while (used.has(id)) id++; used.add(id);
       return { id, title: r.title, body: r.body || "", largeBody: r.body || "", schedule: { at: new Date(r.at), allowWhileIdle: true }, channelId: r.canal || "rappels", smallIcon: "ic_stat_tempo", iconColor: "#2EB8C4", autoCancel: true, ...(r.act ? { actionTypeId: r.act } : {}), ...(r.inbox ? { inboxList: r.inbox, summaryText: r.resume || "" } : {}), extra: { url: r.url || "./", it: r.it || "", sp: r.sp || "" } };
     });
+    visees = ns.length; etape = "programmation";
     if (ns.length) await LN.schedule({ notifications: ns });
-  } catch (e) {}
+    prog = ns.length;
+    LS.set("copilote_ln_ok", { t: Date.now(), visees, prog, briefs: brs.length });
+  } catch (e) { try { LS.set("copilote_ln_err", { t: Date.now(), etape, msg: String((e && e.message) || e).slice(0, 300), visees, prog, briefs: brs.length }); } catch (x) {} }
 }
 async function enablePush(){
   if (NATIVE) {
@@ -4407,9 +4428,9 @@ async function syncReminders(){
   try { if (BR) await jvBriefPrep(); } catch (e) {}
   if (R.on || BR) for (let k = 0; k < 8; k++) {
     const d = ymd(addDays(k)), dow = addDays(k).getDay(), bm = BR ? jvBriefNotif(d, "matin") : null, bs = BR ? jvBriefNotif(d, "soir") : null;
-    if (!(k === 0 && rs.matin === d)) list.push({ at: dt(d, R.matin).toISOString(), title: bm ? bm.title : "Votre point du matin", body: bm ? bm.body : "1 minute pour choisir vos 3 priorités", url: R.on ? "./?ritual=matin" : "./", tag: "rit-matin" });
+    if (!(k === 0 && rs.matin === d)) list.push({ at: dt(d, R.matin).toISOString(), title: bm ? bm.title : "Votre point du matin", body: bm ? bm.body : "1 minute pour choisir vos 3 priorités", url: R.on ? "./?ritual=matin" : "./", tag: "rit-matin", ...(bm ? { canal: "n_normal", brief: 1 } : {}) });
     if (dow === 0 && R.on) { if (!(k === 0 && rs.semaine === d)) list.push({ at: dt(d, R.semaine).toISOString(), title: "Votre bilan de la semaine", body: "Le chemin parcouru, en un coup d'œil", url: "./?ritual=semaine", tag: "rit-semaine" }); }
-    if ((dow !== 0 && R.on) || bs) { if (!(k === 0 && rs.soir === d)) list.push({ at: dt(d, R.soir).toISOString(), title: bs ? bs.title : "On ferme la journée ?", body: bs ? bs.body : "1 minute : ce qui est fait, ce qui glisse à demain", url: R.on && dow !== 0 ? "./?ritual=soir" : "./", tag: "rit-soir" }); }
+    if ((dow !== 0 && R.on) || bs) { if (!(k === 0 && rs.soir === d)) list.push({ at: dt(d, R.soir).toISOString(), title: bs ? bs.title : "On ferme la journée ?", body: bs ? bs.body : "1 minute : ce qui est fait, ce qui glisse à demain", url: R.on && dow !== 0 ? "./?ritual=soir" : "./", tag: "rit-soir", ...(bs ? { canal: "n_normal", brief: 1 } : {}) }); }
   }
   try { if (typeof jvRappelsEnPlus === "function") list.push(...jvRappelsEnPlus()); } catch (e) {}
   /* colis : 2 jours après l'arrivée, la veille de la date limite et le dernier jour (une seule fois par jour) */
@@ -9577,9 +9598,30 @@ async function openConv(){
     if (!(await memUnlock())) { cvLockUI(); return; }
     cvFraiche(); cvTab("parler"); memSync(); jvGeoSync();
     const h = new Date().getHours();
-    if (CFG.jvBrief !== false && !jvBriefFait() && h >= 5 && h < 11 && CFG.key) setTimeout(jvBrief, 400);
+    if (CFG.jvBrief !== false && !jvBriefFait() && h >= 5 && h < 11 && CFG.key) setTimeout(() => { if (!jvBriefFait()) jvBrief(); }, 400);   // v147 : jamais deux fois (le point d'entrée jvBriefAuto passe aussi par ici)
   }, 60);
 }
+/* v147 · le brief du matin à la première ouverture, quelle que soit la vue d'arrivée.
+   Depuis le lot 82 l'appli s'ouvre sur « jour » et n'appelle plus openConv : le brief ne partait plus. Un seul point d'entrée, au démarrage
+   et au retour au premier plan, avec les mêmes conditions qu'avant ; une fois par jour (drapeau copilote_brief, posé par jvBrief). */
+function jvBriefHeure(){ return new Date().getHours(); }
+function jvBriefTry(r){ try { LS.set("copilote_brief_try", { t: Date.now(), r }); } catch (e) {} }
+async function jvBriefAuto(src){
+  try {
+    if (CFG.jvBrief === false) return jvBriefTry(src + " : réglage coupé");
+    if (jvBriefFait()) return;   // déjà fait aujourd'hui : rien à noter
+    const h = jvBriefHeure(); if (!(h >= 5 && h < 11)) return jvBriefTry(src + " : hors fenêtre (" + h + " h)");
+    if (!CFG.key) return jvBriefTry(src + " : pas de clé Claude");
+    if (JV.busy || listening || typing) return jvBriefTry(src + " : occupé (conversation, écoute ou saisie)");
+    if (document.querySelector(".sheet.show")) return jvBriefTry(src + " : une feuille est ouverte");
+    if (!MEM.key && !(await memUnlock())) return jvBriefTry(src + " : mémoire non déverrouillée");
+    if (jvBriefFait() || JV.busy || listening || typing) return;   // quelque chose a bougé pendant le déverrouillage
+    jvBriefTry(src + " : lancé");
+    await openConv();   // la conversation s'ouvre ; son dernier geste lance jvBrief (une seule fois)
+  } catch (e) { jvBriefTry(src + " : erreur " + String((e && e.message) || e).slice(0, 80)); }
+}
+setTimeout(() => { if (!/[?&](?:ritual|task|fiche|colis|waze|focus)=/.test(location.search)) jvBriefAuto("démarrage"); }, 3500);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => jvBriefAuto("retour"), 1800); });
 const _cvIdle = idle;
 idle = function(){ const r = _cvIdle.apply(this, arguments); const b = $("cvMic"); if (b) b.classList.remove("on"); if (cvVisible() && !JV.busy) cvStatus(""); return r; };
 $("mConv").onclick = openConv;
@@ -9621,6 +9663,39 @@ $("cvLieuGo").onclick = async () => {
 };
 $("cvBriefChk").onchange = () => { CFG.jvBrief = $("cvBriefChk").checked; saveCfg(); };
 $("cvProChk").onchange = () => { CFG.jvPro = $("cvProChk").checked; saveCfg(); jvGeoSync(); };
+/* v147 · « Pourquoi pas de brief ? » : tout ce qu'il faut pour comprendre, dans un texte à copier */
+async function jvDiagBriefs(){
+  const L = [], J = x => LS.get(x, null), dt = t => t ? new Date(t).toLocaleString("fr-FR") : "jamais", ok = v => v ? "oui" : "non";
+  let inf = null; try { if (NATIVE) inf = await tn("info"); } catch (e) {}
+  const h = jvBriefHeure(), R = RIT();
+  L.push("NESTOR · DIAGNOSTIC DES BRIEFS", `généré le ${dt(Date.now())}`, `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""} · ${NATIVE ? "appli Android" : "navigateur (pas de notifications programmées)"}`, "");
+  const tr = J("copilote_brief_try"), fait = LS.get("copilote_brief", "");
+  L.push("BRIEF « PREMIÈRE OUVERTURE DU MATIN »",
+    `réglage coché : ${ok(CFG.jvBrief !== false)}`, `déjà fait aujourd'hui : ${ok(jvBriefFait())} (dernier jour noté : ${fait || "aucun"})`,
+    `heure actuelle : ${h} h (fenêtre 5 h – 11 h : ${ok(h >= 5 && h < 11)})`, `clé Claude présente : ${ok(!!CFG.key)}`, `mémoire déverrouillée : ${ok(!!MEM.key)}`,
+    `vue d'ouverture « jour » : ${ok(CFG.jour !== false)}`, `dernière tentative de déclenchement : ${tr ? dt(tr.t) + " · " + tr.r : "aucune"}`, "");
+  L.push("BRIEF EN NOTIFICATION", `réglage coché : ${ok(jvBriefOn())}`, `rituels cochés : ${ok(R.on)} · matin ${R.matin} · soir ${R.soir}`, "");
+  const su = J("copilote_ln_setup"), pr = J("copilote_ln_ok"), er = J("copilote_ln_err");
+  L.push("PROGRAMMATION DANS LE TÉLÉPHONE",
+    `préparation des notifications (autorisation, canal) : ${su ? (su.ok ? "réussie le " + dt(su.t) : "ÉCHEC le " + dt(su.t) + " · " + su.msg) : "pas encore tentée"}`,
+    `dernière programmation réussie : ${pr ? `${dt(pr.t)} · ${pr.prog}/${pr.visees} programmées · dont ${pr.briefs} briefs matin/soir` : "aucune"}`,
+    `dernière erreur : ${er ? `${dt(er.t)} · étape ${er.etape} · ${er.msg} · ${er.prog}/${er.visees} programmées` : "aucune"}`);
+  let pend = null, perm = "inconnu", exact = "inconnu";
+  if (NATIVE && LN) {
+    try { const r = await LN.getPending(); pend = (r && r.notifications) || []; } catch (e) { pend = null; }
+    try { const r = await LN.checkPermissions(); perm = r && r.display ? r.display : "inconnu"; } catch (e) {}
+    try { if (typeof LN.checkExactNotificationSetting === "function") { const r = await LN.checkExactNotificationSetting(); exact = r && r.exact_alarm ? r.exact_alarm : "inconnu"; } } catch (e) {}
+  }
+  L.push(`notifications en attente dans Android : ${pend ? pend.length : "inconnu"}`, "");
+  L.push("AUTORISATIONS ANDROID", `notifications : ${perm}`, `alarmes exactes : ${exact}${exact === "denied" ? " (refusées : les rappels peuvent arriver en retard)" : ""}`, "optimisation de la batterie : inconnu (non lisible depuis l'appli)", "");
+  const B = J("copilote_ln_briefs") || [], ids = new Set((pend || []).map(n => n.id));
+  L.push("8 PROCHAINS BRIEFS / RITUELS PROGRAMMÉS (matin, soir)");
+  if (!B.length) L.push("aucun programmé (rien n'a été calculé depuis l'ouverture, ou les réglages sont coupés)");
+  B.slice(0, 8).forEach(b => { const a = new Date(b.at), id = nid((b.tag || "") + "|" + b.at); L.push(`- ${b.tag === "rit-soir" ? "soir" : "matin"} · ${a.toLocaleDateString("fr-FR")} ${hm(a)} · canal ${b.canal} · « ${b.title} »${pend ? (ids.has(id) ? " · en attente ✓" : " · ABSENT d'Android") : ""}`); });
+  return L.join("\n");
+}
+$("bDiag").onclick = async () => { const t = $("bDiagTxt"); t.style.display = ""; t.value = "calcul…"; try { t.value = await jvDiagBriefs(); } catch (e) { t.value = "diagnostic impossible : " + e.message; } $("bDiagCopy").style.display = ""; };
+$("bDiagCopy").onclick = async () => { const t = $("bDiagTxt"); try { await navigator.clipboard.writeText(t.value); toast("copié"); } catch (e) { t.select(); toast("sélectionné : copiez-le"); } };
 $("cvBnChk").onchange = () => { CFG.jvBriefAuto = $("cvBnChk").checked; saveCfg(); schedulePushSync(); };
 $("cvMeteoChk").onchange = async () => { CFG.jvMeteo = $("cvMeteoChk").checked; saveCfg(); if (CFG.jvMeteo) { LS.set("copilote_meteo", null); await jvBriefPrep(); } schedulePushSync(); };
 $("cvEchChk").onchange = () => { CFG.jvEch = $("cvEchChk").checked; saveCfg(); schedulePushSync(); if (CFG.jvEch) jvEchMails(true); };
@@ -11238,8 +11313,8 @@ function lnTrie(list){
     out.push({ at: new Date(at).toISOString(), title: `Retour de ${i.pour} · ${i.title}`, body: "Un appel pour savoir si tout s'est bien passé.", url: `./?task=${i.id}&sp=${o.sp}`, tag: i.id + "-suivi", it: i.id, sp: o.sp, canal: "n_normal", act: "suivi" });
   }
   // un jour chargé : au-delà de 6 rappels dans la journée, les rappels ordinaires passent en silence (Android les range dans le paquet Nestor)
-  const parJour = {}; out.forEach(x => { if (x.canal === "n_normal") { const d = ymd(new Date(x.at)); parJour[d] = (parJour[d] || 0) + 1; } });
-  out.forEach(x => { if (x.canal === "n_normal" && parJour[ymd(new Date(x.at))] > LN_JOUR_CHARGE) x.canal = "n_info"; });
+  const parJour = {}; out.forEach(x => { if (x.canal === "n_normal" && !x.brief) { const d = ymd(new Date(x.at)); parJour[d] = (parJour[d] || 0) + 1; } });
+  out.forEach(x => { if (x.canal === "n_normal" && !x.brief && parJour[ymd(new Date(x.at))] > LN_JOUR_CHARGE) x.canal = "n_info"; });   // v147 : un brief n'est jamais rangé en silence
   // ce qui attend : un récapitulatif à 12 h 30 et 17 h 30, plutôt qu'une relance par chose
   for (const h of ["12:30", "17:30"]) {
     const at = new Date(`${today()}T${h}:00`).getTime(); if (at <= now) continue;
