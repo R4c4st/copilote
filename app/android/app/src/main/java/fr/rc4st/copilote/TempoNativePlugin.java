@@ -1580,6 +1580,17 @@ public class TempoNativePlugin extends Plugin {
         startSafely(i, call);
     }
 
+    /** couper (pas effacer, Android ne le permet pas) le réveil d'une heure donnée ; l'Horloge ne renvoie rien */
+    @PluginMethod
+    public void dismissAlarm(PluginCall call) {
+        Intent i = new Intent(AlarmClock.ACTION_DISMISS_ALARM);
+        i.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME);
+        i.putExtra(AlarmClock.EXTRA_HOUR, (int) call.getInt("hour", 7));
+        i.putExtra(AlarmClock.EXTRA_MINUTES, (int) call.getInt("minute", 0));
+        horlogeGoogle(i);
+        startSafely(i, call);
+    }
+
     @PluginMethod
     public void showAlarms(PluginCall call) {
         Intent i = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
