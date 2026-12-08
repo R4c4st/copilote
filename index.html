@@ -1124,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 148;
+window.NESTOR_BUILD = 149;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 148;
+const TEMPO_BUILD = 149;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5455,7 +5455,7 @@ Anticiper sa vie : c'est ton rôle principal
 - N'utilise proposer_vtc que s'il te demande explicitement un Uber ou un Bolt.
 - Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « Nancy » ou « en ville » sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
 - Rappels avec proposer_rappel : l'heure de partir pour attraper le bus en comptant son temps de marche jusqu'à l'arrêt (s'il est inconnu, compte 5 minutes), et le rendez-vous lui-même (rendez_vous: true) s'il n'est pas déjà dans ses tâches ou son agenda. Un rappel par moment clé, pas plus.
-- Réveil ou minuteur (« réveille-moi à 6h06 », « mets un minuteur de 10 minutes ») : utilise regler_reveil ou lancer_minuteur, qui règlent l'Horloge de son téléphone. Jamais un rappel à la place.
+- Réveil ou minuteur (« réveille-moi à 6h06 », « mets un minuteur de 10 minutes ») : utilise regler_reveil ou lancer_minuteur, qui règlent l'Horloge de son téléphone. Jamais un rappel à la place. Pour couper ou changer un réveil : couper_reveil (puis regler_reveil pour la nouvelle heure). Android ne permet pas d'effacer un réveil, seulement de le couper : ne dis jamais « supprimé ».
 - Ce qui s'ajoute tout seul, sans lui demander (il peut annuler d'un geste) : rappels, rendez-vous (qui partent dans son agenda), rappels de lieu et listes de courses. N'écris donc pas « Voulez-vous que je… ? » pour ça : fais-le et dis-le en une phrase. Seuls les souvenirs, les oublis et les nouveaux lieux habituels attendent sa validation.
 - Quand un rendez-vous dicté depuis le rond cite un de ses lieux habituels (golf, médecin…), l'appli pose seule le rappel « Départ à … » en voiture avec Waze : s'il est déjà dans ses tâches datées, ne le refais pas.
 - La météo (outil meteo) seulement quand elle change quelque chose : pluie, froid, vent pour une sortie.
@@ -10076,7 +10076,7 @@ const JV_HAIKU = "claude-haiku-5-5";
 const JV_AGENTS = {
   majordome: { nom: "majordome", model: null, outils: null, role: "conversation, conseils, actions" },
   secretaire: { nom: "secrétaire", model: JV_HAIKU, role: "tâches, rappels, agenda",
-    outils: ["noter", "taches", "modifier_tache", "agenda", "proposer_rappel", "proposer_rappel_lieu", "proposer_courses", "proposer_lieu", "proposer_souvenir", "chercher_souvenirs", "chercher_contact", "noter_idee_cadeau", "idees_cadeaux", "regler_reveil", "lancer_minuteur", "retenir_mot", "regle_tri", "noter_evolution"] }
+    outils: ["noter", "taches", "modifier_tache", "agenda", "proposer_rappel", "proposer_rappel_lieu", "proposer_courses", "proposer_lieu", "proposer_souvenir", "chercher_souvenirs", "chercher_contact", "noter_idee_cadeau", "idees_cadeaux", "regler_reveil", "couper_reveil", "lancer_minuteur", "retenir_mot", "regle_tri", "noter_evolution"] }
 };
 const jvAgentActif = k => !!JV_AGENTS[k] && (!JV_AGENTS[k].actif || JV_AGENTS[k].actif());
 function jvAgent(k, pq, tri){ const a = JV_AGENTS[k] || JV_AGENTS.majordome; return { ag: JV_AGENTS[k] ? k : "majordome", nom: a.nom, model: a.model, outils: a.outils ? new Set(a.outils) : null, effort: a.effort || null, pq: pq || "", tri: tri || 0 }; }
@@ -18728,6 +18728,221 @@ function jhCompte(){ const R = jhRep(), c = v => R.filter(e => e.verdict === v).
     $("jhOuvre").onclick = () => { hide(); setTimeout(() => cvSend("montre-moi ton carnet de blagues"), 120); };
   }; }
 function jhRapport(){ const k = jhCompte(), u = ((cvMonth().par || {})[JH_CAT]) || 0; return `répertoire ${k.n} (gardées ${k.g}, bof ${k.b}, jetées ${k.j}, rodage ${k.r}) · mécanismes ${k.m} · veille humour ${CFG.jhVeilleOff === true ? "non" : "oui"} · carnet ce mois ${cvMoney(u)} · munitions maintenant ${jvMunitions().map(m => m.type).join(", ") || "aucune"}`; }
+
+/* ===================================================================== v149
+   1. jamais « fait » sans preuve · 2. couper / changer un réveil · 3. faire clignoter · 4. retrouver une tâche */
+
+/* ---------- 1. le « fait » menteur ---------- */
+const V9_LIT = new Set(["horaires_bus", "meteo", "trajet_voiture", "derniers_messages", "mails", "lire_mail", "agenda", "taches", "chauffage", "recherche_web", "sante_bilan", "journal", "chercher_contact", "idees_cadeaux", "chercher_souvenirs", "mes_ecoutes", "maison_etat"]);
+const V9_VERBES = "allume|rallume|eteint|supprime|efface|annule|enleve|retire|modifie|change|decale|deplace|reporte|repousse|regle|programme|ajoute|note|coche|lance|arrete|envoye|ferme|ouvert|active|desactive|coupe|mis|baisse|monte|pose|enregistre|fait";
+const V9_ORDRE = /\b(?:r?allume\w*|etei\w*|clignot\w*|mets|met|coupe\w*|baisse\w*|monte\w*|supprim\w*|efface\w*|annul\w*|enleve\w*|retire\w*|modifi\w*|change\w*|decal\w*|deplac\w*|report\w*|repouss\w*|regle\w*|programm\w*|ajout\w*|rajout\w*|note[rz]?|coche\w*|lance\w*|arrete\w*|envoie\w*|ferme\w*|ouvre\w*|active\w*|desactive\w*|reveille\w*|rappelle\w*)\b/;
+const v9Ordre = t => {
+  const n = jvPlat(t).trim(), poli = /^(?:(?:nestor|jarvis)[ ,]+)?(?:est[- ]ce que )?(?:tu peux|peux[- ]tu|pourrais[- ]tu|vous pouvez|pouvez[- ]vous)\b/.test(n);
+  if (!poli && (/\?\s*$/.test(n) || /^(?:est[- ]ce|quand|quel|combien|comment|pourquoi|qu'est|qui )/.test(n))) return false;
+  if (/\brappelle[- ](?:moi|nous) (?:ce|quand|qui|quel|comment|ou)\b/.test(n) || /\b(?:as[- ]tu|avez[- ]vous|tu as|vous avez)\b/.test(n)) return false;
+  return V9_ORDRE.test(n);
+};
+const V9_AFF = [
+  /^(?:(?:oui|ok|voila|entendu|tres bien|bien|parfait|c'est bon)[ ,:]+)*(?:monsieur[ ,:]+)?(?:c'est |voila qui est )?(?:fait|chose faite|execute)\b(?! (?:que|pour que|partie))/,
+  new RegExp("^(?:(?:oui|ok|voila|entendu|tres bien|bien|parfait)[ ,]+)*(?:monsieur[ ,]+)?(?:c'est (?:bien )?)?(?:" + V9_VERBES.replace("|monte", "").replace("|mis", "") + ")e?s?(?:[ ,]+monsieur)?\\s*[.!]"),
+  new RegExp("\\b(?:j'ai|je l'ai|je les ai|je (?:vous|lui) ai|je viens de|nous avons) (?:bien |donc |aussi )?(?:l'|la |le |les |vous |lui )?(?:" + V9_VERBES + "|eteindre|mettre|poser|couper)(?:r|e|s|es)?\\b"),
+  /\b(?:lampes?|lumieres?|prises?|tele|reveils?|alarmes?|rappels?|taches?|rendez-vous)\b[^.!?]{0,40}\b(?:eteinte?s?|allumee?s?|supprimee?s?|annulee?s?|coupee?s?|deplacee?s?|modifiee?s?|reglee?s?|posee?s?|mise?s?)\b/
+];
+const v9Menteur = ph => { const n = jvPlat(ph).trim(); if (!n || /\?|\b(?:pas|rien|aucune?|deja|impossible|jamais|si vous|voulez)\b|\bn'|\bne /.test(n)) return false; return V9_AFF.some((r, i) => !(i === 3 && V9 && V9.lu) && r.test(n)); };   // un état lu n'est pas une action annoncée
+const v9Phrases = t => String(t || "").match(/(?:[^.!?\n]|[.!?](?=\S))+[.!?]*/g) || [];
+const V9_NON = "Je n'ai rien exécuté, monsieur : aucune commande n'est partie.";
+let V9 = null;   // le tour en cours : { preuve, retenu: [[dire, phrase]], dire }
+const V9_APPLIQUE = new Set(["noter", "proposer_rappel", "proposer_rappel_lieu", "proposer_courses", "noter_deplacement", "veiller", "regler_curseur", "partager", "noter_evolution", "regle_tri", "retenir_mot", "fiche_proche", "gout_humour", "fin_entretien", "portrait", "fil"]);   // ce que l'appli applique sans lui demander
+for (const nom of Object.keys(JV_LOCAL)) { const f = JV_LOCAL[nom], lit = V9_LIT.has(nom); JV_LOCAL[nom] = async function(x){ const r = await f.apply(this, arguments); if (V9 && r && !r.erreur) { if (lit) V9.lu = true; else if (r.en_attente) V9.attente = true; else if (!r.plusieurs) V9.preuve = true; } return r; }; }
+const v9Lache = () => { if (!V9) return; const R = V9.retenu.splice(0); for (const [d, p] of R) d(p); };
+const v9Filtre = d => p => {   // phrase par phrase : une annonce sans preuve est retenue, le reste se dit
+  if (!V9 || V9.preuve) return d(p);
+  const P = v9Phrases(p); if (!P.some(v9Menteur)) return d(p);
+  for (const ph of P) if (v9Menteur(ph)) V9.retenu.push([d, ph.trim()]);
+  const reste = P.filter(ph => !v9Menteur(ph)).join("").trim(); if (reste) return d(reste);
+};
+{ const f = cvCallFlux; cvCallFlux = async function(extras, surTexte, effort){
+    const j = await f.apply(this, arguments);
+    if (!V9 || !j) return j;
+    const lire = r => { const c = r.content || []; return { u: c.filter(b => b.type === "tool_use"), t: c.filter(b => b.type === "text").map(b => b.text).join("\n").trim() }; };
+    const a = lire(j);
+    if (a.u.some(u => V9_APPLIQUE.has(u.name))) V9.preuve = true;
+    if (V9.preuve) { v9Lache(); return j; }
+    if (a.u.length) {   // l'outil n'a pas encore répondu : l'annonce qui l'accompagne ne reste ni à l'écran ni dans l'historique
+      return Object.assign({}, j, { content: (j.content || []).map(b => b.type === "text" ? Object.assign({}, b, { text: v9Phrases(b.text).filter(ph => !v9Menteur(ph)).join("").trim() }) : b).filter(b => b.type !== "text" || b.text) });
+    }
+    if (V9.essai || V9.attente || !v9Phrases(a.t).some(v9Menteur)) return j;
+    V9.essai = true;
+    // il affirme avoir agi sans que rien n'ait réussi : un seul second essai, en le lui disant
+    try { jvBN("erreur", "réflexion", "annonce « fait » sans action : second essai"); } catch (e) {}
+    try { cvCount(j.usage, "contrôle « fait »"); } catch (e) {}
+    V9.retenu.length = 0;
+    if (surTexte) surTexte(" \n");
+    const n = JV.msgs.length;
+    JV.msgs.push({ role: "assistant", content: j.content }, { role: "user", content: "[Contrôle automatique de l'appli, pas lui] Tu annonces une action, mais aucun outil n'a réussi pendant ce tour : rien n'a été fait. Lance maintenant le bon outil, ou dis-lui franchement que ce n'est pas fait et pourquoi. Ne commente pas ce contrôle." });
+    let k;
+    try { k = await f.apply(this, arguments); } finally { JV.msgs.splice(n); }
+    const b = lire(k);
+    if (b.u.some(u => V9_APPLIQUE.has(u.name))) { V9.preuve = true; v9Lache(); }
+    else if (!b.u.length && v9Phrases(b.t).some(v9Menteur)) {
+      V9.retenu.length = 0; V9.force = true;
+      k = Object.assign({}, k, { content: [{ type: "text", text: V9_NON }], stop_reason: "end_turn" });
+    }
+    return k;
+  }; }
+{ const f = cvSend; cvSend = async function(text, opt){
+    if (V9 || JV.busy || !v9Ordre(text)) return f.apply(this, arguments);
+    const voix = jvVoixPhrase, moi = V9 = { preuve: false, attente: false, force: false, retenu: [] };
+    jvVoixPhrase = v9Filtre(voix);
+    const o = opt && typeof opt.phrase === "function" ? Object.assign({}, opt, { phrase: v9Filtre(opt.phrase) }) : opt;
+    try {
+      const r = await f.call(this, text, o);
+      if (moi.preuve) v9Lache();
+      else if (moi.force) { const B = opt && opt.phrase; if (B) B(V9_NON); if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") voix(V9_NON); }
+      return r;
+    } finally { jvVoixPhrase = voix; V9 = null; }
+  }; }
+
+/* ---------- 2. couper ou changer un réveil (Android ne permet pas de l'effacer) ---------- */
+const V9_REV_LS = "copilote_reveils";
+const v9Hm = (h, m) => pad(+h) + ":" + pad(+m || 0);
+const v9HmFr = hm => { const [h, m] = hm.split(":").map(Number); return h + " h" + (m ? " " + pad(m) : ""); };
+const v9Poses = () => (LS.get(V9_REV_LS, []) || []).filter(r => r && r.hm && Date.now() - r.at < 20 * 3600e3);
+{ const f = jhNoteReveil; jhNoteReveil = function(h, mi){ try { const hm = v9Hm(h, mi); LS.set(V9_REV_LS, v9Poses().filter(r => r.hm !== hm).concat({ hm, at: Date.now() }).slice(-12)); } catch (e) {} return f.apply(this, arguments); }; }
+/* heures « HH:MM » : une heure précise, ou tous ceux que Nestor a posés */
+async function v9Coupe(heures){
+  if (!NATIVE) return { erreur: "les réveils se règlent depuis l'appli Android" };
+  const faits = []; let pourquoi = "";
+  for (const hm of heures) {
+    const [h, m] = hm.split(":").map(Number);
+    try { if (!TN || !TN.dismissAlarm) throw new Error("absent"); await TN.dismissAlarm({ hour: h, minute: m }); }
+    catch (e) { pourquoi = /no_app/.test(String((e && e.message) || e)) ? "votre Horloge ne sait pas couper un réveil à la demande" : "il faut la nouvelle version de l'appli"; break; }
+    faits.push(hm); await new Promise(r => setTimeout(r, 900));
+  }
+  await tn("showAlarms");
+  if (faits.length < heures.length) return { erreur: "je n'ai pas pu couper ce réveil (" + pourquoi + ") : la liste de l'Horloge est ouverte" };
+  LS.set(V9_REV_LS, v9Poses().filter(r => !faits.includes(r.hm)));
+  return { ok: true, demande: faits.map(v9HmFr).join(", "), consigne: "La demande de couper la prochaine sonnerie (pas effacer ; un réveil répété revient ensuite) est partie à l'Horloge, qui ne confirme rien : la liste est ouverte pour qu'il vérifie. Dis-le ainsi, sans « fait » ni « supprimé »." };
+}
+const v9Heures = n => { const out = []; const re = /\b([01]?\d|2[0-3])\s*(?:h|heures?|:| (?=\d\d\b))\s*([0-5]\d)?/g; let m; while ((m = re.exec(n))) out.push(v9Hm(m[1], m[2])); return out; };
+const V9_PRE = "(?:(?:est ce que )?(?:tu peux|peux tu|pourrais tu)(?: me)? )?";
+const V9_COUPE = new RegExp("^" + V9_PRE + "(?:supprim|enlev|retir|annul|coup|desactiv|arret|effac|vir)(?:e|es|er)? (?:moi )?(?:(?:le|les|mon|mes|ce|ces|l|un|tous les|tous mes) )?(?:\\d (?:autres )?)?(reveils?|alarmes?)\\b");
+const V9_CHANGE = new RegExp("^" + V9_PRE + "(change|modifie|decale|deplace|avance|recule|repousse|mets|passe)r? (?:moi )?(?:le|mon|l) ?(?:reveil|alarme)\\b");
+function v9ReveilComprend(t){
+  const n = cvNorm(String(t || "").replace(/[’']/g, " ")).replace(/[^a-z0-9: ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:dis|ok) )?(?:nestor|jarvis) /, "");
+  if (n.length > 90) return null;
+  const H = v9Heures(n), c = V9_CHANGE.exec(n);
+  if (c && H.length === 2) return { changer: true, de: H[0], vers: H[1] };
+  if (c && H.length === 1 && !/^(?:mets|passe)$/.test(c[1])) { const P = v9Poses(); return P.length === 1 ? { changer: true, de: P[0].hm, vers: H[0] } : { lequel: true }; }
+  const m = V9_COUPE.exec(n); if (!m) return null;
+  if (H.length === 2 && /\b(?:mets|pose|remets|regle|programme)\b/.test(n)) return { changer: true, de: H[0], vers: H[1] };
+  if (/alarme/.test(m[1]) && !H.length) return null;   // « coupe l'alarme » : peut être la centrale d'un client, pas l'Horloge
+  const tous = /^reveils|^alarmes/.test(m[1]) || /\btous\b/.test(n);
+  return { H: H.length ? H : tous ? v9Poses().map(r => r.hm) : v9Poses().length === 1 ? [v9Poses()[0].hm] : [] };
+}
+/* une phrase qui refuse ou retire un réveil ne doit jamais en poser un */
+const V9_RETRAIT = /\b(?:supprim|enlev|retir|annul|coup|desactiv|arret|effac|decal|chang|modifi|deplac|repouss)\w*|\bplus (?:besoin )?d|\bpas (?:de|d|besoin)\b|\bne\b.*\bpas\b/;
+async function v9ReveilFaire(t){
+  const c = v9ReveilComprend(t);
+  if (!NATIVE) return { err: "Les réveils se règlent depuis l'appli Android, monsieur." };
+  if (c.lequel) { await tn("showAlarms"); return { err: "Quel réveil dois-je remplacer, monsieur ? Dites les deux heures : « change le réveil de 6 h à 7 h »." }; }
+  if (c.changer) {
+    const o = await v9Coupe([c.de]); if (o.erreur) return { err: o.erreur };
+    const r = await toolReveil({ heure: c.vers }); await tn("showAlarms");
+    return r.ok ? { dit: `Nouveau réveil à ${v9HmFr(c.vers)}. J'ai demandé à l'Horloge de couper celui de ${v9HmFr(c.de)} : vérifiez dans la liste.` } : { err: `J'ai demandé de couper ${v9HmFr(c.de)}, mais le nouveau réveil n'est pas posé : ${r.erreur}.` };
+  }
+  if (!c.H.length) { await tn("showAlarms"); return { err: "Dites-moi l'heure du réveil à couper, monsieur. La liste de l'Horloge est ouverte." }; }
+  const o = await v9Coupe(c.H); if (o.erreur) return { err: o.erreur };
+  return { dit: `J'ai demandé à l'Horloge de couper la prochaine sonnerie de ${o.demande}. Elle ne confirme rien : vérifiez dans la liste.` };
+}
+JV_RACCOURCIS.unshift({ nom: "reveil-coupe", pret: () => NATIVE, rx: { test: n => !!v9ReveilComprend(n) }, faire: t => v9ReveilFaire(t) });
+{ const f = alarmIntent; alarmIntent = async function(text){
+    if (v9ReveilComprend(text)) {   // « supprime le réveil à 6h15 » ne doit jamais en POSER un
+      if (!NATIVE) return false;
+      const o = await v9ReveilFaire(text), dit = o.err || o.dit;
+      idle(); toast(dit, "voir", () => tn("showAlarms"), 7000); if (shouldSpeak()) speak(dit);
+      return true;
+    }
+    const n = norm(text);
+    if (/reveil|alarme/.test(n) && V9_RETRAIT.test(n) && !/reveille[- ]?moi/.test(n)) return false;   // tournure non reconnue : à Claude, qui a couper_reveil
+    return f.apply(this, arguments);
+  }; }
+JV_HORLOGE_TOOLS.push({ name: "couper_reveil", description: "Coupe (désactive) un réveil de son Horloge. Android ne permet ni d'effacer ni de modifier : pour changer, coupe puis regler_reveil.",
+  input_schema: { type: "object", properties: { heure: { type: "string", description: "HH:MM ; vide avec tous=true" }, tous: { type: "boolean", description: "tous ceux que Nestor a posés ces 20 dernières heures" } } } });
+JV_LOCAL.couper_reveil = async x => {
+  const m = /^(\d{1,2})\s*[:h]\s*(\d{2})?$/.exec(String((x && x.heure) || "").trim());
+  const H = m ? [v9Hm(m[1], m[2])] : x && x.tous ? v9Poses().map(r => r.hm) : [];
+  if (!H.length) return { erreur: "il manque l'heure (HH:MM) ; je ne connais pas d'autre réveil posé par moi" };
+  const r = await v9Coupe(H); if (r.ok && V9) V9.preuve = true; return r;
+};
+JV_ATTENTE.couper_reveil = "je m'adresse à l'Horloge…";
+
+/* ---------- 3. faire clignoter ---------- */
+let V9_CLI = null;   // { stop } pendant la séquence
+HA_SRV.clignoter = { p: "onoff", s: d => d + "/toggle" };
+HA_VERBE.clignoter = "faire clignoter";
+{ const f = haComprend; haComprend = function(text){
+    if (HA_CX && haListe().length) {
+      const n = haN(text).replace(/^(?:(?:dis|hey|ok) )?(?:nestor|jarvis) /, "").replace(/ (?:s il te plait|stp|svp|merci)$/, "").replace(/^(?:peux tu|tu peux|pourrais tu) /, "").trim();
+      if (V9_CLI && /^(?:stop|arrete|ca suffit|stop clignoter|arrete de clignoter)$/.test(n)) return { act: "stop_clignote", L: [] };
+      const m = n.match(/^(?:(?:fais|fait|faire) clignoter|clignote avec) (.+?)(?: (?:\d+|une|deux|trois|quatre|cinq|six) fois)?$/);
+      if (m && !HA_FUTUR.test(n)) { const c = haCibles(m[1], "onoff"); if (c.vide) return null; return Object.assign(c, { act: "clignoter", perm: "onoff" }); }
+    }
+    return f.apply(this, arguments);
+  }; }
+{ const f = haFaireTexte; haFaireTexte = async function(t){
+    const c = haComprend(t);
+    if (c && c.act === "stop_clignote") { if (V9_CLI) V9_CLI.stop = true; return { dit: "", silence: true }; }
+    return f.apply(this, arguments);
+  }; }
+async function v9Clignote(c){
+  if (V9_CLI) return { err: "Ça clignote déjà, monsieur." };
+  const W = new Map(haListe().map(x => [x.e, x]));
+  const L = (c.L || []).map(x => W.get(x.e)).filter(x => x && x.a.includes("onoff") && (haDom(x.e) === "light" || ["switch", "input_boolean"].includes(haDom(x.e)) && /lampe|lumiere|guirlande|veilleuse|applique/.test(haN(x.n))));   // jamais un four ou une box
+  if (!L.length) return { err: "Rien là-dedans qui puisse clignoter, monsieur." };
+  const mon = V9_CLI = { stop: false };
+  try {
+    const avant = new Map();
+    for (const x of L) { const s = await haEtatDe(x); if (s && (s.state === "on" || s.state === "off")) avant.set(x, s.state); }
+    if (!avant.size) return { err: `${haNoms(L)} ne répond pas, monsieur.` };
+    const mettre = (x, on) => haReq("POST", "/api/services/" + haDom(x.e) + (on ? "/turn_on" : "/turn_off"), { entity_id: x.e });
+    let partis = 0;
+    for (let k = 0; k < 6 && !mon.stop; k++) {
+      const rs = await Promise.all([...avant].map(([x, st]) => mettre(x, (st === "on") === (k % 2 === 1))));
+      partis += rs.filter(r => r.ok).length; await haPause(700);
+    }
+    await Promise.all([...avant].map(([x, st]) => mettre(x, st === "on")));   // chacun retrouve son état
+    await haPause(500);
+    const rates = [];
+    for (const [x, st] of avant) { const s = await haEtatDe(x); if (!s || s.state !== st) rates.push(x); }
+    const muets = L.filter(x => !avant.has(x));
+    haJournal("clignoter", L, !!partis && !rates.length && !muets.length);
+    if (!partis) return { err: `${haNoms([...avant.keys()])} : aucune commande n'est passée, monsieur.` };
+    if (rates.length || muets.length) return { err: [rates.length ? `${haNoms(rates)} : pas revenu à son état d'avant` : "", muets.length ? `${haNoms(muets)} : injoignable` : ""].filter(Boolean).join(" ; ") + ", monsieur." };
+    try { eclatMaison(); } catch (e) {}
+    const dit = haBref();
+    return { dit, silence: !dit, eclat: true, faits: avant.size };
+  } finally { V9_CLI = null; }
+}
+{ const f = haExec; haExec = function(c){ return c && c.act === "clignoter" ? v9Clignote(c) : f.apply(this, arguments); }; }
+JV_MAISON_TOOLS[1].input_schema.properties.action.enum.push("clignoter");
+
+/* « stop » pendant la séquence : pour le clignotement, pas pour la voix */
+{ const f = capture; capture = function(text){ if (V9_CLI && /^(?:(?:nestor|jarvis)[ ,]+)?(?:stop|arr[êe]te|[çc]a suffit)[ .!]*$/i.test(String(text || "").trim())) { V9_CLI.stop = true; try { idle(); } catch (e) {} return Promise.resolve(true); } return f.apply(this, arguments); }; }
+
+/* ---------- 4. retrouver une tâche dite autrement (« Resto réservé avec Yann ») ---------- */
+const V9_VIDES = new Set(["avec", "pour", "chez", "dans", "les", "des", "une", "aux", "sur", "par", "mon", "mes", "son", "ses", "est", "que", "qui", "tache", "rappel", "rendez", "vous", "rdv"]);
+const v9Racine = w => { if (w === "restaurant") return "resto"; const r = w.replace(/(?:ations?|ees?|er|es|e|s)$/, ""); return r.length >= 4 ? r : w; };   // des terminaisons, pas une coupe : Christelle n'est pas Christophe
+const v9Mots = t => busKey(t || "").split(" ").filter(w => w.length > 2 && !V9_VIDES.has(w)).map(v9Racine);
+{ const f = jvTrouveTache; jvTrouveTache = function(x){
+    const L = f.apply(this, arguments);
+    if (L.length || x.id || !["deplacer", "renommer"].includes(x.action)) return L;   // supprimer, fusionner : jamais à peu près
+    const mots = v9Mots(x.recherche); if (!mots.length) return L;
+    let R = [];
+    for (const sp of ["perso", "pro"]) for (const i of spaceState(sp).items || []) if (!i.done) { const k = new Set(v9Mots([i.title, i.note, i.ch, i.place].join(" "))); if (mots.every(w => k.has(w))) R.push({ i, sp }); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(x.date_actuelle || "")) R = R.filter(o => o.i.due === x.date_actuelle);
+    return R;
+  }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
