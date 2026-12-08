@@ -21,14 +21,14 @@ localStorage.setItem('zap_state', JSON.stringify({ items: [], doneDays: [] })); 
 """ % {"T": T}
 ROWS = {}; CALLS = []; WEB = []
 GEN = {"c": [
-    {"t": "Troisième report de la réponse à Julien. J'ouvre un dossier.", "mecanique": "dossier", "munition": "report"},
+    {"t": "Troisième report de la réponse à Hugo. J'ouvre un dossier.", "mecanique": "dossier", "munition": "report"},
     {"t": "Quatre réveils entre 6 h 06 et 6 h 18. Le premier sert surtout à prévenir les trois autres.", "mecanique": "statistique", "munition": "reveil"},
-    {"t": "Secrétaire, monsieur a reporté la réponse à Julien trois fois. Classez.", "mecanique": "temoin", "munition": "report"},
+    {"t": "Secrétaire, monsieur a reporté la réponse à Hugo trois fois. Classez.", "mecanique": "temoin", "munition": "report"},
     {"t": "Lumières éteintes. Je persiste à ne pas comprendre pourquoi vous en avez besoin.", "mecanique": "etonnement", "munition": "maison"},
     {"t": "Conformément à l'article 7, je ne commente pas les réveils de 6 h 12.", "mecanique": "protocole", "munition": "reveil"},
     {"t": "Votre rendez-vous chez le médecin a encore glissé, monsieur.", "mecanique": "statistique", "munition": "report"},
     {"t": "Vous avez peu dormi, cela se voit dans vos reports.", "mecanique": "etonnement", "munition": "report"},
-    {"t": "La réponse à Julien entre dans sa deuxième semaine. Je prépare une plaque commémorative.", "mecanique": "litote", "munition": "report"},
+    {"t": "La réponse à Hugo entre dans sa deuxième semaine. Je prépare une plaque commémorative.", "mecanique": "litote", "munition": "report"},
     {"t": "Deux tâches en retard. Je les range par ancienneté, par respect.", "mecanique": "statistique", "munition": "retard"},
 ]}
 VEH = {"pts": [
@@ -106,9 +106,9 @@ async def main():
 
         # 3. munitions : reports, retards, réveils, maison ; rien sur la santé, la famille, l'argent
         await ev("""(() => { const N = Date.now(), J = 864e5, it = (id, title, x) => Object.assign({ id, created: N - 2 * J, done: false, title, cat: 'tache', u: 2 }, x);
-          S.items = [it('j1', 'Répondre à Julien', { ppN: 3, created: N - 6 * J, due: '2026-12-10' }), it('m1', 'Rendez-vous médecin', { ppN: 5, due: '2026-12-07' }),
+          S.items = [it('j1', 'Répondre à Hugo', { ppN: 3, created: N - 6 * J, due: '2026-12-10' }), it('m1', 'Rendez-vous médecin', { ppN: 5, due: '2026-12-07' }),
             it('l1', 'Payer le loyer', { ppN: 4, due: '2026-12-05' }), it('e1', 'Bus des enfants', { due: '2026-12-06' }), it('a1', 'Appeler maman', { ppN: 6 }),
-            it('c1', 'Rapporter le matériel Combi Events', { due: '2026-12-07' }), it('u1', 'Urgence serveur', { u: 3, ppN: 9, due: '2026-12-01' })]; save(); })()""")
+            it('c1', 'Rapporter le matériel Alpha Events', { due: '2026-12-07' }), it('u1', 'Urgence serveur', { u: 3, ppN: 9, due: '2026-12-01' })]; save(); })()""")
         for h in ["6:06", "6:12", "6:15", "6:18"]: await ev("h => toolReveil({ heure: h })", h)
         await ev("jhNoteMaison('eteindre', [{ e: 'light.sejour_1', n: 'lampe séjour' }, { e: 'light.sejour_2', n: 'lampe séjour 2' }])")
         M = await ev("jvMunitions()")
@@ -120,7 +120,7 @@ async def main():
         await ev("JV_TXT = { t: 'tu peux me rappeler le planning', at: Date.now() }")
         ctxt = await ev("cvContexte()")
         bloc = ctxt[ctxt.find("<humour>"):ctxt.find("</humour>") + 9] if "<humour>" in ctxt else ""
-        r["contexte_bloc"] = [bool(bloc), "Julien" in bloc, "médecin" in bloc, "loyer" in bloc, "réveils posés" in bloc]
+        r["contexte_bloc"] = [bool(bloc), "Hugo" in bloc, "médecin" in bloc, "loyer" in bloc, "réveils posés" in bloc]
         await ev("JV_TXT = { t: 'mon père est à l’hôpital', at: Date.now() }")
         r["contexte_grave_sans_bloc"] = "<humour>" not in await ev("cvContexte()")
         sysp = await ev("jvSys()")
@@ -138,8 +138,8 @@ async def main():
         for i in range(25):
             L.append(await ev("(() => { JH.L.forEach(e => { if (e.verdict !== 'jette') { e.date = Date.now() - 50 * 3600e3; } }); return jvPique('report', S.items.find(i => i.id === 'j1'), true); })()"))
         r["jette"] = [jet, any(x == jet for x in L), await ev("t => jhJouable(t.replace('Troisième', 'Quatrième').replace('3', '4'))", jet), len(set(x for x in L if x))]
-        r["jette_quasi"] = await ev("""(() => { jhVerdict({ texte: "Troisième report de la réponse à Julien. J'ouvre un dossier." }, 'jette');
-          return [jhJouable("Quatrième report de la réponse à Julien. J'ouvre un dossier."), jhJouable("5e report de la réponse à Julien : j'ouvre un dossier !"), jhJouable("La réponse à Julien a désormais son propre classeur.")]; })()""")
+        r["jette_quasi"] = await ev("""(() => { jhVerdict({ texte: "Troisième report de la réponse à Hugo. J'ouvre un dossier." }, 'jette');
+          return [jhJouable("Quatrième report de la réponse à Hugo. J'ouvre un dossier."), jhJouable("5e report de la réponse à Hugo : j'ouvre un dossier !"), jhJouable("La réponse à Hugo a désormais son propre classeur.")]; })()""")
         r["garde_rodage"] = await ev("""(() => { const e = jhJoue({ texte: 'Le planning Été a tenu jusqu en décembre, ce qui est déjà honorable.', mecanique: 'litote', munition: 'maison' });
           const a = jhJouable(e.texte, e.id); jhVerdict(e.id, 'garde'); const b = jhJouable(e.texte, e.id); e.date = Date.now() - 11 * 60e3; const c = jhJouable(e.texte, e.id);
           const n = jhJoue({ texte: 'Nouvelle pique jamais jugée sur les quatre réveils.', mecanique: 'statistique', munition: 'reveil' }); const d = jhJouable(n.texte, n.id); n.date = Date.now() - 49 * 3600e3; const f = jhJouable(n.texte, n.id);
@@ -147,7 +147,7 @@ async def main():
         await ev("JH_Q"); await pg.wait_for_timeout(500)
         r["chiffre"] = await ev("[[...MEM.mo.values()].filter(o => o.k === 'humour').length, [...MEM.items.values()].some(i => i.k === 'humour')]")
         srv = json.dumps(ROWS, ensure_ascii=False)
-        r["serveur_sans_clair"] = ["Julien" in srv, "dossier" in srv, len(ROWS) > 0]
+        r["serveur_sans_clair"] = ["Hugo" in srv, "dossier" in srv, len(ROWS) > 0]
         r["purge"] = await ev("""(() => { const w = k => 'mot' + k.toString(26).replace(/\\d/g, c => 'qrstuvwxyz'[+c]); for (let k = 0; k < 320; k++) jhAjoute({ texte: 'Remplissage ' + w(k) + ' ' + w(k + 1000) + ' ' + w(k + 5000), mecanique: 'test' });
           jhEcrit(); const R = jhRep(); return [R.length, R.filter(e => e.verdict === 'garde').length >= 1, R.filter(e => e.verdict === 'jette').length]; })()""")
 
@@ -161,7 +161,7 @@ async def main():
         tri = [x for x in new if "éditeur d'un majordome-machine" in json.dumps(x.get("system"), ensure_ascii=False)]
         gu = gen[0]["messages"][0]["content"] if gen else ""
         r["carnet_appels"] = [len(gen), gen[0]["model"] if gen else None, len(tri), tri[0]["model"] if tri else None, len(new)]
-        r["carnet_requete"] = ["<munitions>" in gu, "Julien" in gu, "médecin" in gu, "loyer" in gu, "maman" in gu, "sk-test" in json.dumps(gen, ensure_ascii=False)]
+        r["carnet_requete"] = ["<munitions>" in gu, "Hugo" in gu, "médecin" in gu, "loyer" in gu, "maman" in gu, "sk-test" in json.dumps(gen, ensure_ascii=False)]
         card = await ev("(JV.view.find(v => v.k === 'carnet') || {}).L")
         r["carnet"] = [x["t"] for x in (card or [])]
         r["carnet_filtre"] = [any("médecin" in x["t"] or "dormi" in x["t"] for x in (card or [])), any(x["t"].startswith("Troisième report") for x in (card or []))]
@@ -200,7 +200,7 @@ async def main():
         r["veille_passe"] = await ev("vePasse(true)")
         q = [x for x in WEB[w0:] if x.get("action") == "chercher"]
         r["veille_requete"] = [x["questions"] for x in q]
-        r["veille_requete_neutre"] = not any(w in json.dumps(q, ensure_ascii=False) for w in ["Raphaël", "Julien", "Combi", "Castellanos"])
+        r["veille_requete_neutre"] = not any(w in json.dumps(q, ensure_ascii=False) for w in ["Raphaël", "Hugo", "Alpha", "Castellanos"])
         r["veille_mecanismes"] = await ev("jhMeca().map(m => m.t)")
         r["veille_carnet"] = await ev("veCarnet('humourmachine').map(e => e.pts.map(p => p.t))")
         r["veille_appels"] = [len([x for x in CALLS[k0:] if "carnet de MÉCANISMES" in json.dumps(x.get("system"), ensure_ascii=False)]), await ev("vePasse(true).then(x => x.st)")]

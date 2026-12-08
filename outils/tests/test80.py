@@ -174,10 +174,10 @@ async def main():
             if await ev("__c !== null"): break
         r["stop"] += [len([x for x in HA_LOG[h0:] if x["m"] == "POST"]), STATES["switch.prise_salon"]["state"]]
         # 4. la tâche dite autrement
-        await ev("""(() => { const s = spaceState('perso'); s.items.push({id:'y1',created:2,done:false,title:'Réserver le restaurant avec Yann',cat:'todo',due:'2026-12-11',u:2,ch:'',note:''}); putSpace('perso', s); })()""")
-        r["tache"] = await ev("[jvTrouveTache({recherche:'Resto réservé avec Yann', action:'deplacer'}).map(o => o.i.id), jvTrouveTache({recherche:'resto avec Paul', action:'deplacer'}).length, jvTrouveTache({recherche:'Resto Yann', date_actuelle:'2026-12-12', action:'supprimer'}).length]")
+        await ev("""(() => { const s = spaceState('perso'); s.items.push({id:'y1',created:2,done:false,title:'Réserver le restaurant avec Paul',cat:'todo',due:'2026-12-11',u:2,ch:'',note:''}); putSpace('perso', s); })()""")
+        r["tache"] = await ev("[jvTrouveTache({recherche:'Resto réservé avec Paul', action:'deplacer'}).map(o => o.i.id), jvTrouveTache({recherche:'resto avec Paul', action:'deplacer'}).length, jvTrouveTache({recherche:'Resto Paul', date_actuelle:'2026-12-12', action:'supprimer'}).length]")
         r["relecture_taches"] = await ev("""(() => { const s = spaceState('perso'); s.items.push({id:'c1',created:3,done:false,title:'Rappeler Christophe',cat:'todo',u:2,ch:'',note:''}); putSpace('perso', s);
-          return [jvTrouveTache({recherche:'rappeler Christelle', action:'renommer'}).length, jvTrouveTache({recherche:'Resto réservé avec Yann', action:'supprimer'}).length]; })()""")
+          return [jvTrouveTache({recherche:'rappeler Christine', action:'renommer'}).length, jvTrouveTache({recherche:'Resto réservé avec Paul', action:'supprimer'}).length]; })()""")
         r["relecture_gardefou"] = await ev("""[['la lampe du salon est-elle allumée ?','le salon est éteint ?','fais le point sur mes rappels','rappelle-moi ce que j\\'ai noté hier','c\\'est fait pour la plante ?','peux-tu supprimer le rappel ?'].map(v9Ordre),
           ["C'est supprimé.", "C'est annulé, monsieur.", "Je l'ai éteinte.", "Je viens de l'éteindre.", "C'est réglé.", "Je vous ai mis un rappel.", "Je n'ai rien supprimé."].map(v9Menteur)]""")
         await ev("LS.set('copilote_reveils', []); window.__args = []")

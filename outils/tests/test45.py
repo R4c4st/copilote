@@ -66,10 +66,10 @@ async def main():
         await pg.wait_for_timeout(1200)
         r["avertissement"] = await pg.evaluate("$('toast') ? $('toast').textContent : document.body.innerText.match(/existe déjà[^\\n]*/)?.[0]")
         # j'attends qu'il me relance
-        await pg.evaluate("""S.items.push({ id: 'j1', created: 4, done: false, title: 'Répondre à Julien pour le Superba', cat: 'mail', u: 2, due: today(), time: '09:00' }); save(); render();""")
-        await pg.evaluate("veilApply({ quoi: 'la relance de Julien', type: 'message', qui: ['Julien'], tache: 'j1' })"); await pg.wait_for_timeout(1200)
+        await pg.evaluate("""S.items.push({ id: 'j1', created: 4, done: false, title: 'Répondre à Hugo pour le Superba', cat: 'mail', u: 2, due: today(), time: '09:00' }); save(); render();""")
+        await pg.evaluate("veilApply({ quoi: 'la relance de Hugo', type: 'message', qui: ['Hugo'], tache: 'j1' })"); await pg.wait_for_timeout(1200)
         r["mise_de_cote"] = await pg.evaluate("(() => { const o = S.items.find(i => i.id === 'j1'); return [o.due, o.time, Object.keys(JSON.parse(localStorage.getItem('copilote_veil_taches') || '{}')).length]; })()")
-        await pg.evaluate("""(() => { const v = window.__V[0]; v.etat = 'arrive'; v.arrive = { t: Date.now(), app: 'WhatsApp', titre: 'Julien', texte: 'Tu as pu regarder ?', h: 'x' }; })()""")
+        await pg.evaluate("""(() => { const v = window.__V[0]; v.etat = 'arrive'; v.arrive = { t: Date.now(), app: 'WhatsApp', titre: 'Hugo', texte: 'Tu as pu regarder ?', h: 'x' }; })()""")
         await pg.evaluate("veilSync(true)"); await pg.wait_for_timeout(800)
         r["revenue"] = await pg.evaluate("(() => { const o = S.items.find(i => i.id === 'j1'); return [o.due === today(), Object.keys(JSON.parse(localStorage.getItem('copilote_veil_taches') || '{}')).length]; })()")
         r["consignes"] = await pg.evaluate("[jvSysEcoute().includes('suivant ses dispos'), jvSysEcoute().includes('tache = l\\'id')]")
