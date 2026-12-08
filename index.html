@@ -826,7 +826,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <p class="small" id="vUse"></p>
   </div>
   <div class="lab">Fin de dictée</div>
-  <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="1.5">après 1,5 s de silence</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
+  <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="1">après 1 s de silence</option><option value="1.5">après 1,5 s de silence</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
   <p class="small">Vous pouvez aussi finir en disant « c'est tout ».</p>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="casqueChk" style="width:auto"> Micro des écouteurs Bluetooth quand ils sont connectés (bien meilleur dans le bruit)</label>
   <div class="lab">Visuel d'écoute</div>
@@ -1124,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 149;
+window.NESTOR_BUILD = 150;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 149;
+const TEMPO_BUILD = 150;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4096,7 +4096,7 @@ function startListenSR(opts){
       finalTxt = all.replace(endRx, "").trim(); interim = ""; clearTimeout(silT); validate(); return;
     }
     clearTimeout(silT);
-    if (CFG.silence > 0 && all) silT = setTimeout(() => { if (listening) validate(); }, CFG.silence * 1000);
+    if (CFG.silence > 0 && all) silT = setTimeout(() => { if (listening) validate(); }, jvSilFin(all) * 1000);
   };
   let srErr = 0;   // hors ligne, la dictée Google ne redémarre plus en boucle
   rec.onend = () => { if (listening && micAwake() && srErr < 3) { try { rec.start(); } catch (e) {} } else if (listening) { listening = false; idle(); if (srErr >= 3) toast("la dictée ne répond pas · réseau ?"); } };
@@ -10742,6 +10742,7 @@ function jvTriLettre(brut){
 }
 /* une seule fois : le silence de fin passe de 2 s à 1,5 s (il peut revenir à 2 s dans Voix et dictée) */
 try { if (!LS.get("copilote_sil15", "") && +CFG.silence === 2) { CFG.silence = 1.5; saveCfg(); } LS.set("copilote_sil15", "1"); } catch (e) {}
+try { if (!LS.get("copilote_sil10", "") && +CFG.silence === 1.5) { CFG.silence = 1; saveCfg(); } LS.set("copilote_sil10", "1"); } catch (e) {}
 
 /* ======================================================================
    lot 39 · ce qui se rattache à autre chose va au majordome ; la date dite n'est jamais perdue
@@ -15564,10 +15565,10 @@ function jvPiqueNotifs(list){
     });
   } catch (e) { return list; }
 }
-/* lot 87 : quand l'humour compte, ses questions vont au majordome (Sonnet), plus fin que le petit modèle */
+/* lot 87, resserré en v150 : seuls les conseils et les coups de mou montent chez Sonnet ; agenda, tâches et infos pratiques restent au petit modèle */
 { const f = jvAiguillage; jvAiguillage = async function(text, opt){
     const R = await f.apply(this, arguments);
-    try { if (R && R.ag !== "majordome" && !jvCalme() && jvCurseurs().impertinence >= 50 && (typeof jvMunitions !== "function" || jvMunitions().length > 0) && jvTriLocal(text).sig.some(x => x === "?" || x === "question" || x === "conseil" || x === "agenda")) {
+    try { if (R && R.ag !== "majordome" && !jvCalme() && jvCurseurs().impertinence >= 50 && (typeof jvMunitions !== "function" || jvMunitions().length > 0) && jvTriLocal(text).sig.some(x => x === "conseil" || x === "émotion")) {
       JV_ROUTE = jvAgent("majordome", "question", R.tri); JV_ROUTE_DER = { ag: "majordome", at: Date.now() }; return JV_ROUTE; } } catch (e) {}
     return R;
   }; }
@@ -16519,12 +16520,14 @@ var jvSendVox0 = sendVox;
     try { const V = VOICE; if (V && V.proc && V.opts === opts && jvDirectOn() && !V.rt) jvRtOuvre(V); } catch (e) {}
     return r;
   }; }
-/* la fin de phrase : en direct, c'est Mistral qui la dit ; sinon, une voix basse ferme quand même, et un long récit a droit à son souffle */
+/* la fin de phrase : en direct, c'est Mistral qui la dit, ou le téléphone après son silence (v150) ; sinon, une voix basse ferme quand même, et un long récit a droit à son souffle */
 { const f = recTick; recTick = function(V){
     const sil = CFG.silence;
     try {
       if (VOICE === V && V.rt && V.rt.ok && !V.rt.ko && !V.rt.fin) {
         if (V.spoke && Date.now() - (V.lastLoud || V.t0) > 4500) { jvRtFin(V); return; }   // le tour ne vient pas : on n'attend pas plus
+        const tx = String(V.rt.txt || "").trim();
+        if (sil > 0 && V.spoke && tx && Date.now() - (V.lastLoud || V.t0) > jvSilFin(tx, Date.now() - V.t0) * 1000) { jvRtFin(V); return; }
         CFG.silence = 0;
       } else if (VOICE === V && V.proc && sil > 0) {
         const n = Date.now();
@@ -18941,6 +18944,26 @@ const v9Mots = t => busKey(t || "").split(" ").filter(w => w.length > 2 && !V9_V
     let R = [];
     for (const sp of ["perso", "pro"]) for (const i of spaceState(sp).items || []) if (!i.done) { const k = new Set(v9Mots([i.title, i.note, i.ch, i.place].join(" "))); if (mots.every(w => k.has(w))) R.push({ i, sp }); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(x.date_actuelle || "")) R = R.filter(o => o.i.due === x.date_actuelle);
+    return R;
+  }; }
+
+/* ===================================================================== v150 : la vitesse */
+/* le silence qui clôt la dictée : le sien (1 s), plus long s'il raconte ou si la phrase reste en suspens */
+function jvSilFin(texte, duree){
+  const sil = +CFG.silence || 0, t = String(texte || "").trim();
+  const long = (duree || 0) > 7000 || t.split(/\s+/).length > 18 || (typeof JV_INACHEVE !== "undefined" && JV_INACHEVE.test(t));
+  return long ? Math.max(sil, 2.3) : sil;
+}
+/* les ordres au téléphone (appeler, ouvrir, lancer, minuteur, réveil) : le petit modèle suffit */
+const V15_ORDRE = /^(?:(?:est ce que )?(?:tu peux|peux tu|pourrais tu) )?(?:(?:appelle|appeler)(?! moi)|(?:rappelle|rappeler) (?!moi|toi|nous)|(?:telephone|telephoner) a|ouvr(?:e|ir) (?!la discussion|la conversation)|(?:lancer?|demarrer?) (?:l appli|l application|waze|spotify|apple music|youtube|maps|google maps|le gps|la navigation|un minuteur|le minuteur|un chrono)|(?:mets|mettre|regler?|programmer?|lancer?) (?:moi )?un (?:minuteur|reveil|chrono)|reveill(?:e|er) moi|(?:couper?|changer?|decaler?|supprimer?|annuler?|desactiver?) (?:le|mon|les|mes) reveils?|guid(?:e|er) moi|emmen(?:e|er) moi)\b/;
+["telephone", "chercher_contact", "regler_reveil", "couper_reveil", "lancer_minuteur"].forEach(o => { if (!JV_OUTILS_HAIKU.includes(o)) JV_OUTILS_HAIKU.push(o); });
+{ const f = jvAiguillage; jvAiguillage = async function(text, opt){
+    const R = await f.apply(this, arguments);
+    try {
+      const n = jvNorm34(text).replace(/^(?:(?:dis|ok) )?(?:nestor|jarvis) /, "");
+      if (R && R.ag === "majordome" && CFG.jvAiguille !== false && ["local", "petit modèle", "repli"].includes(R.pq) && V15_ORDRE.test(n) && n.split(" ").length <= 14 && !/\b(?:penses|avis|crois|conseilles|pourquoi)\b/.test(n) && !jvTriLocal(text).sig.some(x => x === "conseil" || x === "émotion")) {
+        JV_ROUTE = jvAgent("secretaire", "ordre", R.tri); JV_ROUTE_DER = { ag: "secretaire", at: Date.now() }; return JV_ROUTE; }
+    } catch (e) {}
     return R;
   }; }
 
