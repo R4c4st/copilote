@@ -26,7 +26,7 @@ with sync_playwright() as p:
       window.__maisonTexte(); return [document.getElementById('maison').innerText, MEM.items.size, row.ct.length];
     }""", T)
     print(r[0].replace("\n"," | "))
-    assert "Tâche fictive distante" in r[0] and "3 colis" in r[0] and r[1] == 0
+    assert "Tâche fictive distante" in r[0] and "2 colis à récupérer" in r[0] and r[1] == 0
     # publication : un téléphone (pas en mode maison) produit des lignes valides pour le serveur
     pg.evaluate("LS.set('copilote_maison','off')")
     ids = pg.evaluate("""async () => { const q=[]; const f=memSync; window.memSync=()=>{}; await etatPublie(); const rows=await rowsAll(); return rows.filter(r=>r.id.startsWith('e7a7')).map(r=>[r.id,r.ct.length]); }""")

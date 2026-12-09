@@ -18643,7 +18643,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   /* étoiles dorées de la semaine : même tirage que sur le téléphone */
   const etatDist = sp => { try { return MEM.etat && MEM.etat.get(ETAT_ID[sp]) || null; } catch (e) { return null; } };   // ETAT_ID est défini plus bas : lu seulement ici, dans le try
   const itemsDe = sp => { const d = etatDist(sp); return d && Array.isArray(d.items) ? d.items : (spaceState(sp).items || []); };
-  const colisN = () => { const d = etatDist("colis"); return d ? (d.o || 0) + (d.w || 0) : colisOpen().length + colisWay().length; };
+  const colisN = () => { const d = etatDist("colis"); return d ? (d.o || 0) : colisOpen().length; };   // comme sur le téléphone : les colis à récupérer, pas ceux « en route » (souvent périmés)
   function etoiles(){
     const ws = weekStart(), arr = [];
     for (const sp of ["pro", "perso"]) for (const i of itemsDe(sp)) if (i.done && i.doneAt >= ws && !isList(i) && !isMemo(i)) arr.push(i);
@@ -18745,7 +18745,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     if (T.retard.length) st.append(carte("mnAlert", "#ff8c8c", "En retard", discret ? T.retard.length + (T.retard.length > 1 ? " choses" : " chose") : T.retard[0].t, !discret && T.retard.length > 1 ? "+" + (T.retard.length - 1) : ""));
     st.append(carte("", "#d69e3a", "À faire", T.jour.length ? (discret ? T.jour.length + (T.jour.length > 1 ? " choses aujourd'hui" : " chose aujourd'hui") : T.jour[0].t) : "Rien de prévu aujourd'hui", !discret && T.jour.length ? (T.jour[0].h || "") + (T.jour.length > 1 ? "  +" + (T.jour.length - 1) : "") : ""));
     st.append(carte("", "#2eb8c4", "À ne pas oublier", T.plus.length ? (discret ? T.plus.length + " à venir" : T.plus[0].t) : "Rien à l'horizon", !discret && T.plus.length ? dayLab(T.plus[0].d) : ""));
-    st.append(carte("", "#86a5ab", "À surveiller", colis ? colis + (colis > 1 ? " colis" : " colis") : "Rien à surveiller", ""));
+    st.append(carte("", "#86a5ab", "À surveiller", colis ? colis + (colis > 1 ? " colis à récupérer" : " colis à récupérer") : "Rien à surveiller", ""));
     const dm = new Date(); dm.setDate(dm.getDate() + (n.getHours() >= 6 ? 1 : 0));
     const dl = ymd(dm), tm = []; for (const sp of ["pro", "perso"]) for (const i of itemsDe(sp)) if (!i.done && !isList(i) && !isMemo(i) && i.due === dl && i.time) tm.push(i);
     tm.sort((a, b) => a.time.localeCompare(b.time));
