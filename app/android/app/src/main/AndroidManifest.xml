@@ -55,18 +55,6 @@
 
         <!-- lot 75 : l'appli Messages (lot 69, icône à part) est retirée ; Nestor lit les messages, il ne répond plus à la place des applis -->
 
-        <!-- lot 56 : la fenêtre de la bulle ronde (répondre à un message sans ouvrir WhatsApp) -->
-        <activity
-            android:name=".BulleActivity"
-            android:label="@string/app_name"
-            android:theme="@style/AppTheme.NoActionBar"
-            android:allowEmbedded="true"
-            android:documentLaunchMode="always"
-            android:resizeableActivity="true"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
-            android:exported="false" />
-
         <!-- lot 75 : ce que monsieur envoie dans WhatsApp, Messages et Snapchat (rien d'autre n'est lu) -->
         <service
             android:name=".NestorAcces"
