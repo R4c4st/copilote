@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 167;
+window.NESTOR_BUILD = 168;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 167;
+const TEMPO_BUILD = 168;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5926,7 +5926,7 @@ async function jvVoixSuite(g){
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
-      const a = new Audio(src); JV_AUDIO = a; let fini = false; jvHaloSon(a); jvSonVu(a);
+      const a = jvAudioNeuf(src); JV_AUDIO = a; let fini = false; jvHaloSon(a); jvSonVu(a);
       const f = () => { if (!fini) { fini = true; suite(); } }, repli = why => { if (!fini) { fini = true; jvSecours(it.t, suite, why); } };
       try { a.preservesPitch = true; a.playbackRate = jvVitesseG(); } catch (e) {}
       a.onended = f; a.onerror = () => repli("son illisible"); a.addEventListener("playing", () => jvVJ("m"), { once: true });
@@ -8755,7 +8755,7 @@ function jvChauffe(){
   if (Date.now() - JV_DERNIER_SON < 3000) return Promise.resolve();   // la sortie est déjà réveillée
   return new Promise(r => {
     let fin = false; const ok = () => { if (!fin) { fin = true; r(); } };
-    try { const x = new Audio(jvSilence()); x.onended = ok; x.onerror = ok; const p = x.play(); if (p && p.catch) p.catch(ok); } catch (e) { ok(); }
+    try { const x = jvAudioNeuf(jvSilence()); x.onended = ok; x.onerror = ok; const p = x.play(); if (p && p.catch) p.catch(ok); } catch (e) { ok(); }
     setTimeout(ok, 700);
   });
 }
@@ -9058,6 +9058,7 @@ function jvBulleMicro(){
   jvSuiteEcoute(B);
 }
 function jvBulleFerme(stop){
+  try { setTimeout(() => { if (!listening && !typing && !JV_BULLE) { $("live").innerHTML = ""; $("acts").classList.remove("show"); $("alt").style.display = ""; } }, 400); } catch (e) {}   // v168 : ses mots ne restent pas affichés sous la constellation
   const B = JV_BULLE; if (B) { clearTimeout(B.to); clearTimeout(B.lit); clearInterval(B.veille); }
   JV_BULLE = null; window.JV_NIV = 0;
   try { document.body.classList.remove("jv-bulle"); $("ring").classList.remove("parle"); } catch (e) {}
@@ -9701,6 +9702,15 @@ const JV_STYLE_DEF = "Voix d'homme assurée et posée, débit vif et naturel, ja
 if (CFG.jvStyleTxt === JV_STYLE_V1 || CFG.jvStyleTxt === JV_STYLE_V2) { CFG.jvStyleTxt = JV_STYLE_DEF; try { saveCfg(); } catch (e) {} }   // l'ancienne consigne (trop lente) est remplacée
 const jvVitesseG = () => typeof jvVoixMistral === "function" && jvVoixMistral() ? 1 : Math.min(1.6, Math.max(0.8, (+CFG.jvRate || 1.05) * 1.08));          // le curseur posé ↔ rapide règle aussi la voix Google
 let JV_AUDIO = null; const JV_SONS = new Map();
+/* v168 : sur iPad, Safari ne joue un son que s'il naît d'un toucher. Au toucher, on réveille un lecteur (un silence) et la synthèse vocale ;
+   la voix de Nestor, qui arrive quelques secondes plus tard, passe ensuite par ce même lecteur. Rien ne change dans l'appli Android. */
+let JV_CLE_AUDIO = null, JV_CLE_TTS = false;
+function jvAudioNeuf(src){ if (!NATIVE && JV_CLE_AUDIO && (JV_CLE_AUDIO.paused || JV_CLE_AUDIO.ended)) { const a = JV_CLE_AUDIO; a.onended = a.onerror = null; try { a.playbackRate = 1; } catch (e) {} a.src = src; return a; } return new Audio(src); }
+document.addEventListener("pointerdown", () => {
+  if (NATIVE) return;
+  try { if (!JV_CLE_AUDIO) JV_CLE_AUDIO = new Audio(); if (JV_CLE_AUDIO.paused || JV_CLE_AUDIO.ended) { JV_CLE_AUDIO.src = jvSilence(); const p = JV_CLE_AUDIO.play(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+  try { if (!JV_CLE_TTS && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); JV_CLE_TTS = true; } } catch (e) {}
+}, true);
 async function vFn(body){
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
   try { const r = await fetch(JV_VFN, { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(Object.assign({ jeton: MEM.tok }, body)) }); return await r.json(); }
@@ -9742,7 +9752,7 @@ function jvDire(t, then){
   const joue = src => jvChauffe().then(() => {
     try {
       try { if (JV_AUDIO) JV_AUDIO.pause(); } catch (e) {}
-      const a = new Audio(src); JV_AUDIO = a; try { jvHaloSon(a); jvSonVu(a); } catch (e) {}
+      const a = jvAudioNeuf(src); JV_AUDIO = a; try { jvHaloSon(a); jvSonVu(a); } catch (e) {}
       try { a.preservesPitch = true; a.playbackRate = jvVitesseG(); } catch (e) {}
       a.onended = done; a.onerror = () => repli("son illisible"); a.addEventListener("playing", () => jvVJ("m"), { once: true });
       const p = a.play(); if (p && p.catch) p.catch(() => repli("lecture refusée"));
@@ -18775,6 +18785,93 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   window.__mnFond = { monte, demonte, charge };
 })();
 
+/* ---------- v168 · ÉCRAN MAISON : le chauffage du salon, en verre ----------
+   Par Netatmo, comme sur le téléphone (la clé Netatmo arrive avec les autres clés, par le coffre) : pas besoin de Home Assistant.
+   Sous la date : la pièce, la mesure, la consigne, le mode ; un toucher ouvre le réglage de toutes les pièces. */
+(function(){
+  let m = null, mT = 0, ouvert = false, attente = {}, envoiT = 0, piece = "";
+  const fr = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+  const modeDit = p => p.reglage === "manual" ? "manuel" + (p.jusqua ? " jusqu'à " + filHM(p.jusqua) : "") : p.reglage === "away" ? "absent" : p.reglage === "hg" ? "hors-gel" : p.reglage === "max" ? "max" : "planning";
+  const chauffe = p => p && p.consigne != null && p.mesure != null && p.consigne - p.mesure > .2;
+  function css(){
+    if (document.getElementById("mnSalonCss")) return;
+    const s = document.createElement("style"); s.id = "mnSalonCss";
+    s.textContent = `
+#mnLay .mnClim{display:inline-flex;align-items:center;gap:14px;margin-top:12px;padding:10px 16px;border-radius:18px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);text-align:left;pointer-events:auto;color:inherit;font:inherit;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#mnLay .mnClim b{font-size:38px;font-weight:200;line-height:1}
+#mnLay .mnClim i{display:block;font-style:normal;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+#mnLay .mnClim span{display:block;font-size:14px;color:var(--mut);margin-top:3px}
+#mnLay .mnClim .fl{color:#e0a24d}
+#mnLay .mnClim.alerte{border-color:rgba(236,95,95,.55)}
+#mnLay .mnChauf{position:absolute;right:40px;top:calc(150px + var(--sat));width:380px;padding:18px 20px;border-radius:22px;background:rgba(6,12,24,.55);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);pointer-events:auto;display:none}
+#mnLay .mnChauf.on{display:block}
+#mnLay .mnChauf .pc{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+#mnLay .mnChauf .pc:last-of-type{border-bottom:0}
+#mnLay .mnChauf .pn{flex:1;font-size:16px}
+#mnLay .mnChauf .pn small{display:block;font-size:12px;color:var(--mut)}
+#mnLay .mnChauf .pm{font-size:22px;font-weight:200;width:58px;text-align:right}
+#mnLay .mnChauf .pv{display:flex;align-items:center;gap:6px}
+#mnLay .mnChauf .pv button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.18);color:var(--fg);font-size:20px}
+#mnLay .mnChauf .pv em{font-style:normal;width:46px;text-align:center;font-size:17px}
+#mnLay .mnChauf .pr{font-size:12px;color:var(--mut);padding:2px 6px}
+#mnLay .mnChauf .md{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#mnLay .mnChauf .md button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:14px}
+#mnLay .mnChauf .md button.on{border-color:rgba(46,184,196,.8);color:var(--fg)}
+#mnLay .mnChauf .st{font-size:12px;color:var(--mut);margin-top:10px;min-height:16px}
+body.maison.mnVeille:not(.mnReveil) #mnLay .mnClim{opacity:.35}
+body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay .mnChauf{display:none}`;
+    document.head.appendChild(s);
+  }
+  const salon = () => { const P = (m && m.pieces) || []; return P.find(p => jvNormT(p.nom) === jvNormT(piece)) || P.find(p => /salon|sejour|living/.test(jvNormT(p.nom))) || P[0] || null; };
+  async function lit(force){
+    if (!jvNetOn()) return;
+    if (!force && Date.now() - mT < 110e3) return;
+    const r = await jvNetMaison(force); if (r) { m = r; mT = Date.now(); }
+    peint();
+  }
+  function peint(){
+    const lay = document.getElementById("mnLay"); if (!lay) return;
+    let w = lay.querySelector(".mnClim"), pan = lay.querySelector(".mnChauf");
+    if (!w) {
+      w = document.createElement("button"); w.className = "mnClim"; w.setAttribute("aria-label", "Chauffage"); lay.querySelector(".mnTop").append(w);
+      w.onclick = e => { e.stopPropagation(); ouvert = !ouvert; peint(); if (ouvert) lit(true); };
+      pan = document.createElement("div"); pan.className = "mnChauf"; lay.append(pan);
+      pan.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a, b.dataset.p); };
+    }
+    const p = salon();
+    w.style.display = jvNetOn() && p ? "" : "none";
+    if (!p) { pan.classList.remove("on"); return; }
+    w.classList.toggle("alerte", !!p.fenetre_ouverte);
+    w.innerHTML = `<b>${fr(p.mesure)}°</b><div><i>${esc(p.nom)}</i><span>consigne ${fr(attente[p.id] != null ? attente[p.id] : p.consigne)}°${chauffe(p) ? ' · <span class="fl" style="display:inline">chauffe</span>' : ""}</span><span>${p.fenetre_ouverte ? "fenêtre ouverte" : esc(m.mode && m.mode !== "schedule" ? JV_NET_DIT[m.mode] || m.mode : modeDit(p))}</span></div>`;
+    pan.classList.toggle("on", ouvert);
+    if (!ouvert) return;
+    try { pan.style.top = Math.round(w.getBoundingClientRect().bottom + 12) + "px"; } catch (e) {}
+    const P = m.pieces || [];
+    pan.innerHTML = P.map(q => { const c = attente[q.id] != null ? attente[q.id] : q.consigne; return `<div class="pc"><div class="pn">${esc(q.nom)}<small>${fr(q.mesure)}° · ${esc(modeDit(q))}${q.fenetre_ouverte ? " · fenêtre ouverte" : ""}</small></div>
+      <div class="pv"><button data-a="moins" data-p="${esc(q.id)}" aria-label="moins chaud">−</button><em>${fr(c)}°</em><button data-a="plus" data-p="${esc(q.id)}" aria-label="plus chaud">+</button></div>${q.reglage === "manual" ? `<button class="pr" data-a="planning" data-p="${esc(q.id)}">planning</button>` : ""}</div>`; }).join("")
+      + `<div class="md">${[["planning", "schedule"], ["absent", "away"], ["hors_gel", "hg"]].map(([k, v]) => `<button data-a="mode" data-p="${k}" class="${m.mode === v ? "on" : ""}">${k === "hors_gel" ? "hors-gel" : k}</button>`).join("")}</div><div class="st"></div>`;
+  }
+  const dit = t => { const s = document.querySelector("#mnLay .mnChauf .st"); if (s) s.textContent = t; };
+  async function agit(a, pid){
+    const P = (m && m.pieces) || [], q = P.find(x => String(x.id) === String(pid));
+    if (a === "plus" || a === "moins") {
+      if (!q) return;
+      const base = attente[q.id] != null ? attente[q.id] : q.consigne, v = Math.max(7, Math.min(30, Math.round((base + (a === "plus" ? .5 : -.5)) * 2) / 2));
+      attente[q.id] = v; peint(); dit(`${q.nom} : ${fr(v)}° pendant 2 h, puis retour au planning`);
+      clearTimeout(envoiT); envoiT = setTimeout(async () => {   // les appuis s'additionnent ; on n'envoie qu'une fois
+        const L = Object.entries(attente); attente = {};
+        for (const [id, t] of L) { const x = P.find(y => String(y.id) === id); if (x) await toolChauffageRegler({ piece: x.nom, temperature: t, duree_minutes: 120 }); }
+        await lit(true); dit("c'est réglé");
+      }, 1200);
+    } else if (a === "planning" && q) { dit("retour au planning…"); await toolChauffageRegler({ piece: q.nom, retour_planning: true }); await lit(true); dit("c'est réglé"); }
+    else if (a === "mode") { dit("…"); const r = await toolChauffageMode({ mode: pid }); await lit(true); dit(r.fait || r.erreur || ""); }
+  }
+  document.addEventListener("pointerdown", e => { if (ouvert && !e.target.closest(".mnChauf,.mnClim")) { ouvert = false; peint(); } }, true);
+  setInterval(() => { if (document.body.classList.contains("maison") && !document.hidden) lit(false); }, 30e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && document.body.classList.contains("maison")) lit(true); });
+  window.__mnSalon = { monte(){ css(); lit(true); }, peint, lit };
+})();
+
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
    Sur une tablette, le réglage « Écran maison » pose body.maison : c'est l'accueil du téléphone lui-même, même code de dessin,
    mêmes gestes (toucher le rond pour parler, appui long pour la conversation, écrire, coller, le tiroir) ;
@@ -18943,7 +19040,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (lay) return;
     css(); LS.set("copilote_recepteur", "on"); try { window.__recepteurFige && window.__recepteurFige(); } catch (e) {}
     try { if (!jourVue()) jourMets(true); } catch (e) {}
-    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {}
+    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {} try { window.__mnSalon.monte(); } catch (e) {}
     lay = el("div"); lay.id = "mnLay";
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
     const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");
@@ -19147,7 +19244,7 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0 }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "" }, ha, fond: CFG.fondNom || "" };
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "" };
   const sig = JSON.stringify([o.cles, ha, o.fond]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
@@ -19159,6 +19256,9 @@ async function clesApplique(){
   const k = String(o.cles.key || ""), m = String(o.cles.mkey || "");
   if (CFG.key !== k || CFG.mkey !== m) {
     CFG.key = k; CFG.mkey = m; LS.set("zap_cfg", CFG);
+  }
+  { const n = String(o.cles.net || "");   // v168 : la clé Netatmo, pour le chauffage sur l'écran maison
+    if ((JV_NET.cle || "") !== n) { JV_NET = n ? { cle: n } : {}; jvNetSave(); try { window.__mnSalon && window.__mnSalon.lit(true); } catch (e) {} }
     try { if ($("sKey")) $("sKey").value = k; if ($("vKey")) $("vKey").value = m; } catch (e) {}
   }
   try {
