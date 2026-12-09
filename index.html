@@ -916,6 +916,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="lab">Nuit étoilée</div>
   <div class="sl" id="nuitSl"><button data-v="off">jamais</button><button data-v="auto">automatique</button><button data-v="on">toujours</button></div>
   <p class="small" id="nuitSt"></p>
+  <p class="small" id="etatSt"></p>
   <div id="appBox">
     <div class="lab">Appli Android</div>
     <p class="small" id="appState"></p>
@@ -1034,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 162;
+window.NESTOR_BUILD = 163;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1157,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 162;
+const TEMPO_BUILD = 163;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5129,6 +5130,7 @@ let JRNQ = Promise.resolve();
 const MO_K = new Set(["profil", "memo", "refus", "archive", "skill", "lexique", "veille", "veillesuj", "maison", "humour"]);   // v148 : le répertoire d'humour   // lot C ; lot F : la liste blanche de la maison : skills, lexique, carnet de veille et ses sujets
 function memPlace(id, o){
   if (o && o.k === "etat") { MEM.items.delete(id); MEM.jrn.delete(id); MEM.mo.delete(id); (MEM.etat || (MEM.etat = new Map())).set(id, o); }   // v157 : état des tâches/colis pour l'écran maison, pas un souvenir
+  else if (o && o.k === "ordre") { MEM.items.delete(id); MEM.jrn.delete(id); MEM.mo.delete(id); (MEM.ordres || (MEM.ordres = new Map())).set(id, o); }   // v163 : un changement fait sur l'écran maison, pour le téléphone
   else if (o && o.k === "jrn") { MEM.items.delete(id); MEM.mo.delete(id); MEM.jrn.set(id, Object.assign(o, { id })); }
   else if (o && MO_K.has(o.k)) { MEM.items.delete(id); MEM.jrn.delete(id); MEM.mo.set(id, Object.assign(o, { id })); }
   else { MEM.jrn.delete(id); MEM.mo.delete(id); MEM.items.set(id, Object.assign(o, { id })); }
@@ -18722,7 +18724,8 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
 
   function monte(){
     if (lay) return;
-    css(); LS.set("copilote_recepteur", "on");
+    css(); LS.set("copilote_recepteur", "on"); try { window.__recepteurFige && window.__recepteurFige(); } catch (e) {}
+    try { if (!jourVue()) jourMets(true); } catch (e) {}
     echelle(); document.body.classList.add("maison");
     lay = el("div"); lay.id = "mnLay";
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
@@ -18759,45 +18762,184 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   if (!large() && LS.get(MN_LS, "off") === "on") LS.set(MN_LS, "off");   // un téléphone n'est jamais bloqué dans ce mode
   { const g = document.getElementById("mnBox"); if (g && !large()) g.remove(); }
   const sl = document.getElementById("mnSl");
-  if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); if (b.dataset.v === "off") LS.set("copilote_recepteur", "off"); maj(); try { vib(8); } catch (e2) {} };
+  if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); maj(); try { vib(8); } catch (e2) {} };
   window.__maisonMaj = maj; window.__maisonPeint = () => lay && peint();
   maj();
 })();
 
-/* ---------- v157 · l'état des tâches et des colis part vers l'écran maison (chiffré, même coffre que la mémoire) ----------
-   Le téléphone publie ; l'écran maison ne fait que lire (sinon il écraserait le vrai état avec le sien, vide). */
-const ETAT_ID = { pro: "e7a70000-0000-4000-8000-000000000001", perso: "e7a70000-0000-4000-8000-000000000002", colis: "e7a70000-0000-4000-8000-000000000003" };
-let etatT = 0, etatSig = {};
-function etatOn(){ return LS.get("copilote_maison", "off") === "on" || LS.get("copilote_recepteur", "off") === "on"; }   // v162 : un appareil qui a été écran maison ne publie plus jamais (il écraserait l'état du téléphone avec le sien)
-function etatLib(sp){
-  const ws = weekStart(), cut = (x, n) => String(x == null ? "" : x).slice(0, n);
-  const all = spaceState(sp).items || [];
-  const ouv = all.filter(i => !i.done && !isList(i) && !isMemo(i)).slice(0, 150).map(i => ({ id: i.id, title: cut(i.title, 90), cat: i.cat, u: i.u, due: i.due || null, time: i.time || null, done: false }));
-  const fait = all.filter(i => i.done && i.doneAt >= ws && !isList(i) && !isMemo(i)).slice(-70).map(i => ({ id: i.id, title: cut(i.title, 40), cat: i.cat, u: i.u, due: i.due || null, done: true, doneAt: i.doneAt }));
-  return { k: "etat", sp, at: Date.now(), items: ouv.concat(fait) };
+/* ---------- v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoire) ----------
+   Le téléphone (l'appli Android) est le seul maître de la liste : il publie tout l'état, en morceaux chiffrés.
+   L'écran maison (« récepteur ») le range comme s'il était le sien, et ce que tu y fais repart en « ordres »
+   que le téléphone applique à sa prochaine synchro, puis il republie (avec la liste des ordres appliqués). */
+const ETAT_ID = { pro: "e7a70000-0000-4000-8000-000000000001", perso: "e7a70000-0000-4000-8000-000000000002", colis: "e7a70000-0000-4000-8000-000000000003" };   // format v157 à v162 : effacé au premier envoi v163
+const etatPartId = (sp, n) => "e7a70000-0000-4000-8000-0000000" + (sp === "pro" ? "1" : sp === "perso" ? "2" : "3") + String(n).padStart(4, "0");
+const recepteur = () => LS.get("copilote_recepteur", "off") === "on";
+const etatPubliant = () => (NATIVE || LS.get("copilote_publie_ici", 0) === 1) && !recepteur();   // seule l'appli du téléphone publie (ou un appareil désigné exprès) : jamais l'écran maison
+let etatT = 0, etatSig = {}, etatParts = LS.get("copilote_etat_parts", {}), etatBusy = false;
+const ETAT_INFO = LS.get("copilote_etat_info", { envoi: 0, recu: 0, gen: 0, err: "" });
+const etatInfoSauve = () => LS.set("copilote_etat_info", ETAT_INFO);
+function etatItems(sp){
+  const ws = weekStart() - 864e5, all = spaceState(sp).items || [];
+  return all.filter(i => i && i.id && !isMemo(i) && (!i.done || (i.doneAt && i.doneAt >= ws)));
 }
-async function etatPublie(){
-  if (!MEM.key || etatOn()) return;
-  const objs = { pro: etatLib("pro"), perso: etatLib("perso"), colis: { k: "etat", sp: "colis", at: Date.now(), o: colisOpen().length, w: colisWay().length } };
-  const rows = [], ids = [];
-  for (const k of ["pro", "perso", "colis"]) {
-    const o = objs[k]; if (k !== "colis" && !o.items.length) continue;   // une liste vide ne remplace jamais l'état du coffre
-    const sig = JSON.stringify(Object.assign({}, o, { at: 0 }));
-    if (sig === etatSig[k]) continue;
-    let row = await memSeal(ETAT_ID[k], o);
-    if (row.ct.length > 23000) { o.items = o.items.filter(i => !i.done).slice(0, 100); row = await memSeal(ETAT_ID[k], o); }   // trop gros pour le coffre : l'essentiel d'abord
-    if (row.ct.length > 23000) continue;
-    rows.push(row); ids.push(ETAT_ID[k]); etatSig[k] = sig;
+function etatPaquets(items){
+  const L = [], max = 15000; let cur = [], taille = 2;
+  for (let i of items) {
+    let t = TE.encode(JSON.stringify(i)).length;
+    if (t > 6000) { i = Object.assign({}, i); for (const k of Object.keys(i)) if (typeof i[k] === "string" && i[k].length > 1500) i[k] = i[k].slice(0, 1500); t = TE.encode(JSON.stringify(i)).length; if (t > 6000) continue; }
+    if (cur.length && taille + t + 1 > max) { L.push(cur); cur = []; taille = 2; }
+    cur.push(i); taille += t + 1;
   }
-  if (!rows.length) return;
-  await rowsPut(rows);
-  await memQ(q => { for (const id of ids) if (!q.w.includes(id)) q.w.push(id); });
-  memSync();
+  if (cur.length) L.push(cur);
+  return L;
 }
-const etatPlus = () => { clearTimeout(etatT); etatT = setTimeout(() => { etatPublie().catch(() => {}); }, 4000); };
-{ const f = schedulePushSync; schedulePushSync = function(){ try { etatPlus(); } catch (e) {} return f.apply(this, arguments); }; }
+async function etatPublie(force){
+  if (!MEM.key || !etatPubliant() || etatBusy) return;
+  etatBusy = true;
+  try {
+    const gen = Date.now(), faits = LS.get("copilote_ordres_faits", []).slice(-80), rows = [], forget = [];
+    for (const sp of ["pro", "perso"]) {
+      const items = etatItems(sp), sig = JSON.stringify(items) + "|" + faits.join(",");
+      if (!items.length || (!force && sig === etatSig[sp])) continue;   // une liste vide ne remplace jamais l'état du coffre
+      const P = etatPaquets(items);
+      for (let n = 0; n < P.length; n++) rows.push(await memSeal(etatPartId(sp, n), { k: "etat", v: 2, sp, gen, part: n, parts: P.length, items: P[n], faits }));
+      for (let n = P.length; n < (etatParts[sp] || 0); n++) forget.push(etatPartId(sp, n));
+      etatParts[sp] = P.length; etatSig[sp] = sig;
+    }
+    const colis = COLIS.filter(c => c.st === "dispo" || c.st === "route").slice(0, 80), sc = JSON.stringify(colis);
+    if (force || sc !== etatSig.colis) { rows.push(await memSeal(etatPartId("colis", 0), { k: "etat", v: 2, sp: "colis", gen, part: 0, parts: 1, colis })); etatSig.colis = sc; }
+    if (!LS.get("copilote_etat_v2", 0)) forget.push(ETAT_ID.pro, ETAT_ID.perso, ETAT_ID.colis);
+    if (!rows.length && !forget.length) return;
+    if (rows.length) await rowsPut(rows);
+    if (forget.length) await rowsDel(forget).catch(() => {});
+    await memQ(q => { for (const r of rows) if (!q.w.includes(r.id)) q.w.push(r.id); q.w = q.w.filter(id => !forget.includes(id)); for (const id of forget) if (!q.o.includes(id)) q.o.push(id); });
+    LS.set("copilote_etat_parts", etatParts); LS.set("copilote_etat_v2", 1);
+    ETAT_INFO.envoi = gen; etatInfoSauve();
+    memSync();
+  } catch (e) { ETAT_INFO.err = String((e && e.message) || e).slice(0, 80); etatInfoSauve(); }
+  finally { etatBusy = false; }
+}
+const etatPlus = (ms) => { if (!etatPubliant()) return; clearTimeout(etatT); etatT = setTimeout(() => { etatPublie().catch(() => {}); }, ms == null ? 1500 : ms); };
+{ const f = schedulePushSync; schedulePushSync = function(){ try { etatPlus(); ordresPlus(); } catch (e) {} return f.apply(this, arguments); }; }
 { const f = saveColis; try { saveColis = function(){ try { etatPlus(); } catch (e) {} return f.apply(this, arguments); }; } catch (e) {} }
-setTimeout(etatPlus, 6000);
+// le téléphone envoie aussi en repartant en arrière-plan (sans attendre), au retour, et vérifie toutes les 5 min
+document.addEventListener("visibilitychange", () => { if (!etatPubliant()) return; if (document.hidden) { clearTimeout(etatT); etatPublie().catch(() => {}); } else { etatPlus(800); memSync(); } });
+setInterval(() => { if (etatPubliant() && !document.hidden) { etatPlus(0); } }, 5 * 60e3);
+setInterval(() => { if (!document.hidden && MEM.tok && (etatPubliant() || recepteur())) memSync(); }, recepteur() ? 30e3 : 60e3);   // les ordres arrivent au téléphone, l'état arrive à l'écran maison
+setTimeout(() => etatPlus(0), 6000);
+setTimeout(() => { if (etatPubliant() && MEM.key) etatPublie(true).catch(() => {}); }, 9000);   // au démarrage : un état complet, même s'il n'a pas changé
+
+/* ----- côté écran maison : ranger l'état reçu ----- */
+let BASE = {}, etatGenVu = LS.get("copilote_etat_gen", {}), etatAppl = false;
+const ORD_LS = "copilote_ordres_attente", ordresAtt = () => LS.get(ORD_LS, []);
+const itemsDe = sp => ((sp === SPACE ? (JREEL || S) : LS.get(SKEY(sp), null)) || { items: [] }).items || [];
+const baseDe = sp => new Map(itemsDe(sp).map(i => [i.id, JSON.stringify(i)]));
+function ordreSur(items, o){
+  const k = items.findIndex(i => i.id === o.iid);
+  if (o.op === "delete") { if (k >= 0) items.splice(k, 1); }
+  else if (o.item && o.item.id === o.iid) { if (k >= 0) items[k] = o.item; else items.unshift(o.item); }
+  return items;
+}
+function etatAssemble(sp){
+  if (!MEM.etat) return null;
+  const P = [...MEM.etat.values()].filter(o => o && o.v === 2 && o.sp === sp); if (!P.length) return null;
+  const gen = Math.max(...P.map(o => o.gen || 0)), G = P.filter(o => o.gen === gen), n = G[0].parts || 1;
+  if (new Set(G.map(o => o.part)).size < n) return null;   // incomplet : on attend la suite, l'état d'avant reste
+  G.sort((a, b) => a.part - b.part);
+  return { gen, faits: G[0].faits || [], items: G.flatMap(o => o.items || []), colis: G[0].colis };
+}
+function etatApplique(){
+  if (!recepteur()) return;
+  let att = ordresAtt(), change = false, maxGen = 0;
+  for (const sp of ["pro", "perso"]) {
+    const e = etatAssemble(sp); if (!e) continue;
+    maxGen = Math.max(maxGen, e.gen);
+    const avant = att.length; att = att.filter(o => !(o.sp === sp && e.faits.includes(o.id)));   // ce que le téléphone a déjà appliqué
+    if (e.gen === etatGenVu[sp] && att.length === avant) continue;
+    let items = e.items.map(i => Object.assign({}, i));
+    for (const o of att.filter(o => o.sp === sp)) items = ordreSur(items, o);   // ce que tu as fait ici et que le téléphone n'a pas encore pris
+    const prev = (sp === SPACE ? S : LS.get(SKEY(sp), null)) || { items: [], doneDays: [] };
+    const st = Object.assign({}, prev, { items });
+    etatAppl = true;
+    try { if (sp === SPACE) S = st; LS.set(SKEY(sp), st); } finally { etatAppl = false; }
+    BASE[sp] = baseDe(sp); etatGenVu[sp] = e.gen; change = true;
+  }
+  const c = etatAssemble("colis");
+  if (c && c.gen !== etatGenVu.colis && Array.isArray(c.colis)) { try { COLIS = colisTidy(c.colis); LS.set("tempo_colis", COLIS); } catch (e) {} etatGenVu.colis = c.gen; change = true; }
+  LS.set(ORD_LS, att);
+  if (change) { LS.set("copilote_etat_gen", etatGenVu); ETAT_INFO.recu = Date.now(); if (maxGen) ETAT_INFO.gen = maxGen; etatInfoSauve(); try { render(); } catch (e) {} try { window.__maisonPeint && window.__maisonPeint(); } catch (e) {} }
+}
+/* ----- côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part : jamais les automatismes) ----- */
+let ordT = 0, GESTE = 0;
+["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { GESTE = Date.now(); }, true));
+const ordresPlus = () => { if (!recepteur() || etatAppl) return; clearTimeout(ordT); ordT = setTimeout(() => { ordresEnvoie().catch(() => {}); }, 900); };
+async function ordresEnvoie(){
+  if (!recepteur() || !MEM.key) return;
+  const geste = Date.now() - GESTE < 150e3, nouv = [];
+  for (const sp of ["pro", "perso"]) {
+    const base = BASE[sp] || (BASE[sp] = baseDe(sp)), cur = itemsDe(sp), vus = new Set();
+    for (const i of cur) { vus.add(i.id); const j = JSON.stringify(i); if (base.get(i.id) !== j && geste) nouv.push({ sp, op: "upsert", iid: i.id, item: i }); }
+    if (geste) for (const id of base.keys()) if (!vus.has(id)) nouv.push({ sp, op: "delete", iid: id });
+    BASE[sp] = baseDe(sp);
+  }
+  if (!nouv.length) return;
+  const at = Date.now(), rows = [], att = ordresAtt();
+  for (const o of nouv) { const id = uuid4(), x = Object.assign({ k: "ordre", at }, o); rows.push(await memSeal(id, x)); att.push(Object.assign({ id }, x)); }
+  await rowsPut(rows);
+  await memQ(q => { for (const r of rows) q.w.push(r.id); });
+  LS.set(ORD_LS, att.slice(-300));
+  memSync();
+  try { window.__maisonPeint && window.__maisonPeint(); } catch (e) {}
+}
+/* ----- côté téléphone : appliquer les ordres reçus ----- */
+async function ordresApplique(){
+  if (!etatPubliant() || !MEM.ordres || !MEM.ordres.size) return;
+  const faits = LS.get("copilote_ordres_faits", []), L = [...MEM.ordres.entries()].sort((a, b) => (a[1].at || 0) - (b[1].at || 0)), touche = new Set(), oublier = [];
+  const st = { pro: spaceState("pro"), perso: spaceState("perso") };
+  for (const [id, o] of L) {
+    MEM.ordres.delete(id); oublier.push(id);
+    if (faits.includes(id) || (o.sp !== "pro" && o.sp !== "perso")) continue;
+    ordreSur(st[o.sp].items || (st[o.sp].items = []), o); touche.add(o.sp); faits.push(id);
+  }
+  LS.set("copilote_ordres_faits", faits.slice(-200));
+  for (const sp of touche) putSpace(sp, st[sp]);   // rappels, agenda du téléphone et nouvelle publication suivent
+  if (oublier.length) { await rowsDel(oublier).catch(() => {}); await memQ(q => { for (const id of oublier) if (!q.o.includes(id)) q.o.push(id); q.w = q.w.filter(id => !oublier.includes(id)); }); }
+  if (touche.size) { try { render(); } catch (e) {} etatPlus(300); }
+}
+{ const f = memSync; memSync = async function(){ const r = await f.apply(this, arguments); try { if (recepteur()) etatApplique(); else await ordresApplique(); } catch (e) {} return r; }; }
+// au démarrage de l'écran maison : l'état déjà reçu, tel quel
+setTimeout(() => { try { if (recepteur()) { BASE = { pro: baseDe("pro"), perso: baseDe("perso") }; etatApplique(); } } catch (e) {} }, 3500);
+/* ----- témoins : ce que chaque appareil sait de l'autre ----- */
+const ilya = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "à l'instant" : s < 3600 ? "il y a " + Math.round(s / 60) + " min" : "à " + filHM(t); };
+window.__mnTemoin = () => {
+  if (!MEM.key) return "mémoire verrouillée (" + (window.__keyErr || "pas encore ouverte") + ") : phrase secrète dans Réglages > Mémoire";
+  const att = ordresAtt().length, g = ETAT_INFO.gen;
+  return (g ? "état du téléphone " + ilya(g) : "en attente du téléphone") + (att ? " · " + att + (att > 1 ? " changements" : " changement") + " en route vers le téléphone" : "");
+};
+function etatStPeint(){
+  const e = $("etatSt"); if (!e || !e.offsetParent) return;
+  e.textContent = recepteur() ? "Écran maison : " + window.__mnTemoin() + "." : !NATIVE ? "" : ETAT_INFO.envoi ? `Écran maison : tâches envoyées ${ilya(ETAT_INFO.envoi)}${ETAT_INFO.err ? " (dernier souci : " + ETAT_INFO.err + ")" : ""}.` : "";
+}
+setInterval(etatStPeint, 5000);
+
+/* ----- v163 · l'écran maison ne fait rien tout seul à la place du téléphone ----- */
+(function(){
+  const COUPES = ["autoRitual", "jvBriefAuto", "jvBrief", "makeBrief", "jvGeoSync", "presLis", "depSync", "jvJournalier", "jvRelancesAuto", "jvAnnivAgenda", "jvEchMails",
+    "jvVeilleurNuit", "moTick", "lecTour", "veilSync", "gmailColis", "jvMailNestor", "checkReminders", "pullInbox", "gSansRappels", "gMenage"];
+  for (const n of COUPES) {
+    const f = window[n]; if (typeof f !== "function") continue;
+    const asy = f.constructor && f.constructor.name === "AsyncFunction";
+    window[n] = function(){ if (recepteur()) return asy ? Promise.resolve() : undefined; return f.apply(this, arguments); };
+  }
+  function fige(){
+    if (!recepteur()) return;
+    Object.assign(CFG, { vAuto: false, jvBrief: false, jvVeilleur: false, memoAuto: false, lecOn: false, gmail: false, jvMailNestor: false, jvAlertes: false, presOn: false, jvEch: false });
+    const r = LS.get("tempo_ritcfg", {}); if (r.on !== false) LS.set("tempo_ritcfg", Object.assign({}, r, { on: false }));
+    LS.set("copilote_g_sansrappel", true);
+    const rit = document.getElementById("ritual"); if (rit && rit.classList.contains("show")) { try { hide(); } catch (e) { rit.classList.remove("show"); } }
+  }
+  fige(); setTimeout(fige, 1200); window.__recepteurFige = fige;
+})();
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
