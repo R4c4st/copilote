@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 165;
+window.NESTOR_BUILD = 166;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 165;
+const TEMPO_BUILD = 166;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3827,7 +3827,7 @@ function spawnPulse(strong){
 /* constellation : des points de lumière épars qui se rassemblent quand tu parles et se relient quand Claude réfléchit */
 const CV = $("constel"), CX = CV.getContext("2d"), CW = 320, CC = CW / 2;
 let PTS = [], kickT = -1e9, glowRGB = "46,184,196", cvDpr = 0;
-var CVK = 1, cvR = 1;   // v163 : l'écran maison agrandit l'écart (CVK) ; points et fils gardent la finesse du téléphone (cvR)
+var CVK = 1, cvR = 1, cvStarK = 1;   // v163 : l'écran maison agrandit l'écart (CVK) ; points et fils gardent la finesse du téléphone (cvR)
 const isConst = () => CFG.visual !== "rond";
 function applyVisual(){ document.body.classList.toggle("const", isConst()); glowRGB = getComputedStyle(document.body).getPropertyValue("--glow").trim() || glowRGB; }
 function cvInit(){
@@ -3891,8 +3891,8 @@ function cvFrame(t){
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
-      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 2.6 : 2.1) * (1 + birth * 2.4) * cvR;
-      CX.fillStyle = `rgba(${STAR_RGB},${(.14 + birth * .45) * dim})`; CX.beginPath(); CX.arc(s.x, s.y, rr * 3.2, 0, 6.283); CX.fill();
+      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 2.6 : 2.1) * (1 + birth * 2.4) * cvR * cvStarK;
+      CX.fillStyle = `rgba(${STAR_RGB},${(.14 * cvStarK + birth * .45) * dim})`; CX.beginPath(); CX.arc(s.x, s.y, rr * 3.2, 0, 6.283); CX.fill();
       CX.strokeStyle = `rgba(${STAR_RGB},${.55 * tw * dim})`; CX.lineWidth = .8 * cvR; CX.beginPath();
       CX.moveTo(s.x - rr * 2.4, s.y); CX.lineTo(s.x + rr * 2.4, s.y); CX.moveTo(s.x, s.y - rr * 2.4); CX.lineTo(s.x, s.y + rr * 2.4); CX.stroke();
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dim})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
@@ -18585,6 +18585,193 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) lnNe
 setInterval(() => { try { lnNettoie(); } catch (e) {} }, 20 * 60000);
 setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 
+/* ---------- v166 · ÉCRAN MAISON : le fond animé du téléphone, en grand ----------
+   Le même décor et la même scène que le fond d'écran Android (NestorFond.java, porté tel quel),
+   couchés à l'horizontale pour l'iPad : réseau, influx, vague de pensée, la journée en or, étoiles filantes, ondes au toucher.
+   La constellation de Nestor reste celle de l'appli (elle écoute, réfléchit, parle) ; l'arc du jour, lui, reste sur le téléphone. */
+(function(){
+  const LW = 1080, LH = 2340, PAL = [[46,184,196],[143,214,220],[255,255,255],[96,140,232],[185,201,245],[214,158,58],[242,205,130],[238,166,76],[236,95,95]];
+  let sc = null, nom = "", decor = null, cvD = null, cvA = null, xa = null, raf = 0, k = 1, dx = 0, dy = 0, dpr = 1, W = 0, H = 0, t0 = 0, dernier = 0;
+  let ptsP = [], twP = [], arcP = [], ondes = [], or = 0, orAvant = -1, naissance = -1, naissanceT = 0, etatT = 0, rappel = null, teinteH = -1;
+  const alea = g => () => { g = (g + 0x6D2B79F5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const tirage = (graine, n) => { const r = alea(graine), o = []; for (let i = 0; i < n; i++) o.push(r()); return o; };
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+  const melange = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+  // la lueur : un dégradé blanc, teinté une fois par couleur (comme les pinceaux du téléphone)
+  const LUEURS = new Map(); let BASEL = null;
+  function lueurCv(c){
+    const cle = c.join(","); let x = LUEURS.get(cle); if (x) return x;
+    if (!BASEL) { BASEL = document.createElement("canvas"); BASEL.width = BASEL.height = 128; const g = BASEL.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.45, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
+    x = document.createElement("canvas"); x.width = x.height = 128; const g = x.getContext("2d"); g.drawImage(BASEL, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = `rgb(${cle})`; g.fillRect(0, 0, 128, 128);
+    LUEURS.set(cle, x); return x;
+  }
+  function lueur(x, y, r, c, a){ if (a <= .004 || r <= 0) return; xa.globalAlpha = Math.min(1, a); xa.drawImage(lueurCv(c), x - r, y - r, 2 * r, 2 * r); xa.globalAlpha = 1; }
+  function point(x, y, r, c, a, halo){ if (a <= .004) return; if (halo > 0) lueur(x, y, r * halo, c, a * .32); xa.fillStyle = rgba(c, a); xa.beginPath(); xa.arc(x, y, r, 0, 6.2832); xa.fill(); }
+  function liens(x, y, maxD, c, la, w){ xa.lineWidth = w; const m2 = maxD * maxD; for (let i = 0; i < x.length; i++) for (let j = i + 1; j < x.length; j++) { const a = x[i] - x[j], b = y[i] - y[j], d2 = a * a + b * b; if (d2 < m2) { xa.strokeStyle = rgba(c, la * (1 - Math.sqrt(d2) / maxD)); xa.beginPath(); xa.moveTo(x[i], y[i]); xa.lineTo(x[j], y[j]); xa.stroke(); } } }
+  function etincelle(x, y, r, a){
+    lueur(x, y, r * 7, PAL[5], .22 * a);
+    const L = 3.4 * r, q = .32 * r; xa.fillStyle = rgba(PAL[6], .9 * a); xa.beginPath();
+    xa.moveTo(x, y - L); xa.quadraticCurveTo(x + q, y - q, x + L, y); xa.quadraticCurveTo(x + q, y + q, x, y + L); xa.quadraticCurveTo(x - q, y + q, x - L, y); xa.quadraticCurveTo(x - q, y - q, x, y - L); xa.fill();
+    point(x, y, r * .62, [255, 244, 220], a, 0);
+  }
+  function influx(ax, ay, qx, qy, bx, by, u, c, a, rev, z){
+    if (a <= .01) return;
+    for (let j = 7; j >= 0; j--) { const v = rev ? 1 - (u - j * .018) : u - j * .018; if (v < 0 || v > 1) continue; const w = 1 - v, f = 1 - j / 8; point(w * w * ax + 2 * w * v * qx + v * v * bx, w * w * ay + 2 * w * v * qy + v * v * by, (.8 + 2.2 * f) * z, c, a * f, 0); }
+    const v = rev ? 1 - u : u, w = 1 - v; lueur(w * w * ax + 2 * w * v * qx + v * v * bx, w * w * ay + 2 * w * v * qy + v * v * by, 16 * z, c, .45 * a);
+  }
+  function filantes(t, chx, chy){
+    const per = 6.5, s0 = Math.floor(t / per);
+    for (let s = s0 - 1; s <= s0; s++) {
+      const r = tirage(9000 + s * 7919, 24); let q = 0;
+      if (r[q++] > .72) continue;
+      const tt = s * per + r[q++] * (per - 1.4), dur = .9 + r[q++] * .5, u = (t - tt) / dur; if (u < 0 || u > 1) continue;
+      const sens = r[q++] < .5 ? 1 : -1, an = Math.PI / 2 + sens * (.55 + r[q++] * .4), D = 480 + r[q++] * 260, L = 230 + r[q++] * 170, ux = Math.cos(an), uy = Math.sin(an);
+      let x0 = 0, y0 = 0;
+      for (let j = 0; j < 8; j++) { x0 = 90 + r[q++] * 900; y0 = 170 + r[q++] * 1500; const mx = x0 + ux * D / 2, my = y0 + uy * D / 2; if (Math.hypot(mx - chx, my - chy) > 330 && Math.hypot(x0 + ux * D - chx, y0 + uy * D - chy) > 260) break; }
+      const e = 1 - (1 - u) * (1 - u), hx = x0 + ux * D * e, hy = y0 + uy * D * e, l = L * Math.min(1, u * 2.5), a = Math.pow(Math.sin(Math.PI * u), .7);
+      const g = xa.createLinearGradient(hx, hy, hx - ux * l, hy - uy * l); g.addColorStop(0, rgba([235, 250, 255], .85 * a)); g.addColorStop(.25, rgba(PAL[1], .35 * a)); g.addColorStop(1, rgba(PAL[1], 0));
+      xa.strokeStyle = g; xa.lineWidth = 2.2; xa.beginPath(); xa.moveTo(hx, hy); xa.lineTo(hx - ux * l, hy - uy * l); xa.stroke();
+      lueur(hx, hy, 26, PAL[1], .4 * a); point(hx, hy, 2.1, [245, 253, 255], a, 0);
+    }
+  }
+  function tireParametres(){
+    const r = alea(99), n = k => (sc[k] || []).length, ri = m => Math.floor(r() * m);
+    ptsP = Array.from({ length: n("pts") }, () => [1 + ri(2), 1 + ri(2), 1 + ri(3), r() * 6.2832, r() * 6.2832, r() * 6.2832, .5 + r()]);
+    twP = Array.from({ length: n("tw") }, () => [1 + ri(3), r() * 6.2832]);
+    arcP = Array.from({ length: n("arcs") }, () => [r() < .62 ? 1 : 0, r(), .1 + r() * .12, r() < .5 ? 1 : 0]);
+  }
+  /* ce que le fond montre de Nestor : les choses réglées aujourd'hui (en or) et un rappel proche ou en retard */
+  function calculeEtat(force){
+    const now = Date.now(); if (!force && now - etatT < 5000) return; etatT = now;
+    const minuit = new Date(); minuit.setHours(0, 0, 0, 0); let n = 0, proche = false, retard = false;
+    for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) {
+      if (isList(i) || isMemo(i)) continue;
+      if (i.done) { if (i.doneAt >= minuit.getTime()) n++; continue; }
+      if (i.due && i.time) { const r = new Date(i.due + "T" + i.time).getTime(); if (r <= now && now - r < 6 * 3600e3) retard = true; else if (r > now && r - now <= 15 * 60e3) proche = true; }
+    }
+    if (orAvant >= 0 && n > orAvant) { naissance = n - 1; naissanceT = performance.now(); }
+    orAvant = n; or = n; rappel = retard ? "retard" : proche ? "proche" : null;
+  }
+  /* le décor : couché, à la taille de l'écran, peint une fois (et à chaque heure, pour la teinte) */
+  function place(){
+    W = window.innerWidth; H = window.innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
+    k = Math.max(W / LH, H / LW);
+    const chy = sc && sc.coeur ? sc.coeur.y : 1100;   // le cœur du décor vient au milieu de l'écran
+    dx = Math.max(W - LH * k, Math.min(0, W / 2 - chy * k)); dy = (H - LW * k) / 2;
+    for (const c of [cvD, cvA]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    peintDecor();
+  }
+  const pose = g => { g.setTransform(dpr * k, 0, 0, dpr * k, dpr * dx, dpr * dy); g.translate(0, LW); g.rotate(-Math.PI / 2); };
+  function peintDecor(){
+    if (!decor || !cvD) return;
+    const g = cvD.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, cvD.width, cvD.height);
+    pose(g); g.drawImage(decor, 0, 0, LW, LH);
+    const h = new Date().getHours(); teinteH = h;
+    g.fillStyle = h >= 22 || h < 6 ? "rgba(0,0,0,.22)" : h >= 18 ? "rgba(40,70,160,.07)" : h < 9 ? "rgba(255,214,170,.05)" : "rgba(0,0,0,0)"; g.fillRect(0, 0, LW, LH);
+  }
+  function image(ts){
+    raf = requestAnimationFrame(image);
+    if (document.hidden || !sc || !xa) return;
+    const h = new Date().getHours(), pas = h >= 23 || h < 6 ? 50 : 33; if (ts - dernier < pas) return; dernier = ts;
+    if (h !== teinteH) peintDecor();
+    calculeEtat(false);
+    const t = (performance.now() - t0) / 1000;
+    xa.setTransform(1, 0, 0, 1, 0, 0); xa.clearRect(0, 0, cvA.width, cvA.height); pose(xa); xa.lineCap = "round";
+    const style = sc.style, C0 = sc.coeur || { x: 840, y: 1100, r: 150 };
+    const tw = sc.tw;
+    if (tw && style !== "art-deco") for (let i = 0; i < tw.length; i++) { const p = tw[i], v = Math.pow(Math.max(0, Math.sin(t * .52 * twP[i][0] + twP[i][1])), 2); if (v > .02) point(p[0], p[1], p[2], PAL[p[3]], .75 * v, 0); }
+    if (style === "voie-lactee") { const s = (t / 26) % 1, q = s * 1.3 - .15; lueur(-80 + 1240 * q, 2050 - 1670 * q, 460, PAL[1], .085 * Math.sin(Math.PI * s)); }
+    if (style === "voie-lactee" || style === "nuit") filantes(t, C0.x, C0.y);
+    const pts = sc.pts;
+    if (pts) {
+      const l = sc.lien || {}, n = pts.length, A = (sc.drift || 6) * 2.3, x = new Array(n), y = new Array(n);
+      for (let i = 0; i < n; i++) { const p = pts[i], q = ptsP[i]; x[i] = p[0] + A * q[6] * Math.sin(t * .52 * q[0] + q[3]); y[i] = p[1] + A * q[6] * Math.cos(t * .52 * q[1] + q[4]); }
+      liens(x, y, l.d || 100, PAL[l.ci || 1], l.a || .25, l.w || 1);
+      for (let i = 0; i < n; i++) { const p = pts[i]; point(x[i], y[i], p[2], PAL[p[5]], p[4] * (.72 + .28 * Math.sin(t * .52 * ptsP[i][2] + ptsP[i][5])), p[3] === 1 ? 3.2 : 0); }
+    }
+    const arcs = sc.arcs, neur = sc.neur;
+    if (arcs && neur) {
+      const flash = new Float32Array(neur.length);
+      for (let i = 0; i < arcs.length; i++) {
+        if (!arcP[i][0]) continue;
+        const e = arcs[i], a = neur[e[0]], b = neur[e[1]], g = (((t / 9 - arcP[i][1]) % 1) + 1) % 1, d = arcP[i][2], rev = arcP[i][3] === 1;
+        if (g < d) { const u = g / d; influx(a[0], a[1], e[2], e[3], b[0], b[1], u, melange(PAL[1], PAL[2], .45), Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.1)), .6), rev, 1); }
+        const dt = g - d; if (dt >= 0 && dt < .06) { const kk = rev ? e[0] : e[1]; flash[kk] = Math.max(flash[kk], 1 - dt / .06); }
+      }
+      const fy = LH * (1.12 - 1.3 * ((t / 15) % 1));   // la vague de pensée
+      for (const m of neur) { const dd = Math.abs(m[1] - fy); if (dd > 170) continue; const v = Math.pow(1 - dd / 170, 1.6), col = [m[3], m[4], m[5]];
+        lueur(m[0], m[1], m[2] * 8, melange(col, PAL[2], .3), .3 * v); point(m[0], m[1], m[2] * (1 + .35 * v), [235, 250, 255], .65 * v, 0); }
+      for (let i = 0; i < flash.length; i++) if (flash[i] > 0) { const m = neur[i], col = [m[3], m[4], m[5]];
+        lueur(m[0], m[1], m[2] * 9, melange(col, PAL[2], .3), .45 * flash[i]); point(m[0], m[1], m[2] * (1 + .5 * flash[i]), [240, 253, 255], .9 * flash[i], 0); }
+    }
+    const rays = sc.rays;
+    if (rays) {
+      const n = rays.n || 112, th = -Math.PI / 2 + 2 * Math.PI * ((t / 15) % 1), env = .75 + .25 * Math.sin(t * 1.04);
+      for (let i = 0; i < n; i++) {
+        const a = 2 * Math.PI * i / n, lg = i % 2 === 0, d = Math.abs((((a - th) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI), bb = env * Math.exp(-Math.pow(d / .16, 2));
+        if (bb < .01) continue;
+        const L = lg ? rays.long : rays.court, ca = Math.cos(a), sa = Math.sin(a), x0 = rays.x + ca * rays.r0, y0 = rays.y + sa * rays.r0, x1 = rays.x + ca * L, y1 = rays.y + sa * L;
+        const g = xa.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, rgba(PAL[6], .7 * bb)); g.addColorStop(.4, rgba(PAL[6], .3 * bb)); g.addColorStop(1, rgba(PAL[6], 0));
+        xa.strokeStyle = g; xa.lineWidth = lg ? 1.8 : 1.3; xa.beginPath(); xa.moveTo(x0, y0); xa.lineTo(x1, y1); xa.stroke();
+      }
+      for (let j = -3; j <= 3; j++) { const a = th + j * .04; point(rays.x + Math.cos(a) * rays.cercle, rays.y + Math.sin(a) * rays.cercle, 1.6, [255, 228, 160], .85 * env * (1 - Math.abs(j) / 4), 0); }
+      if (tw) for (let i = 0; i < tw.length; i++) { const p = tw[i], v = Math.max(0, Math.sin(t * .52 * (1 + twP[i][0] % 2) + twP[i][1])); if (v > .05) etincelle(p[0], p[1], p[2] * v, v); }
+    }
+    const o = sc.or;   // la journée en or
+    if (o) {
+      const slots = o.slots || [], n = Math.min(or, slots.length), age = (performance.now() - naissanceT) / 1000;
+      if (o.mode === "neurone" && neur && arcs) {
+        for (let kk = 0; kk < n; kk++) {
+          const ni = o.noeuds[kk], m = neur[ni], bb = kk === naissance && age < 1.8 ? 1 - age / 1.8 : 0;
+          lueur(m[0], m[1], 60 * (1 + bb), PAL[5], .22 + .3 * bb); point(m[0], m[1], 6.5, PAL[6], 1, 0); etincelle(m[0], m[1], 4.4 * (1 + bb), .9);
+          for (const e2 of arcs) { if (e2[0] !== ni && e2[1] !== ni) continue; const a = neur[e2[0]], b = neur[e2[1]], u = (t / 3 + kk * .27 + e2[2] * .001) % 1;
+            influx(a[0], a[1], e2[2], e2[3], b[0], b[1], u, PAL[6], .9 * Math.sin(Math.PI * u), e2[1] === ni, 1); }
+        }
+      } else {
+        const taille = o.taille || 5;
+        if (o.lien) for (let i = 1; i < n; i++) { const a = slots[i - 1], b = slots[i]; xa.strokeStyle = rgba(PAL[5], .34); xa.lineWidth = 1.2; xa.beginPath(); xa.moveTo(a[0], a[1]); xa.lineTo(b[0], b[1]); xa.stroke(); }
+        for (let i = 0; i < slots.length; i++) { const p = slots[i]; if (i >= n) { point(p[0], p[1], 1.6, PAL[6], .32, 0); continue; }
+          const w = Math.sin(t * 1.04 + i * 1.7), bb = i === naissance && age < 1.8 ? 1 - age / 1.8 : 0;
+          etincelle(p[0], p[1], taille * (1 + .13 * w) * (1 + bb * 1.6), .84 + .16 * w); if (bb > 0) lueur(p[0], p[1], 90, PAL[6], .45 * bb); }
+      }
+    }
+    for (let i = ondes.length - 1; i >= 0; i--) { const w = ondes[i], age = t - w[2]; if (age > 1.4) { ondes.splice(i, 1); continue; }   // les ondes du toucher
+      const f = age / 1.4; xa.strokeStyle = rgba(PAL[1], .55 * (1 - f)); xa.lineWidth = 2; xa.beginPath(); xa.arc(w[0], w[1], 20 + 260 * Math.sqrt(f), 0, 6.2832); xa.stroke(); lueur(w[0], w[1], 120, PAL[1], .25 * (1 - f)); }
+    // un rappel proche (ambre) ou en retard (rouge) : un anneau qui bat autour de la constellation de Nestor
+    if (rappel) { const r = $("constel").getBoundingClientRect(), cx = (r.left + r.width / 2), cy = (r.top + r.height / 2), rc = rappel === "retard" ? PAL[8] : PAL[7], v = .55 + .45 * Math.sin(t * Math.PI), R = Math.min(r.width, r.height) * .5;
+      xa.setTransform(dpr, 0, 0, dpr, 0, 0); xa.globalAlpha = .4 * v; xa.drawImage(lueurCv(rc), cx - R * 1.5, cy - R * 1.5, R * 3, R * 3); xa.globalAlpha = 1;
+      xa.strokeStyle = rgba(rc, .55 * v); xa.lineWidth = 2; xa.beginPath(); xa.arc(cx, cy, R * (1.02 + .05 * v), 0, 6.2832); xa.stroke(); }
+  }
+  function onde(e){
+    if (!sc || e.target.closest("button,a,input,textarea,.mnCard,.tiroir,.sheet,#ring")) return;
+    const X = (e.clientX - dx) / k, Y = (e.clientY - dy) / k;   // l'écran → la scène couchée
+    ondes.push([LW - Y, X, (performance.now() - t0) / 1000]);
+  }
+  async function charge(n){
+    if (n === nom && sc) return;
+    try {
+      const r = await fetch(FD_V2 + n + ".json"); const j = await r.json();
+      const im = new Image(); im.decoding = "async"; im.src = FD_V2 + n + ".jpg"; await im.decode();
+      sc = j; decor = im; nom = n; tireParametres(); place();
+    } catch (e) { if (n !== "reseau-neuronal") return charge("reseau-neuronal"); }
+  }
+  function monte(){
+    if (cvA) return;
+    cvD = document.createElement("canvas"); cvD.id = "mnDecor"; cvA = document.createElement("canvas"); cvA.id = "mnAnim"; xa = cvA.getContext("2d");
+    for (const c of [cvD, cvA]) { c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none"; document.body.appendChild(c); }
+    t0 = performance.now(); calculeEtat(true);
+    charge(LS.get("copilote_fond_nom", "") || CFG.fondNom || "reseau-neuronal");
+    window.addEventListener("resize", place); document.addEventListener("pointerup", onde, true);
+    raf = requestAnimationFrame(image);
+  }
+  function demonte(){
+    if (!cvA) return;
+    cancelAnimationFrame(raf); window.removeEventListener("resize", place); document.removeEventListener("pointerup", onde, true);
+    cvD.remove(); cvA.remove(); cvD = cvA = xa = null; sc = null; nom = ""; ondes = [];
+  }
+  window.__mnFond = { monte, demonte, charge };
+})();
+
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
    Sur une tablette, le réglage « Écran maison » pose body.maison : c'est l'accueil du téléphone lui-même, même code de dessin,
    mêmes gestes (toucher le rond pour parler, appui long pour la conversation, écrire, coller, le tiroir) ;
@@ -18605,7 +18792,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 body.maison #date,body.maison #spc,body.maison #point,body.maison #glance,body.maison #pasBar,body.maison #cielPop{display:none!important}
 body.maison .top{position:fixed;right:14px;bottom:8px;padding:0;z-index:30}
 body.maison .top button{opacity:.55}
-body.maison .stage{height:var(--mnScene, calc(100vh - 250px));padding-top:var(--mnHaut, 60px);justify-content:flex-start}
+body.maison .stage{position:relative;z-index:1;height:var(--mnScene, calc(100vh - 250px));padding-top:var(--mnHaut, 60px);justify-content:flex-start}
 body.maison .ring{width:calc(168px * var(--ckr, 1));height:calc(168px * var(--ckr, 1))}
 body.maison .cielJourSvg .cLab{font-size:14px}
 body.maison .cielJourSvg .fH{font-size:13px}
@@ -18639,6 +18826,8 @@ body.maison .sheet{background:color-mix(in srgb, var(--sheet) 40%, transparent);
 #mnLay .mnBtns button.on{opacity:1;color:var(--fg)}
 #mnLay .mnNuit{position:absolute;left:0;right:0;bottom:calc(120px + var(--sab));text-align:center;font-size:19px;font-weight:300;color:var(--mut);opacity:0;transition:opacity 1.5s}
 body.maison.mnVeille .stage{opacity:.4;transition:opacity 1.5s}
+#mnDecor,#mnAnim{transition:opacity 2s}
+body.maison.mnVeille #mnDecor,body.maison.mnVeille #mnAnim{opacity:.45}
 body.maison:has(#acts.show) #mnLay .mnCards,body.maison:has(.sheet.show) #mnLay .mnCards,body.maison:has(#acts.show) #mnLay .mnNuit{opacity:0;pointer-events:none}
 body.maison:has(#acts.show) .stage{opacity:1}
 body.maison:has(#acts.show) .tiroir{opacity:0;pointer-events:none}
@@ -18651,9 +18840,9 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   /* la place : la constellation et son arc remplissent le haut, les cartes et le tiroir le bas */
   function echelle(){
     const W = window.innerWidth, H = window.innerHeight;
-    const k = Math.max(1, Math.min(2.8, (H * .98) / 308, (W * .94) / 308));   // le rayon des points va jusqu'à ~154 : presque toute la hauteur
+    const k = Math.max(1, Math.min(1.7, (H * .23) / 154, (W * .2) / 154));   // v166 : la taille du cœur du fond d'écran, un peu plus grande
     CVK = Math.round(k * 100) / 100; cvR = (1 + (CVK - 1) * .32) / CVK;
-    const rk = Math.min(1.6, CVK), cy = Math.round(H * .47), cartes = lay ? lay.querySelector(".mnCards") : null;
+    const rk = CVK, kf = Math.max(W / 2340, H / 1080), cy = Math.round(Math.max(H * .22, (1080 - 840) * kf, 154 * CVK * .9 + 8)), cartes = lay ? lay.querySelector(".mnCards") : null;
     const haut = cartes && cartes.offsetHeight ? cartes.getBoundingClientRect().top : H - 230;
     const pad = Math.round(cy - 84 * rk), hint = Math.max(12, Math.round(haut - 66 - (pad + 168 * rk)));
     const r = document.documentElement.style;
@@ -18669,11 +18858,13 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   // les petits astres (veille, parole, proches) passent sous la date
   { const f = cielPeint; cielPeint = function(){
       const r = f.apply(this, arguments);
-      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.querySelectorAll(".cAstre").forEach(g => { const m = /translate\(([-\d.]+),/.exec(g.getAttribute("transform") || ""); if (m) g.setAttribute("transform", `translate(${m[1]},${Math.round(104 + 4)})`); }); } } catch (e) {}
+      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.remove(); } } catch (e) {}   // v166 : l'arc du jour reste sur le téléphone
       return r;
     }; }
   // l'accueil du téléphone rétrécit la constellation quand la place manque : pas ici, la place est prévue
   { const f = tiroirAjuste; tiroirAjuste = function(){ if (document.body.classList.contains("maison")) return; return f.apply(this, arguments); }; }
+  { const f = applyVisual; applyVisual = function(){ const r = f.apply(this, arguments); if (document.body.classList.contains("maison")) glowRGB = "46,184,196"; return r; }; }   // v166 : la teinte du fond d'écran
+  { const f = nuitMode; nuitMode = function(){ return document.body.classList.contains("maison") ? "on" : f.apply(this, arguments); }; }   // v166 : le fond est sombre, les fenêtres suivent
 
   function meteo(){
     const c = LS.get("copilote_meteo", null); if (!c || !c.d || !c.d.time) return "";
@@ -18741,7 +18932,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (lay) return;
     css(); LS.set("copilote_recepteur", "on"); try { window.__recepteurFige && window.__recepteurFige(); } catch (e) {}
     try { if (!jourVue()) jourMets(true); } catch (e) {}
-    echelle(); document.body.classList.add("maison");
+    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {}
     lay = el("div"); lay.id = "mnLay";
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
     const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");
@@ -18765,7 +18956,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (!lay) return;
     clearInterval(tick); window.removeEventListener("resize", redim);
     try { if (wl) wl.release(); } catch (e) {} wl = null;
-    lay.remove(); lay = null; document.body.classList.remove("maison", "mnVeille");
+    lay.remove(); lay = null; document.body.classList.remove("maison", "mnVeille"); try { window.__mnFond.demonte(); } catch (e) {} try { nuitMaj(true); } catch (e) {} cvStarK = 1; try { applyVisual(); } catch (e) {}
     CVK = 1; cvR = 1; cvDpr = 0; ["--ck", "--mnBas", "--mnHaut"].forEach(k => document.documentElement.style.removeProperty(k));
     try { cielPeint(); } catch (e) {}
   }
@@ -18944,8 +19135,8 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0 }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "" }, ha };
-  const sig = JSON.stringify([o.cles, ha]); if (!force && sig === etatSig.cles) return;
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "" }, ha, fond: CFG.fondNom || "" };
+  const sig = JSON.stringify([o.cles, ha, o.fond]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
   memSync();
@@ -18962,6 +19153,7 @@ async function clesApplique(){
     if (o.ha && o.ha.url && o.ha.tok) { const x = { url: o.ha.url, tok: o.ha.tok, at: o.ha.at || Date.now() }; if (o.ha.emp) x.emp = o.ha.emp; await kvSet(HA_KV, await memSeal(HA_KV, x)); HA_CX = x; HA_CXLU = true; HA_IDOK = null; }
     else if (!o.ha) await haCxOublie();
   } catch (e) {}
+  if (o.fond && o.fond !== LS.get("copilote_fond_nom", "")) { LS.set("copilote_fond_nom", o.fond); try { window.__mnFond.charge(o.fond); } catch (e) {} }   // v166 : le même fond que le téléphone
   etatGenVu.cles = o.gen; LS.set("copilote_etat_gen", etatGenVu);
 }
 { const f = etatPublie; etatPublie = async function(force){ const r = await f.apply(this, arguments); try { await clesPublie(force); } catch (e) {} return r; }; }
