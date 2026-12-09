@@ -1034,7 +1034,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 160;
+window.NESTOR_BUILD = 161;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1157,7 +1157,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 160;
+const TEMPO_BUILD = 161;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4990,7 +4990,13 @@ async function memApi(body){
 /* ---------- mémoire : ouverture, synchro, retenir, oublier ---------- */
 async function memUnlock(){
   if (MEM.key) return true;
-  let saved = null; try { saved = await kvGet("cle"); } catch (e) {}
+  // v161 : sur iPad, la base du navigateur peut refuser au lancement de l'appli : on réessaie avant de renoncer, et on garde la raison
+  let saved = null; window.__keyErr = "";
+  for (let n = 0; n < 4; n++) {
+    try { saved = await kvGet("cle"); window.__keyErr = saved ? "" : "clé absente du stockage"; break; }
+    catch (e) { window.__keyErr = "stockage : " + ((e && (e.name || e.message)) || "erreur"); await new Promise(r => setTimeout(r, 500 * (n + 1))); }
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}   // demande à iOS de ne pas vider le stockage
   if (!saved || !saved.key || !saved.tok) return false;
   MEM.key = saved.key; MEM.tok = saved.tok;
   await memLoad();
@@ -18734,7 +18740,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     root.querySelector(".mnDate").textContent = WD[n.getDay()] + " " + n.getDate() + " " + MO[n.getMonth()];
     root.querySelector(".mnMet").textContent = meteo();
     { const t = root.querySelector(".mnTem"), d = etatDist("pro"), e = window.__memErr;   // témoin de synchro, discret
-      t.textContent = !MEM.key ? "mémoire verrouillée : phrase secrète à saisir dans Réglages > Mémoire" : e && !d ? "synchro : erreur « " + e + " »" : !d ? "mémoire ouverte · en attente des tâches du téléphone" + (window.__memFin ? " (dernière synchro " + Math.round((Date.now() - window.__memFin) / 1000) + " s)" : "") : "tâches reçues du téléphone il y a " + Math.max(0, Math.round((Date.now() - d.at) / 60000)) + " min"; }
+      t.textContent = !MEM.key ? "mémoire verrouillée (" + (window.__keyErr || "pas encore ouverte") + ") : phrase secrète à saisir dans Réglages > Mémoire" : e && !d ? "synchro : erreur « " + e + " »" : !d ? "mémoire ouverte · en attente des tâches du téléphone" + (window.__memFin ? " (dernière synchro " + Math.round((Date.now() - window.__memFin) / 1000) + " s)" : "") : "tâches reçues du téléphone il y a " + Math.max(0, Math.round((Date.now() - d.at) / 60000)) + " min"; }
     const hm = n.getHours() * 60 + n.getMinutes();
     veille = hm >= 23 * 60 || hm < 6 * 60 + 30;
     root.classList.toggle("veille", veille);
@@ -18784,7 +18790,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     document.body.appendChild(root);
     taille(); initPts(); texte();
     raf = requestAnimationFrame(frame);
-    tick = setInterval(() => { try { if (MEM.tok && Date.now() - (window.__mnSync || 0) > 60000) { window.__mnSync = Date.now(); memSync(); } texte(); if (typeof jvBriefPrep === "function") jvBriefPrep(); } catch (e) {} }, 15000);
+    tick = setInterval(() => { try { if (!MEM.key) memUnlock().then(ok => { if (ok) memSync(); }).catch(() => {}); if (MEM.tok && Date.now() - (window.__mnSync || 0) > 60000) { window.__mnSync = Date.now(); memSync(); } texte(); if (typeof jvBriefPrep === "function") jvBriefPrep(); } catch (e) {} }, 15000);
     try { jvBriefPrep(); } catch (e) {}
     try { memUnlock().then(ok => { if (ok) memSync(); }).catch(() => {}); } catch (e) {}
     veilleEcran();
