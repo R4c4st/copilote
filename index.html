@@ -159,98 +159,7 @@ body.tiroir-ouvert .t-res{display:none}
 .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--u1);transition:.3s}
 .u3 .dot::after{background:var(--u3);box-shadow:0 0 10px var(--u3)} .u2 .dot::after{background:var(--u2)}
 .tx{flex:1;min-width:0}
-/* lot 67 · le Hub de messages : le ciel de Nestor, la liste en verre */
-.hubV{position:fixed;inset:0;z-index:19;color:#e4e8f2;font-weight:300;background:linear-gradient(180deg,#010309 0%,#030713 45%,#08102a 100%);opacity:0;pointer-events:none;transform:scale(1.02);transition:opacity .3s,transform .3s;overflow:hidden}
-.hubV.on{opacity:1;pointer-events:auto;transform:none}
-.hubV button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.hubVoie{position:absolute;left:50%;top:52%;width:160%;height:34%;transform:translate(-50%,-50%) rotate(-28deg);background:radial-gradient(closest-side,rgba(170,190,255,.15),rgba(140,160,240,.06) 50%,transparent);filter:blur(6px);pointer-events:none}
-.hubVoie::after{content:"";position:absolute;left:30%;top:32%;width:42%;height:36%;background:radial-gradient(closest-side,rgba(240,210,168,.09),transparent);filter:blur(10px)}
-.hubChamp{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.hubHaut{position:relative;display:flex;align-items:center;gap:8px;padding:calc(14px + var(--sat)) 18px 0}
-.hubV .hubRet{width:40px;height:44px;margin-left:-8px;display:grid;place-items:center;color:#a9b2c6}
-.hubRet svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.hubT{font-size:15px;color:#8a95ad;letter-spacing:.3px;flex:1}
-.hubSp{display:flex;gap:4px;border-radius:999px;padding:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.hubV .hubSp button{min-height:34px;padding:0 14px;border-radius:999px;font-size:12px;letter-spacing:1px;color:#a9b2c6}
-.hubV .hubSp button.on{background:#e4e8f2;color:#040918}
-.hubPoint{position:relative;margin:0;padding:12px 26px 0;font-size:18px;line-height:1.45}
-.hubCpt{position:relative;display:flex;justify-content:space-around;padding:14px 26px 0;text-align:center;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8a95ad}
-.hubCpt b{display:block;font-size:26px;font-weight:200;color:#e4e8f2;margin-bottom:2px;letter-spacing:0}
-.hubCpt:empty{display:none}
-.hubCst{position:absolute;left:0;right:0}
-.hubLg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.hubV .hubE{position:absolute;width:76px;display:flex;flex-direction:column;align-items:center;color:#e4e8f2;font-size:12.5px;line-height:1.25;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.hubE svg{display:block;overflow:visible}
-.hubE .s{font-size:10.5px}.hubE .p{font-size:10px;color:#f1c45e}
-.hubV .hubE.lu{color:#8a95ad;font-size:11.5px}
-.hubE .luit{animation:hubLuit 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes hubLuit{50%{opacity:.6;transform:scale(.82)}}
-.hubCap{position:absolute;bottom:2px;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#5d6884}
-.hubV .hubAn{position:absolute;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(96,140,232,.38);background:radial-gradient(circle,rgba(96,140,232,.14),rgba(96,140,232,.05) 55%,rgba(16,22,46,.25) 72%);box-shadow:0 0 44px rgba(96,140,232,.18)}
-.hubAn::before{content:"";position:absolute;inset:-11px;border-radius:50%;border:1px solid rgba(96,140,232,.14);animation:breathe 9s ease-in-out infinite}
-.hubAn i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff 0%,rgba(96,140,232,.95) 55%,#608ce8 100%);box-shadow:0 0 18px rgba(96,140,232,.85),0 0 46px rgba(96,140,232,.35)}
-.hubV .hubPil{position:absolute;min-height:34px;padding:0 14px;border-radius:17px;font-size:12.5px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);white-space:nowrap;transform:translateX(-50%)}
-.hubPil em{font-style:normal;color:#f1c45e;text-shadow:0 0 8px rgba(241,196,94,.8)}
-.hubF{position:absolute;left:0;right:0;bottom:0;height:46%;border-radius:32px 32px 0 0;padding:4px 14px 0;display:flex;flex-direction:column;background:rgba(16,22,46,.46);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid rgba(255,255,255,.08);border-bottom:0;box-shadow:0 -12px 44px rgba(0,0,0,.3);transition:height .35s cubic-bezier(.2,.8,.2,1)}
-.hubV.grand .hubF{height:calc(100% - 84px - var(--sat))}
-.hubV .hubGrab{width:100%;height:26px;display:grid;place-items:center;flex:none}
-.hubGrab i{width:40px;height:4px;border-radius:3px;background:rgba(255,255,255,.18)}
-.hubL{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
-.hubV.grand .hubL{overflow-y:auto;overscroll-behavior:contain}
-.hubV .hubR{display:flex;gap:14px;padding:11px 14px;border-radius:22px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);text-align:left;width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;flex:none}
-.hubD{flex:none;width:22px;height:22px;display:grid;place-items:center}
-.hubD i{width:8px;height:8px;border-radius:50%;background:#323d5a}
-.hubR.nl .hubD i{background:#f1c45e;box-shadow:0 0 10px #f1c45e}
-.hubTx{flex:1;min-width:0;display:block}
-.hubL1{display:flex;justify-content:space-between;gap:8px}
-.hubN{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hubR.nl .hubN{font-weight:500}
-.hubN svg{width:12px;height:12px;margin-right:5px;vertical-align:-1px;fill:none;stroke:#8a95ad;stroke-width:1.8}
-.hubH{font-size:12px;color:#8a95ad;flex:none}
-.hubP{display:block;font-size:14px;color:#a9b2c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.hubR.nl .hubP{color:#c5cde0}
-.hubM{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:#8a95ad}
-.hubM>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hubPr{flex:none;color:#f1c45e}
-.hubV .hubPlus{flex:none;text-align:center;padding:8px 0 calc(14px + var(--sab));width:100%}
-.hubPlus b{display:block;font-size:17px;font-weight:600}
-.hubPlus small{display:block;font-size:13px;color:#8a95ad;margin-top:4px}
-.hubVide{font-size:14px;color:#8a95ad;line-height:1.5;padding:12px 6px}
-.hubMV{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(2,5,14,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.hubMQ{margin:0 22px 12px;font-size:16px;line-height:1.4}
-.hubMQ small{display:block;color:#8a95ad;font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hubMn{margin:0 10px calc(12px + var(--sab));padding:6px 12px;border-radius:28px;background:rgba(16,22,46,.62);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.45)}
-.hubV .hubMn .o{display:flex;gap:14px;padding:10px 4px;align-items:center;width:100%;text-align:left;font-size:15.5px}
-.hubMn .o i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-style:normal;color:#c3d2f7}
-.hubMn .o i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.hubMn .ch{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px 8px 52px}
-.hubV .hubMn .ch button{min-height:36px;padding:0 13px;border-radius:18px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
-/* lot 68 : sources du Hub, réponses préparées */
-.hubV .hubReg{margin:0 2px 0 0;width:40px;color:#8a95ad}
-.hubMn.hubPan{max-height:72vh;overflow:auto;padding:8px 14px}
-.hubSrcR{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
-.hubSrcR:last-child{border-bottom:0}
-.hubSrcR .tx{flex:1;min-width:0}
-.hubSrcR b{display:block;font-weight:500;font-size:15.5px}
-.hubSrcR small{display:block;color:#8a95ad;font-size:12.5px;line-height:1.4;margin-top:3px}
-.hubSrcR .ok{color:#7fd3a6}
-.hubV .hubSw{flex:none;width:46px;height:28px;border-radius:14px;background:rgba(255,255,255,.12);position:relative;margin-top:2px;transition:background .2s}
-.hubSw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#a9b2c6;transition:left .2s,background .2s}
-.hubV .hubSw.on{background:#c9a24e}
-.hubSw.on::after{left:21px;background:#fff}
-.hubV .hubSw:disabled{opacity:.35}
-.hubV .hubB{min-height:36px;padding:0 15px;border-radius:18px;font-size:13.5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);margin-top:8px}
-.hubV .hubB.ok{background:#e4e8f2;color:#040918;border-color:transparent;font-weight:500}
-.hubV .hubIn{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:40px;border-radius:14px;padding:0 13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e4e8f2;font:inherit;font-size:14px}
-.hubIn::placeholder{color:#6d7790}
-.hubRpQ{color:#8a95ad;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hubV .hubRb{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 13px;border-radius:18px 18px 6px 18px;background:rgba(127,160,240,.16);border:1px solid rgba(160,190,255,.18);font-size:14.5px;line-height:1.35;color:#e9edf8}
-.hubRb.non{opacity:.45}
-.hubRpA{display:flex;gap:8px;justify-content:flex-end;padding:10px 2px 4px}
-.hubRpA .hubB{margin-top:0}
-body.hubOn .tiroir{visibility:hidden}
 /* lot 75 : « c'est fait », « pas pertinent », la pile « à vérifier » ; l'ancien Hub n'a plus de porte */
-#mHub,#hubPil,#glance [data-g="hub"]{display:none!important}
 .eFait{display:flex;gap:10px;margin:14px 0 4px}
 .eFait button{flex:1;min-height:46px;border-radius:999px;font-size:15px;font-weight:500;border:1px solid var(--faint)}
 .eFait #eFait{background:var(--fg);color:var(--bg);border-color:transparent}
@@ -1120,7 +1029,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 154;
+window.NESTOR_BUILD = 155;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1243,7 +1152,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 154;
+const TEMPO_BUILD = 155;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -11202,7 +11111,7 @@ function repOuvre(c, it, texte){
   if (!sh) { sh = document.createElement("div"); sh.className = "sheet rep"; sh.id = "repSh"; sh.innerHTML = '<iframe id="repIf" title="répondre"></iframe>'; document.body.appendChild(sh); }
   document.querySelectorAll(".sheet.show").forEach(x => { if (x !== sh) x.classList.remove("show"); });
   REP.it = it ? it.id : null; REP.cur = c.id;
-  const verre = typeof HUB !== "undefined" && HUB.ouvert;   // lot 67
+  const verre = false;
   sh.classList.toggle("verre", verre);
   $("repIf").src = `bulle.html?h=feuille&c=${encodeURIComponent(c.id)}${it ? "&tache=1" : ""}${texte ? "&t=" + encodeURIComponent(texte) : ""}${verre ? "&verre=1" : ""}&v=${TEMPO_BUILD}`;
   show("repSh");
@@ -11841,17 +11750,9 @@ function lnEstSuivi(i){
 }
 
 /* ======================================================================
-   lot 67 · le Hub de messages : tous les fils au même endroit, sur le ciel de Nestor
-   Une constellation (perso à gauche, pro à droite : or = non lu, bleu = lu), une liste en verre, des filtres,
-   les réponses préparées par Nestor (rien ne part sans vous), l'appui long pour les options.
+   v155 : ce qui reste du Hub (retiré) : l'équipe, l'espace d'une conversation, les rappels nés d'un message
    ====================================================================== */
-var HUB = { sp: "tout", ouvert: false, grand: false, prep: false, champ: "", t: 0, lp: false };
 const hubLS = k => LS.get("copilote_hub_" + k, {}) || {};
-const hubPose = (k, o) => LS.set("copilote_hub_" + k, o);
-function hubLu(id){ const L = hubLS("lu"); L[id] = Date.now(); const ks = Object.keys(L); if (ks.length > 150) ks.sort((a, b) => L[a] - L[b]).slice(0, ks.length - 150).forEach(x => delete L[x]); hubPose("lu", L); }
-const hubSrc = c => c.app === "WhatsApp" ? "whatsapp" : c.app === "Snapchat" ? "snap" : "texto";
-const HUB_COUL = { whatsapp: "#7fd3a6", snap: "#e8cf6a", texto: "#9db4f0" };
-function hubNonLu(c){ const d = c && c.der; if (!d || d.moi) return false; return d.t > Math.max(hubLS("lu")[c.id] || 0, c.moi || 0, c.env || 0); }
 function hubEquipe(){ const t = SPACE === "pro" ? CFG.team : (CFG.sp && CFG.sp.pro && CFG.sp.pro.team); return [...new Set(String(t || "").split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; }
 function hubEspace(c){
   const S = hubLS("sp"), o = S[c.id] || S["n:" + repN(c.nom)]; if (o === "pro" || o === "perso") return o;   // lot 69 : aussi par personne
@@ -11859,227 +11760,6 @@ function hubEspace(c){
   if (p && hubEquipe().some(n => repN(n).split(" ")[0] === p)) return "pro";
   try { const k = knownContact(c.nom || "", ""); if (k && k.sp) return k.sp; } catch (e) {}
   return "perso";
-}
-function hubAna(c){ const d = c && c.der; if (!d || d.moi) return null; const A = LS.get("copilote_rep_ana", {}) || {}, p = c.id + "|" + d.t + "|"; const k = Object.keys(A).find(x => x.startsWith(p)); return k ? A[k] : null; }
-const hubPrete = c => { const a = hubAna(c); return !!(a && a.attend && a.suggestions && a.suggestions[0]); };
-const hubPin = c => !!hubLS("pin")[c.id];
-function hubQuand(t){
-  if (!t) return ""; const d = new Date(t), j = ymd(d);
-  if (j === today()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (j === ymd(addDays(-1))) return "hier";
-  if (Date.now() - t < 6 * 864e5) return ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."][d.getDay()];
-  return `${d.getDate()} ${MA[d.getMonth()]}`;
-}
-function hubListe(){
-  const A = hubLS("arch"), Pn = hubLS("pin");
-  return (REP.convs || []).filter(c => c && c.id && !(A[c.id] && (c.maj || 0) <= A[c.id]))
-    .sort((a, b) => ((Pn[b.id] ? 1 : 0) - (Pn[a.id] ? 1 : 0)) || ((hubNonLu(b) ? 1 : 0) - (hubNonLu(a) ? 1 : 0)) || (((b.der && b.der.t) || b.maj || 0) - ((a.der && a.der.t) || a.maj || 0)));
-}
-function hubPhrase(L){
-  const nl = L.filter(hubNonLu);
-  if (!nl.length) return L.length ? "Rien en attente, monsieur." : "Aucune conversation captée pour l'instant, monsieur.";
-  const n = nl.length, nb = n <= 10 ? NB_F[n] : String(n), d = nl[0], q = hubQuand(d.der.t);
-  return `${nb[0].toUpperCase() + nb.slice(1)} message${n > 1 ? "s attendent" : " attend"}, monsieur. ${(d.nom || "").split(" ")[0]} a écrit ${/^\d/.test(q) ? "à " + q : q}.`;
-}
-const HUB_IC = {
-  ret: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-  pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3H6l4-3zM12 13v7"/></svg>',
-  ouvrir: '<svg viewBox="0 0 24 24"><path d="M4.5 7a2.5 2.5 0 0 1 2.5-2.5h10A2.5 2.5 0 0 1 19.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L6 20v-3.5H7A2.5 2.5 0 0 1 4.5 14z"/></svg>',
-  lu: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  heure: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
-  sp: '<svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
-  arch: '<svg viewBox="0 0 24 24"><path d="M4 7h16M6 7v11h12V7M10 11h4"/></svg>'
-};
-const HUB_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="hubHg"><stop offset="0" stop-color="#f1c45e" stop-opacity=".55"/><stop offset="1" stop-color="#f1c45e" stop-opacity="0"/></radialGradient><radialGradient id="hubHb"><stop offset="0" stop-color="#6f8fe8" stop-opacity=".45"/><stop offset="1" stop-color="#6f8fe8" stop-opacity="0"/></radialGradient></defs></svg>';
-function hubChamp(){
-  if (HUB.champ) return HUB.champ;
-  let g = 7; const r = () => (g = (g * 16807) % 2147483647) / 2147483647, a = -28 * Math.PI / 180, R = [.35, .45, .5, .6, .7, .8, 1, 1.2];
-  let h = "";
-  for (let k = 0; k < 190; k++) {
-    let x, y;
-    if (k % 2) { x = r() * 400; y = r() * 900; }
-    else { const t = (r() * 2.2 - 1.1) * 340, d = (r() + r() + r() - 1.5) * 60; x = 200 + t * Math.cos(a) - d * Math.sin(a); y = 470 + t * Math.sin(a) + d * Math.cos(a); }
-    if (x < 0 || x > 400 || y < 0 || y > 900) continue;
-    h += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${R[Math.floor(r() * 8)]}" opacity="${(.18 + r() * .67).toFixed(2)}"/>`;
-  }
-  return HUB.champ = `<svg class="hubChamp" viewBox="0 0 400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#e1e8ff">${h}</g></svg>`;
-}
-function hubEclat(or, s){
-  const w = Math.round(44 * s);
-  if (or) return `<svg width="${w}" height="${w}" viewBox="-22 -22 44 44" aria-hidden="true"><circle r="21" fill="url(#hubHg)"/><circle r="13" fill="none" stroke="rgba(241,196,94,.32)" stroke-width=".8"/><path class="luit" d="M0 -9L1.6 -1.6L9 0L1.6 1.6L0 9L-1.6 1.6L-9 0L-1.6 -1.6Z" fill="#ffe7a3"/><circle r="2" fill="#fff8e1"/></svg>`;
-  return `<svg width="${w}" height="${w}" viewBox="-22 -22 44 44" aria-hidden="true"><circle r="13" fill="url(#hubHb)"/><circle r="8" fill="rgba(111,143,232,.06)" stroke="rgba(111,143,232,.32)" stroke-width=".8"/><circle r="3" fill="#a9c0ff"/></svg>`;
-}
-const HUB_SLOTS = { perso: [[.15, .06], [.27, .38], [.11, .58], [.27, .78]], pro: [[.74, .03], [.90, .28], [.73, .50], [.89, .70]] };
-function hubCiel(L){
-  const z = $("hubCst"), hv = $("hub"); if (!z || !hv) return;
-  const r0 = hv.getBoundingClientRect(), top = $("hubCpt").getBoundingClientRect().bottom - r0.top + 10, bas = r0.height * .54 - 6;
-  const H = Math.max(190, bas - top), W = r0.width;
-  z.style.top = top + "px"; z.style.height = H + "px";
-  const cotes = { perso: [], pro: [] };
-  L.slice().sort((a, b) => ((hubNonLu(b) ? 1 : 0) - (hubNonLu(a) ? 1 : 0)) || (((b.der && b.der.t) || 0) - ((a.der && a.der.t) || 0)))
-    .forEach(c => { const sp = hubEspace(c); if (cotes[sp].length < 4) cotes[sp].push(c); });
-  let traits = "", etoiles = "";
-  for (const sp of ["perso", "pro"]) {
-    const pts = [];
-    cotes[sp].forEach((c, k) => {
-      const [fx, fy] = HUB_SLOTS[sp][k], x = fx * W, y = fy * H, nl = hubNonLu(c), pr = hubPrete(c), src = hubSrc(c);
-      const s = nl ? (k === 0 ? 1.1 : .95) : .8, nom = c.g ? String(c.nom || "").slice(0, 12) : String(c.nom || "").split(" ")[0];
-      pts.push([x, y]);
-      etoiles += `<button class="hubE${nl ? "" : " lu"}" data-id="${esc(c.id)}" style="left:${(x - 38).toFixed(0)}px;top:${(y - 22 * s).toFixed(0)}px" aria-label="${esc(c.nom)}">${hubEclat(nl, s)}<span>${esc(nom)}</span>${nl ? `<span class="s" style="color:${HUB_COUL[src]}">${src}</span>` : ""}${pr ? '<span class="p">✦ prête</span>' : ""}</button>`;
-    });
-    if (pts.length > 1) traits += `<path d="M${pts.map(p => p[0].toFixed(0) + " " + p[1].toFixed(0)).join("L")}"/>`;
-  }
-  const prets = L.filter(c => hubPrete(c) && c.der && !c.der.moi).length;
-  z.innerHTML = `<svg class="hubLg" aria-hidden="true"><g fill="none" stroke="rgba(160,180,240,.26)" stroke-width=".8">${traits}</g></svg>`
-    + (cotes.perso.length ? `<span class="hubCap" style="left:22px">perso</span>` : "") + (cotes.pro.length ? `<span class="hubCap" style="right:22px">pro</span>` : "")
-    + `<button class="hubAn" id="hubAn" aria-label="dicter un message" style="left:${(W / 2 - 38).toFixed(0)}px;top:${(H * .34 - 38).toFixed(0)}px"><i></i></button>`
-    + (prets ? `<button class="hubPil" id="hubPil" style="left:50%;top:${(H * .34 + 50).toFixed(0)}px"><em>✦</em>${prets} prête${prets > 1 ? "s" : ""}</button>` : "")
-    + etoiles;
-}
-function hubRang(c){
-  const nl = hubNonLu(c), src = hubSrc(c), d = c.der || {}, a = hubAna(c), att = !!(a && a.attend && !d.moi), pr = hubPrete(c);
-  return `<button class="hubR${nl ? " nl" : ""}" data-id="${esc(c.id)}"><span class="hubD"><i></i></span><span class="hubTx"><span class="hubL1"><span class="hubN">${hubPin(c) ? HUB_IC.pin : ""}${esc(c.nom || "")}</span><span class="hubH">${hubQuand(d.t)}</span></span><span class="hubP">${d.moi ? "Vous : " : ""}${esc(d.x || "")}</span><span class="hubM"><span><span style="color:${HUB_COUL[src]}">${src}</span>${att ? " · attend une réponse" : ""}${c.g ? " · groupe" : ""}</span>${pr ? '<span class="hubPr">✦ réponse prête</span>' : ""}</span></span></button>`;
-}
-function hubPeint(){
-  if (!HUB.ouvert || !$("hub")) return;
-  const tous = hubListe(), L = HUB.sp === "tout" ? tous : tous.filter(c => hubEspace(c) === HUB.sp);
-  $("hubPoint").textContent = hubPhrase(L);
-  const nl = L.filter(hubNonLu), cpt = { snap: 0, whatsapp: 0, texto: 0 }; nl.forEach(c => cpt[hubSrc(c)]++);
-  $("hubCpt").innerHTML = nl.length ? Object.keys(cpt).filter(k => cpt[k]).map(k => `<div><b>${cpt[k]}</b>${k}</div>`).join("") : "";
-  document.querySelectorAll("#hubSp button").forEach(x => x.classList.toggle("on", x.dataset.sp === HUB.sp));
-  const vis = HUB.grand ? L : L.slice(0, 3);
-  $("hubL").innerHTML = vis.length ? vis.map(hubRang).join("") : `<div class="hubVide">${(REP.convs || []).length ? "Rien ici." : "Aucune conversation pour l'instant : les textos et les WhatsApp reçus apparaîtront ici dès qu'ils arrivent."}</div>`;
-  const plus = L.length - vis.length;
-  $("hubPlus").innerHTML = HUB.grand ? "<b>réduire</b>" : (plus > 0 ? `<b>tout voir · ${plus} de plus</b>` : "") + "<small>appui long sur un message : ses options</small>";
-  $("hub").classList.toggle("grand", HUB.grand);
-  hubCiel(L);
-}
-function hubOuvreConv(id){ const c = (REP.convs || []).find(x => x.id === id); if (!c) return; hubLu(c.id); repOuvre(c, null); setTimeout(hubPeint, 300); }
-function hubMenu(c){
-  const old = $("hubMV"); if (old) old.remove();
-  const nl = hubNonLu(c), pin = hubPin(c), sp = hubEspace(c), soir = new Date().getHours() >= 19, nomP = (c.nom || "").split(" ")[0];
-  const v = document.createElement("div"); v.className = "hubMV"; v.id = "hubMV";
-  v.innerHTML = `<div class="hubMQ">${esc(c.nom || "")}<small>${esc(c.der ? (c.der.moi ? "Vous : " : "") + c.der.x : "")}</small></div><div class="hubMn" role="menu">
-    <button class="o" data-a="ouvrir"><i>${HUB_IC.ouvrir}</i>Ouvrir la conversation</button>
-    <button class="o" data-a="lu"><i>${HUB_IC.lu}</i>${nl ? "Marquer comme lu" : "Marquer comme non lu"}</button>
-    <div class="o" style="padding-bottom:6px"><i>${HUB_IC.heure}</i>Me le rappeler</div>
-    <div class="ch"><button data-a="r1">${soir ? "demain soir 20 h" : "ce soir 20 h"}</button><button data-a="r2">demain 8 h</button>${jvLieu("maison") ? '<button data-a="r3">en arrivant chez moi</button>' : ""}</div>
-    <button class="o" data-a="pin"><i>${HUB_IC.pin}</i>${pin ? "Ne plus épingler" : "Épingler en haut"}</button>
-    <button class="o" data-a="sp"><i>${HUB_IC.sp}</i>Ranger en ${sp === "pro" ? "perso" : "pro"}</button>
-    <button class="o" data-a="arch"><i>${HUB_IC.arch}</i>Archiver</button>
-  </div>`;
-  v.addEventListener("click", e => {
-    if (e.target === v) { v.remove(); return; }
-    const bt = e.target.closest("[data-a]"); if (!bt) return;
-    const a = bt.dataset.a, dem = ymd(addDays(1)), base = { nom: c.nom, titre: `Répondre à ${nomP}` };
-    v.remove();
-    if (a === "ouvrir") hubOuvreConv(c.id);
-    else if (a === "lu") { const L2 = hubLS("lu"); if (nl) L2[c.id] = Date.now(); else L2[c.id] = 0; hubPose("lu", L2); if (!nl && c.der && !c.der.moi && (c.moi || 0) >= c.der.t) toast("déjà répondu : rien à relire"); }
-    else if (a === "r1") repNoter(Object.assign({ date: soir ? dem : today(), heure: "20:00" }, base));
-    else if (a === "r2") repNoter(Object.assign({ date: dem, heure: "08:00" }, base));
-    else if (a === "r3") repNoter(Object.assign({ lieu: "maison" }, base));
-    else if (a === "pin") { const Pn = hubLS("pin"); if (pin) delete Pn[c.id]; else Pn[c.id] = 1; hubPose("pin", Pn); }
-    else if (a === "sp") { const S2 = hubLS("sp"); S2[c.id] = sp === "pro" ? "perso" : "pro"; hubPose("sp", S2); }
-    else if (a === "arch") { const A = hubLS("arch"), av = A[c.id]; A[c.id] = Date.now(); hubPose("arch", A); toast("archivé", "annuler", () => { const A2 = hubLS("arch"); if (av) A2[c.id] = av; else delete A2[c.id]; hubPose("arch", A2); hubPeint(); }); }
-    hubPeint();
-  });
-  $("hub").appendChild(v);
-}
-function hubMonte(){
-  if ($("hub")) return;
-  const d = document.createElement("div"); d.id = "hub"; d.className = "hubV"; d.setAttribute("aria-hidden", "true");
-  d.innerHTML = `${HUB_DEFS}<div class="hubVoie"></div>${hubChamp()}
-    <div class="hubHaut"><button class="hubRet" id="hubRet" aria-label="fermer les messages">${HUB_IC.ret}</button><span class="hubT">messages</span><div class="hubSp" id="hubSp"><button data-sp="tout">tout</button><button data-sp="pro">pro</button><button data-sp="perso">perso</button></div></div>
-    <p class="hubPoint" id="hubPoint"></p><div class="hubCpt" id="hubCpt"></div>
-    <div class="hubCst" id="hubCst"></div>
-    <div class="hubF" id="hubF"><button class="hubGrab" id="hubGrab" aria-label="agrandir ou réduire la liste"><i></i></button><div class="hubL" id="hubL"></div><button class="hubPlus" id="hubPlus"></button></div>`;
-  document.body.appendChild(d);
-  const dum = document.createElement("div"); dum.id = "hubDum"; dum.className = "sheet"; dum.style.display = "none"; document.body.appendChild(dum);
-  d.addEventListener("click", e => {
-    if (HUB.lp) { HUB.lp = false; return; }
-    const t = e.target;
-    if (t.closest("#hubRet")) { hide(); return; }
-    const sp = t.closest("#hubSp button"); if (sp) { HUB.sp = sp.dataset.sp; hubPeint(); return; }
-    if (t.closest("#hubGrab") || t.closest("#hubPlus")) { HUB.grand = !HUB.grand; hubPeint(); return; }
-    if (t.closest("#hubAn")) { hide(); setTimeout(() => { try { $("ring").click(); } catch (er) {} }, 320); return; }
-    if (t.closest("#hubPil")) { const c = hubListe().find(x => hubPrete(x) && x.der && !x.der.moi); if (c) hubOuvreConv(c.id); return; }
-    const r = t.closest(".hubR, .hubE"); if (r && !t.closest(".hubMV")) hubOuvreConv(r.dataset.id);
-  });
-  let lp = null;
-  d.addEventListener("pointerdown", e => {
-    const r = e.target.closest(".hubR, .hubE"); if (!r) return;
-    const x0 = e.clientX, y0 = e.clientY; if (lp) clearTimeout(lp.t);
-    lp = { x0, y0, t: setTimeout(() => { lp = null; const c = (REP.convs || []).find(x => x.id === r.dataset.id); if (!c) return; HUB.lp = true; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} hubMenu(c); }, 480) };
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => d.addEventListener(ev, () => { if (lp) { clearTimeout(lp.t); lp = null; } }));
-  d.addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - lp.x0, e.clientY - lp.y0) > 10) { clearTimeout(lp.t); lp = null; } });
-  d.addEventListener("contextmenu", e => { if (e.target.closest(".hubR, .hubE")) e.preventDefault(); });
-  window.addEventListener("resize", () => { if (HUB.ouvert) hubPeint(); });
-}
-async function hubOuvre(){
-  if (!NATIVE) { toast("Les messages vivent dans l'appli Android."); return; }
-  if ((await repNv()) < 36) { toast("Les messages demandent l'appli 0.9.14 ou plus récente."); return; }
-  if (CFG.repOn === false) { toast("Activez d'abord « Répondre par Nestor » dans Réglages › Moi."); return; }
-  hubMonte(); HUB.ouvert = true; HUB.grand = false;
-  const h = $("hub"); h.classList.add("on"); h.setAttribute("aria-hidden", "false"); $("hubDum").classList.add("show");
-  REP.at = 0; await repConvs(); hubPeint();
-  clearInterval(HUB.t);
-  HUB.t = setInterval(async () => {
-    if (!HUB.ouvert || document.hidden) return;
-    const sig = JSON.stringify((REP.convs || []).map(c => [c.id, c.maj])); REP.at = 0; await repConvs();
-    if (JSON.stringify((REP.convs || []).map(c => [c.id, c.maj])) !== sig) { hubPeint(); hubPrepare().catch(() => {}); }
-  }, 8000);
-  setTimeout(() => { hubPrepare().catch(() => {}); }, 400);
-}
-function hubFerme(){
-  HUB.ouvert = false; clearInterval(HUB.t);
-  const h = $("hub"); if (h) { h.classList.remove("on"); h.setAttribute("aria-hidden", "true"); const m = $("hubMV"); if (m) m.remove(); }
-  const d = $("hubDum"); if (d) d.classList.remove("show");
-  try { render(); } catch (e) {}
-}
-/* le retour du téléphone (et toute fermeture sans autre feuille ouverte) ferme le Hub ; une conversation fermée y ramène */
-{ const f = hide; hide = function(){
-    const reel = [...document.querySelectorAll(".sheet.show")].some(x => x.id !== "hubDum");
-    const r = f.apply(this, arguments);
-    if (HUB.ouvert) {
-      if (!reel) hubFerme();
-      else { $("hubDum").classList.add("show"); setTimeout(() => { REP.at = 0; repConvs().then(() => { hubPeint(); hubPrepare().catch(() => {}); }); }, 500); }
-    }
-    return r;
-  }; }
-/* ---------- les réponses préparées : la même lecture que la fenêtre de réponse, faite d'avance pour les messages qui attendent ---------- */
-const hubJour = t => { const j = ymd(new Date(t)); return j === today() ? "aujourd'hui" : j === ymd(addDays(-1)) ? "hier" : j; };
-async function hubPrepare(){
-  if (HUB.prep || !CFG.key || !repOn()) return; HUB.prep = true;
-  try {
-    const L = (REP.convs || []).filter(c => !c.g && c.der && !c.der.moi && Date.now() - c.der.t < 3 * 864e5 && hubNonLu(c) && !(hubAna(c) && "attend" in hubAna(c))).slice(0, 4);
-    for (const c of L) {
-      let f = null; try { f = await tn("fil", { id: c.id }); } catch (e) {}
-      const m = (f && f.m) || []; if (!m.length) continue;
-      const d = m[m.length - 1]; if (!d || d.moi) continue;
-      const k = c.id + "|" + d.t + "|" + String(d.x || "").length;
-      const moi = myName(), siens = m.filter(o => o.moi).slice(-6).map(o => "« " + o.x + " »").join("\n") || "(aucun message de lui dans ce fil)";
-      const sys = `Tu aides ${moi} à lire et à répondre à ses messages (WhatsApp, SMS). Réponds UNIQUEMENT par un objet JSON :
-{"ton":"…","intention":"…","fort":true|false,"attend":true|false,"suggestions":["…","…"]}
-- ton : un ou deux mots sur le ton du dernier message reçu, lu à la lumière de tout le fil (la relation, l'évolution du ton) : amical, affectueux, amoureux, avenant, chaleureux, joyeux, taquin, pratique, neutre, pressé, inquiet, sec, agacé, désagréable, triste…
-- intention : ce que la personne attend ou ressent, en quelques mots, en parlant de ${moi} au vouvoiement (« envie de vous voir », « attend une date », « s'excuse », « demande un service »). Pas de phrase complète.
-- fort : true seulement si le ton compte vraiment (émotion marquée, demande importante, tension, affection appuyée). Sinon false.
-- attend : true si le dernier message appelle une réponse de ${moi} (une question, une demande, une proposition, une invitation) ; false pour un simple merci, une information, un « ok ».
-- suggestions : deux réponses courtes que ${moi} pourrait envoyer telles quelles, écrites comme lui : imite sa façon d'écrire dans ses propres messages (tutoiement ou vouvoiement, longueur, ponctuation, majuscules, émojis seulement s'il en met). Deux réponses de sens différent quand c'est possible (accepter, proposer autre chose, demander une précision). N'invente ni heure, ni lieu, ni fait qu'il n'a pas donné. Jamais de formule lissée.
-Ses propres messages, pour son style :
-${siens}`;
-      const fil = m.slice(-30).map(o => `[${hubJour(o.t)} ${new Date(o.t).toTimeString().slice(0, 5)}] ${o.moi ? moi + " (lui)" : (o.de || c.nom)} : ${o.x}`).join("\n");
-      let t = ""; try { t = await claudeText(sys, `Le fil (le plus récent en bas) :\n${fil}\n\nDernier message reçu, de ${d.de || c.nom} : « ${d.x} »`, 700); } catch (e) { break; }
-      let o = null; try { const mm = String(t || "").match(/\{[\s\S]*\}/); o = mm ? JSON.parse(mm[0]) : null; } catch (e) {}
-      if (!o || !(o.ton || o.intention)) continue;
-      const A = LS.get("copilote_rep_ana", {}) || {};
-      Object.keys(A).filter(x => x.startsWith(c.id + "|") && x !== k).forEach(x => delete A[x]);
-      A[k] = { ton: String(o.ton || "").slice(0, 30), intention: String(o.intention || "").slice(0, 60), fort: !!o.fort, attend: !!o.attend, suggestions: (Array.isArray(o.suggestions) ? o.suggestions : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 2) };
-      const ks = Object.keys(A); ks.slice(0, Math.max(0, ks.length - 60)).forEach(x => delete A[x]);
-      LS.set("copilote_rep_ana", A);
-      if (HUB.ouvert) hubPeint();
-    }
-  } finally { HUB.prep = false; }
 }
 /* ---------- les rappels et tâches nés d'un message : au lieu (en arrivant chez moi), confiés à un technicien ---------- */
 { const f = repNoter; repNoter = function(o){
@@ -12104,166 +11784,6 @@ ${siens}`;
   }; }
 window.NESTOR_REP.equipe = () => hubEquipe();
 window.NESTOR_REP.espace = id => { const c = (REP.convs || []).find(x => x.id === id); return c ? hubEspace(c) : "perso"; };
-/* ---------- les portes du Hub : le chiffre « msg » de l'accueil, le menu ···, copilote://hub ---------- */
-function hubGlance(){
-  const g = $("glance"); if (!g || !repOn() || REP.nv < 36) return;
-  const n = (REP.convs || []).filter(hubNonLu).length; let bt = g.querySelector('[data-g="hub"]');
-  if (!n) { if (bt) bt.remove(); return; }
-  if (!bt) { bt = document.createElement("button"); bt.className = "gl"; bt.dataset.g = "hub"; g.appendChild(bt); }
-  bt.innerHTML = `<b>${n}</b>msg`;
-}
-{ const f = render; render = function(){ const r = f.apply(this, arguments); try { hubGlance(); } catch (e) {} return r; }; }
-document.addEventListener("click", e => { const bt = e.target && e.target.closest && e.target.closest('[data-g="hub"]'); if (bt) { e.stopPropagation(); hubOuvre(); } }, true);
-(() => { const m = document.querySelector("#menu .menu"); if (!m || $("mHub")) return; const bt = document.createElement("button"); bt.id = "mHub"; bt.textContent = "messages"; m.insertBefore(bt, m.firstChild); bt.onclick = () => { hide(); setTimeout(hubOuvre, 250); }; })();
-{ const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "hub") { hubOuvre(); return; } return f.apply(this, arguments); }; }
-
-/* ======================================================================
-   lot 68 · le Hub avec l'appli 0.9.15 : tous les textos du téléphone (lus sur place, envoyés directement),
-   Snapchat limité aux prénoms choisis, une notification unique avec « envoyer les réponses »,
-   la deuxième icône « Messages ». Rien ne part sans un geste de monsieur.
-   ====================================================================== */
-const hub37 = () => REP.nv >= 37;
-/* lu ailleurs (WhatsApp, Messages) ou expéditeur automatique (codes, banques) : rien n'attend */
-{ const f = hubNonLu; hubNonLu = function(c){ if (!c || c.auto) return false; if (!f(c)) return false; return !(c.vu && c.der && c.der.t <= c.vu); }; }
-/* le Hub regardé : l'appli efface sa notification groupée */
-{ const f = hubPeint; hubPeint = function(){ const r = f.apply(this, arguments); if (HUB.ouvert && !document.hidden && hub37() && Date.now() - (HUB.vuT || 0) > 5000) { HUB.vuT = Date.now(); tn("hubVu").catch(() => {}); } return r; }; }
-const HUB_IC_REG = '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
-{ const f = hubMonte; hubMonte = function(){
-    const neuf = !$("hub"), r = f.apply(this, arguments);
-    if (neuf && $("hub") && !$("hubReg")) {
-      const b = document.createElement("button"); b.className = "hubRet hubReg"; b.id = "hubReg"; b.setAttribute("aria-label", "sources des messages"); b.innerHTML = HUB_IC_REG;
-      $("hub").querySelector(".hubT").after(b);
-      b.addEventListener("click", e => { e.stopPropagation(); hubSources(); });
-    }
-    return r;
-  }; }
-/* le retour du téléphone ferme d'abord un panneau du Hub (sources, réponses, menu), puis le Hub */
-{ const f = hide; hide = function(){
-    const o = HUB.ouvert && (document.getElementById("hubRepV") || document.getElementById("hubSrcV") || document.getElementById("hubMV"));
-    const reel = [...document.querySelectorAll(".sheet.show")].some(x => x.id !== "hubDum");
-    if (o && !reel) { o.remove(); return; }
-    return f.apply(this, arguments);
-  }; }
-
-/* ---------- les sources : textos, WhatsApp, Snapchat, mails (bientôt), la notification ---------- */
-async function hubSources(){
-  const old = $("hubSrcV"); if (old) old.remove();
-  const v = document.createElement("div"); v.className = "hubMV"; v.id = "hubSrcV"; $("hub").appendChild(v);
-  let st = null, refus = false;
-  const lire = async () => { if (!hub37()) return; try { st = await tn("hubReglage"); } catch (e) { st = null; } };
-  const sw = (a, on, dis) => `<button class="hubSw${on ? " on" : ""}" data-a="${a}" role="switch" aria-checked="${on ? "true" : "false"}"${dis ? " disabled" : ""}></button>`;
-  const peindre = () => {
-    const ok = !!st, sms = (st && st.sms) || {};
-    let tx;
-    if (!ok) tx = `<small>Tout l'historique et l'envoi direct demandent l'appli 0.9.15, monsieur. En attendant : ceux qui arrivent en notification.</small>`;
-    else if (sms.telephonie === false) tx = `<small>Ce téléphone n'envoie pas de textos.</small>`;
-    else if (sms.lecture && sms.envoi) tx = `<small><span class="ok">✓</span> Tout l'historique, et les réponses partent directement d'ici.</small>`;
-    else tx = `<small>Pour l'instant, seulement ceux qui arrivent en notification.</small><button class="hubB" data-a="sms">Autoriser l'accès aux textos</button>${refus ? `<small>Android bloque les textos des applis installées hors Play Store. Dans les réglages de Nestor : menu ⋮ › Autoriser les paramètres restreints, puis Autorisations › SMS › Autoriser.</small><button class="hubB" data-a="app">Ouvrir les réglages de Nestor</button>` : ""}`;
-    const wa = st && st.notifAccess === false ? `<small>Nestor ne lit plus les notifications.</small><button class="hubB" data-a="acces">Rétablir l'accès</button>` : `<small>Par leurs notifications : la réponse part tant que la notification est affichée.</small>`;
-    const snapOn = !!(st && st.snapOn), noms = (st && st.snapNoms) || "";
-    v.innerHTML = `<div class="hubMQ">Sources, monsieur<small>Ce que le Hub rassemble.</small></div><div class="hubMn hubPan">
-      <div class="hubSrcR"><div class="tx"><b>Textos</b>${tx}</div></div>
-      <div class="hubSrcR"><div class="tx"><b>WhatsApp</b>${wa}</div></div>
-      <div class="hubSrcR"><div class="tx"><b>Snapchat</b><small>${ok ? "Seulement les prénoms ci-dessous, rien d'autre." : "Demande l'appli 0.9.15."}</small>${ok && snapOn ? `<input class="hubIn" id="hubSnapN" placeholder="prénoms, séparés par des virgules" value="${esc(noms)}" autocomplete="off">${noms.trim() ? "" : "<small>Aucun prénom : rien n'est relevé pour l'instant.</small>"}` : ""}</div>${sw("snap", snapOn, !ok)}</div>
-      <div class="hubSrcR"><div class="tx"><b>Mails</b><small>Bientôt : seulement ceux qui vous sont adressés, sans la publicité.</small></div>${sw("mail", false, true)}</div>
-      <div class="hubSrcR"><div class="tx"><b>Le Hub me prévient</b><small>Une seule notification pour tout, avec « envoyer les réponses ». Rendez alors WhatsApp et Messages silencieux dans Android, sans les désactiver : Nestor lit leurs notifications.</small></div>${sw("alerte", !!(st && st.hubAlerte), !ok)}</div>
-    </div>`;
-    const inp = $("hubSnapN");
-    if (inp) inp.addEventListener("change", async () => { try { st = await tn("hubReglage", { snapNoms: inp.value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean).join(", ") }); } catch (e) {} peindre(); });
-  };
-  await lire(); peindre();
-  v.addEventListener("click", async e => {
-    if (e.target === v) { v.remove(); return; }
-    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled) return;
-    const a = bt.dataset.a;
-    if (a === "sms") {
-      let r = null; try { r = await tn("smsDemander"); } catch (er) {}
-      refus = !(r && r.lecture && r.envoi);
-      await lire(); peindre();
-      if (!refus) { toast("textos : tout l'historique est là"); REP.at = 0; await repConvs(); hubPeint(); }
-    } else if (a === "app") { tn("openAppSettings").catch(() => {}); }
-    else if (a === "acces") { tn("openNotifAccess").catch(() => {}); }
-    else if (a === "snap") { try { st = await tn("hubReglage", { snapOn: !bt.classList.contains("on") }); } catch (er) {} peindre(); if (st && st.snapOn) setTimeout(() => { const i = $("hubSnapN"); if (i && !i.value) i.focus(); }, 100); }
-    else if (a === "alerte") { try { st = await tn("hubReglage", { hubAlerte: !bt.classList.contains("on") }); } catch (er) {} peindre(); if (st && st.hubAlerte) toast("le Hub vous préviendra, monsieur"); }
-  });
-}
-
-/* ---------- les réponses préparées, toutes ensemble : rien ne part sans « envoyer » ---------- */
-const hubAttend = c => !!(c && c.der && !c.der.moi && (c.moi || 0) < c.der.t && (c.env || 0) < c.der.t);
-const hubPretes = () => hubListe().filter(c => hubPrete(c) && hubAttend(c) && !c.auto && !(c.vu && c.der.t <= c.vu));
-async function hubReponses(attendre){
-  if (!HUB.ouvert) await hubOuvre();
-  if (!HUB.ouvert) return;
-  if (attendre) {
-    for (let i = 0; i < 40 && HUB.prep; i++) await new Promise(r => setTimeout(r, 300));
-    try { await hubPrepare(); } catch (e) {}
-  }
-  const L = hubPretes();
-  if (!L.length) { toast("Aucune réponse prête pour l'instant, monsieur."); return; }
-  const old = $("hubRepV"); if (old) old.remove();
-  const v = document.createElement("div"); v.className = "hubMV"; v.id = "hubRepV"; $("hub").appendChild(v);
-  const coche = {}; L.forEach(c => { coche[c.id] = !!c.peut; });
-  const peindre = () => {
-    const n = L.filter(c => coche[c.id]).length;
-    v.innerHTML = `<div class="hubMQ">Réponses préparées, monsieur<small>Rien ne part sans votre accord. Touchez une réponse pour la changer.</small></div><div class="hubMn hubPan">
-      ${L.map(c => { const a = hubAna(c), sug = a.suggestions[0]; return `<div class="hubSrcR" data-id="${esc(c.id)}"><div class="tx"><b>${esc((c.nom || "").split(" ")[0] || c.nom || "")}</b><div class="hubRpQ">« ${esc(c.der.x || "")} »</div><button class="hubRb${coche[c.id] ? "" : " non"}" data-a="ouvrir">${esc(sug)}</button>${c.peut ? "" : `<small>${c.app === "SMS" ? "à envoyer depuis la conversation" : "la notification " + esc(c.app) + " est partie : à envoyer depuis la conversation"}</small>`}</div>${sw2(c)}</div>`; }).join("")}
-      <div class="hubRpA"><button class="hubB" data-a="non">plus tard</button><button class="hubB ok" data-a="env"${n ? "" : " disabled"}>${n ? (n === 1 ? "Envoyer la réponse" : `Envoyer les ${n}`) : "Rien de coché"}</button></div>
-    </div>`;
-  };
-  const sw2 = c => `<button class="hubSw${coche[c.id] ? " on" : ""}" data-a="coche" role="switch" aria-checked="${coche[c.id] ? "true" : "false"}"${c.peut ? "" : " disabled"}></button>`;
-  peindre();
-  let part = false;
-  v.addEventListener("click", async e => {
-    if (e.target === v) { v.remove(); return; }
-    const bt = e.target.closest("[data-a]"); if (!bt || bt.disabled || part) return;
-    const a = bt.dataset.a, row = bt.closest("[data-id]"), id = row && row.dataset.id;
-    if (a === "non") { v.remove(); return; }
-    if (a === "coche") { coche[id] = !coche[id]; peindre(); return; }
-    if (a === "ouvrir") { v.remove(); hubOuvreConv(id); return; }
-    if (a === "env") {
-      part = true; bt.textContent = "envoi…";
-      let ok = 0; const rate = [];
-      for (const c of L) {
-        if (!coche[c.id]) continue;
-        const sug = (hubAna(c) || {}).suggestions; const tx = sug && sug[0]; if (!tx) continue;
-        let r = null; try { r = await tn("repondre", { id: c.id, texte: tx }); } catch (er) {}
-        if (r && r.ok) { ok++; hubLu(c.id); repEnvoye(c.id); }
-        else rate.push((c.nom || "").split(" ")[0]);
-      }
-      v.remove();
-      toast(ok ? `${ok === 1 ? "réponse envoyée" : ok + " réponses envoyées"}${rate.length ? " · à reprendre : " + rate.join(", ") : ""}` : "rien n'est parti : " + rate.join(", "));
-      REP.at = 0; await repConvs(); hubPeint();
-    }
-  });
-}
-/* « ✦ N prêtes » : une seule, sa conversation ; plusieurs, la revue d'ensemble */
-document.addEventListener("click", e => { const p = e.target && e.target.closest && e.target.closest("#hubPil"); if (!p || !HUB.ouvert || hubPretes().length < 2) return; e.stopPropagation(); hubReponses(false); }, true);
-/* la notification groupée : « envoyer les réponses » ouvre la revue (copilote://hub?rep=1) */
-{ const f = appUrl; appUrl = function(url){
-    let u = null; try { u = new URL(url); } catch (e) {}
-    const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : "";
-    if (what === "hub" && u.searchParams.get("rep") === "1") { if (Date.now() - (HUB.repT || 0) < 3000) return; HUB.repT = Date.now(); hubReponses(true); return; }
-    return f.apply(this, arguments);
-  }; }
-
-/* ======================================================================
-   lot 69 · « Messages », l'appli à part (appli 0.9.16, natif 38) : sa propre fenêtre, sa carte dans les applis récentes.
-   Depuis Nestor (menu, « N msg », notification), on l'ouvre ; le Hub d'ici ne sert plus qu'aux anciennes applis.
-   ====================================================================== */
-{ const f = hubOuvre; hubOuvre = async function(){
-    if (NATIVE && (await repNv()) >= 38) { tn("ouvrirMessages").catch(() => toast("Messages ne s'ouvre pas")); return; }
-    const r = await f.apply(this, arguments);
-    document.body.classList.toggle("hubOn", !!HUB.ouvert);
-    return r;
-  }; }
-{ const f = hubFerme; hubFerme = function(){ document.body.classList.remove("hubOn"); return f.apply(this, arguments); }; }
-{ const f = appUrl; appUrl = function(url){
-    let u = null; try { u = new URL(url); } catch (e) {}
-    const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : "";
-    if (what === "hub" && NATIVE && REP.nv >= 38) { tn("ouvrirMessages", { rep: u.searchParams.get("rep") === "1" }).catch(() => {}); return; }
-    return f.apply(this, arguments);
-  }; }
-
 /* ======================================================================
    lot 70 · le tiroir à l'ouverture de l'appli : Android agrandit la fenêtre (passage sous la barre d'état et la barre
    de navigation) et le tiroir restait une demi-seconde à son ancienne hauteur, au milieu de l'écran.
@@ -13218,10 +12738,6 @@ $("snapNoms").onchange = async () => { const v = $("snapNoms").value.split(/[,;\
 $("lecRegles").addEventListener("click", e => { const bt = e.target.closest("[data-k]"); if (!bt) return; delete LEC.regles[bt.dataset.k]; lecSauve(); lecRegPeint(); toast("oublié"); });
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#regHome button[data-p=moi]")) setTimeout(lecRegPeint, 80); });
 
-/* ---------- l'ancien Hub et l'appli Messages : plus aucune porte ---------- */
-try { const b = $("mHub"); if (b) b.remove(); } catch (e) {}
-hubOuvre = async function(){ if (NATIVE && (NV || 0) >= 41) toast("les messages se lisent maintenant dans leurs applis, monsieur"); };
-{ const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "hub") return; return f.apply(this, arguments); }; }
 
 /* ---------- le rythme : au retour dans l'appli, toutes les 3 min quand elle est ouverte, dès qu'une réponse est relevée ---------- */
 { const f = render; render = function(){ const r = f.apply(this, arguments); try { lecPilPeint(); } catch (e) {} return r; }; }

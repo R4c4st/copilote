@@ -142,13 +142,7 @@ async def main():
             r["voix"] = {"brouillon": v1.get("brouillon"), "change_puis_envoi": [bool(v2.get("brouillon")), v3.get("envoye")], "marc": "info" in v4, "inconnu": "info" in v5,
                          "envois": await pg.evaluate(f"__calls.filter(c => c[0] === 'repondre').slice({n0}).map(c => c[2])")}
             r["consigne_systeme"] = await pg.evaluate("/repondre_message/.test(jvSysEcoute())")
-            # le réglage : bulles à autoriser
-            await pg.evaluate("window.__permis = false; regPage('moi'); show('reg')"); await pg.wait_for_timeout(200)
-            await pg.evaluate("repPeint()"); await pg.wait_for_timeout(300)
-            r["reglage"] = await pg.evaluate("[$('repChk').checked, $('repAut').style.display !== 'none', $('repSt').textContent.slice(0, 40)]")
-            await pg.evaluate("$('repAut').click()"); await pg.wait_for_timeout(100)
-            await pg.evaluate("$('repChk').checked = false; $('repChk').onchange()"); await pg.wait_for_timeout(300)
-            r["reglage_coupe"] = await pg.evaluate("JSON.stringify(__calls.filter(c => c[0] === 'bullesRegle' || c[0] === 'bullesReglage').slice(-2))")
+            # v154 : les réglages « bulles » n'existent plus (appli Android 0.9.27)
             await pg.evaluate("hide()")
             # l'ancienne appli (native 33) : rien ne change
             await pg.evaluate("REP.nv = 33; render()"); await pg.wait_for_timeout(200)
