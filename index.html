@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 166;
+window.NESTOR_BUILD = 167;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 166;
+const TEMPO_BUILD = 167;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18667,13 +18667,16 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     const g = cvD.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, cvD.width, cvD.height);
     pose(g); g.drawImage(decor, 0, 0, LW, LH);
     const h = new Date().getHours(); teinteH = h;
-    g.fillStyle = h >= 22 || h < 6 ? "rgba(0,0,0,.22)" : h >= 18 ? "rgba(40,70,160,.07)" : h < 9 ? "rgba(255,214,170,.05)" : "rgba(0,0,0,0)"; g.fillRect(0, 0, LW, LH);
+    let nuit = h >= 19 || h < 7; try { nuit = nuitAuto(new Date()); } catch (e) {}
+    // v167 : la nuit venue, le décor plonge vers le noir du mode perso (#010309) ; les influx et l'or, dessinés par-dessus, gardent leur éclat
+    g.fillStyle = nuit ? (h >= 22 || h < 6 ? "rgba(1,3,9,.62)" : "rgba(1,3,9,.5)") : h >= 18 ? "rgba(40,70,160,.07)" : h < 9 ? "rgba(255,214,170,.05)" : "rgba(0,0,0,0)"; g.fillRect(0, 0, LW, LH);
+    document.body.classList.toggle("mnNoire", nuit);
   }
   function image(ts){
     raf = requestAnimationFrame(image);
     if (document.hidden || !sc || !xa) return;
     const h = new Date().getHours(), pas = h >= 23 || h < 6 ? 50 : 33; if (ts - dernier < pas) return; dernier = ts;
-    if (h !== teinteH) peintDecor();
+    if (h !== teinteH || (ts - (window.__mnTeinteT || 0) > 300000 && (window.__mnTeinteT = ts))) peintDecor();
     calculeEtat(false);
     const t = (performance.now() - t0) / 1000;
     xa.setTransform(1, 0, 0, 1, 0, 0); xa.clearRect(0, 0, cvA.width, cvA.height); pose(xa); xa.lineCap = "round";
@@ -18827,7 +18830,13 @@ body.maison .sheet{background:color-mix(in srgb, var(--sheet) 40%, transparent);
 #mnLay .mnNuit{position:absolute;left:0;right:0;bottom:calc(120px + var(--sab));text-align:center;font-size:19px;font-weight:300;color:var(--mut);opacity:0;transition:opacity 1.5s}
 body.maison.mnVeille .stage{opacity:.4;transition:opacity 1.5s}
 #mnDecor,#mnAnim{transition:opacity 2s}
-body.maison.mnVeille #mnDecor,body.maison.mnVeille #mnAnim{opacity:.45}
+body.maison.mnVeille #mnDecor,body.maison.mnVeille #mnAnim{opacity:.55}
+html:has(body.maison),body.maison{background:#010309!important}
+body.maison #ciel{display:none}
+body.maison.mnNoire #mnLay .mnCard{background:rgba(255,255,255,.008);border-color:rgba(255,255,255,.08)}
+body.maison.mnVeille.mnReveil .stage{opacity:1}
+body.maison.mnVeille.mnReveil #mnLay .mnCards{opacity:1;pointer-events:auto}
+body.maison.mnVeille.mnReveil #mnLay .mnNuit{opacity:0}
 body.maison:has(#acts.show) #mnLay .mnCards,body.maison:has(.sheet.show) #mnLay .mnCards,body.maison:has(#acts.show) #mnLay .mnNuit{opacity:0;pointer-events:none}
 body.maison:has(#acts.show) .stage{opacity:1}
 body.maison:has(#acts.show) .tiroir{opacity:0;pointer-events:none}
@@ -18927,6 +18936,8 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
 
   async function veilleEcran(){ try { if (navigator.wakeLock && !wl && !document.hidden) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch (e) { wl = null; } }
   function quitte(){ LS.set(MN_LS, "off"); maj(); }
+  let reveilT = 0;   // v167 : la nuit, un toucher fait revenir les cartes une minute
+  function reveil(e){ if (!lay || !document.body.classList.contains("mnVeille") || (e.target.closest && e.target.closest("#ring,.mnBtns,.mnClock"))) return; document.body.classList.add("mnReveil"); clearTimeout(reveilT); reveilT = setTimeout(() => document.body.classList.remove("mnReveil"), 60000); }
 
   function monte(){
     if (lay) return;
@@ -18945,6 +18956,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     ck.addEventListener("pointerdown", () => { hold = setTimeout(quitte, 1500); });
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => ck.addEventListener(ev, () => clearTimeout(hold)));
     document.body.appendChild(lay);
+    document.addEventListener("pointerup", reveil, true);
     try { cvDpr = 0; cvInit(); cielPeint(); } catch (e) {}
     peint(); echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} meteoCharge().then(peint);
     tick = setInterval(() => { try { peint(); meteoCharge(); } catch (e) {} }, 20000);
@@ -18954,7 +18966,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   function redim(){ if (!lay) return; echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} }
   function demonte(){
     if (!lay) return;
-    clearInterval(tick); window.removeEventListener("resize", redim);
+    clearInterval(tick); window.removeEventListener("resize", redim); document.removeEventListener("pointerup", reveil, true); document.body.classList.remove("mnReveil", "mnNoire");
     try { if (wl) wl.release(); } catch (e) {} wl = null;
     lay.remove(); lay = null; document.body.classList.remove("maison", "mnVeille"); try { window.__mnFond.demonte(); } catch (e) {} try { nuitMaj(true); } catch (e) {} cvStarK = 1; try { applyVisual(); } catch (e) {}
     CVK = 1; cvR = 1; cvDpr = 0; ["--ck", "--mnBas", "--mnHaut"].forEach(k => document.documentElement.style.removeProperty(k));
