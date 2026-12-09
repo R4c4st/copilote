@@ -916,9 +916,6 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="lab">Nuit étoilée</div>
   <div class="sl" id="nuitSl"><button data-v="off">jamais</button><button data-v="auto">automatique</button><button data-v="on">toujours</button></div>
   <p class="small" id="nuitSt"></p>
-  <div class="lab">Écran maison</div>
-  <div class="sl" id="mnSl"><button data-v="off">non</button><button data-v="on">oui</button></div>
-  <p class="small">Pour l'iPad fixe (grand écran seulement) : plein écran, grande constellation, heure, météo et tes choses du jour, reçues du téléphone. Pour en sortir : appui long sur l'heure, ou deux appuis sur ✕.</p>
   <div id="appBox">
     <div class="lab">Appli Android</div>
     <p class="small" id="appState"></p>
@@ -933,6 +930,11 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <p class="small" id="sLearn"></p>
   <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
   <input type="file" id="sFile" accept=".json" hidden>
+  <div id="mnBox">
+  <div class="lab">Écran maison</div>
+  <div class="sl" id="mnSl"><button data-v="off">non</button><button data-v="on">oui</button></div>
+  <p class="small">Pour l'iPad fixe (grand écran seulement) : plein écran, grande constellation, heure, météo et tes choses du jour, reçues du téléphone. Pour en sortir : appui long sur l'heure, ou deux appuis sur ✕.</p>
+  </div>
   </div>
   <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v<span id="jvVer"></span> · Rc4st</p>
 </div>
@@ -1032,7 +1034,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 157;
+window.NESTOR_BUILD = 158;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1155,7 +1157,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 157;
+const TEMPO_BUILD = 158;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18789,7 +18791,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && root) { veilleEcran(); texte(); } });
   if (!large() && LS.get(MN_LS, "off") === "on") LS.set(MN_LS, "off");   // un téléphone n'est jamais bloqué dans ce mode
-  { const g = document.getElementById("mnSl"); if (g && !large()) { g.style.display = "none"; if (g.previousElementSibling) g.previousElementSibling.style.display = "none"; if (g.nextElementSibling) g.nextElementSibling.style.display = "none"; } }
+  { const g = document.getElementById("mnBox"); if (g && !large()) g.remove(); }   // v158 : retiré du réglage sur téléphone, sans toucher au reste
   const sl = document.getElementById("mnSl");
   if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); maj(); try { vib(8); } catch (e2) {} };
   window.__maisonMaj = maj; window.__maisonTexte = () => root && texte();
