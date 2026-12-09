@@ -1124,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 151;
+window.NESTOR_BUILD = 152;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 151;
+const TEMPO_BUILD = 152;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3059,17 +3059,34 @@ function parseColis(text, who, app, at){
 /* la boîte à colis : commune aux deux espaces, un colis = une ligne, les relances ne font que la mettre à jour */
 const C_OPEN = c => c.st === "dispo" || c.st === "route";
 const C_RANK = { route: 1, dispo: 2, retire: 3, livre: 3, expire: 3 };
+/* v152 : « locker ALDI Ludres » dit par Vinted et « ALDI Ludres » dit par Mondial Relay sont le même lieu : on compare les mots utiles, pas le début de la phrase */
+const C_PL_STOP = new Set(["locker", "point", "relais", "consigne", "pickup", "24", "7", "rue", "avenue", "de", "du", "la", "le", "les", "des", "au", "aux", "a", "et", "bd", "boulevard", "place", "chemin"]);
+const colisPlaceTok = t => new Set(norm(t || "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !C_PL_STOP.has(w)));
+function colisPlaceSame(a, b){
+  if (!a || !b) return false;
+  const A = colisPlaceTok(a), B = colisPlaceTok(b), [sm, lg] = A.size <= B.size ? [A, B] : [B, A];
+  if (sm.size < 2) return false;
+  for (const w of sm) if (!lg.has(w)) return false;
+  return true;
+}
 function colisMerge(list, p, src, at){
   at = at || Date.now();
   const same = c => (p.shop && c.shop === p.shop) || (p.carrier && c.carrier === p.carrier);
-  const samePlace = c => p.place && c.place && norm(c.place).slice(0, 12) === norm(p.place).slice(0, 12);
+  const samePlace = c => colisPlaceSame(c.place, p.place);
+  const near = (c, min) => Math.abs(at - c.firstAt) <= min * 60000;
+  const bare = p.st === "dispo" && !p.code && !p.ref && !p.carrier;   // le « ton achat t'attend » d'un site : ni code, ni numéro, ni transporteur
   const artOk = c => !(p.art && c.art && norm(p.art) !== norm(c.art));
   const open = list.filter(C_OPEN).sort((a, b) => a.firstAt - b.firstAt);
   let ex = null;
   if (p.code) ex = list.find(c => c.code === p.code && at - c.firstAt < 45 * 864e5);
   if (!ex && p.ref) ex = list.find(c => c.ref === p.ref);
-  if (!ex && p.st === "dispo") ex = open.find(c => !c.code && artOk(c) && (samePlace(c) || (same(c) && (!c.place || !p.place)))) || null;   // le colis « arrivé » sans code reçoit son code
-  if (!ex && p.st === "dispo" && !p.code) ex = open.find(c => c.st === "dispo" && (samePlace(c) || (same(c) && !p.place))) || null;      // relance sans code
+  if (!ex && p.st === "dispo" && p.code) {   // le code arrive : il prend la fiche sans code du même lieu (la plus proche dans le temps, sinon la plus ancienne des 48 h)
+    const cand = open.filter(c => c.st === "dispo" && !c.code && !c.ref && artOk(c) && at - c.firstAt < 48 * 36e5 && (samePlace(c) || (same(c) && (!c.place || !p.place))));
+    ex = cand.find(c => near(c, 15)) || cand[0] || null;
+    if (ex && cand.length > 1 && !near(ex, 15) && !p.shop) ex.shop = "";   // plusieurs possibles : l'origine n'est pas sûre, on ne l'affiche pas
+  }
+  if (!ex && p.st === "dispo" && bare) ex = open.find(c => c.st === "dispo" && artOk(c) && samePlace(c) && near(c, 15) && (!c.shop || c.shop === p.shop)) || null;   // même notification reçue par deux voies, ou juste après le code
+  else if (!ex && p.st === "dispo" && !p.code) ex = open.find(c => c.st === "dispo" && (samePlace(c) || (same(c) && !p.place))) || null;   // relance d'un transporteur sans code
   if (!ex && (p.st === "retire" || p.st === "livre") && !p.code && !p.ref) {
     const cand = open.filter(c => (p.st === "retire" ? c.st === "dispo" : true) && (same(c) || samePlace(c)) && artOk(c));
     ex = cand[0] || (open.filter(c => p.st === "retire" ? c.st === "dispo" : c.st === "route").length === 1 && !p.shop && !p.carrier ? open.find(c => p.st === "retire" ? c.st === "dispo" : c.st === "route") : null);
@@ -3092,11 +3109,29 @@ function colisMerge(list, p, src, at){
   return { c, what: c.st === "dispo" ? "arrive" : "new" };
 }
 /* les colis trop vieux sortent tout seuls */
+/* v152 : les doublons déjà dans la liste (une fiche sans code + celle qui porte le code, au même lieu, à quelques minutes) ne font plus qu'une */
+function colisDedupe(list){
+  const out = [];
+  for (const c of list) {
+    const k = c.st === "dispo" && c.code ? out.find(o => o.st === "dispo" && o.code === c.code) : null;
+    if (k) { k.n = (k.n || 1) + (c.n || 1); k.firstAt = Math.min(k.firstAt, c.firstAt); for (const f of ["ref", "place", "art", "shop", "carrier", "until"]) if (c[f] && !k[f]) k[f] = c[f]; continue; }
+    out.push(c);
+  }
+  for (const a of out.slice()) {
+    if (!(a.st === "dispo" && !a.code && !a.ref && !a.carrier)) continue;
+    const b = out.filter(o => o !== a && o.st === "dispo" && o.code && !o.shop && colisPlaceSame(o.place, a.place) && Math.abs(o.firstAt - a.firstAt) <= 15 * 60000)
+      .sort((x, y) => Math.abs(x.firstAt - a.firstAt) - Math.abs(y.firstAt - a.firstAt))[0];
+    if (b) { b.shop = a.shop; b.n = (b.n || 1) + (a.n || 1); b.firstAt = Math.min(b.firstAt, a.firstAt); out.splice(out.indexOf(a), 1); }
+  }
+  return out;
+}
 function colisTidy(list, now){
   now = now || Date.now();
+  list = colisDedupe(list);
   const td = new Date(now); const t = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, "0")}-${String(td.getDate()).padStart(2, "0")}`;
   for (const c of list) {
     if (c.st === "dispo" && ((c.until && c.until < t && now - c.lastAt > 864e5) || (!c.until && now - c.firstAt > 16 * 864e5))) { c.st = "expire"; c.doneAt = now; }
+    if (c.st === "dispo" && !c.code && !c.ref && !c.carrier && now - c.firstAt > 72 * 36e5) { c.st = "expire"; c.doneAt = now; }   // v152 : un « ton achat t'attend » dont le code n'est jamais venu
     if (c.st === "route" && now - c.lastAt > 21 * 864e5) { c.st = "expire"; c.doneAt = now; }
   }
   return list.filter(c => C_OPEN(c) || now - (c.doneAt || c.lastAt) < 10 * 864e5).slice(0, 60);
@@ -5756,7 +5791,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvBetaMatchOn() || jvBetaCineOn() ? "\n\nBêta (essais qu'il peut couper)\n- Quand il demande son brief, et seulement là, termine par les blocs bêta présents dans <contexte> (Cote & Match, Ciné du week-end) : francs, courts, sans les délayer.\n- S'il annonce son pari Cote & Match, note-le avec cote_match_choix, puis propose en une ligne le message prêt à envoyer au groupe : c'est lui qui l'envoie." : "")
   + "\n\nCorriger plutôt qu'ajouter\n- S'il corrige une date, une heure ou un titre (« je me suis trompé », « non, c'est jeudi », « décale à 19h »), qu'il annule quelque chose, ou s'il y a un doublon : utilise modifier_tache sur l'élément qui existe déjà (cherche-le avec taches si besoin). Ne crée jamais un second rendez-vous ou un second rappel à côté de l'ancien.\n- Ça vaut aussi pour ce que tu viens d'ajouter dans cette conversation.\n- Si son rappel de bus a été retiré, propose le bus pour la nouvelle date."
   + (jvWebOn() ? "\n\nLe web (recherche_web)\n- Pour une information du monde extérieur qui peut changer ou que tu ne connais pas avec certitude (horaires, prix, actualité, résultats, doc technique, démarche, renseignement), cherche avec recherche_web au lieu de répondre de mémoire. Pas pour ce qui est dans ses souvenirs, ses tâches ou tes autres outils (bus, météo, trajet, agenda).\n- Une recherche suffit le plus souvent, deux au plus. approfondi seulement pour une question pointue ou technique.\n- Avant recherche_web, écris une seule phrase d'attente, toujours exactement la même : « Très bien, monsieur, je regarde. » Ensuite, va droit au fait : la réponse d'abord, avec le chiffre, l'horaire ou le nom exact, en une à trois phrases. Ne répète pas la phrase d'attente, ne dis ni « d'après mes recherches » ni « selon Perplexity », pas d'hésitation inutile.\n- recherche_web te renvoie le plus souvent une réponse déjà rédigée par Perplexity (reponse), sinon des extraits. Réponds uniquement d'après ce qu'il renvoie. S'il ne répond pas vraiment, dis-le en une phrase. Pour un horaire, un prix ou une règle, signale si la source date.\n- La requête part sur Internet : jamais le nom de ses proches, son adresse ni un détail personnel. Seulement l'objet de la recherche (le commerce, le produit, la ville).\n- Pas de lien ni de source, sauf s'il les demande : ils sont alors dans <contexte>." : "")
-  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
+  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- Chauffage ou température (« mets le chauffage à 20 », « règle la température de la maison », « monte / baisse le chauffage ») : toujours chauffage_regler ou chauffage_mode (Netatmo), qu'il soit chez lui ou loin ; Home Assistant n'a rien à voir avec ça. Sans pièce : piece « maison ». Sans durée, le réglage revient au planning au bout de 2 h : dis-le. « Monte » ou « baisse » sans chiffre : regarde la consigne (chauffage) puis change-la d'un degré.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
@@ -6541,11 +6576,11 @@ async function toolChauffageRegler(x){
   if (!x.retour_planning && !(+x.temperature >= 7 && +x.temperature <= 30)) return { erreur: "température entre 7 et 30 °C" };
   const out = [];
   for (const p of P) {
-    const r = await nFn(x.retour_planning ? { action: "regler", piece: p.id, retour: true } : { action: "regler", piece: p.id, temp: +x.temperature, minutes: +x.duree_minutes || 0 });
+    const r = await nFn(x.retour_planning ? { action: "regler", piece: p.id, retour: true } : { action: "regler", piece: p.id, temp: +x.temperature, minutes: +x.duree_minutes || 120 });   // v152 : sans durée, retour au planning après 2 h
     out.push(p.nom + (r.ok ? " ✓" : " : échec (" + (r.detail || r.error || "?") + ")"));
   }
   JV_NET.mt = 0; jvNetSave();
-  return { fait: out, consigne: x.retour_planning ? "planning" : +x.temperature, duree_minutes: +x.duree_minutes || undefined };
+  return { fait: out, consigne: x.retour_planning ? "planning" : +x.temperature, duree_minutes: x.retour_planning ? undefined : +x.duree_minutes || 120 };
 }
 async function toolChauffageMode(x){
   if (!jvNetOn()) return jvNetPasLa();
@@ -18984,6 +19019,20 @@ const V15_ORDRE = /^(?:(?:est ce que )?(?:tu peux|peux tu|pourrais tu) )?(?:(?:a
         JV_ROUTE = jvAgent("secretaire", "ordre", R.tri); JV_ROUTE_DER = { ag: "secretaire", at: Date.now() }; return JV_ROUTE; }
     } catch (e) {}
     return R;
+  }; }
+
+/* ---------- v152 : colis fusionnés, chauffage toujours par Netatmo ---------- */
+const V16_CHAUD = /\b(?:chauffage|thermostat|radiateurs?|temperature|degres?)\b/, V16_APP = /\b(?:lampes?|lumieres?|tele|television|apple tv|volume|son|pause|guirlande|prise|veilleuse|applique|allume|eteins|ventilo|clim)\b/;
+const v16Chaud = t => { const n = haN(t || ""); return V16_CHAUD.test(n) && !V16_APP.test(n) && typeof jvNetOn === "function" && jvNetOn(); };
+{ const f = jvOutilsRoute; jvOutilsRoute = function(){ const T = f.apply(this, arguments); return JV_TXT && Date.now() - JV_TXT.at < 60e3 && v16Chaud(JV_TXT.t) ? T.filter(x => x.name !== "maison_agir" && x.name !== "maison_etat") : T; }; }
+{ const f = cvContexte; cvContexte = async function(){
+    const t = await f.apply(this, arguments);
+    try { if (typeof t === "string" && JV_TXT && Date.now() - JV_TXT.at < 60e3 && v16Chaud(JV_TXT.t)) return t.replace(/\n<maison>[\s\S]*?<\/maison>/, ""); } catch (e) {}
+    return t;
+  }; }
+{ const f = JV_LOCAL.maison_agir; if (f) JV_LOCAL.maison_agir = async function(x){
+    try { if (JV_TXT && Date.now() - JV_TXT.at < 60e3 && v16Chaud(JV_TXT.t)) return { erreur: "Le chauffage passe par Netatmo : utilise chauffage_regler ou chauffage_mode, pas Home Assistant." }; } catch (e) {}
+    return f.apply(this, arguments);
   }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
