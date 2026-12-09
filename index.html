@@ -1124,7 +1124,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 152;
+window.NESTOR_BUILD = 153;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1247,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 152;
+const TEMPO_BUILD = 153;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4417,12 +4417,14 @@ async function nativeSchedule(list){
     const pend = await LN.getPending();
     etape = "annulation";
     if (pend && pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
-    const now = Date.now(), used = new Set();
+    const now = Date.now(), used = new Set(), cartes = [];   // v153 : la carte des notifications (Android ne rend pas les données jointes)
     const ns = list.filter(r => Date.parse(r.at) > now + 3000).slice(0, 250).map(r => {
       let id = nid((r.tag || "") + "|" + r.at); while (used.has(id)) id++; used.add(id);
+      cartes.push({ id, at: r.at, it: r.it || "", tg: String(r.tag || "") });
       return { id, title: r.title, body: r.body || "", largeBody: r.body || "", schedule: { at: new Date(r.at), allowWhileIdle: true }, channelId: r.canal || "rappels", smallIcon: "ic_stat_tempo", iconColor: "#2EB8C4", autoCancel: true, ...(r.act ? { actionTypeId: r.act } : {}), ...(r.inbox ? { inboxList: r.inbox, summaryText: r.resume || "" } : {}), extra: { url: r.url || "./", it: r.it || "", sp: r.sp || "" } };
     });
     visees = ns.length; etape = "programmation";
+    try { lnMapSave(cartes); } catch (e) {}
     if (ns.length) await LN.schedule({ notifications: ns });
     prog = ns.length;
     LS.set("copilote_ln_ok", { t: Date.now(), visees, prog, briefs: brs.length });
@@ -19034,6 +19036,43 @@ const v16Chaud = t => { const n = haN(t || ""); return V16_CHAUD.test(n) && !V16
     try { if (JV_TXT && Date.now() - JV_TXT.at < 60e3 && v16Chaud(JV_TXT.t)) return { erreur: "Le chauffage passe par Netatmo : utilise chauffage_regler ou chauffage_mode, pas Home Assistant." }; } catch (e) {}
     return f.apply(this, arguments);
   }; }
+
+/* ===== v153 : une notification affichée disparaît dès que sa tâche est faite, reportée, supprimée ou mise de côté ===== */
+const LN_MAP_K = "copilote_ln_map", LN_VIEUX = 12 * 3600e3;
+function lnPlug(){ return LN; }
+const lnCle = i => i ? (i.due || "") + "|" + (i.time || "") : "";
+function lnMapSave(cartes){
+  const now = Date.now(), idx = lnIndex(), old = LS.get(LN_MAP_K, {}) || {}, m = {};
+  for (const [id, c] of Object.entries(old)) if (c && now - Date.parse(c.at) < 2 * 86400e3) m[id] = c;
+  for (const c of cartes) { const o = c.it ? idx.get(c.it) : null; m[c.id] = { at: c.at, it: c.it, tg: c.tg, k: o ? lnCle(o.it) : "" }; }
+  LS.set(LN_MAP_K, m);
+}
+/* vrai si la notification affichée n'a plus de raison d'être */
+function lnPerimee(c, idx, rs, now){
+  if (now - Date.parse(c.at) > LN_VIEUX) return true;   // un rappel de plus de 12 h : ménage
+  if (c.it) { const o = idx.get(c.it); return !o || !!o.it.done || (!!c.k && lnCle(o.it) !== c.k); }   // faite, supprimée, reportée, de côté : la nouvelle date aura sa propre notification
+  const m = /^rit-(matin|soir|semaine)$/.exec(c.tg || "");
+  return !!m && rs[m[1]] === ymd(new Date(c.at));   // le rituel est déjà fait
+}
+let lnNetBusy = false, lnNetT = 0;
+async function lnNettoie(){
+  const P = lnPlug(); if (!P || lnNetBusy) return 0;
+  lnNetBusy = true;
+  try {
+    const d = await P.getDeliveredNotifications(), L = (d && d.notifications) || [];
+    if (!L.length) return 0;
+    const m = LS.get(LN_MAP_K, {}) || {}, idx = lnIndex(), rs = LS.get("tempo_rit", {}), now = Date.now(), out = [];
+    for (const n of L) { const c = m[n.id]; if (c && lnPerimee(c, idx, rs, now)) out.push(n.tag ? { id: n.id, tag: n.tag } : { id: n.id }); }
+    if (out.length) await P.removeDeliveredNotifications({ notifications: out });
+    return out.length;
+  } catch (e) { return 0; } finally { lnNetBusy = false; }
+}
+const lnNettoieBientot = () => { clearTimeout(lnNetT); lnNetT = setTimeout(() => { lnNettoie(); }, 400); };
+{ const f = schedulePushSync; schedulePushSync = function(){ try { lnNettoieBientot(); } catch (e) {} return f.apply(this, arguments); }; }   // tout changement de tâche passe par là : save, putSpace, ritDone
+{ const f = nativeSchedule; nativeSchedule = async function(){ const r = await f.apply(this, arguments); try { lnNettoieBientot(); } catch (e) {} return r; }; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) lnNettoieBientot(); });
+setInterval(() => { try { lnNettoie(); } catch (e) {} }, 20 * 60000);
+setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
