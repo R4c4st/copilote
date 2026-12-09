@@ -1,5 +1,6 @@
-import sys, json, datetime; sys.path.insert(0,'/tmp')
-from fx import init
+# lot v168 : le chauffage en verre sur l'écran maison (Netatmo simulé, données fictives)
+import sys, json, datetime; sys.path.insert(0, __import__('os').path.dirname(__file__))
+from fx_maison import init   # données fictives
 from playwright.sync_api import sync_playwright
 MAISON = {"ok": True, "maison": {"nom": "Maison", "mode": "schedule", "pieces": [
   {"id": "1", "nom": "Salon", "mesure": 19.5, "consigne": 20, "reglage": "schedule"},
