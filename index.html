@@ -3826,11 +3826,12 @@ function spawnPulse(strong){
 /* constellation : des points de lumière épars qui se rassemblent quand tu parles et se relient quand Claude réfléchit */
 const CV = $("constel"), CX = CV.getContext("2d"), CW = 320, CC = CW / 2;
 let PTS = [], kickT = -1e9, glowRGB = "46,184,196", cvDpr = 0;
+var CVK = 1, cvR = 1;   // v163 : l'écran maison agrandit l'écart (CVK) ; points et fils gardent la finesse du téléphone (cvR)
 const isConst = () => CFG.visual !== "rond";
 function applyVisual(){ document.body.classList.toggle("const", isConst()); glowRGB = getComputedStyle(document.body).getPropertyValue("--glow").trim() || glowRGB; }
 function cvInit(){
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
-  if (dpr !== cvDpr) { cvDpr = dpr; CV.width = CW * dpr; CV.height = CW * dpr; CX.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  const dpr = Math.min(3, window.devicePixelRatio || 1), k = dpr * CVK;
+  if (k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
     const a = Math.random() * Math.PI * 2, r = 34 + Math.pow(Math.random(), .8) * 108;
     PTS.push({ x: CC + Math.cos(a) * r, y: CC + Math.sin(a) * r, vx: 0, vy: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
@@ -3867,7 +3868,7 @@ function cvFrame(t){
   }
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
-  CX.lineWidth = .7;
+  CX.lineWidth = .7 * cvR;
   for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
     const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
     if (d2 < maxD * maxD) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / maxD)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
@@ -3876,22 +3877,22 @@ function cvFrame(t){
   for (const p of PTS) {
     const al = Math.min(1, .45 + .4 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .25) + kick * .4 + niv * .35);
     const rr = p.s * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, rr * 3.2, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, rr, 0, 6.283); CX.fill();
+    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
     const dim = st === "on" || st === "think" || st === "parle" ? .3 : 1;
-    CX.lineWidth = .9;
+    CX.lineWidth = .9 * cvR;
     for (let k = 1; k < STARS.length; k++) {
       const a = STARS[k - 1], b = STARS[k], d = Math.hypot(a.x - b.x, a.y - b.y);
       if (d < 120) { CX.strokeStyle = `rgba(${STAR_RGB},${(.12 + .3 * (1 - d / 120)) * dim})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
-      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 2.6 : 2.1) * (1 + birth * 2.4);
+      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 2.6 : 2.1) * (1 + birth * 2.4) * cvR;
       CX.fillStyle = `rgba(${STAR_RGB},${(.14 + birth * .45) * dim})`; CX.beginPath(); CX.arc(s.x, s.y, rr * 3.2, 0, 6.283); CX.fill();
-      CX.strokeStyle = `rgba(${STAR_RGB},${.55 * tw * dim})`; CX.lineWidth = .8; CX.beginPath();
+      CX.strokeStyle = `rgba(${STAR_RGB},${.55 * tw * dim})`; CX.lineWidth = .8 * cvR; CX.beginPath();
       CX.moveTo(s.x - rr * 2.4, s.y); CX.lineTo(s.x + rr * 2.4, s.y); CX.moveTo(s.x, s.y - rr * 2.4); CX.lineTo(s.x, s.y + rr * 2.4); CX.stroke();
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dim})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
@@ -3903,11 +3904,11 @@ function cvFrame(t){
     if (eclatRed) { const g2 = CX.createRadialGradient(CC, CC, 0, CC, CC, 150); g2.addColorStop(0, `rgba(${STAR_RGB},${.22 * (1 - f)})`); g2.addColorStop(1, `rgba(${STAR_RGB},0)`); CX.fillStyle = g2; CX.fillRect(0, 0, CW, CW); }
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
-      CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
+      CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
       for (const p of PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
-        CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, (p.s || 2) * 3.4, 0, 6.283); CX.fill();
-        CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, (p.s || 2) * (1 + w * .9), 0, 6.283); CX.fill();
+        CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 3.4) * cvR, 0, 6.283); CX.fill();
+        CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
       }
     }
   }
@@ -18582,237 +18583,184 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) lnNe
 setInterval(() => { try { lnNettoie(); } catch (e) {} }, 20 * 60000);
 setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 
-/* ---------- lot v156 · ÉCRAN MAISON ----------
-   Mode plein écran pour l'iPad fixe : grand ciel, grande constellation, heure, météo, cartes en verre.
-   Tout est ici, à part : réglage « écran maison » (ou adresse …#maison) ; pour le retirer, on enlève ce bloc, le CSS #maison et le réglage mnSl. */
+/* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
+   Sur une tablette, le réglage « Écran maison » pose body.maison : c'est l'accueil du téléphone lui-même, même code de dessin,
+   mêmes gestes (toucher le rond pour parler, appui long pour la conversation, écrire, coller, le tiroir) ;
+   la constellation s'étale sans grossir, et autour : l'heure, la date, la météo, trois cartes en verre.
+   Pour le retirer : ce bloc, le CSS mnCss, le réglage mnBox ; CVK et cvR restent à 1. */
 (function(){
-  const MN_LS = "copilote_maison", RGB = "46,184,196", GOLD = "214,158,58";
-  let root = null, cv = null, cx = null, W = 0, H = 0, dpr = 1, raf = 0, pts = [], sky = null, wl = null, tick = 0, discret = false, hold = 0;
-  const large = () => Math.max(screen.width, screen.height) >= 900 && Math.min(screen.width, screen.height) >= 600;   // v162 : la taille de l'appareil, pas celle de la fenêtre (iOS la fausse un instant au lancement)   // v157 : jamais sur un téléphone
+  const MN_LS = "copilote_maison";
+  const large = () => Math.max(screen.width, screen.height) >= 900 && Math.min(screen.width, screen.height) >= 600;   // la taille de l'appareil, pas de la fenêtre
   const on = () => LS.get(MN_LS, "off") === "on" && large();
+  let lay = null, tick = 0, wl = null, discret = false, hold = 0, quitT = 0;
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+  const pl = (k, un, plu) => k + " " + (k > 1 ? plu : un);
 
   function css(){
     if (document.getElementById("mnCss")) return;
     const s = document.createElement("style"); s.id = "mnCss";
     s.textContent = `
-#maison{position:fixed;inset:0;z-index:9000;background:#020d12;color:#e2ecee;font-family:Inter,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-#maison canvas{position:absolute;inset:0;width:100%;height:100%}
-#maison .mnClock{position:absolute;left:4vw;top:2.5vh;font-size:min(13vh,108px);font-weight:200;letter-spacing:-.02em;line-height:1;transition:color 1.5s,font-size 1.5s}
-#maison .mnTop{position:absolute;right:4vw;top:3vh;text-align:right}
-#maison .mnDate{font-size:min(3.2vh,26px);font-weight:300;color:#b9ced2}
-#maison .mnMet{font-size:min(2.8vh,22px);font-weight:300;color:#86a5ab;margin-top:.6vh}
-#maison .mnGl{background:rgba(11,42,48,.38);border:1px solid rgba(160,220,228,.16);border-radius:18px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-#maison .mnClim{display:inline-block;margin-top:2vh;padding:1.4vh 2vw;text-align:right}
-#maison .mnClim b{font-size:min(5.6vh,46px);font-weight:300}
-#maison .mnClim span{display:block;font-size:min(2.2vh,17px);color:#86a5ab;margin-top:.4vh}
-#maison .mnStack{position:absolute;left:4vw;right:4vw;bottom:3vh;display:flex;flex-direction:column;gap:1.4vh}
-#maison .mnHint{text-align:center;font-size:min(2.3vh,18px);font-weight:300;color:#86a5ab;letter-spacing:.02em;margin-bottom:.4vh}
-#maison .mnGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw}
-#maison .mnCard{display:flex;flex-direction:column;gap:.9vh;padding:2.2vh 1.6vw;min-height:17vh;border-radius:20px}
-#maison .mnCard i{font-style:normal;font-size:min(1.8vh,14px);letter-spacing:.16em;text-transform:uppercase;margin-bottom:.6vh}
-#maison .mnCard span{font-size:min(2.8vh,23px);font-weight:300;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#maison .mnCard em{font-style:normal;color:#86a5ab;font-size:.8em}
-#maison .mnWide{display:flex;flex-direction:row;align-items:center;gap:1.6vw;min-height:6.4vh;padding:0 2vw;border-radius:18px;border:1px solid rgba(236,95,95,.65)}
-#maison .mnWide i{margin:0;width:19vw;flex:none}
-#maison .mnAlert{border-color:rgba(236,95,95,.65)!important;background:rgba(80,20,24,.34)}
-#maison .mnBtn{position:absolute;right:2vw;top:50%;width:46px;height:46px;border-radius:50%;opacity:.28;display:flex;align-items:center;justify-content:center;font-size:20px;color:#b9ced2}
-#maison.veille .mnClock{color:#86a5ab;font-size:min(11vh,92px)}
-#maison.veille .mnStack,#maison.veille .mnClim{opacity:0;pointer-events:none}
-#maison .mnStack,#maison .mnClim{transition:opacity 1.5s}
-#maison .mnTem{position:absolute;left:0;right:0;bottom:.6vh;text-align:center;font-size:11px;letter-spacing:.06em;color:#86a5ab;opacity:.55}
-#maison .mnNuit{position:absolute;left:0;right:0;bottom:6vh;text-align:center;font-size:min(2.6vh,21px);font-weight:300;color:#86a5ab;opacity:0;transition:opacity 1.5s}
-#maison.veille .mnNuit{opacity:1}`;
+body.maison #date,body.maison #spc,body.maison #point,body.maison #glance,body.maison #pasBar,body.maison #cielPop{display:none!important}
+body.maison .top{position:fixed;right:14px;bottom:8px;padding:0;z-index:30}
+body.maison .top button{opacity:.55}
+body.maison .stage{height:calc(100vh - var(--mnBas, 250px));padding-top:var(--mnHaut, 60px);justify-content:flex-start}
+body.maison .ring{width:calc(168px * var(--ck, 1));height:calc(168px * var(--ck, 1))}
+body.maison .cielJourSvg .cLab{font-size:14px}
+body.maison .cielJourSvg .fH{font-size:13px}
+body.maison .hint{font-size:16px;margin-top:calc(70px * var(--ck, 1) + 4px)}
+body.maison .alt{font-size:15px;gap:34px}
+body.maison .tiroir{left:50%;right:auto;width:min(760px,100vw);margin-left:calc(min(760px,100vw) / -2);height:calc(100vh - var(--sat) - 150px)}
+body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0;pointer-events:none}
+#mnLay{position:fixed;inset:0;z-index:23;pointer-events:none;color:var(--fg);font-family:inherit}
+#mnLay .mnClock{position:absolute;left:40px;top:calc(14px + var(--sat));font-size:96px;font-weight:200;letter-spacing:-.02em;line-height:1;pointer-events:auto;transition:color 1.5s,opacity 1.5s}
+#mnLay .mnTop{position:absolute;right:40px;top:calc(24px + var(--sat));text-align:right}
+#mnLay .mnDate{font-size:23px;font-weight:300}
+#mnLay .mnMet{font-size:17px;font-weight:300;color:var(--mut);margin-top:6px}
+#mnLay .mnCards{position:absolute;left:40px;right:40px;bottom:calc(96px + var(--sab));display:grid;grid-template-columns:repeat(3,1fr);gap:18px;pointer-events:auto;transition:opacity 1.2s}
+#mnLay .mnCard{text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:7px;padding:16px 20px;min-height:118px;border-radius:20px;background:rgba(255,255,255,.34);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff,0 8px 26px rgba(var(--glow),.08);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+body.nuit #mnLay .mnCard{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+#mnLay .mnCard i{font-style:normal;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:3px}
+#mnLay .mnCard span{font-size:19px;font-weight:300;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#mnLay .mnCard em{font-style:normal;color:var(--mut);font-size:.82em;white-space:nowrap}
+#mnLay .mnCard.alerte{border-color:rgba(236,95,95,.6);background:rgba(120,30,36,.16)}
+#mnLay .mnTem{position:absolute;left:16px;bottom:calc(10px + var(--sab));font-size:11px;letter-spacing:.05em;color:var(--mut);opacity:.6;max-width:30vw}
+#mnLay .mnBtns{position:absolute;right:64px;bottom:calc(8px + var(--sab));display:flex;gap:6px;pointer-events:auto}
+#mnLay .mnBtns button{min-width:40px;height:40px;border-radius:999px;color:var(--mut);opacity:.55;font-size:13px;letter-spacing:.3px;padding:0 8px}
+#mnLay .mnBtns button.on{opacity:1;color:var(--fg)}
+#mnLay .mnNuit{position:absolute;left:0;right:0;bottom:calc(120px + var(--sab));text-align:center;font-size:19px;font-weight:300;color:var(--mut);opacity:0;transition:opacity 1.5s}
+body.maison.mnVeille .stage{opacity:.4;transition:opacity 1.5s}
+body.maison.mnVeille #mnLay .mnCards{opacity:0;pointer-events:none}
+body.maison.mnVeille #mnLay .mnClock{color:var(--mut)}
+body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     document.head.appendChild(s);
   }
 
-  /* ciel fixe, dessiné une fois (graine fixe) */
-  function dessineCiel(){
-    sky = document.createElement("canvas"); sky.width = W * dpr; sky.height = H * dpr;
-    const c = sky.getContext("2d"); c.scale(dpr, dpr);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#020d12"); g.addColorStop(.6, "#061b22"); g.addColorStop(1, "#0b2a30");
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    let s = 1976; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-    const vl = c.createLinearGradient(0, H, W, 0); vl.addColorStop(0, "rgba(120,190,200,0)"); vl.addColorStop(.5, "rgba(120,190,200,.07)"); vl.addColorStop(1, "rgba(120,190,200,0)");
-    c.fillStyle = vl; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 420; i++) {
-      const x = rnd() * W, y = rnd() * H, r = .3 + Math.pow(rnd(), 3) * 1.3, a = .15 + rnd() * .55;
-      c.fillStyle = `rgba(226,236,238,${a})`; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill();
-    }
+  /* la place : la constellation et son arc remplissent le haut, les cartes et le tiroir le bas */
+  function echelle(){
+    const W = window.innerWidth, H = window.innerHeight, bas = 250, hs = H - bas;
+    const k = Math.max(1, Math.min(1.8, (hs - 96) / 350, (W / 2 - 40) / 196));
+    CVK = Math.round(k * 100) / 100; cvR = (1 + (CVK - 1) * .35) / CVK;
+    const r = document.documentElement.style;
+    r.setProperty("--ck", CVK); r.setProperty("--mnBas", bas + "px"); r.setProperty("--mnHaut", Math.round(112 * CVK + 34) + "px");
   }
+  // l'arc suit : même dôme qu'au téléphone, à l'échelle
+  { const f = cielGeo; cielGeo = function(){
+      const G = f.apply(this, arguments); if (!G || !document.body.classList.contains("maison")) return G;
+      const rx = Math.min(G.W / 2 - 40, 196 * CVK), ry = Math.max(80, Math.min(rx * 1.02, G.cy - 34));
+      return Object.assign(G, { rx, ry, P0: { x: G.cx - rx, y: G.cy }, P2: { x: G.cx + rx, y: G.cy } });
+    }; }
+  // les petits astres (veille, parole, proches) passent sous la date
+  { const f = cielPeint; cielPeint = function(){
+      const r = f.apply(this, arguments);
+      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.querySelectorAll(".cAstre").forEach(g => { const m = /translate\(([-\d.]+),/.exec(g.getAttribute("transform") || ""); if (m) g.setAttribute("transform", `translate(${m[1]},${Math.round(104 + 4)})`); }); } } catch (e) {}
+      return r;
+    }; }
+  // l'accueil du téléphone rétrécit la constellation quand la place manque : pas ici, la place est prévue
+  { const f = tiroirAjuste; tiroirAjuste = function(){ if (document.body.classList.contains("maison")) return; return f.apply(this, arguments); }; }
 
-  function initPts(R){
-    pts = [];
-    for (let i = 0; i < 84; i++) {
-      const a = Math.random() * 6.283, r = 34 + Math.pow(Math.random(), .8) * 108;
-      pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022 });
-    }
+  function meteo(){
+    const c = LS.get("copilote_meteo", null); if (!c || !c.d || !c.d.time) return "";
+    const k = c.d.time.indexOf(today()); if (k < 0) return "";
+    let now = ""; if (c.h && c.h.time) { const j = c.h.time.indexOf(today() + "T" + pad(new Date().getHours()) + ":00"); if (j >= 0) now = Math.round(c.h.temperature_2m[j]) + "° · "; }
+    return now + String(METEO_CODE(c.d.weather_code[k]) || "") + " · " + Math.round(c.d.temperature_2m_min[k]) + " à " + Math.round(c.d.temperature_2m_max[k]) + "°";
   }
-
-  /* étoiles dorées de la semaine : même tirage que sur le téléphone */
-  const etatDist = sp => { try { return MEM.etat && MEM.etat.get(ETAT_ID[sp]) || null; } catch (e) { return null; } };   // ETAT_ID est défini plus bas : lu seulement ici, dans le try
-  const itemsDe = sp => { const d = etatDist(sp); return d && Array.isArray(d.items) ? d.items : (spaceState(sp).items || []); };
-  const colisN = () => { const d = etatDist("colis"); return d ? (d.o || 0) : colisOpen().length; };   // comme sur le téléphone : les colis à récupérer, pas ceux « en route » (souvent périmés)
-  function etoiles(){
-    const ws = weekStart(), arr = [];
-    for (const sp of ["pro", "perso"]) for (const i of itemsDe(sp)) if (i.done && i.doneAt >= ws && !isList(i) && !isMemo(i)) arr.push(i);
-    arr.sort((a, b) => a.doneAt - b.doneAt);
-    return arr.slice(-70).map(i => { const a = hashN(i.id) * 6.283, r = 40 + Math.sqrt(hashN(i.id + "r")) * 96; return { x: Math.cos(a) * r, y: Math.sin(a) * r, u: i.u, ph: hashN(i.id + "p") * 6.283 }; });
-  }
-
-  let etoilesL = [], alerte = false, veille = false;
-  function frame(t){
-    raf = requestAnimationFrame(frame);
-    if (document.hidden || !cx) return;
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx.drawImage(sky, 0, 0, W, H);
-    const size = Math.min(W * .68, H * .91), sc = size / 320, ox = W * .5, oy = H * .4;
-    const op = veille ? .38 : 1;
-    cx.save(); cx.translate(ox, oy); cx.scale(sc, sc); cx.globalAlpha = op;
-    const gl = cx.createRadialGradient(0, 0, 0, 0, 0, 80);
-    gl.addColorStop(0, `rgba(${alerte ? "236,95,95" : RGB},.12)`); gl.addColorStop(1, `rgba(${RGB},0)`); cx.fillStyle = gl; cx.fillRect(-160, -160, 320, 320);
-    for (const p of pts) {
-      p.a += p.sp;
-      const tr = p.r + Math.sin(t / 1900 + p.ph) * 12, tx = Math.cos(p.a) * tr, ty = Math.sin(p.a) * tr;
-      p.vx = (p.vx + (tx - p.x) * .005 + Math.sin(t / 900 + p.ph * 3) * .16) * .87;
-      p.vy = (p.vy + (ty - p.y) * .005 + Math.cos(t / 1100 + p.ph * 2) * .16) * .87;
-      p.x += p.vx; p.y += p.vy;
-    }
-    cx.lineWidth = .7 / sc * 1.6;
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-      if (d2 < 784) { const d = Math.sqrt(d2); cx.strokeStyle = `rgba(${RGB},${.15 * (1 - d / 28)})`; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
-    }
-    for (const p of pts) {
-      const al = Math.min(1, .45 + .4 * Math.sin(t / 650 + p.ph));
-      if (p.s > 1.6) { cx.fillStyle = `rgba(${RGB},${al * .18})`; cx.beginPath(); cx.arc(p.x, p.y, p.s * 3.2, 0, 6.283); cx.fill(); }
-      cx.fillStyle = `rgba(${RGB},${al})`; cx.beginPath(); cx.arc(p.x, p.y, p.s, 0, 6.283); cx.fill();
-    }
-    for (let k = 1; k < etoilesL.length; k++) {
-      const a = etoilesL[k - 1], b = etoilesL[k], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < 120) { cx.strokeStyle = `rgba(${GOLD},${.12 + .3 * (1 - d / 120)})`; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
-    }
-    for (const s of etoilesL) {
-      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = s.u === 3 ? 2.6 : 2.1;
-      cx.fillStyle = `rgba(${GOLD},.14)`; cx.beginPath(); cx.arc(s.x, s.y, rr * 3.2, 0, 6.283); cx.fill();
-      cx.strokeStyle = `rgba(${GOLD},${.55 * tw})`; cx.lineWidth = .8; cx.beginPath();
-      cx.moveTo(s.x - rr * 2.4, s.y); cx.lineTo(s.x + rr * 2.4, s.y); cx.moveTo(s.x, s.y - rr * 2.4); cx.lineTo(s.x, s.y + rr * 2.4); cx.stroke();
-      cx.fillStyle = `rgba(${GOLD},${tw})`; cx.beginPath(); cx.arc(s.x, s.y, rr, 0, 6.283); cx.fill();
-    }
-    if (alerte) {   // une étoile rouge qui bat doucement, quand quelque chose est en retard
-      const pu = .6 + .4 * Math.sin(t / 500);
-      cx.fillStyle = `rgba(236,95,95,${.2 * pu})`; cx.beginPath(); cx.arc(70, -62, 14, 0, 6.283); cx.fill();
-      cx.fillStyle = "rgba(255,140,140,.95)"; cx.beginPath(); cx.arc(70, -62, 3.2, 0, 6.283); cx.fill();
-    }
-    cx.restore();
+  // l'iPad va chercher la météo lui-même (le téléphone, lui, ne la prépare que pour ses briefs)
+  async function meteoCharge(){
+    const c = LS.get("copilote_meteo", null);
+    if (c && c.at && Date.now() - c.at < 3600e3) return;
+    try {
+      const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : JV_CENTRE;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(2)}&longitude=${g.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=3`);
+      const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly, pk: g.lat.toFixed(2) + "," + g.lon.toFixed(2) });
+    } catch (e) {}
   }
 
   function taches(){
-    const out = { now: [], jour: [], plus: [], retard: [], nb: 0 }, t = today();
-    for (const sp of ["pro", "perso"]) for (const i of itemsDe(sp)) {
+    const out = { jour: [], plus: [], retard: [] }, t = today();
+    for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) {
       if (i.done || isList(i) || isMemo(i)) continue;
       const b = bucket(i), x = { t: i.title || "", h: i.time || "", d: i.due || "", u: i.u || 1 };
       if (i.due && i.due < t) out.retard.push(x);
       else if (["now", "today", "matin", "aprem", "soir"].includes(b)) out.jour.push(x);
       else if (b === "demain" || b === "semaine") out.plus.push(x);
     }
-    const cmp = (a, b) => (b.u - a.u) || (a.h || "99").localeCompare(b.h || "99");
+    const cmp = (a, b) => (a.h || "99").localeCompare(b.h || "99") || (b.u - a.u);
     out.jour.sort(cmp); out.plus.sort((a, b) => (a.d || "9").localeCompare(b.d || "9") || cmp(a, b)); out.retard.sort(cmp);
     return out;
   }
-
-  function meteo(){
-    const c = LS.get("copilote_meteo", null); if (!c || !c.d || !c.d.time) return "";
-    const k = c.d.time.indexOf(today()); if (k < 0) return "";
-    let now = ""; if (c.h && c.h.time) { const j = c.h.time.indexOf(today() + "T" + pad(new Date().getHours()) + ":00"); if (j >= 0) now = Math.round(c.h.temperature_2m[j]) + " °C · "; }
-    return now + String(METEO_CODE(c.d.weather_code[k]) || "") + " · " + Math.round(c.d.temperature_2m_min[k]) + "–" + Math.round(c.d.temperature_2m_max[k]) + " °";
-  }
-
   const carte = (cls, couleur, lib, lignes) => {
-    const c = el("div", "mnCard mnGl " + (cls || "")); const i = el("i", "", lib); i.style.color = couleur; c.append(i);
+    const c = el("button", "mnCard " + (cls || "")); const i = el("i", "", lib); i.style.color = couleur; c.append(i);
     for (const l of lignes) { const sp = el("span", "", l.t); if (l.x) sp.append(" ", el("em", "", l.x)); c.append(sp); }
+    c.onclick = () => { try { tiroirOuvre(); } catch (e) {} };
     return c;
   };
 
-  function texte(){
-    const n = new Date(), hh = pad(n.getHours()), mm = pad(n.getMinutes());
-    root.querySelector(".mnClock").textContent = hh + ":" + mm;
-    root.querySelector(".mnDate").textContent = WD[n.getDay()] + " " + n.getDate() + " " + MO[n.getMonth()];
-    root.querySelector(".mnMet").textContent = meteo();
-    { const t = root.querySelector(".mnTem"), d = etatDist("pro"), e = window.__memErr;   // témoin de synchro, discret
-      t.textContent = !MEM.key ? "mémoire verrouillée (" + (window.__keyErr || "pas encore ouverte") + ") : phrase secrète à saisir dans Réglages > Mémoire" : e && !d ? "synchro : erreur « " + e + " »" : !d ? "mémoire ouverte · en attente des tâches du téléphone" + (window.__memFin ? " (dernière synchro " + Math.round((Date.now() - window.__memFin) / 1000) + " s)" : "") : "tâches reçues du téléphone il y a " + Math.max(0, Math.round((Date.now() - d.at) / 60000)) + " min"; }
+  function peint(){
+    if (!lay) return;
+    const n = new Date();
+    lay.querySelector(".mnClock").textContent = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    lay.querySelector(".mnDate").textContent = WD[n.getDay()] + " " + n.getDate() + " " + MO[n.getMonth()];
+    lay.querySelector(".mnMet").textContent = meteo();
     const hm = n.getHours() * 60 + n.getMinutes();
-    veille = hm >= 23 * 60 || hm < 6 * 60 + 30;
-    root.classList.toggle("veille", veille);
-    etoilesL = etoiles();
-    const T = taches(), colis = colisN();
-    alerte = T.retard.length > 0;
-    const nb = T.jour.length + T.retard.length;
-    const hintTxt = (etoilesL.length ? etoilesL.length + (etoilesL.length > 1 ? " étoiles allumées" : " étoile allumée") + " cette semaine" : "Aucune étoile allumée pour l'instant") + (nb ? " · " + nb + (nb > 1 ? " choses" : " chose") + " maintenant" : "");
-    const st = root.querySelector(".mnStack"); st.textContent = "";
-    const pl = (k, un, plu) => k + " " + (k > 1 ? plu : un);
-    st.append(el("div", "mnHint", hintTxt));
-    if (T.retard.length) { const w = carte("mnAlert mnWide", "#ff8c8c", "En retard", [{ t: discret ? pl(T.retard.length, "chose", "choses") : T.retard[0].t, x: !discret && T.retard.length > 1 ? "+" + (T.retard.length - 1) : "" }]); w.style.background = "rgba(80,20,24,.34)"; st.append(w); }
-    const g = el("div", "mnGrid");
-    g.append(carte("", "#d69e3a", "À faire", T.jour.length ? (discret ? [{ t: pl(T.jour.length, "chose aujourd'hui", "choses aujourd'hui") }] : T.jour.slice(0, 2).map(x => ({ t: x.t, x: x.h }))) : [{ t: "Rien de prévu aujourd'hui" }]));
-    g.append(carte("", "#2eb8c4", "À ne pas oublier", T.plus.length ? (discret ? [{ t: pl(T.plus.length, "chose à venir", "choses à venir") }] : T.plus.slice(0, 2).map(x => ({ t: x.t, x: dayLab(x.d) }))) : [{ t: "Rien à l'horizon" }]));
-    g.append(carte("", "#86a5ab", "À surveiller", [{ t: colis ? pl(colis, "colis à récupérer", "colis à récupérer") : "Rien à surveiller" }]));
-    st.append(g);
+    document.body.classList.toggle("mnVeille", hm >= 23 * 60 || hm < 6 * 60 + 30);
+    const T = taches(), colis = colisOpen().length, g = lay.querySelector(".mnCards"); g.textContent = "";
+    const hHr = x => x.h ? filHFr(x.h) : "";
+    if (T.retard.length) g.append(carte("alerte", "#ff8c8c", "En retard", discret ? [{ t: pl(T.retard.length, "chose", "choses") }] : T.retard.slice(0, 2).map(x => ({ t: x.t, x: dayLab(x.d) }))));
+    else g.append(carte("", "#d69e3a", "À faire", T.jour.length ? (discret ? [{ t: pl(T.jour.length, "chose aujourd'hui", "choses aujourd'hui") }] : T.jour.slice(0, 2).map(x => ({ t: x.t, x: hHr(x) }))) : [{ t: "Rien de prévu aujourd'hui" }]));
+    g.append(carte("", "#2eb8c4", "À ne pas oublier", T.plus.length ? (discret ? [{ t: pl(T.plus.length, "chose à venir", "choses à venir") }] : T.plus.slice(0, 2).map(x => ({ t: x.t, x: dayLab(x.d) + (x.h ? " · " + hHr(x) : "") }))) : [{ t: "Rien à l'horizon" }]));
+    g.append(carte("", "#86a5ab", "À surveiller", T.retard.length && T.jour.length ? [{ t: pl(T.jour.length, "chose aujourd'hui", "choses aujourd'hui") }].concat(colis ? [{ t: pl(colis, "colis à récupérer", "colis à récupérer") }] : []) : [{ t: colis ? pl(colis, "colis à récupérer", "colis à récupérer") : "Rien à surveiller" }]));
+    // la nuit : une seule ligne, le premier rendez-vous de la journée qui vient
     const dm = new Date(); dm.setDate(dm.getDate() + (n.getHours() >= 6 ? 1 : 0));
-    const dl = ymd(dm), tm = []; for (const sp of ["pro", "perso"]) for (const i of itemsDe(sp)) if (!i.done && !isList(i) && !isMemo(i) && i.due === dl && i.time) tm.push(i);
+    const dl = ymd(dm), tm = []; for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (!i.done && !isList(i) && !isMemo(i) && i.due === dl && i.time) tm.push(i);
     tm.sort((a, b) => a.time.localeCompare(b.time));
-    root.querySelector(".mnNuit").textContent = tm.length && !discret ? (n.getHours() >= 6 ? "Demain · " : "Aujourd'hui · ") + tm[0].time + " " + tm[0].title : "";
+    lay.querySelector(".mnNuit").textContent = tm.length && !discret ? (n.getHours() >= 6 ? "Demain, " : "Aujourd'hui, ") + filHFr(tm[0].time) + " · " + tm[0].title : "";
+    lay.querySelector(".mnTem").textContent = typeof window.__mnTemoin === "function" ? window.__mnTemoin() : "";
   }
 
-  function taille(){
-    W = window.innerWidth; H = window.innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = W * dpr; cv.height = H * dpr; dessineCiel();
-  }
-
-  async function veilleEcran(){ try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch (e) { wl = null; } }
+  async function veilleEcran(){ try { if (navigator.wakeLock && !wl && !document.hidden) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch (e) { wl = null; } }
+  function quitte(){ LS.set(MN_LS, "off"); maj(); }
 
   function monte(){
-    if (root) return;
-    LS.set("copilote_recepteur", "on");
-    css();
-    root = el("div"); root.id = "maison";
-    cv = el("canvas"); cx = cv.getContext("2d");
-    const st = el("div", "mnStack"), top = el("div", "mnTop"), nuit = el("div", "mnNuit"), tem = el("div", "mnTem");
-    top.append(el("div", "mnDate"), el("div", "mnMet"));
-    const clim = el("div", "mnClim mnGl"); clim.style.display = "none"; top.append(clim);
-    const bx = el("div", "mnBtn", "✕"); bx.style.top = "auto"; bx.style.bottom = "1.5vh"; bx.style.right = "auto"; bx.style.left = "1vw";
-    let bxT = 0; bx.onclick = e => { e.stopPropagation(); if (bxT) { LS.set(MN_LS, "off"); maj(); } else { bx.textContent = "?"; bx.style.opacity = ".8"; bxT = setTimeout(() => { bxT = 0; bx.textContent = "✕"; bx.style.opacity = ".28"; }, 2500); } };   // deux appuis pour quitter
-    const btn = el("div", "mnBtn", "◐"); btn.onclick = e => { e.stopPropagation(); discret = !discret; btn.style.opacity = discret ? ".7" : ".28"; texte(); };
-    root.append(cv, el("div", "mnClock"), top, st, nuit, tem, btn, bx);
-    // appui long sur l'heure : quitter le mode écran maison
-    const ck = root.querySelector(".mnClock");
-    ck.addEventListener("pointerdown", () => { hold = setTimeout(() => { LS.set(MN_LS, "off"); maj(); }, 1500); });
+    if (lay) return;
+    css(); LS.set("copilote_recepteur", "on");
+    echelle(); document.body.classList.add("maison");
+    lay = el("div"); lay.id = "mnLay";
+    const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
+    const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");
+    bD.title = "mode discret"; bX.title = "quitter l'écran maison (deux appuis)";
+    bD.onclick = () => { discret = !discret; bD.classList.toggle("on", discret); peint(); };
+    bX.onclick = () => { if (quitT) { clearTimeout(quitT); quitT = 0; quitte(); } else { bX.textContent = "?"; bX.classList.add("on"); quitT = setTimeout(() => { quitT = 0; bX.textContent = "✕"; bX.classList.remove("on"); }, 2500); } };
+    btns.append(bD, bX);
+    lay.append(el("div", "mnClock"), top, el("div", "mnCards"), el("div", "mnNuit"), el("div", "mnTem"), btns);
+    const ck = lay.querySelector(".mnClock");   // appui long sur l'heure : quitter
+    ck.addEventListener("pointerdown", () => { hold = setTimeout(quitte, 1500); });
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => ck.addEventListener(ev, () => clearTimeout(hold)));
-    document.body.appendChild(root);
-    taille(); initPts(); texte();
-    raf = requestAnimationFrame(frame);
-    tick = setInterval(() => { try { if (!MEM.key) memUnlock().then(ok => { if (ok) memSync(); }).catch(() => {}); if (MEM.tok && Date.now() - (window.__mnSync || 0) > 60000) { window.__mnSync = Date.now(); memSync(); } texte(); if (typeof jvBriefPrep === "function") jvBriefPrep(); } catch (e) {} }, 15000);
-    try { jvBriefPrep(); } catch (e) {}
-    try { memUnlock().then(ok => { if (ok) memSync(); }).catch(() => {}); } catch (e) {}
+    document.body.appendChild(lay);
+    try { cvDpr = 0; cvInit(); cielPeint(); } catch (e) {}
+    peint(); meteoCharge().then(peint);
+    tick = setInterval(() => { try { peint(); meteoCharge(); } catch (e) {} }, 20000);
     veilleEcran();
-    window.addEventListener("resize", taille);
+    window.addEventListener("resize", redim);
   }
+  function redim(){ if (!lay) return; echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} }
   function demonte(){
-    if (!root) return;
-    cancelAnimationFrame(raf); clearInterval(tick); window.removeEventListener("resize", taille);
+    if (!lay) return;
+    clearInterval(tick); window.removeEventListener("resize", redim);
     try { if (wl) wl.release(); } catch (e) {} wl = null;
-    root.remove(); root = null; cx = null;
+    lay.remove(); lay = null; document.body.classList.remove("maison", "mnVeille");
+    CVK = 1; cvR = 1; cvDpr = 0; ["--ck", "--mnBas", "--mnHaut"].forEach(k => document.documentElement.style.removeProperty(k));
+    try { cielPeint(); } catch (e) {}
   }
   function maj(){
     if (on()) monte(); else demonte();
-    const sl = document.getElementById("mnSl"); if (sl) sl.querySelectorAll("button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === (on() ? "on" : "off")));
+    const sl = document.getElementById("mnSl"); if (sl) sl.querySelectorAll("button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === (LS.get(MN_LS, "off") === "on" ? "on" : "off")));
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && root) { veilleEcran(); texte(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && lay) { veilleEcran(); peint(); } });
   if (!large() && LS.get(MN_LS, "off") === "on") LS.set(MN_LS, "off");   // un téléphone n'est jamais bloqué dans ce mode
-  { const g = document.getElementById("mnBox"); if (g && !large()) g.remove(); }   // v158 : retiré du réglage sur téléphone, sans toucher au reste
+  { const g = document.getElementById("mnBox"); if (g && !large()) g.remove(); }
   const sl = document.getElementById("mnSl");
   if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); if (b.dataset.v === "off") LS.set("copilote_recepteur", "off"); maj(); try { vib(8); } catch (e2) {} };
-  window.__maisonMaj = maj; window.__maisonTexte = () => root && texte();
+  window.__maisonMaj = maj; window.__maisonPeint = () => lay && peint();
   maj();
 })();
 
