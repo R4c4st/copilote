@@ -32,7 +32,7 @@ with sync_playwright() as p:
     pt = tel.new_page(); pt.on("pageerror", lambda e: errs.append("tel: " + str(e)))
     pt.add_init_script("localStorage.setItem('zap_state', %s); localStorage.setItem('zap_state_perso', %s); localStorage.setItem('copilote_publie_ici','1'); localStorage.setItem('tempo_ritcfg','{\"on\":false}');" % (json.dumps(json.dumps({"items":pro,"doneDays":[]})), json.dumps(json.dumps({"items":perso,"doneDays":[]}))))
     pt.goto("http://127.0.0.1:8765/index.html"); pt.wait_for_timeout(1500); pt.evaluate(UNLOCK, KEY)
-    pt.evaluate("async () => { await etatPublie(true); await memSync(); }"); pt.wait_for_timeout(800)
+    pt.evaluate("async () => { CFG.key = 'sk-ant-FICTIVE-0000'; CFG.mkey = 'mistral-fictive'; await haCxEcrit('https://maison-fictive.example', 'jeton-fictif-0123456789abcdef'); await etatPublie(true); await memSync(); }"); pt.wait_for_timeout(800)
     ids = sorted(STORE.keys()); print("coffre après le téléphone :", ids)
     assert "e7a70000-0000-4000-8000-000000010000" in ids and "e7a70000-0000-4000-8000-000000020000" in ids
     pi = ipad.new_page(); pi.on("pageerror", lambda e: errs.append("ipad: " + str(e)))
@@ -43,6 +43,10 @@ with sync_playwright() as p:
     assert "Réunion fictive" in txt and pi.evaluate("spaceState('perso').items.length") == 1
     assert pi.evaluate("STARS.length") == 5, pi.evaluate("STARS.length")
     assert pi.evaluate("LS.get('tempo_ritcfg',{}).on") is False
+    pi.wait_for_timeout(500)
+    cl = pi.evaluate("async () => { const c = await haCxLit(); return [CFG.key, CFG.mkey, c && c.url, c && c.tok.length]; }"); print("clés reçues :", cl[0][:7] + '…', cl[2])
+    assert cl[0] == 'sk-ant-FICTIVE-0000' and cl[1] == 'mistral-fictive' and cl[2] == 'https://maison-fictive.example' and cl[3] > 20
+    assert "e7a70000-0000-4000-8000-000000040000" in STORE
     # sur l'iPad : un geste, puis la tâche « Devis fictif » est cochée
     pi.mouse.click(5, 400)
     pi.evaluate("() => { const sp = 'pro'; const st = spaceState(sp); const it = st.items.find(i => i.id === 'a2'); it.done = true; it.doneAt = Date.now(); putSpace(sp, st); }")
