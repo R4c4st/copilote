@@ -5926,7 +5926,7 @@ async function jvVoixSuite(g){
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
-      const a = new Audio(src); JV_AUDIO = a; let fini = false; jvHaloSon(a); jvSonVu(a);
+      const a = jvAudioNeuf(src); JV_AUDIO = a; let fini = false; jvHaloSon(a); jvSonVu(a);
       const f = () => { if (!fini) { fini = true; suite(); } }, repli = why => { if (!fini) { fini = true; jvSecours(it.t, suite, why); } };
       try { a.preservesPitch = true; a.playbackRate = jvVitesseG(); } catch (e) {}
       a.onended = f; a.onerror = () => repli("son illisible"); a.addEventListener("playing", () => jvVJ("m"), { once: true });
@@ -8755,7 +8755,7 @@ function jvChauffe(){
   if (Date.now() - JV_DERNIER_SON < 3000) return Promise.resolve();   // la sortie est déjà réveillée
   return new Promise(r => {
     let fin = false; const ok = () => { if (!fin) { fin = true; r(); } };
-    try { const x = new Audio(jvSilence()); x.onended = ok; x.onerror = ok; const p = x.play(); if (p && p.catch) p.catch(ok); } catch (e) { ok(); }
+    try { const x = jvAudioNeuf(jvSilence()); x.onended = ok; x.onerror = ok; const p = x.play(); if (p && p.catch) p.catch(ok); } catch (e) { ok(); }
     setTimeout(ok, 700);
   });
 }
@@ -9058,6 +9058,7 @@ function jvBulleMicro(){
   jvSuiteEcoute(B);
 }
 function jvBulleFerme(stop){
+  try { setTimeout(() => { if (!listening && !typing && !JV_BULLE) { $("live").innerHTML = ""; $("acts").classList.remove("show"); $("alt").style.display = ""; } }, 400); } catch (e) {}   // v168 : ses mots ne restent pas affichés sous la constellation
   const B = JV_BULLE; if (B) { clearTimeout(B.to); clearTimeout(B.lit); clearInterval(B.veille); }
   JV_BULLE = null; window.JV_NIV = 0;
   try { document.body.classList.remove("jv-bulle"); $("ring").classList.remove("parle"); } catch (e) {}
@@ -9701,6 +9702,15 @@ const JV_STYLE_DEF = "Voix d'homme assurée et posée, débit vif et naturel, ja
 if (CFG.jvStyleTxt === JV_STYLE_V1 || CFG.jvStyleTxt === JV_STYLE_V2) { CFG.jvStyleTxt = JV_STYLE_DEF; try { saveCfg(); } catch (e) {} }   // l'ancienne consigne (trop lente) est remplacée
 const jvVitesseG = () => typeof jvVoixMistral === "function" && jvVoixMistral() ? 1 : Math.min(1.6, Math.max(0.8, (+CFG.jvRate || 1.05) * 1.08));          // le curseur posé ↔ rapide règle aussi la voix Google
 let JV_AUDIO = null; const JV_SONS = new Map();
+/* v168 : sur iPad, Safari ne joue un son que s'il naît d'un toucher. Au toucher, on réveille un lecteur (un silence) et la synthèse vocale ;
+   la voix de Nestor, qui arrive quelques secondes plus tard, passe ensuite par ce même lecteur. Rien ne change dans l'appli Android. */
+let JV_CLE_AUDIO = null, JV_CLE_TTS = false;
+function jvAudioNeuf(src){ if (!NATIVE && JV_CLE_AUDIO && (JV_CLE_AUDIO.paused || JV_CLE_AUDIO.ended)) { const a = JV_CLE_AUDIO; a.onended = a.onerror = null; try { a.playbackRate = 1; } catch (e) {} a.src = src; return a; } return new Audio(src); }
+document.addEventListener("pointerdown", () => {
+  if (NATIVE) return;
+  try { if (!JV_CLE_AUDIO) JV_CLE_AUDIO = new Audio(); if (JV_CLE_AUDIO.paused || JV_CLE_AUDIO.ended) { JV_CLE_AUDIO.src = jvSilence(); const p = JV_CLE_AUDIO.play(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+  try { if (!JV_CLE_TTS && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); JV_CLE_TTS = true; } } catch (e) {}
+}, true);
 async function vFn(body){
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
   try { const r = await fetch(JV_VFN, { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(Object.assign({ jeton: MEM.tok }, body)) }); return await r.json(); }
@@ -9742,7 +9752,7 @@ function jvDire(t, then){
   const joue = src => jvChauffe().then(() => {
     try {
       try { if (JV_AUDIO) JV_AUDIO.pause(); } catch (e) {}
-      const a = new Audio(src); JV_AUDIO = a; try { jvHaloSon(a); jvSonVu(a); } catch (e) {}
+      const a = jvAudioNeuf(src); JV_AUDIO = a; try { jvHaloSon(a); jvSonVu(a); } catch (e) {}
       try { a.preservesPitch = true; a.playbackRate = jvVitesseG(); } catch (e) {}
       a.onended = done; a.onerror = () => repli("son illisible"); a.addEventListener("playing", () => jvVJ("m"), { once: true });
       const p = a.play(); if (p && p.catch) p.catch(() => repli("lecture refusée"));
