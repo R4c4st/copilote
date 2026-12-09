@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 164;
+window.NESTOR_BUILD = 165;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 164;
+const TEMPO_BUILD = 165;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18605,11 +18605,12 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 body.maison #date,body.maison #spc,body.maison #point,body.maison #glance,body.maison #pasBar,body.maison #cielPop{display:none!important}
 body.maison .top{position:fixed;right:14px;bottom:8px;padding:0;z-index:30}
 body.maison .top button{opacity:.55}
-body.maison .stage{height:calc(100vh - var(--mnBas, 250px));padding-top:var(--mnHaut, 60px);justify-content:flex-start}
-body.maison .ring{width:calc(168px * var(--ck, 1));height:calc(168px * var(--ck, 1))}
+body.maison .stage{height:var(--mnScene, calc(100vh - 250px));padding-top:var(--mnHaut, 60px);justify-content:flex-start}
+body.maison .ring{width:calc(168px * var(--ckr, 1));height:calc(168px * var(--ckr, 1))}
 body.maison .cielJourSvg .cLab{font-size:14px}
 body.maison .cielJourSvg .fH{font-size:13px}
-body.maison .hint{font-size:16px;margin-top:calc(70px * var(--ck, 1) + 4px)}
+body.maison .hint{font-size:16px;margin-top:var(--mnHintM, 40px);text-shadow:0 1px 10px var(--bg)}
+body.maison .alt{text-shadow:0 1px 10px var(--bg)}
 body.maison .alt{font-size:15px;gap:34px}
 body.maison .tiroir{left:50%;right:auto;width:min(760px,100vw);margin-left:calc(min(760px,100vw) / -2);height:calc(100vh - var(--sat) - 150px)}
 body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0;pointer-events:none}
@@ -18619,8 +18620,15 @@ body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNu
 #mnLay .mnDate{font-size:23px;font-weight:300}
 #mnLay .mnMet{font-size:17px;font-weight:300;color:var(--mut);margin-top:6px}
 #mnLay .mnCards{position:absolute;left:40px;right:40px;bottom:calc(96px + var(--sab));display:grid;grid-template-columns:repeat(3,1fr);gap:18px;pointer-events:auto;transition:opacity 1.2s}
-#mnLay .mnCard{text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:7px;padding:16px 20px;min-height:118px;border-radius:20px;background:rgba(255,255,255,.34);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff,0 8px 26px rgba(var(--glow),.08);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
-body.nuit #mnLay .mnCard{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+#mnLay .mnCard{text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:7px;padding:16px 20px;min-height:118px;border-radius:20px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);-webkit-backdrop-filter:blur(3px) saturate(1.15);backdrop-filter:blur(3px) saturate(1.15);text-shadow:0 1px 10px rgba(255,255,255,.75)}
+body.nuit #mnLay .mnCard{background:rgba(255,255,255,.012);border-color:rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#mnLay .mnClock,#mnLay .mnTop{text-shadow:0 1px 14px var(--bg)}
+body.maison .tiroir{-webkit-backdrop-filter:blur(calc(1px + 7px * var(--tp))) saturate(1.15);backdrop-filter:blur(calc(1px + 7px * var(--tp))) saturate(1.15);background:rgba(255,255,255,.008)}
+body.maison .tiroir::before{opacity:calc(.008 + .05 * var(--tp))}
+body.maison .tiroir .t-corps,body.maison .tiroir .t-poignee{text-shadow:0 1px 10px var(--bg)}
+body.maison .tiroir-fond{background:transparent}
+body.maison .mask{background:rgba(0,0,0,.10)}
+body.maison .sheet{background:color-mix(in srgb, var(--sheet) 40%, transparent);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
 #mnLay .mnCard i{font-style:normal;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:3px}
 #mnLay .mnCard span{font-size:19px;font-weight:300;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #mnLay .mnCard em{font-style:normal;color:var(--mut);font-size:.82em;white-space:nowrap}
@@ -18642,16 +18650,20 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
 
   /* la place : la constellation et son arc remplissent le haut, les cartes et le tiroir le bas */
   function echelle(){
-    const W = window.innerWidth, H = window.innerHeight, bas = 250, hs = H - bas;
-    const k = Math.max(1, Math.min(1.8, (hs - 96) / 350, (W / 2 - 40) / 196));
-    CVK = Math.round(k * 100) / 100; cvR = (1 + (CVK - 1) * .35) / CVK;
+    const W = window.innerWidth, H = window.innerHeight;
+    const k = Math.max(1, Math.min(2.8, (H * .98) / 308, (W * .94) / 308));   // le rayon des points va jusqu'à ~154 : presque toute la hauteur
+    CVK = Math.round(k * 100) / 100; cvR = (1 + (CVK - 1) * .32) / CVK;
+    const rk = Math.min(1.6, CVK), cy = Math.round(H * .47), cartes = lay ? lay.querySelector(".mnCards") : null;
+    const haut = cartes && cartes.offsetHeight ? cartes.getBoundingClientRect().top : H - 230;
+    const pad = Math.round(cy - 84 * rk), hint = Math.max(12, Math.round(haut - 66 - (pad + 168 * rk)));
     const r = document.documentElement.style;
-    r.setProperty("--ck", CVK); r.setProperty("--mnBas", bas + "px"); r.setProperty("--mnHaut", Math.round(112 * CVK + 34) + "px");
+    r.setProperty("--ck", CVK); r.setProperty("--ckr", rk); r.setProperty("--mnHaut", pad + "px");
+    r.setProperty("--mnScene", Math.round(haut - 4) + "px"); r.setProperty("--mnHintM", hint + "px");
   }
   // l'arc suit : même dôme qu'au téléphone, à l'échelle
   { const f = cielGeo; cielGeo = function(){
       const G = f.apply(this, arguments); if (!G || !document.body.classList.contains("maison")) return G;
-      const rx = Math.min(G.W / 2 - 40, 196 * CVK), ry = Math.max(80, Math.min(rx * 1.02, G.cy - 34));
+      const rx = Math.min(G.W / 2 - 30, 196 * CVK), ry = Math.max(80, Math.min(rx * 1.02, G.cy - 40));
       return Object.assign(G, { rx, ry, P0: { x: G.cx - rx, y: G.cy }, P2: { x: G.cx + rx, y: G.cy } });
     }; }
   // les petits astres (veille, parole, proches) passent sous la date
@@ -18743,7 +18755,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => ck.addEventListener(ev, () => clearTimeout(hold)));
     document.body.appendChild(lay);
     try { cvDpr = 0; cvInit(); cielPeint(); } catch (e) {}
-    peint(); meteoCharge().then(peint);
+    peint(); echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} meteoCharge().then(peint);
     tick = setInterval(() => { try { peint(); meteoCharge(); } catch (e) {} }, 20000);
     veilleEcran();
     window.addEventListener("resize", redim);
