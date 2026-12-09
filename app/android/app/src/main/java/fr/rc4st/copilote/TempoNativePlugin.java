@@ -102,7 +102,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 48;
+    static final int NATIVE_BUILD = 49;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -767,10 +767,6 @@ public class TempoNativePlugin extends Plugin {
         JSObject r = new JSObject();
         Context c = getContext();
         r.put("rep", Conversations.repOn(c));
-        r.put("on", Conversations.bullesOn(c));
-        r.put("groupes", Conversations.groupesOn(c));
-        r.put("permis", Conversations.bullesPermises(c));
-        r.put("pref", Conversations.bullesPreference(c));
         r.put("notifs", NotificationManagerCompat.from(c).areNotificationsEnabled());
         r.put("notifAccess", notifAccessOk());
         r.put("sdk", Build.VERSION.SDK_INT);
@@ -780,25 +776,10 @@ public class TempoNativePlugin extends Plugin {
     @PluginMethod
     public void bullesRegle(PluginCall call) {
         SharedPreferences.Editor e = prefs().edit();
-        Boolean rep = call.getBoolean("rep"), on = call.getBoolean("on"), grp = call.getBoolean("groupes");
+        Boolean rep = call.getBoolean("rep");
         if (rep != null) e.putBoolean("rep", rep);
-        if (on != null) e.putBoolean("bulles", on);
-        if (grp != null) e.putBoolean("bullesGrp", grp);
         e.apply();
         bulles(call);
-    }
-
-    @PluginMethod
-    public void bullesReglage(PluginCall call) {
-        Intent i;
-        if (Build.VERSION.SDK_INT >= 29) {
-            i = new Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS);
-            i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
-        } else {
-            i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
-        }
-        startSafely(i, call);
     }
 
     private boolean notifAccessOk() {
