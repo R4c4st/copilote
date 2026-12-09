@@ -1034,7 +1034,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 158;
+window.NESTOR_BUILD = 159;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1157,7 +1157,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 158;
+const TEMPO_BUILD = 159;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -5045,7 +5045,8 @@ async function memSync(){
       await kvSet("last", MEM.last);
       plus = !!j.plus;
     }
-  } catch (e) { /* hors ligne ou serveur indisponible : la file attend, on réessaiera */ }
+  } catch (e) { window.__memErr = (e && (e.error || e.message)) || "erreur"; /* hors ligne ou serveur indisponible : la file attend, on réessaiera */ }
+  window.__memFin = Date.now();
   MEM.busy = false;
   if (regVu("memoire")) paintMem();
   if (MEM.again) memSync(); else depSync();
@@ -18610,6 +18611,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 #maison.veille .mnClock{color:#86a5ab;font-size:min(11vh,92px)}
 #maison.veille .mnStack,#maison.veille .mnHint,#maison.veille .mnClim{opacity:0;pointer-events:none}
 #maison .mnStack,#maison .mnHint,#maison .mnClim{transition:opacity 1.5s}
+#maison .mnTem{position:absolute;left:0;right:0;bottom:.6vh;text-align:center;font-size:11px;letter-spacing:.06em;color:#86a5ab;opacity:.55}
 #maison .mnNuit{position:absolute;left:0;right:0;bottom:6vh;text-align:center;font-size:min(2.6vh,21px);font-weight:300;color:#86a5ab;opacity:0;transition:opacity 1.5s}
 #maison.veille .mnNuit{opacity:1}`;
     document.head.appendChild(s);
@@ -18729,6 +18731,8 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     root.querySelector(".mnClock").textContent = hh + ":" + mm;
     root.querySelector(".mnDate").textContent = WD[n.getDay()] + " " + n.getDate() + " " + MO[n.getMonth()];
     root.querySelector(".mnMet").textContent = meteo();
+    { const t = root.querySelector(".mnTem"), d = etatDist("pro"), e = window.__memErr;   // témoin de synchro, discret
+      t.textContent = !MEM.key ? "mémoire verrouillée : phrase secrète à saisir dans Réglages > Mémoire" : e && !d ? "synchro : erreur « " + e + " »" : !d ? "mémoire ouverte · en attente des tâches du téléphone" + (window.__memFin ? " (dernière synchro " + Math.round((Date.now() - window.__memFin) / 1000) + " s)" : "") : "tâches reçues du téléphone il y a " + Math.max(0, Math.round((Date.now() - d.at) / 60000)) + " min"; }
     const hm = n.getHours() * 60 + n.getMinutes();
     veille = hm >= 23 * 60 || hm < 6 * 60 + 30;
     root.classList.toggle("veille", veille);
@@ -18760,13 +18764,13 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     css();
     root = el("div"); root.id = "maison";
     cv = el("canvas"); cx = cv.getContext("2d");
-    const hint = el("div", "mnHint"), st = el("div", "mnStack"), top = el("div", "mnTop"), nuit = el("div", "mnNuit");
+    const hint = el("div", "mnHint"), st = el("div", "mnStack"), top = el("div", "mnTop"), nuit = el("div", "mnNuit"), tem = el("div", "mnTem");
     top.append(el("div", "mnDate"), el("div", "mnMet"));
     const clim = el("div", "mnClim mnGl"); clim.style.display = "none"; top.append(clim);
     const bx = el("div", "mnBtn", "✕"); bx.style.top = "auto"; bx.style.bottom = "1.5vh"; bx.style.right = "auto"; bx.style.left = "1vw";
     let bxT = 0; bx.onclick = e => { e.stopPropagation(); if (bxT) { LS.set(MN_LS, "off"); maj(); } else { bx.textContent = "?"; bx.style.opacity = ".8"; bxT = setTimeout(() => { bxT = 0; bx.textContent = "✕"; bx.style.opacity = ".28"; }, 2500); } };   // deux appuis pour quitter
     const btn = el("div", "mnBtn", "◐"); btn.onclick = e => { e.stopPropagation(); discret = !discret; btn.style.opacity = discret ? ".7" : ".28"; texte(); };
-    root.append(cv, el("div", "mnClock"), top, hint, st, nuit, btn, bx);
+    root.append(cv, el("div", "mnClock"), top, hint, st, nuit, tem, btn, bx);
     // appui long sur l'heure : quitter le mode écran maison
     const ck = root.querySelector(".mnClock");
     ck.addEventListener("pointerdown", () => { hold = setTimeout(() => { LS.set(MN_LS, "off"); maj(); }, 1500); });
@@ -18776,6 +18780,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     raf = requestAnimationFrame(frame);
     tick = setInterval(() => { try { if (MEM.tok && Date.now() - (window.__mnSync || 0) > 60000) { window.__mnSync = Date.now(); memSync(); } texte(); if (typeof jvBriefPrep === "function") jvBriefPrep(); } catch (e) {} }, 15000);
     try { jvBriefPrep(); } catch (e) {}
+    try { memUnlock().then(ok => { if (ok) memSync(); }).catch(() => {}); } catch (e) {}
     veilleEcran();
     window.addEventListener("resize", taille);
   }
