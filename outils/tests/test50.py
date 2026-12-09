@@ -114,7 +114,7 @@ async def main():
         await pg.evaluate("processInbox()"); await pg.wait_for_timeout(600)
         r["file"] = await pg.evaluate("[window.__cap, (LS.get('tempo_iq', []) || []).length]")
         # le Hub n'a plus de porte ; réglages ; rapport technique
-        r["hub"] = await pg.evaluate("[!document.getElementById('mHub'), getComputedStyle(document.getElementById('repChk').closest('div')).display]")
+        r["hub"] = await pg.evaluate("[!document.getElementById('mHub'), !document.getElementById('repChk')]")
         await pg.evaluate("openReglages('moi')"); await pg.wait_for_timeout(500); await pg.evaluate("lecRegPeint()"); await pg.wait_for_timeout(300)
         r["reglages"] = await pg.evaluate("[$('lecChk').checked, $('lecSt').textContent, $('accSt').textContent.slice(0, 40), $('lecRegles').textContent.slice(0, 80)]")
         r["rapport"] = await pg.evaluate("jvRapportTech(7).then(t => (t.match(/LOT 75[^\\n]*\\n[^\\n]*/) || [''])[0].slice(0, 160))")
