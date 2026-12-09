@@ -1034,7 +1034,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 161;
+window.NESTOR_BUILD = 162;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1157,7 +1157,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 161;
+const TEMPO_BUILD = 162;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18588,7 +18588,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 (function(){
   const MN_LS = "copilote_maison", RGB = "46,184,196", GOLD = "214,158,58";
   let root = null, cv = null, cx = null, W = 0, H = 0, dpr = 1, raf = 0, pts = [], sky = null, wl = null, tick = 0, discret = false, hold = 0;
-  const large = () => Math.max(window.innerWidth, window.innerHeight) >= 900 && Math.min(window.innerWidth, window.innerHeight) >= 600;   // v157 : jamais sur un téléphone
+  const large = () => Math.max(screen.width, screen.height) >= 900 && Math.min(screen.width, screen.height) >= 600;   // v162 : la taille de l'appareil, pas celle de la fenêtre (iOS la fausse un instant au lancement)   // v157 : jamais sur un téléphone
   const on = () => LS.get(MN_LS, "off") === "on" && large();
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 
@@ -18773,6 +18773,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 
   function monte(){
     if (root) return;
+    LS.set("copilote_recepteur", "on");
     css();
     root = el("div"); root.id = "maison";
     cv = el("canvas"); cx = cv.getContext("2d");
@@ -18810,7 +18811,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   if (!large() && LS.get(MN_LS, "off") === "on") LS.set(MN_LS, "off");   // un téléphone n'est jamais bloqué dans ce mode
   { const g = document.getElementById("mnBox"); if (g && !large()) g.remove(); }   // v158 : retiré du réglage sur téléphone, sans toucher au reste
   const sl = document.getElementById("mnSl");
-  if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); maj(); try { vib(8); } catch (e2) {} };
+  if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); if (b.dataset.v === "off") LS.set("copilote_recepteur", "off"); maj(); try { vib(8); } catch (e2) {} };
   window.__maisonMaj = maj; window.__maisonTexte = () => root && texte();
   maj();
 })();
@@ -18819,7 +18820,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
    Le téléphone publie ; l'écran maison ne fait que lire (sinon il écraserait le vrai état avec le sien, vide). */
 const ETAT_ID = { pro: "e7a70000-0000-4000-8000-000000000001", perso: "e7a70000-0000-4000-8000-000000000002", colis: "e7a70000-0000-4000-8000-000000000003" };
 let etatT = 0, etatSig = {};
-function etatOn(){ return LS.get("copilote_maison", "off") === "on"; }
+function etatOn(){ return LS.get("copilote_maison", "off") === "on" || LS.get("copilote_recepteur", "off") === "on"; }   // v162 : un appareil qui a été écran maison ne publie plus jamais (il écraserait l'état du téléphone avec le sien)
 function etatLib(sp){
   const ws = weekStart(), cut = (x, n) => String(x == null ? "" : x).slice(0, n);
   const all = spaceState(sp).items || [];
@@ -18832,7 +18833,8 @@ async function etatPublie(){
   const objs = { pro: etatLib("pro"), perso: etatLib("perso"), colis: { k: "etat", sp: "colis", at: Date.now(), o: colisOpen().length, w: colisWay().length } };
   const rows = [], ids = [];
   for (const k of ["pro", "perso", "colis"]) {
-    const o = objs[k], sig = JSON.stringify(Object.assign({}, o, { at: 0 }));
+    const o = objs[k]; if (k !== "colis" && !o.items.length) continue;   // une liste vide ne remplace jamais l'état du coffre
+    const sig = JSON.stringify(Object.assign({}, o, { at: 0 }));
     if (sig === etatSig[k]) continue;
     let row = await memSeal(ETAT_ID[k], o);
     if (row.ct.length > 23000) { o.items = o.items.filter(i => !i.done).slice(0, 100); row = await memSeal(ETAT_ID[k], o); }   // trop gros pour le coffre : l'essentiel d'abord
