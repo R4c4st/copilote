@@ -930,10 +930,6 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="pasChk" style="width:auto"> Pas à pas tout seul les jours chargés (une chose allumée à la fois)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="jourChk" style="width:auto"> Ouvrir sur « jour » : pro et perso dans un seul ciel (décoché : le dernier espace ouvert, comme avant)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px">Sur « jour », le pro s'endort à <input type="time" id="jourDortH" style="width:auto"> en semaine (et tout le week-end)</label>
-  <div hidden>
-  <label><input type="checkbox" id="repChk"></label><label><input type="checkbox" id="repGrp"></label>
-  <p id="repSt"></p><button id="repAut"></button>
-  </div>
   </div>
   <div class="regP" id="regP-connexions" style="display:none">
   <div class="lab" style="margin-top:0">Claude</div>
@@ -1124,7 +1120,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 153;
+window.NESTOR_BUILD = 154;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1247,7 +1243,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 153;
+const TEMPO_BUILD = 154;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -11243,7 +11239,7 @@ document.addEventListener("click", e => { REP.tap = !!(e.target && e.target.clos
 { const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "reponse") { const id = (u.searchParams.get("c") || "").replace(/[^A-Za-z0-9_]/g, ""); if (id) repOuvreId(id); return; } return f.apply(this, arguments); }; }
 /* les conversations se relisent d'elles-mêmes (au plus toutes les 20 s, quand l'écran se redessine) */
 { const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { f.call(this); } catch (e) {} } }); } return r; }; }
-{ const f = onVisible; onVisible = function(){ const r = f.apply(this, arguments); REP.at = 0; repFile(); setTimeout(repTheme, 3200); try { if (regVu("moi")) repPeint(); } catch (e) {} return r; }; }
+{ const f = onVisible; onVisible = function(){ const r = f.apply(this, arguments); REP.at = 0; repFile(); setTimeout(repTheme, 3200); return r; }; }
 { const f = nuitApplique; nuitApplique = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 3200); return r; }; }
 { const f = switchSpace; switchSpace = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 700); return r; }; }
 
@@ -11281,24 +11277,7 @@ function jvSysRep(){
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysRep(); }; }
 
 /* ---------- le réglage ---------- */
-async function repSync(){ if (!NATIVE || (await repNv()) < 36) return; await tn("bullesRegle", { rep: CFG.repOn !== false, on: CFG.repBulles !== false, groupes: !!CFG.repGroupes }); }
-async function repPeint(){
-  const ck = $("repChk"), gr = $("repGrp"), st = $("repSt"), au = $("repAut"); if (!ck || !st) return;
-  ck.checked = CFG.repBulles !== false; gr.checked = !!CFG.repGroupes; au.style.display = "none"; gr.disabled = !ck.checked;
-  if (!NATIVE) { st.textContent = "Seulement dans l'appli Android."; return; }
-  if ((await repNv()) < 36) { st.textContent = "Mettez l'appli Android à jour (0.9.14) pour l'activer : réglages › Appli."; return; }
-  const b = (await tn("bulles")) || {};
-  if (!b.notifAccess) { st.textContent = "Nestor doit d'abord pouvoir lire vos notifications (accès aux notifications)."; return; }
-  if (!ck.checked) { st.textContent = "Pas de bulle. Les « Répondre à… » de Nestor ouvrent quand même la fenêtre de réponse."; return; }
-  if ((b.sdk || 0) < 30) { st.textContent = "Les bulles demandent Android 11 ou plus."; return; }
-  if (!b.notifs) { st.textContent = "Les notifications de Nestor sont coupées : la bulle ne peut pas s'afficher."; return; }
-  if (!b.permis) { st.textContent = "Android doit autoriser les bulles de Nestor : touchez « autoriser les bulles », puis choisissez « Toutes les conversations »."; au.style.display = ""; return; }
-  st.textContent = "Actif : une bulle apparaît quand un contact vous écrit. Rien ne part sans vous.";
-}
-$("repChk").onchange = () => { CFG.repBulles = $("repChk").checked; saveCfg(); repSync().then(repPeint); toast(CFG.repBulles ? "bulles de messages activées" : "bulles de messages coupées"); };
-$("repGrp").onchange = () => { CFG.repGroupes = $("repGrp").checked; saveCfg(); repSync().then(repPeint); };
-$("repAut").onclick = () => tn("bullesReglage");
-document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#regHome button[data-p=moi]")) setTimeout(repPeint, 60); });
+async function repSync(){ if (!NATIVE || (await repNv()) < 36) return; await tn("bullesRegle", { rep: CFG.repOn !== false }); }
 setTimeout(async () => { try { await repSync(); repFile(); repTheme(); REP.at = 0; await repConvs(); REP.sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (REP.convs.length) render(); } catch (e) {} }, 2500);
 
 /* ======================================================================

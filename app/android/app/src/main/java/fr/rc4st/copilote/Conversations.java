@@ -12,7 +12,6 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -26,10 +25,8 @@ import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
-import androidx.core.app.Person;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
-import androidx.core.graphics.drawable.IconCompat;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -53,8 +50,6 @@ import org.json.JSONObject;
 final class Conversations {
 
     static final String CANAL = "nestor_bulles";
-    /** lot 75 : l'appli Messages, les bulles et la notification du Hub sont retirées ; Nestor lit, il ne répond plus à la place des applis */
-    static final boolean BULLES = false;
     static final String TAG = "nb";
     private static final int MAX_MSG = 30, MAX_CONV = 50;
     private static final long OUBLI = 60L * 86400000L;
@@ -79,8 +74,6 @@ final class Conversations {
     }
 
     static boolean repOn(Context c) { return prefs(c).getBoolean("rep", true); }
-    static boolean bullesOn(Context c) { return prefs(c).getBoolean("bulles", true); }
-    static boolean groupesOn(Context c) { return prefs(c).getBoolean("bullesGrp", false); }
 
     // lot 68 : Snapchat (seulement les prénoms choisis), la notification du Hub
     static final String SNAP = "com.snapchat.android";
@@ -453,12 +446,6 @@ final class Conversations {
             menage(all);
         } catch (Exception ignored) {}
         ecrire(c);
-        if (bulle && nouveaux > 0 && rep != null && System.currentTimeMillis() - dernierLui < 10 * 60000L) {
-            try { bulle(c, id, false); } catch (Exception ignored) {}
-        }
-        if (bulle && nouveaux > 0 && System.currentTimeMillis() - dernierLui < 10 * 60000L) {
-            try { hubNotif(c, true); } catch (Exception ignored) {}
-        }
     }
 
     private static long dernier(JSONArray m) {
@@ -516,11 +503,11 @@ final class Conversations {
             JSONObject cv = fils(c).optJSONObject(id);
             if (cv != null) { try { cv.put("vuN", System.currentTimeMillis()); vu = true; } catch (Exception ignored) {} }   // lot 68 : lue dans WhatsApp, Messages…
             long env = cv == null ? 0 : cv.optLong("env", 0);
-            if (System.currentTimeMillis() - env > 120000L && !id.equals(BulleActivity.VISIBLE)) {
+            if (System.currentTimeMillis() - env > 120000L) {
                 try { NotificationManagerCompat.from(c).cancel(TAG, id.hashCode()); } catch (Exception ignored) {}
             }
         }
-        if (vu) { ecrire(c); try { hubNotif(c, false); } catch (Exception ignored) {} }
+        if (vu) ecrire(c);
     }
 
     // ------------------------------------------------------------------ ce que la page lit
@@ -734,7 +721,6 @@ final class Conversations {
                     JSONObject cv = capte != null ? fils(c).optJSONObject(capte) : null;
                     if (cv != null) noteEnvoi(c, cv, texte.trim(), now);
                 }
-                if (capte != null) { try { bulle(c, capte, true); } catch (Exception ignored) {} }
             }
         } catch (Exception e) {
             try { r.put("ok", false); r.put("err", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
@@ -756,7 +742,6 @@ final class Conversations {
         cv.put("moi", now);
         cv.put("maj", now);
         ecrire(c);
-        try { hubNotif(c, false); } catch (Exception ignored) {}
     }
 
     /** envoie le texte par le bouton « Répondre » de la notification d'origine ; le fil garde la réponse */
@@ -778,7 +763,6 @@ final class Conversations {
             long now = System.currentTimeMillis();
             JSONObject cv = fils(c).optJSONObject(id);
             if (cv != null) noteEnvoi(c, cv, tx, now);
-            try { bulle(c, id, true); } catch (Exception ignored) {}
             r.put("ok", true);
             r.put("t", now);
         } catch (PendingIntent.CanceledException e) {
@@ -794,86 +778,6 @@ final class Conversations {
     static final String CANAL_HUB = "nestor_hub";
     static final String TAG_HUB = "hub";
     static final int ID_HUB = 6801;
-
-    private static void canalHub(Context c) {
-        if (Build.VERSION.SDK_INT < 26) return;
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm.getNotificationChannel(CANAL_HUB) != null) return;
-        NotificationChannel ch = new NotificationChannel(CANAL_HUB, "Messages (le Hub)", NotificationManager.IMPORTANCE_DEFAULT);
-        ch.setDescription("Une seule notification pour les messages qui attendent (textos, WhatsApp, Snapchat), avec les réponses préparées par Nestor");
-        ch.setShowBadge(true);
-        nm.createNotificationChannel(ch);
-    }
-
-    private static long dernierLui(JSONArray m) {
-        long t = 0;
-        if (m != null) for (int i = 0; i < m.length(); i++) { JSONObject o = m.optJSONObject(i); if (o != null && !o.optBoolean("moi")) t = Math.max(t, o.optLong("t")); }
-        return t;
-    }
-
-    /** les conversations qui attendent depuis la dernière visite du Hub (les plus récentes d'abord) */
-    static synchronized List<JSONObject> enAttente(Context c) {
-        long vu = prefs(c).getLong("hubVu", 0);
-        List<JSONObject> l = new ArrayList<>();
-        JSONObject all = fils(c);
-        for (Iterator<String> it = all.keys(); it.hasNext(); ) {
-            JSONObject cv = all.optJSONObject(it.next());
-            if (cv == null) continue;
-            JSONArray m = cv.optJSONArray("m");
-            long t = dernierLui(m);
-            if (t <= Math.max(Math.max(vu, cv.optLong("vuN")), Math.max(cv.optLong("moi"), cv.optLong("env")))) continue;
-            if (m == null || m.length() == 0 || m.optJSONObject(m.length() - 1).optBoolean("moi")) continue;
-            if (cv.optBoolean("g") && !groupesOn(c)) continue;   // les groupes, comme pour les bulles : seulement si on les veut
-            if (estAuto(cv)) continue;   // codes, banques, livreurs : rien n'« attend »
-            l.add(cv);
-        }
-        java.util.Collections.sort(l, (a, b) -> Long.compare(dernierLui(b.optJSONArray("m")), dernierLui(a.optJSONArray("m"))));
-        return l;
-    }
-
-    /** la notification groupée : seulement si elle est activée dans le Hub ; son = un nouveau message, sinon mise à jour discrète */
-    static void hubNotif(Context c, boolean nouveau) {
-        NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
-        if (!BULLES) { try { nmc.cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {} return; }
-        if (!hubAlerte(c)) return;
-        List<JSONObject> l = enAttente(c);
-        if (l.isEmpty()) { try { nmc.cancel(TAG_HUB, ID_HUB); } catch (Exception ignored) {} return; }
-        if (!nmc.areNotificationsEnabled()) return;
-        canalHub(c);
-        int n = l.size();
-        String titre = n == 1 ? "Un message attend, monsieur" : n + " messages attendent, monsieur";
-        NotificationCompat.InboxStyle st = new NotificationCompat.InboxStyle();
-        StringBuilder qui = new StringBuilder();
-        for (int i = 0; i < l.size() && i < 6; i++) {
-            JSONObject cv = l.get(i);
-            JSONArray m = cv.optJSONArray("m");
-            String x = m != null && m.length() > 0 ? m.optJSONObject(m.length() - 1).optString("x") : "";
-            if (x.length() > 70) x = x.substring(0, 69) + "…";
-            String nom = cv.optString("nom");
-            String app = "SMS".equals(cv.optString("app")) ? "" : " (" + cv.optString("app") + ")";
-            st.addLine(nom + app + " · " + x);
-            if (i < 3) qui.append(qui.length() > 0 ? ", " : "").append(nom.split(" ")[0]);
-        }
-        if (n > 6) st.setSummaryText("et " + (n - 6) + " autre" + (n - 6 > 1 ? "s" : ""));
-        st.setBigContentTitle(titre);
-        Intent vue = new Intent(c, Messages.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);   // lot 69 : l'appli Messages
-        PendingIntent pv = PendingIntent.getActivity(c, 6801, vue, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent rep = new Intent(c, Messages.class).putExtra("rep", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent pr = PendingIntent.getActivity(c, 6802, rep, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CANAL_HUB)
-            .setSmallIcon(R.drawable.ic_stat_tempo)
-            .setContentTitle(titre)
-            .setContentText(qui.toString())
-            .setStyle(st)
-            .setNumber(n)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setContentIntent(pv)
-            .addAction(0, "Envoyer les réponses", pr)
-            .setOnlyAlertOnce(!nouveau)
-            .setAutoCancel(true)
-            .setShowWhen(true);
-        try { nmc.notify(TAG_HUB, ID_HUB, nb.build()); } catch (SecurityException ignored) {}
-    }
 
     /** le Hub a été ouvert : tout ce qui est arrivé avant est vu, la notification s'en va */
     static void hubVu(Context c) {
@@ -930,139 +834,5 @@ final class Conversations {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    // ------------------------------------------------------------------ la bulle
-
-    static boolean bullesPermises(Context c) {
-        try {
-            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 31) return nm.getBubblePreference() == NotificationManager.BUBBLE_PREFERENCE_ALL;
-            if (Build.VERSION.SDK_INT >= 30) return nm.areBubblesAllowed();
-        } catch (Exception ignored) {}
-        return false;
-    }
-
-    static int bullesPreference(Context c) {
-        try {
-            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 31) return nm.getBubblePreference();
-            if (Build.VERSION.SDK_INT >= 30) return nm.areBubblesAllowed() ? 1 : 0;
-        } catch (Exception ignored) {}
-        return -1;
-    }
-
-    private static void canal(Context c) {
-        if (Build.VERSION.SDK_INT < 26) return;
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm.getNotificationChannel(CANAL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CANAL, "Bulles de messages", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("La bulle ronde de Nestor pour répondre à un message (WhatsApp, SMS) sans ouvrir l'appli");
-        ch.setSound(null, null);
-        ch.enableVibration(false);
-        ch.setShowBadge(false);
-        if (Build.VERSION.SDK_INT >= 29) ch.setAllowBubbles(true);
-        nm.createNotificationChannel(ch);
-    }
-
-    private static final int[][] TEINTES = {
-        { 0xFFF2A7A0, 0xFFD9776F }, { 0xFF9FB6EE, 0xFF6D8FE0 }, { 0xFF8FD3C3, 0xFF4FAE98 },
-        { 0xFFF0CB86, 0xFFD9A14A }, { 0xFFC2B2EC, 0xFF937CD6 }, { 0xFFA9C4CE, 0xFF6F95A3 }
-    };
-
-    /** l'avatar de la bulle : l'initiale sur un dégradé doux (le système l'arrondit) */
-    static Bitmap avatar(String nom) {
-        int n = 216;
-        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(b);
-        int[] t = TEINTES[Math.abs(norm(nom).hashCode()) % TEINTES.length];
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, 0, n, n, t[0], t[1], Shader.TileMode.CLAMP));
-        cv.drawRect(0, 0, n, n, p);
-        String ini = norm(nom).isEmpty() ? "?" : nom.trim().substring(0, 1).toUpperCase(Locale.FRENCH);
-        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setColor(Color.WHITE);
-        tp.setTextSize(n * 0.30f);
-        tp.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        tp.setTextAlign(Paint.Align.CENTER);
-        Paint.FontMetrics fm = tp.getFontMetrics();
-        cv.drawText(ini, n / 2f, n / 2f - (fm.ascent + fm.descent) / 2f, tp);
-        return b;
-    }
-
-    /** la bulle ronde d'une conversation ; maj = mise à jour discrète après une réponse (pas de nouvelle bulle) */
-    static void bulle(Context c, String id, boolean maj) {
-        if (!BULLES) return;
-        if (Build.VERSION.SDK_INT < 30) return;
-        JSONObject cv = fils(c).optJSONObject(id);
-        if (cv == null) return;
-        NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
-        if (maj) {
-            boolean la = false;
-            try {
-                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-                for (StatusBarNotification x : nm.getActiveNotifications()) if (TAG.equals(x.getTag()) && x.getId() == id.hashCode()) la = true;
-            } catch (Exception ignored) {}
-            if (!la) return;
-        } else {
-            if (!bullesOn(c) || (cv.optBoolean("g") && !groupesOn(c))) return;
-            if (!nomHumain(cv.optString("nom"))) return;
-            if (!nmc.areNotificationsEnabled() || !bullesPermises(c)) return;
-        }
-        canal(c);
-        String nom = cv.optString("nom");
-        IconCompat ic = IconCompat.createWithAdaptiveBitmap(avatar(nom));
-        Person lui = new Person.Builder().setName(nom).setKey(id).setIcon(ic).build();
-        Person moi = new Person.Builder().setName("Moi").build();
-
-        Intent vue = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("copilote://reponse?c=" + id));
-        ShortcutInfoCompat sc = new ShortcutInfoCompat.Builder(c, "nb_" + id)
-            .setShortLabel(nom)
-            .setLongLived(true)
-            .setPerson(lui)
-            .setIcon(ic)
-            .setIntent(vue)
-            .build();
-        ShortcutManagerCompat.pushDynamicShortcut(c, sc);
-
-        Intent bi = new Intent(c, BulleActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse("nestor://bulle/" + id)).putExtra("conv", id);
-        PendingIntent bp = PendingIntent.getActivity(c, id.hashCode(), bi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-        NotificationCompat.BubbleMetadata bm = new NotificationCompat.BubbleMetadata.Builder(bp, ic)
-            .setDesiredHeight(640)
-            .setAutoExpandBubble(false)
-            .setSuppressNotification(true)
-            .build();
-
-        NotificationCompat.MessagingStyle st = new NotificationCompat.MessagingStyle(moi);
-        if (cv.optBoolean("g")) { st.setConversationTitle(nom); st.setGroupConversation(true); }
-        JSONArray m = cv.optJSONArray("m");
-        String der = "";
-        if (m != null) {
-            for (int i = Math.max(0, m.length() - 6); i < m.length(); i++) {
-                JSONObject o = m.optJSONObject(i);
-                if (o == null) continue;
-                der = o.optString("x");
-                Person qui = null;
-                if (!o.optBoolean("moi")) {
-                    String de = o.optString("de", nom);
-                    qui = de.isEmpty() || de.equals(nom) ? lui : new Person.Builder().setName(de).build();
-                }
-                st.addMessage(o.optString("x"), o.optLong("t"), qui);
-            }
-        }
-        NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CANAL)
-            .setSmallIcon(R.drawable.ic_stat_tempo)
-            .setContentTitle(nom)
-            .setContentText(der)
-            .setStyle(st)
-            .setShortcutId("nb_" + id)
-            .setBubbleMetadata(bm)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .addPerson(lui)
-            .setContentIntent(bp)
-            .setShowWhen(true)
-            .setOnlyAlertOnce(maj)   // un nouveau message refait apparaître une bulle écartée ; une simple mise à jour, non
-            .setAutoCancel(true);
-        try { nmc.notify(TAG, id.hashCode(), nb.build()); } catch (SecurityException ignored) {}
     }
 }
