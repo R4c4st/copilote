@@ -916,6 +916,9 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="lab">Nuit étoilée</div>
   <div class="sl" id="nuitSl"><button data-v="off">jamais</button><button data-v="auto">automatique</button><button data-v="on">toujours</button></div>
   <p class="small" id="nuitSt"></p>
+  <div class="lab">Écran maison</div>
+  <div class="sl" id="mnSl"><button data-v="off">non</button><button data-v="on">oui</button></div>
+  <p class="small">Pour l'iPad fixe : plein écran, grande constellation, heure, météo et tes choses du jour. Pour en sortir : appui long sur l'heure.</p>
   <div id="appBox">
     <div class="lab">Appli Android</div>
     <p class="small" id="appState"></p>
@@ -1029,7 +1032,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 155;
+window.NESTOR_BUILD = 156;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1152,7 +1155,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 155;
+const TEMPO_BUILD = 156;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18568,6 +18571,222 @@ const lnNettoieBientot = () => { clearTimeout(lnNetT); lnNetT = setTimeout(() =>
 document.addEventListener("visibilitychange", () => { if (!document.hidden) lnNettoieBientot(); });
 setInterval(() => { try { lnNettoie(); } catch (e) {} }, 20 * 60000);
 setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
+
+/* ---------- lot v156 · ÉCRAN MAISON ----------
+   Mode plein écran pour l'iPad fixe : grand ciel, grande constellation, heure, météo, cartes en verre.
+   Tout est ici, à part : réglage « écran maison » (ou adresse …#maison) ; pour le retirer, on enlève ce bloc, le CSS #maison et le réglage mnSl. */
+(function(){
+  const MN_LS = "copilote_maison", RGB = "46,184,196", GOLD = "214,158,58";
+  let root = null, cv = null, cx = null, W = 0, H = 0, dpr = 1, raf = 0, pts = [], sky = null, wl = null, tick = 0, discret = false, hold = 0;
+  const on = () => LS.get(MN_LS, "off") === "on";
+  const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+
+  function css(){
+    if (document.getElementById("mnCss")) return;
+    const s = document.createElement("style"); s.id = "mnCss";
+    s.textContent = `
+#maison{position:fixed;inset:0;z-index:9000;background:#020d12;color:#e2ecee;font-family:Inter,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#maison canvas{position:absolute;inset:0;width:100%;height:100%}
+#maison .mnClock{position:absolute;left:4vw;top:2.5vh;font-size:min(13vh,108px);font-weight:200;letter-spacing:-.02em;line-height:1;transition:color 1.5s,font-size 1.5s}
+#maison .mnTop{position:absolute;right:4vw;top:3vh;text-align:right}
+#maison .mnDate{font-size:min(3.2vh,26px);font-weight:300;color:#b9ced2}
+#maison .mnMet{font-size:min(2.8vh,22px);font-weight:300;color:#86a5ab;margin-top:.6vh}
+#maison .mnGl{background:rgba(11,42,48,.38);border:1px solid rgba(160,220,228,.16);border-radius:18px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#maison .mnClim{display:inline-block;margin-top:2vh;padding:1.4vh 2vw;text-align:right}
+#maison .mnClim b{font-size:min(5.6vh,46px);font-weight:300}
+#maison .mnClim span{display:block;font-size:min(2.2vh,17px);color:#86a5ab;margin-top:.4vh}
+#maison .mnHint{position:absolute;left:4vw;right:4vw;bottom:calc(8vh + 3 * 7.2vh + 3vh);text-align:center;font-size:min(2.3vh,18px);font-weight:300;color:#86a5ab;letter-spacing:.02em}
+#maison .mnStack{position:absolute;left:4vw;right:4vw;bottom:3vh;display:flex;flex-direction:column;gap:1.2vh}
+#maison .mnCard{display:flex;align-items:center;gap:1.6vw;padding:0 2vw;height:6.4vh;min-height:44px;border-left-width:3px;border-left-style:solid}
+#maison .mnCard i{font-style:normal;font-size:min(1.9vh,15px);letter-spacing:.14em;text-transform:uppercase;width:19vw;flex:none}
+#maison .mnCard span{font-size:min(2.7vh,22px);font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#maison .mnCard em{font-style:normal;font-size:min(2.2vh,17px);color:#86a5ab;flex:none}
+#maison .mnAlert{border-color:rgba(236,95,95,.65)!important;background:rgba(80,20,24,.34)}
+#maison .mnBtn{position:absolute;right:2vw;top:50%;width:46px;height:46px;border-radius:50%;opacity:.28;display:flex;align-items:center;justify-content:center;font-size:20px;color:#b9ced2}
+#maison.veille .mnClock{color:#86a5ab;font-size:min(11vh,92px)}
+#maison.veille .mnStack,#maison.veille .mnHint,#maison.veille .mnClim{opacity:0;pointer-events:none}
+#maison .mnStack,#maison .mnHint,#maison .mnClim{transition:opacity 1.5s}
+#maison .mnNuit{position:absolute;left:0;right:0;bottom:6vh;text-align:center;font-size:min(2.6vh,21px);font-weight:300;color:#86a5ab;opacity:0;transition:opacity 1.5s}
+#maison.veille .mnNuit{opacity:1}`;
+    document.head.appendChild(s);
+  }
+
+  /* ciel fixe, dessiné une fois (graine fixe) */
+  function dessineCiel(){
+    sky = document.createElement("canvas"); sky.width = W * dpr; sky.height = H * dpr;
+    const c = sky.getContext("2d"); c.scale(dpr, dpr);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#020d12"); g.addColorStop(.6, "#061b22"); g.addColorStop(1, "#0b2a30");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    let s = 1976; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const vl = c.createLinearGradient(0, H, W, 0); vl.addColorStop(0, "rgba(120,190,200,0)"); vl.addColorStop(.5, "rgba(120,190,200,.07)"); vl.addColorStop(1, "rgba(120,190,200,0)");
+    c.fillStyle = vl; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 420; i++) {
+      const x = rnd() * W, y = rnd() * H, r = .3 + Math.pow(rnd(), 3) * 1.3, a = .15 + rnd() * .55;
+      c.fillStyle = `rgba(226,236,238,${a})`; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill();
+    }
+  }
+
+  function initPts(R){
+    pts = [];
+    for (let i = 0; i < 84; i++) {
+      const a = Math.random() * 6.283, r = 34 + Math.pow(Math.random(), .8) * 108;
+      pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022 });
+    }
+  }
+
+  /* étoiles dorées de la semaine : même tirage que sur le téléphone */
+  function etoiles(){
+    const ws = weekStart(), arr = [];
+    for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (i.done && i.doneAt >= ws && !isList(i) && !isMemo(i)) arr.push(i);
+    arr.sort((a, b) => a.doneAt - b.doneAt);
+    return arr.slice(-70).map(i => { const a = hashN(i.id) * 6.283, r = 40 + Math.sqrt(hashN(i.id + "r")) * 96; return { x: Math.cos(a) * r, y: Math.sin(a) * r, u: i.u, ph: hashN(i.id + "p") * 6.283 }; });
+  }
+
+  let etoilesL = [], alerte = false, veille = false;
+  function frame(t){
+    raf = requestAnimationFrame(frame);
+    if (document.hidden || !cx) return;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.drawImage(sky, 0, 0, W, H);
+    const size = Math.min(W * .68, H * .91), sc = size / 320, ox = W * .5, oy = H * .4;
+    const op = veille ? .38 : 1;
+    cx.save(); cx.translate(ox, oy); cx.scale(sc, sc); cx.globalAlpha = op;
+    const gl = cx.createRadialGradient(0, 0, 0, 0, 0, 80);
+    gl.addColorStop(0, `rgba(${alerte ? "236,95,95" : RGB},.12)`); gl.addColorStop(1, `rgba(${RGB},0)`); cx.fillStyle = gl; cx.fillRect(-160, -160, 320, 320);
+    for (const p of pts) {
+      p.a += p.sp;
+      const tr = p.r + Math.sin(t / 1900 + p.ph) * 12, tx = Math.cos(p.a) * tr, ty = Math.sin(p.a) * tr;
+      p.vx = (p.vx + (tx - p.x) * .005 + Math.sin(t / 900 + p.ph * 3) * .16) * .87;
+      p.vy = (p.vy + (ty - p.y) * .005 + Math.cos(t / 1100 + p.ph * 2) * .16) * .87;
+      p.x += p.vx; p.y += p.vy;
+    }
+    cx.lineWidth = .7 / sc * 1.6;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+      if (d2 < 784) { const d = Math.sqrt(d2); cx.strokeStyle = `rgba(${RGB},${.15 * (1 - d / 28)})`; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
+    }
+    for (const p of pts) {
+      const al = Math.min(1, .45 + .4 * Math.sin(t / 650 + p.ph));
+      if (p.s > 1.6) { cx.fillStyle = `rgba(${RGB},${al * .18})`; cx.beginPath(); cx.arc(p.x, p.y, p.s * 3.2, 0, 6.283); cx.fill(); }
+      cx.fillStyle = `rgba(${RGB},${al})`; cx.beginPath(); cx.arc(p.x, p.y, p.s, 0, 6.283); cx.fill();
+    }
+    for (let k = 1; k < etoilesL.length; k++) {
+      const a = etoilesL[k - 1], b = etoilesL[k], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 120) { cx.strokeStyle = `rgba(${GOLD},${.12 + .3 * (1 - d / 120)})`; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
+    }
+    for (const s of etoilesL) {
+      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = s.u === 3 ? 2.6 : 2.1;
+      cx.fillStyle = `rgba(${GOLD},.14)`; cx.beginPath(); cx.arc(s.x, s.y, rr * 3.2, 0, 6.283); cx.fill();
+      cx.strokeStyle = `rgba(${GOLD},${.55 * tw})`; cx.lineWidth = .8; cx.beginPath();
+      cx.moveTo(s.x - rr * 2.4, s.y); cx.lineTo(s.x + rr * 2.4, s.y); cx.moveTo(s.x, s.y - rr * 2.4); cx.lineTo(s.x, s.y + rr * 2.4); cx.stroke();
+      cx.fillStyle = `rgba(${GOLD},${tw})`; cx.beginPath(); cx.arc(s.x, s.y, rr, 0, 6.283); cx.fill();
+    }
+    if (alerte) {   // une étoile rouge qui bat doucement, quand quelque chose est en retard
+      const pu = .6 + .4 * Math.sin(t / 500);
+      cx.fillStyle = `rgba(236,95,95,${.2 * pu})`; cx.beginPath(); cx.arc(70, -62, 14, 0, 6.283); cx.fill();
+      cx.fillStyle = "rgba(255,140,140,.95)"; cx.beginPath(); cx.arc(70, -62, 3.2, 0, 6.283); cx.fill();
+    }
+    cx.restore();
+  }
+
+  function taches(){
+    const out = { now: [], jour: [], plus: [], retard: [], nb: 0 }, t = today();
+    for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) {
+      if (i.done || isList(i) || isMemo(i)) continue;
+      const b = bucket(i), x = { t: i.title || "", h: i.time || "", d: i.due || "", u: i.u || 1 };
+      if (i.due && i.due < t) out.retard.push(x);
+      else if (["now", "today", "matin", "aprem", "soir"].includes(b)) out.jour.push(x);
+      else if (b === "demain" || b === "semaine") out.plus.push(x);
+    }
+    const cmp = (a, b) => (b.u - a.u) || (a.h || "99").localeCompare(b.h || "99");
+    out.jour.sort(cmp); out.plus.sort((a, b) => (a.d || "9").localeCompare(b.d || "9") || cmp(a, b)); out.retard.sort(cmp);
+    return out;
+  }
+
+  function meteo(){
+    const c = LS.get("copilote_meteo", null); if (!c || !c.d || !c.d.time) return "";
+    const k = c.d.time.indexOf(today()); if (k < 0) return "";
+    let now = ""; if (c.h && c.h.time) { const j = c.h.time.indexOf(today() + "T" + pad(new Date().getHours()) + ":00"); if (j >= 0) now = Math.round(c.h.temperature_2m[j]) + " °C · "; }
+    return now + String(METEO_CODE(c.d.weather_code[k]) || "") + " · " + Math.round(c.d.temperature_2m_min[k]) + "–" + Math.round(c.d.temperature_2m_max[k]) + " °";
+  }
+
+  const carte = (cls, couleur, lib, txt, extra) => {
+    const c = el("div", "mnCard mnGl " + (cls || "")); c.style.borderLeftColor = couleur;
+    const i = el("i", "", lib); i.style.color = couleur; c.append(i, el("span", "", txt));
+    if (extra) c.append(el("em", "", extra));
+    return c;
+  };
+
+  function texte(){
+    const n = new Date(), hh = pad(n.getHours()), mm = pad(n.getMinutes());
+    root.querySelector(".mnClock").textContent = hh + ":" + mm;
+    root.querySelector(".mnDate").textContent = WD[n.getDay()] + " " + n.getDate() + " " + MO[n.getMonth()];
+    root.querySelector(".mnMet").textContent = meteo();
+    const hm = n.getHours() * 60 + n.getMinutes();
+    veille = hm >= 23 * 60 || hm < 6 * 60 + 30;
+    root.classList.toggle("veille", veille);
+    etoilesL = etoiles();
+    const T = taches(), colis = colisOpen().length + colisWay().length;
+    alerte = T.retard.length > 0;
+    const nb = T.jour.length + T.retard.length;
+    root.querySelector(".mnHint").textContent = (etoilesL.length ? etoilesL.length + (etoilesL.length > 1 ? " étoiles allumées" : " étoile allumée") + " cette semaine" : "Aucune étoile allumée pour l'instant") + (nb ? " · " + nb + (nb > 1 ? " choses" : " chose") + " maintenant" : "");
+    const st = root.querySelector(".mnStack"); st.textContent = "";
+    if (T.retard.length) st.append(carte("mnAlert", "#ff8c8c", "En retard", discret ? T.retard.length + (T.retard.length > 1 ? " choses" : " chose") : T.retard[0].t, !discret && T.retard.length > 1 ? "+" + (T.retard.length - 1) : ""));
+    st.append(carte("", "#d69e3a", "À faire", T.jour.length ? (discret ? T.jour.length + (T.jour.length > 1 ? " choses aujourd'hui" : " chose aujourd'hui") : T.jour[0].t) : "Rien de prévu aujourd'hui", !discret && T.jour.length ? (T.jour[0].h || "") + (T.jour.length > 1 ? "  +" + (T.jour.length - 1) : "") : ""));
+    st.append(carte("", "#2eb8c4", "À ne pas oublier", T.plus.length ? (discret ? T.plus.length + " à venir" : T.plus[0].t) : "Rien à l'horizon", !discret && T.plus.length ? dayLab(T.plus[0].d) : ""));
+    st.append(carte("", "#86a5ab", "À surveiller", colis ? colis + (colis > 1 ? " colis" : " colis") : "Rien à surveiller", ""));
+    const dm = new Date(); dm.setDate(dm.getDate() + (n.getHours() >= 6 ? 1 : 0));
+    const dl = ymd(dm), tm = []; for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (!i.done && !isList(i) && !isMemo(i) && i.due === dl && i.time) tm.push(i);
+    tm.sort((a, b) => a.time.localeCompare(b.time));
+    root.querySelector(".mnNuit").textContent = tm.length && !discret ? (n.getHours() >= 6 ? "Demain · " : "Aujourd'hui · ") + tm[0].time + " " + tm[0].title : "";
+  }
+
+  function taille(){
+    W = window.innerWidth; H = window.innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr; dessineCiel();
+  }
+
+  async function veilleEcran(){ try { if (navigator.wakeLock && !wl) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch (e) { wl = null; } }
+
+  function monte(){
+    if (root) return;
+    css();
+    root = el("div"); root.id = "maison";
+    cv = el("canvas"); cx = cv.getContext("2d");
+    const hint = el("div", "mnHint"), st = el("div", "mnStack"), top = el("div", "mnTop"), nuit = el("div", "mnNuit");
+    top.append(el("div", "mnDate"), el("div", "mnMet"));
+    const clim = el("div", "mnClim mnGl"); clim.style.display = "none"; top.append(clim);
+    const btn = el("div", "mnBtn", "◐"); btn.onclick = e => { e.stopPropagation(); discret = !discret; btn.style.opacity = discret ? ".7" : ".28"; texte(); };
+    root.append(cv, el("div", "mnClock"), top, hint, st, nuit, btn);
+    // appui long sur l'heure : quitter le mode écran maison
+    const ck = root.querySelector(".mnClock");
+    ck.addEventListener("pointerdown", () => { hold = setTimeout(() => { LS.set(MN_LS, "off"); maj(); }, 1500); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => ck.addEventListener(ev, () => clearTimeout(hold)));
+    document.body.appendChild(root);
+    taille(); initPts(); texte();
+    raf = requestAnimationFrame(frame);
+    tick = setInterval(() => { try { texte(); if (typeof jvBriefPrep === "function") jvBriefPrep(); } catch (e) {} }, 15000);
+    try { jvBriefPrep(); } catch (e) {}
+    veilleEcran();
+    window.addEventListener("resize", taille);
+  }
+  function demonte(){
+    if (!root) return;
+    cancelAnimationFrame(raf); clearInterval(tick); window.removeEventListener("resize", taille);
+    try { if (wl) wl.release(); } catch (e) {} wl = null;
+    root.remove(); root = null; cx = null;
+  }
+  function maj(){
+    if (on()) monte(); else demonte();
+    const sl = document.getElementById("mnSl"); if (sl) sl.querySelectorAll("button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === (on() ? "on" : "off")));
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && root) { veilleEcran(); texte(); } });
+  if (/#maison\b/.test(location.hash)) LS.set(MN_LS, "on");
+  const sl = document.getElementById("mnSl");
+  if (sl) sl.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(MN_LS, b.dataset.v); maj(); try { vib(8); } catch (e2) {} };
+  window.__maisonMaj = maj; window.__maisonTexte = () => root && texte();
+  maj();
+})();
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 </script>
