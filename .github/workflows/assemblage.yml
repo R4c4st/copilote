@@ -1,0 +1,16 @@
+name: Assemblage de index.html
+
+# index.html est fabriqué à partir de src/ (outils/assembler.py). Ce contrôle vire au rouge si les deux divergent
+# (index.html modifié à la main, ou src/ modifié sans réassembler).
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'index.html', 'outils/assembler.py']
+  workflow_dispatch:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/assembler.py --verifier
