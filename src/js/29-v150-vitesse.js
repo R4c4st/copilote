@@ -356,6 +356,7 @@ body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay 
    L'écran devient noir (animations arrêtées) quand monsieur est parti ou dort ; il se rallume au retour, au réveil, au toucher.
    Les appareils pilotés sont ceux autorisés dans Réglages › Connexions › Maison (la liste suit par la mémoire chiffrée). */
 const DORT_LS = "copilote_dort";
+const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas votre maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
 async function haServ(dom, srv, data){ return haReq("POST", "/api/services/" + dom + "/" + srv, data || {}, 8000); }
 const haLampes = () => haListe().filter(x => ["light", "switch", "input_boolean"].includes(haDom(x.e)) && x.a.includes("onoff"));
 const haTele = () => haListe().find(x => haDom(x.e) === "media_player" && x.a.includes("onoff") && /t[ée]l[ée]|tv|apple ?tv/i.test(x.n + " " + x.e)) || null;
@@ -410,17 +411,16 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let E = {}, lu = 0, svcMA = null, noir = false, vu = 0, pT = 0, ouvert = false, joueur = "";
-  const radios = ["FIP", "France Inter", "France Culture", "France Musique", "TSF Jazz", "Radio Nova"];
+  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0;
   const st = id => E[id] || null;
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
   async function lit(){
     if (!document.body.classList.contains("maison")) return;
     const cx = await haCxLit().catch(() => null); if (!cx) return;
-    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = r.dit || "?"; return; }
+    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrCourt(r); return; }
     E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
     lu = Date.now(); window.__haErr = "";
-    if (svcMA === null) { const s = await haReq("GET", "/api/services", undefined, 8000); svcMA = !!(s.ok && Array.isArray(s.data) && s.data.some(d => d.domain === "music_assistant")); }
+    if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
     decide(); peint();
   }
   /* le noir : parti (person ≠ home), ou endormi (bonne nuit, ou Ne pas déranger le soir) ; réveillé par le réveil, le téléphone allumé le matin, « bonjour » */
@@ -449,81 +449,208 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     window.__cvPause = cache; try { window.__mnFond && window.__mnFond.pause && window.__mnFond.pause(cache); } catch (e) {}
   }
   const S2e = t => esc(String(t == null ? "" : t));
+  const allume = id => { const x = st(id); return !!x && ["on", "playing", "paused", "idle", "buffering"].includes(x.state); };
+  const ICO = {
+    lampe: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
+    tv: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>',
+    mus: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>' };
+  // une image : adresse de Home Assistant (relative) ou https ; mise en fond, jamais dans du HTML brut
+  function imUrl(u){
+    u = String(u || ""); if (!u) return "";
+    if (u[0] === "/") { const cx = HA_CX || {}, base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url); return base ? base + u : ""; }
+    return /^https?:\/\//.test(u) ? u : "";
+  }
+  const fond = u => u ? ` style="background-image:url('${S2e(u.replace(/['"()\\\s<>]/g, c => encodeURIComponent(c)))}')"` : "";
+  // les enceintes : celles de Music Assistant (demandées à Home Assistant), sinon les lecteurs autorisés ; jamais la télé
+  function enceintes(){
+    const tv = haTele();
+    const L = MA && MA.p.length ? MA.p.map(e => ({ e, n: (st(e) && st(e).attributes && st(e).attributes.friendly_name) || e })) : haListe().filter(x => haDom(x.e) === "media_player").map(x => ({ e: x.e, n: x.n }));
+    return L.filter(x => st(x.e) && st(x.e).state !== "unavailable" && (!tv || x.e !== tv.e));
+  }
+  function groupe(){ const J = st(joueur), gm = J && J.attributes && Array.isArray(J.attributes.group_members) ? J.attributes.group_members : []; return joueur ? [joueur].concat(gm.filter(e => e !== joueur)) : []; }
+  function telecommande(tv){
+    const id = "remote." + tv.e.split(".")[1]; if (st(id)) return id;
+    const n = (st(tv.e) && st(tv.e).attributes && st(tv.e).attributes.friendly_name) || tv.n;
+    return Object.keys(E).find(k => k.startsWith("remote.") && E[k].attributes && E[k].attributes.friendly_name === n) || "";
+  }
+  async function maLit(){
+    maAt = Date.now();
+    const r = await haReq("POST", "/api/template", { template: "{% set p = integration_entities('music_assistant') | select('match', 'media_player') | list %}{{ {'p': p, 'c': (config_entry_id(p[0]) if p else '')} | tojson }}" }, 8000);
+    const d = r.ok && r.data && typeof r.data === "object" ? r.data : null;
+    MA = { p: d && Array.isArray(d.p) ? d.p.filter(e => haEid(e)) : [], c: d && typeof d.c === "string" ? d.c : "" };
+  }
+  // la bibliothèque (playlists, albums récents) : à l'ouverture de la fenêtre Musique, gardée 10 min
+  async function bibLit(force){
+    if (!MA || !MA.c || (!force && BIB && !BIB.err && Date.now() - bibAt < 600e3)) return;
+    bibAt = Date.now();
+    const q = (mt, ob, lim) => haReq("POST", "/api/services/music_assistant/get_library?return_response", { config_entry_id: MA.c, media_type: mt, order_by: ob, limit: lim }, 12000);
+    const [p, a] = await Promise.all([q("playlist", "name", 40), q("album", "last_played", 12)]);
+    const it = r => r.ok && r.data && r.data.service_response && Array.isArray(r.data.service_response.items)
+      ? r.data.service_response.items.filter(x => x && x.uri && x.name).map(x => ({ u: String(x.uri), n: String(x.name), i: typeof x.image === "string" ? x.image : (x.image && (x.image.url || x.image.path)) || "" })) : null;
+    const P = it(p), A = it(a);
+    BIB = P === null && A === null ? { err: true } : { p: P || [], a: A || [] };
+    if (pan === "mus") peintPan();
+  }
+  // la quatrième colonne : trois vignettes en verre (Lampes, Apple TV, Musique) ; un appui ouvre la grande fenêtre
+  const tuile = (p, ico, nom, etat, on) => `<button data-p="${p}" class="mnCard mnTuile${on ? " on" : ""}">${ico}<div class="tx"><b>${S2e(nom)}</b><em>${S2e(etat)}</em></div></button>`;
   function peint(){
+    const lay = document.getElementById("mnLay"), g = lay && lay.querySelector(".mnCards"); if (!g) return;
+    const L = haLampes(), tv = haTele(), P = enceintes();
+    if (!joueur || !P.some(x => x.e === joueur)) { const j = P.find(x => st(x.e).state === "playing"); joueur = j ? j.e : P.length ? P[0].e : ""; }
+    let t = g.querySelector(".mnTuiles");
+    if (!L.length && !tv && !P.length) { if (t) t.remove(); g.style.gridTemplateColumns = ""; }
+    else {
+      if (!t) { t = document.createElement("div"); t.className = "mnTuiles"; t.onclick = e => { const b = e.target.closest("button[data-p]"); if (b) { e.stopPropagation(); ouvre(b.dataset.p); } }; }
+      if (t.parentNode !== g) g.append(t);
+      g.style.gridTemplateColumns = "repeat(4,1fr)";
+      const on = L.filter(x => allume(x.e)).length, T = tv && st(tv.e), tvOn = !!T && allume(tv.e), J = st(joueur), joue = !!J && J.state === "playing";
+      t.innerHTML = (L.length ? tuile("lampes", ICO.lampe, "Lampes", on ? on + (on > 1 ? " allumées" : " allumée") : "éteintes", on > 0) : "")
+        + (tv ? tuile("tv", ICO.tv, tv.n, tvOn ? (T.attributes.app_name || T.attributes.media_title || "allumée") : "éteinte", tvOn) : "")
+        + (P.length ? tuile("mus", ICO.mus, "Musique", joue ? (J.attributes.media_title || "en lecture") : "à l'arrêt", joue) : "");
+    }
+    if (pan) peintPan();
+  }
+  function ouvre(p){ pan = p; panT = Date.now(); if (p === "mus") bibLit(); peintPan(); }
+  function ferme(){ pan = ""; peintPan(); }
+  function peintPan(){
     const lay = document.getElementById("mnLay"); if (!lay) return;
-    const L = haLampes(), tv = haTele(), MA = Object.values(E).filter(x => x.entity_id.startsWith("media_player.") && x.attributes && (x.attributes.mass_player_type || x.attributes.mass_player_id)).map(x => ({ e: x.entity_id, n: x.attributes.friendly_name || x.entity_id, a: ["lecture", "volume"] })),
-      P = haLecteurs().concat(MA).filter((x, i, A) => A.findIndex(y => y.e === x.e) === i);
-    // la carte Maison, quatrième carte en verre
-    let c = lay.querySelector(".mnCard.maisonC");
-    if (!c && (L.length || tv)) { c = document.createElement("div"); c.className = "mnCard maisonC"; lay.querySelector(".mnCards").append(c); lay.querySelector(".mnCards").style.gridTemplateColumns = "repeat(4,1fr)";
-      c.onclick = e => { const b = e.target.closest("button[data-h]"); if (b) { e.stopPropagation(); agit(b.dataset.h, b.dataset.e); } }; }
-    if (c) {
-      const on = id => { const x = st(id); return x && (x.state === "on" || x.state === "playing" || x.state === "idle" || x.state === "paused"); };
-      c.innerHTML = `<i style="color:#9fd8de">Maison</i><div class="mnChips">${L.map(x => `<button data-h="lampe" data-e="${S2e(x.e)}" class="${on(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}${tv ? `<button data-h="tv" data-e="${S2e(tv.e)}" class="${on(tv.e) ? "on" : ""}">${S2e(tv.n)}</button>` : ""}</div>
-        <div class="mnChips sc"><button data-h="pars">je pars</button><button data-h="nuit">bonne nuit</button></div>`;
+    let d = lay.querySelector(".mnPan");
+    document.body.classList.toggle("mnPanOn", !!pan);
+    if (!pan) { if (d) d.classList.remove("on"); return; }
+    if (!d) {
+      d = document.createElement("div"); d.className = "mnPan"; d.innerHTML = '<div class="mnPanIn"></div>'; lay.append(d);
+      d.addEventListener("click", e => {
+        if (!e.target.closest(".mnPanIn")) { ferme(); return; }
+        const b = e.target.closest("button[data-a]"); if (b) { e.stopPropagation(); panT = Date.now(); agit(b.dataset.a, b.dataset.v || "", b.dataset.t || ""); }
+      });
+      d.addEventListener("pointerdown", () => { panT = Date.now(); });
+      d.addEventListener("input", e => { if (e.target.matches("input[type=range]")) { panT = Date.now(); clearTimeout(pT); pT = setTimeout(() => agit("vol", e.target.value), 250); } });
     }
-    // la musique : une pastille sous l'heure, un lecteur en verre au toucher
-    let m = lay.querySelector(".mnMus");
-    if (!m && P.length) { m = document.createElement("button"); m.className = "mnMus"; lay.append(m); m.onclick = e => { e.stopPropagation(); ouvert = !ouvert; peint(); };
-      const pan = document.createElement("div"); pan.className = "mnLect"; lay.append(pan); pan.onclick = e => { const b = e.target.closest("button[data-m]"); if (b) { e.stopPropagation(); musique(b.dataset.m, b.dataset.v); } };
-      pan.addEventListener("input", e => { if (e.target.matches("input[type=range]")) { clearTimeout(pT); pT = setTimeout(() => musique("vol", e.target.value), 250); } }); }
-    if (m) {
-      const joue = P.map(x => st(x.e)).find(x => x && x.state === "playing");
-      if (!joueur || !P.some(x => x.e === joueur)) joueur = (joue && joue.entity_id) || P[0].e;
-      const J = st(joueur) || {}, A = J.attributes || {}, titre = A.media_title ? A.media_title + (A.media_artist ? " · " + A.media_artist : "") : "";
-      m.innerHTML = `<span class="mnNote">♪</span><span>${joue ? S2e(titre || "en lecture") : "musique"}</span>`;
-      const pan = lay.querySelector(".mnLect"); pan.classList.toggle("on", ouvert);
-      if (ouvert) {
-        const cx = HA_CX || {}, base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url), img = A.entity_picture && base ? base + A.entity_picture : "";
-        pan.innerHTML = `<div class="lt">${img ? `<img src="${S2e(img)}" alt="">` : `<div class="ph">♪</div>`}<div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.app_name || J.state || "")}</span></div></div>
-          <div class="ctl"><button data-m="prec" aria-label="précédent">⏮</button><button data-m="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? "⏸" : "▶"}</button><button data-m="suiv" aria-label="suivant">⏭</button></div>
-          <input type="range" min="0" max="100" value="${Math.round((A.volume_level || 0) * 100)}" aria-label="volume">
-          <div class="mnChips">${P.map(x => `<button data-m="choix" data-v="${S2e(x.e)}" class="${x.e === joueur ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
-          ${svcMA ? `<div class="mnChips">${radios.map(r => `<button data-m="radio" data-v="${S2e(r)}">${S2e(r)}</button>`).join("")}</div>` : `<p class="small" style="margin:8px 0 0">Les radios arrivent avec Music Assistant.</p>`}`;
-      }
+    d.classList.add("on");
+    const In = d.querySelector(".mnPanIn"), ae = document.activeElement;
+    if (ae && In.contains(ae) && ae.type === "range") return;   // pas de nouveau dessin pendant que le curseur glisse
+    const md = In.querySelector(".md"), s1 = In.scrollTop, s2 = md ? md.scrollTop : 0;
+    In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">✕</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : panMus());
+    In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
+  }
+  const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
+  function panTv(){
+    const tv = haTele(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
+    const T = st(tv.e) || { state: "off", attributes: {} }, A = T.attributes || {}, on = allume(tv.e), rm = telecommande(tv);
+    const src = Array.isArray(A.source_list) ? A.source_list.slice(0, 18) : [];
+    const pad = rm ? `<div class="pad"><button data-a="cmd" data-v="up" class="u" aria-label="haut">▲</button><button data-a="cmd" data-v="left" class="l" aria-label="gauche">◀</button><button data-a="cmd" data-v="select" class="ok">OK</button><button data-a="cmd" data-v="right" class="r" aria-label="droite">▶</button><button data-a="cmd" data-v="down" class="d" aria-label="bas">▼</button></div>` : `<p class="vide">Télécommande indisponible : Home Assistant ne montre pas la télécommande de l'Apple TV.</p>`;
+    return `<h3>${S2e(tv.n)}</h3>
+      <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.tv}</div><div><b>${S2e(on ? (A.media_title || A.app_name || "allumée") : "éteinte")}</b><span>${S2e(on && A.media_title ? (A.app_name || "") : "")}</span></div>
+        <button data-a="tvOnOff" class="pw${on ? " on" : ""}" aria-label="marche ou arrêt">⏻</button></div>
+      ${on ? `<div class="tvz">${pad}<div class="cote">
+          <div class="ctl">${rm ? `<button data-a="cmd" data-v="menu" aria-label="retour">↩</button>` : ""}<button data-a="tvPause" class="gros" aria-label="lecture ou pause">${T.state === "playing" ? "⏸" : "▶"}</button>${rm ? `<button data-a="cmd" data-v="home" aria-label="accueil">⌂</button>` : ""}</div>
+          <div class="ctl"><button data-a="tvVol" data-v="moins" aria-label="baisser le son">−</button><span class="vl">volume</span><button data-a="tvVol" data-v="plus" aria-label="monter le son">+</button></div>
+        </div></div>
+        ${src.length ? `<div class="apps">${src.map(s => `<button data-a="app" data-v="${S2e(s)}" class="${A.source === s || A.app_name === s ? "on" : ""}">${S2e(s)}</button>`).join("")}</div>` : ""}` : `<p class="vide">Touchez ⏻ pour l'allumer.</p>`}`;
+  }
+  function bibHtml(){
+    if (!MA || !MA.c) return `<p class="vide">Vos playlists apparaîtront ici quand Music Assistant sera relié à Home Assistant.</p>`;
+    if (!BIB) return `<p class="vide">Je charge la bibliothèque…</p>`;
+    if (BIB.err || (!BIB.p.length && !BIB.a.length)) return `<p class="vide">Bibliothèque vide : reliez Apple Music dans Music Assistant (le jeton), puis rouvrez cette fenêtre.</p>`;
+    const grille = (L, t) => `<div class="bgr">${L.map(x => `<button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button>`).join("")}</div>`;
+    return (BIB.p.length ? `<i>Playlists</i>${grille(BIB.p, "playlist")}` : "") + (BIB.a.length ? `<i>Albums récents</i>${grille(BIB.a, "album")}` : "");
+  }
+  function panMus(){
+    const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state);
+    return `<h3>Musique</h3><div class="mz"><div class="mg">
+        <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
+        <div class="ctl"><button data-a="prec" aria-label="précédent">⏮</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? "⏸" : "▶"}</button><button data-a="suiv" aria-label="suivant">⏭</button></div>
+        <input type="range" min="0" max="100" value="${Math.round((A.volume_level || 0) * 100)}" aria-label="volume">
+        <i>Enceintes</i>
+        <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
+        <p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>
+      </div><div class="md">${bibHtml()}</div></div>`;
+  }
+  async function agit(a, v, t){
+    if (a === "ferme") { ferme(); return; }
+    const tv = haTele(); let r = null;
+    if (a === "lampe") { if (haLampes().some(y => y.e === v)) r = await haServ(haDom(v), "toggle", { entity_id: v }); }
+    else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
+    else if (a === "tvPause" && tv) r = await haServ("media_player", "media_play_pause", { entity_id: tv.e });
+    else if (a === "tvVol" && tv) r = await haServ("media_player", v === "plus" ? "volume_up" : "volume_down", { entity_id: tv.e });
+    else if (a === "app" && tv) r = await haServ("media_player", "select_source", { entity_id: tv.e, source: v });
+    else if (a === "cmd" && tv) { const rm = telecommande(tv); if (rm && /^(up|down|left|right|select|menu|home)$/.test(v)) r = await haServ("remote", "send_command", { entity_id: rm, command: v }); }
+    else if (a === "enc") {
+      const J = st(joueur), G = groupe();
+      if (!joueur || !J || !["playing", "paused"].includes(J.state)) { joueur = v; peint(); return; }
+      if (v === joueur) { if (G.length > 1) toast("c'est l'enceinte principale : retirez d'abord les autres"); return; }
+      r = G.includes(v) ? await haServ("media_player", "unjoin", { entity_id: v }) : await haServ("media_player", "join", { entity_id: joueur, group_members: [v] });
     }
-  }
-  async function agit(h, e){
-    if (h === "lampe") { const x = haLampes().find(y => y.e === e); if (x) { await haServ(haDom(e) === "input_boolean" ? "input_boolean" : haDom(e), "toggle", { entity_id: e }); } }
-    else if (h === "tv") { const on = st(e) && st(e).state !== "off" && st(e).state !== "standby"; await haServ("media_player", on ? "turn_off" : "turn_on", { entity_id: e }); }
-    else if (h === "pars" || h === "nuit") { const r = await maisonScene(h); try { toast(r.dit); speak(r.dit); } catch (x) {} }
-    setTimeout(lit, 900);
-  }
-  async function musique(a, v){
-    const e = joueur; if (!e && a !== "choix") return;
-    if (a === "choix") { joueur = v; peint(); return; }
-    if (a === "pause") await haServ("media_player", "media_play_pause", { entity_id: e });
-    else if (a === "suiv") await haServ("media_player", "media_next_track", { entity_id: e });
-    else if (a === "prec") await haServ("media_player", "media_previous_track", { entity_id: e });
-    else if (a === "vol") await haServ("media_player", "volume_set", { entity_id: e, volume_level: Math.max(0, Math.min(1, (+v || 0) / 100)) });
-    else if (a === "radio") await haServ("music_assistant", "play_media", { entity_id: e, media_id: v, media_type: "radio" });
-    setTimeout(lit, 1200);
+    else if (a === "joue" && joueur && /^(playlist|album)$/.test(t)) r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "replace" });
+    else if (joueur && a === "pause") r = await haServ("media_player", "media_play_pause", { entity_id: joueur });
+    else if (joueur && a === "suiv") r = await haServ("media_player", "media_next_track", { entity_id: joueur });
+    else if (joueur && a === "prec") r = await haServ("media_player", "media_previous_track", { entity_id: joueur });
+    else if (joueur && a === "vol") r = await haServ("media_player", "volume_set", { entity_id: joueur, volume_level: Math.max(0, Math.min(1, (+v || 0) / 100)) });
+    if (r && !r.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(r));
+    setTimeout(lit, a === "cmd" ? 1500 : 900);
   }
   function css(){
     if (document.getElementById("mnHaCss")) return;
     const s = document.createElement("style"); s.id = "mnHaCss";
     s.textContent = `
-#mnLay .mnChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-#mnLay .mnChips button{padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:13px;background:transparent}
-#mnLay .mnChips button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
-#mnLay .mnChips.sc button{border-style:dashed}
-#mnLay .mnMus{position:absolute;left:40px;top:calc(122px + var(--sat));display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.1);color:var(--fg);font-size:15px;max-width:340px;pointer-events:auto;text-shadow:0 1px 10px rgba(0,0,0,.7)}
-#mnLay .mnMus span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mnLay .mnNote{color:#2eb8c4;font-size:18px}
-#mnLay .mnLect{position:absolute;left:40px;top:calc(172px + var(--sat));width:360px;padding:18px 20px;border-radius:22px;background:rgba(6,12,24,.55);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:auto;display:none}
-#mnLay .mnLect.on{display:block}
-#mnLay .mnLect .lt{display:flex;gap:14px;align-items:center}
-#mnLay .mnLect img,#mnLay .mnLect .ph{width:64px;height:64px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.05);display:grid;place-items:center;color:#2eb8c4;font-size:26px}
-#mnLay .mnLect b{display:block;font-weight:400;font-size:17px}
-#mnLay .mnLect .lt span{font-size:13px;color:var(--mut)}
-#mnLay .mnLect .ctl{display:flex;justify-content:center;gap:18px;margin:14px 0 8px}
-#mnLay .mnLect .ctl button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);font-size:16px}
-#mnLay .mnLect .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:20px}
-#mnLay .mnLect input[type=range]{width:100%;accent-color:#2eb8c4}
-body.maison.mnVeille:not(.mnReveil) #mnLay .mnMus{opacity:.35}`;
+#mnLay .mnChips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+#mnLay .mnChips button,#mnLay .mnPan .apps button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:14px;background:transparent}
+#mnLay .mnChips button.on,#mnLay .mnPan .apps button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
+body.maison #hint{opacity:0}
+#mnLay .mnTuiles{display:flex;flex-direction:column;gap:12px;min-width:0}
+#mnLay .mnTuile{flex:1 1 0;flex-direction:row;align-items:center;gap:14px;min-height:0;padding:10px 18px;cursor:pointer}
+#mnLay .mnTuile svg{width:30px;height:30px;flex:none;fill:none;stroke:#9fd8de;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnTuile.on{border-color:rgba(214,158,58,.7)}
+#mnLay .mnTuile.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
+#mnLay .mnTuile .tx{min-width:0}
+#mnLay .mnTuile b{display:block;font-weight:400;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnTuile em{display:block;font-style:normal;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnTuile.on em{color:#f2cd82}
+#mnLay .mnPan{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.38);pointer-events:auto}
+#mnLay .mnPan.on{display:flex}
+#mnLay .mnPanIn{position:relative;width:min(880px,88vw);max-height:84vh;overflow:auto;padding:26px 30px;border-radius:28px;background:rgba(10,18,32,.45);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 30px 80px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:var(--fg);text-align:left}
+#mnLay .mnPan h3{margin:0 0 18px;font-weight:300;font-size:26px}
+#mnLay .mnPan i{display:block;font-style:normal;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#9fd8de;margin:6px 0 10px}
+#mnLay .mnPan button{font:inherit;cursor:pointer}
+#mnLay .mnPan .x{position:absolute;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--mut);background:transparent;font-size:16px}
+#mnLay .mnPan .vide{font-size:14px;color:var(--mut);margin:8px 0}
+#mnLay .mnPan .aide{font-size:12px;color:var(--mut);margin:8px 0 0}
+#mnLay .mnPan .lgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+#mnLay .mnPan .lp{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:var(--fg);text-align:left}
+#mnLay .mnPan .lp svg{width:36px;height:36px;fill:none;stroke:#9fd8de;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnPan .lp.on{border-color:rgba(214,158,58,.8);background:rgba(214,158,58,.12);box-shadow:0 0 24px rgba(214,158,58,.22)}
+#mnLay .mnPan .lp.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
+#mnLay .mnPan .lp b{font-weight:400;font-size:18px}
+#mnLay .mnPan .lp em{font-style:normal;font-size:13px;color:var(--mut)}
+#mnLay .mnPan .lp.on em{color:#f2cd82}
+#mnLay .mnPan .lt{display:flex;gap:16px;align-items:center}
+#mnLay .mnPan .ph{width:72px;height:72px;flex:none;border-radius:14px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
+#mnLay .mnPan .ph svg,#mnLay .mnPan .im svg{width:30px;height:30px;fill:none;stroke:#2eb8c4;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnPan .lt b{display:block;font-weight:400;font-size:18px}
+#mnLay .mnPan .lt span{font-size:13px;color:var(--mut)}
+#mnLay .mnPan .pw{margin-left:auto;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--mut);font-size:22px}
+#mnLay .mnPan .pw.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 18px rgba(214,158,58,.3)}
+#mnLay .mnPan .tvz{display:flex;gap:40px;align-items:center;justify-content:center;margin:24px 0 8px}
+#mnLay .mnPan .pad{position:relative;width:214px;height:214px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04)}
+#mnLay .mnPan .pad button{position:absolute;width:64px;height:64px;border-radius:50%;background:transparent;border:0;color:var(--fg);font-size:18px}
+#mnLay .mnPan .pad .u{top:2px;left:75px}#mnLay .mnPan .pad .d{bottom:2px;left:75px}#mnLay .mnPan .pad .l{left:2px;top:75px}#mnLay .mnPan .pad .r{right:2px;top:75px}
+#mnLay .mnPan .pad .ok{left:63px;top:63px;width:88px;height:88px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);font-size:16px}
+#mnLay .mnPan .cote{display:flex;flex-direction:column;gap:22px}
+#mnLay .mnPan .ctl{display:flex;justify-content:center;align-items:center;gap:18px;margin:14px 0 6px}
+#mnLay .mnPan .ctl button{width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:17px}
+#mnLay .mnPan .ctl .gros{width:62px;height:62px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:20px}
+#mnLay .mnPan .vl{font-size:13px;color:var(--mut);min-width:64px;text-align:center}
+#mnLay .mnPan .apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#mnLay .mnPan .mz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:30px}
+#mnLay .mnPan .md{max-height:58vh;overflow:auto}
+#mnLay .mnPan input[type=range]{width:100%;accent-color:#2eb8c4;margin:6px 0 14px}
+#mnLay .mnPan .bgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:14px;margin-bottom:18px}
+#mnLay .mnPan .bgr button{display:flex;flex-direction:column;gap:6px;background:transparent;border:0;color:var(--fg);text-align:left;padding:0}
+#mnLay .mnPan .bgr .im{width:100%;aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
+#mnLay .mnPan .bgr .n{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`;
     document.head.appendChild(s);
   }
-  document.addEventListener("pointerdown", e => { if (ouvert && !e.target.closest(".mnLect,.mnMus")) { ouvert = false; peint(); } }, true);
+  setInterval(() => { if (pan && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
   setInterval(() => { if (!document.hidden) lit(); }, 20e3);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) lit(); });
@@ -675,12 +802,13 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     lay.querySelector(".mnMet").textContent = meteo();
     const hm = n.getHours() * 60 + n.getMinutes();
     document.body.classList.toggle("mnVeille", hm >= 23 * 60 || hm < 6 * 60 + 30);
-    const T = taches(), colis = colisOpen().length, g = lay.querySelector(".mnCards"); g.textContent = "";
+    const T = taches(), colis = colisOpen().length, g = lay.querySelector(".mnCards"), garde = g.querySelector(".mnTuiles"); g.textContent = "";
     const hHr = x => x.h ? filHFr(x.h) : "";
     if (T.retard.length) g.append(carte("alerte", "#ff8c8c", "En retard", discret ? [{ t: pl(T.retard.length, "chose", "choses") }] : T.retard.slice(0, 2).map(x => ({ t: x.t, x: dayLab(x.d) }))));
     else g.append(carte("", "#d69e3a", "À faire", T.jour.length ? (discret ? [{ t: pl(T.jour.length, "chose aujourd'hui", "choses aujourd'hui") }] : T.jour.slice(0, 2).map(x => ({ t: x.t, x: hHr(x) }))) : [{ t: "Rien de prévu aujourd'hui" }]));
     g.append(carte("", "#2eb8c4", "À ne pas oublier", T.plus.length ? (discret ? [{ t: pl(T.plus.length, "chose à venir", "choses à venir") }] : T.plus.slice(0, 2).map(x => ({ t: x.t, x: dayLab(x.d) + (x.h ? " · " + hHr(x) : "") }))) : [{ t: "Rien à l'horizon" }]));
     g.append(carte("", "#86a5ab", "À surveiller", T.retard.length && T.jour.length ? [{ t: pl(T.jour.length, "chose aujourd'hui", "choses aujourd'hui") }].concat(colis ? [{ t: pl(colis, "colis à récupérer", "colis à récupérer") }] : []) : [{ t: colis ? pl(colis, "colis à récupérer", "colis à récupérer") : "Rien à surveiller" }]));
+    if (garde) g.append(garde);   // v170 : la colonne Maison n'est plus effacée à chaque passage
     // la nuit : une seule ligne, le premier rendez-vous de la journée qui vient
     const dm = new Date(); dm.setDate(dm.getDate() + (n.getHours() >= 6 ? 1 : 0));
     const dl = ymd(dm), tm = []; for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) if (!i.done && !isList(i) && !isMemo(i) && i.due === dl && i.time) tm.push(i);
