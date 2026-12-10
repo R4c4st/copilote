@@ -749,6 +749,9 @@ body.maison #hint{opacity:0}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
 body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
 #mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
+html:has(body.maison),body.maison{height:100%;min-height:0!important;overflow:hidden}
+body.maison{box-sizing:border-box}
+body.maison #alt{display:none}
 body.mnDiscret #mnLay .mnCards{align-items:end}
 body.mnDiscret #mnLay .mnCards>.mnCard{min-height:0;padding:11px 18px;justify-content:center}
 body.mnDiscret #mnLay .mnCards>.mnCard span{display:none}
