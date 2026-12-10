@@ -432,6 +432,7 @@ function cvInit(){
   }
 }
 function cvFrame(t){
+  if (window.__cvPause) { requestAnimationFrame(cvFrame); return; }   // v169 : écran noir, rien ne se dessine
   requestAnimationFrame(cvFrame);
   if (!isConst() || document.hidden) return;
   cvInit();

@@ -44,7 +44,7 @@ async function haCxLit(){
   if (HA_CX && !(HA_CX.url && HA_CX.tok)) HA_CX = null;
   HA_CXLU = true; return HA_CX;
 }
-async function haCxEcrit(url, tok){
+async function haCxEcrit(url, tok, ext){
   if (!MEM.key) return { st: "verrouillée" };
   const u = haUrlNet(url); if (!u) return { st: "adresse" };
   await haCxLit();
@@ -53,7 +53,8 @@ async function haCxEcrit(url, tok){
   if (garde) tok = HA_CX.tok;   // changer l'adresse sans recoller le jeton
   if (tok.length < 20 || tok.length > 2000 || /\s/.test(tok)) return { st: "jeton" };
   const o = { url: u, tok, at: Date.now() };
-  if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;   // même adresse, même jeton : l'empreinte reconnue reste
+  if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;
+  { const x = ext === undefined ? (HA_CX && HA_CX.ext) || "" : haUrlNet(ext); if (ext && !x) return { st: "adresse" }; if (x && !/^https:/.test(x)) return { st: "ext_https" }; if (x) o.ext = x; }   // v169 : l'adresse du dehors, toujours en https   // même adresse, même jeton : l'empreinte reconnue reste
   await kvSet(HA_KV, await memSeal(HA_KV, o));
   HA_CX = o; HA_CXLU = true; HA_IDOK = null; haEtatMaj({ st: "", err: "", at: 0 });
   return { st: "ok" };
@@ -128,22 +129,30 @@ async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
   if (!/^\/api\/[A-Za-z0-9_.\/-]*$/.test(path)) return { ok: false, err: "chemin", dit: "demande refusée" };
-  const url = cx.url + path, voie = haVoie(location.protocol, cx.url, !!haHttp()), t = ms || HA_TO;
-  if (voie === "mixte") return { ok: false, err: "mixte", dit: HA_MIXTE };
-  const v = await haVerifie(cx, voie);   // sans jeton : est-ce bien SA maison ? sinon le jeton ne part pas
-  if (!v.ok) return v;
-  const headers = { Authorization: "Bearer " + cx.tok, "Content-Type": "application/json" };
-  let status = 0, data = null;
-  try { ({ status, data } = await haEnvoi(voie, url, method, headers, body, t)); }
-  catch (e) { return haErrTransport(e, voie, t, cx.url); }
-  if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
-  if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
-  if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
-  if (!cx.emp && v.id && HA_CX === cx) {   // premier appel accepté avec le jeton (le premier « tester ») : l'empreinte est apprise
-    try { cx.emp = { h: v.id.h, t: v.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {}
+  const natif = !!haHttp(), t = ms || HA_TO;
+  // v169 : les voies possibles, dans l'ordre : l'adresse de la maison (si ce n'est pas du http depuis une page https), puis celle du dehors
+  const voies = [];
+  if (haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
+  if (cx.ext && cx.ext !== cx.url) voies.push({ base: cx.ext, ext: true });
+  if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoutez l'adresse du dehors (https) dans les réglages." };
+  let der = null;
+  for (let k = 0; k < voies.length; k++) {
+    const V = voies[k], voie = haVoie(location.protocol, V.base, natif), dernier = k === voies.length - 1, tk = dernier ? t : Math.min(t, 2500);
+    if (!V.ext) { const v = await haVerifie(cx, voie); if (!v.ok) { der = v; if (!dernier && (v.err === "injoignable" || v.err === "delai")) continue; return v; } }
+    const headers = { Authorization: "Bearer " + cx.tok, "Content-Type": "application/json" };
+    let status = 0, data = null;
+    try { ({ status, data } = await haEnvoi(voie, V.base + path, method, headers, body, tk)); }
+    catch (e) { der = haErrTransport(e, voie, tk, V.base); if (!dernier) continue; return der; }
+    if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
+    if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
+    if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
+    if (!V.ext && !cx.emp && HA_IDOK && HA_IDOK.id && HA_CX === cx) { try { cx.emp = { h: HA_IDOK.id.h, t: HA_IDOK.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {} }
+    HA_VOIE = V.ext ? "dehors" : "maison";
+    return { ok: true, status, data };
   }
-  return { ok: true, status, data };
+  return der || { ok: false, err: "injoignable", dit: "Home Assistant injoignable." };
 }
+let HA_VOIE = "";
 async function haTester(){
   const r = await haReq("GET", "/api/", undefined, 5000);
   const ok = r.ok && r.data && typeof r.data === "object" && /api running/i.test(String(r.data.message || ""));
@@ -593,6 +602,7 @@ async function haPaint(){
   box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que vous autorisez ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
     <p class="small" id="haSt" style="margin:4px 0">${st}</p>${lim ? `<p class="small" id="haLim" style="margin:4px 0;color:var(--u3)">${S2(lim)}</p>` : ""}
     <input id="haUrl" placeholder="adresse locale : http://192.168.1.20:8123" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
+    <input id="haExt" placeholder="adresse du dehors (https://….ui.nabu.casa), facultatif" value="${S2(cx && cx.ext ? cx.ext : "")}" autocomplete="off" inputmode="url">
     <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
@@ -616,7 +626,7 @@ async function haPaint(){
   $("haBrMode").value = Br.mode;
   $("haRep").value = haRepMode(); $("haRep").onchange = () => { haEcrit({ rep: $("haRep").value }); };
   $("haSave").onclick = async () => {
-    const r = await haCxEcrit($("haUrl").value, $("haTok").value); $("haTok").value = "";
+    const r = await haCxEcrit($("haUrl").value, $("haTok").value, $("haExt") ? $("haExt").value : undefined); $("haTok").value = "";
     if (r.st !== "ok") { toast(r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvrez d'abord la mémoire"); return; }
     toast("connexion enregistrée, chiffrée"); await haTester(); haPaint();
   };
