@@ -263,6 +263,22 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   window.__mnFond = { monte, demonte, charge, pause };
 })();
 
+/* v177 · les icônes de l'écran maison, dessinées (pas de caractères : iOS en fait des émojis carrés) */
+const MN_IC = (() => {
+  const t = (d, plein) => `<svg class="ic${plein ? " pl" : ""}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  return {
+    prec: t('<rect x="5" y="5" width="2.6" height="14" rx="1.1"/><path d="M19 5.8v12.4a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l8.8-6.2a.8.8 0 0 1 1.2.7z"/>', 1),
+    suiv: t('<rect x="16.4" y="5" width="2.6" height="14" rx="1.1"/><path d="M5 5.8v12.4a.8.8 0 0 0 1.2.7l8.8-6.2a.8.8 0 0 0 0-1.4L6.2 5.1A.8.8 0 0 0 5 5.8z"/>', 1),
+    lire: t('<path d="M8 5.6v12.8a.9.9 0 0 0 1.4.8l10-6.4a.9.9 0 0 0 0-1.6l-10-6.4A.9.9 0 0 0 8 5.6z"/>', 1),
+    pause: t('<rect x="6.5" y="5" width="4" height="14" rx="1.3"/><rect x="13.5" y="5" width="4" height="14" rx="1.3"/>', 1),
+    retour: t('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+    accueil: t('<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M6 9v11h12V9"/>'),
+    marche: t('<path d="M12 3.5v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/>'),
+    moins: t('<path d="M6 12h12"/>'), plus: t('<path d="M12 6v12M6 12h12"/>'), fermer: t('<path d="M7 7l10 10M17 7 7 17"/>'),
+    haut: t('<path d="m6 15 6-6 6 6"/>'), bas: t('<path d="m6 9 6 6 6-6"/>'), gauche: t('<path d="m15 6-6 6 6 6"/>'), droite: t('<path d="m9 6 6 6-6 6"/>')
+  };
+})();
+
 /* ---------- v168 · ÉCRAN MAISON : le chauffage du salon, en verre ----------
    Par Netatmo, comme sur le téléphone (la clé Netatmo arrive avec les autres clés, par le coffre) : pas besoin de Home Assistant.
    Sous la date : la pièce, la mesure, la consigne, le mode ; un toucher ouvre le réglage de toutes les pièces. */
@@ -326,7 +342,7 @@ body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay 
     try { pan.style.top = Math.round(w.getBoundingClientRect().bottom + 12) + "px"; } catch (e) {}
     const P = m.pieces || [];
     pan.innerHTML = P.map(q => { const c = attente[q.id] != null ? attente[q.id] : q.consigne; return `<div class="pc"><div class="pn">${esc(q.nom)}<small>${fr(q.mesure)}° · ${esc(modeDit(q))}${q.fenetre_ouverte ? " · fenêtre ouverte" : ""}</small></div>
-      <div class="pv"><button data-a="moins" data-p="${esc(q.id)}" aria-label="moins chaud">−</button><em>${fr(c)}°</em><button data-a="plus" data-p="${esc(q.id)}" aria-label="plus chaud">+</button></div>${q.reglage === "manual" ? `<button class="pr" data-a="planning" data-p="${esc(q.id)}">planning</button>` : ""}</div>`; }).join("")
+      <div class="pv"><button data-a="moins" data-p="${esc(q.id)}" aria-label="moins chaud">${MN_IC.moins}</button><em>${fr(c)}°</em><button data-a="plus" data-p="${esc(q.id)}" aria-label="plus chaud">${MN_IC.plus}</button></div>${q.reglage === "manual" ? `<button class="pr" data-a="planning" data-p="${esc(q.id)}">planning</button>` : ""}</div>`; }).join("")
       + `<div class="md">${[["planning", "schedule"], ["absent", "away"], ["hors_gel", "hg"]].map(([k, v]) => `<button data-a="mode" data-p="${k}" class="${m.mode === v ? "on" : ""}">${k === "hors_gel" ? "hors-gel" : k}</button>`).join("")}</div><div class="st"></div>`;
   }
   const dit = t => { const s = document.querySelector("#mnLay .mnChauf .st"); if (s) s.textContent = t; };
@@ -422,13 +438,42 @@ async function maisonScene(nom){
   }
   return { dit: "" };
 }
-const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors)( de la maison)?[.!]?$/], ["rentre", /^(nestor,? )?(je rentre|je suis rentr[ée]e?|me voil[àa]|je suis (de retour|l[àa]))[.!]?$/],
-  ["nuit", /^(nestor,? )?(bonne nuit|je vais (me coucher|dormir)|je me couche)( nestor)?[.!]?$/], ["jour", /^(nestor,? )?(bonjour|je suis r[ée]veill[ée]e?)( nestor)?[.!]?$/]];
+/* v177 · une phrase de scène : la phrase entière ne doit contenir que ça (et des mots de politesse) ;
+   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Annah » non */
+const SCENES_PH = {
+  nuit: ["bonne nuit", "je vais me coucher", "je vais dormir", "je vais au lit", "je file au lit", "je me couche"],
+  jour: ["bonjour", "bon matin", "je suis reveille", "je suis reveillee", "je suis debout", "je me leve"],
+  pars: ["je pars", "je m'en vais", "j'y vais", "je sors", "je quitte la maison", "je sors de la maison", "je pars de la maison"],
+  rentre: ["je rentre", "je suis rentre", "je suis rentree", "me voila", "je suis de retour", "je suis la", "je suis a la maison", "je suis chez moi"]
+};
+const SCENES_MOTS = ["nestor", "s'il te plait", "s'il vous plait", "merci", "eteins tout", "tu peux tout eteindre", "tout eteindre", "eteins les lumieres", "eteins la lumiere",
+  "a demain", "a plus tard", "a plus", "allez", "bon", "ok", "voila", "salut", "bisous"];
+function sceneDe(text){
+  let s = " " + String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+  if (s.trim().split(" ").length > 14) return null;
+  const vu = new Set(), ote = (p, nom) => { let k = 0; while (s.includes(" " + p + " ") && k++ < 6) { s = s.replace(" " + p + " ", " "); if (nom) vu.add(nom); } };
+  const tout = Object.entries(SCENES_PH).flatMap(([nom, L]) => L.map(p => [p, nom])).sort((a, b) => b[0].length - a[0].length);
+  for (const [p, nom] of tout) ote(p, nom);
+  for (const p of SCENES_MOTS.slice().sort((a, b) => b.length - a.length)) ote(p, "");
+  return !s.trim() && vu.size === 1 ? [...vu][0] : null;
+}
 { const f = capture; capture = function(text){
-    const t = String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const m = SCENES_RE.find(([, re]) => re.test(t));
-    if (m) { maisonScene(m[0]).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
+    const sc = sceneDe(text);
+    if (sc) { maisonScene(sc).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
     return f.apply(this, arguments);
+  }; }
+/* v177 · et pendant une conversation avec Nestor : la scène part tout de suite, sans passer par l'IA, et reste dans la conversation */
+{ const f = cvSend; cvSend = async function(text, opt){
+    const sc = !JV.busy && !jvFcOn() ? sceneDe(text) : null;
+    if (sc !== "nuit" && sc !== "jour") return f.apply(this, arguments);   // « je pars », « je rentre » : les raccourcis de la conversation s'en chargent déjà
+    JV.busy = true; try { cvStatus("je m'en occupe…"); } catch (e) {}
+    let r = { dit: "" }; try { r = await maisonScene(sc); } catch (e) {} finally { JV.busy = false; try { cvStatus(""); } catch (e) {} }
+    const q = String(text || "").trim(), d = r.dit || "C'est noté, monsieur.";
+    JV.view.push({ r: "u", t: q }, { r: "a", t: d, usd: 0 });
+    JV.msgs.push({ role: "user", content: q }, { role: "assistant", content: d });
+    if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(d)); } catch (e) {} }
+    JV.at = Date.now(); try { await cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {}
+    return true;
   }; }
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
@@ -540,7 +585,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   const tuile = (p, ico, nom, etat, on) => `<button data-p="${p}" class="mnCard mnTuile${on ? " on" : ""}">${ico}<div class="tx"><b>${S2e(nom)}</b><em>${S2e(etat)}</em></div></button>`;
   function peint(){
     const lay = document.getElementById("mnLay"), g = lay && lay.querySelector(".mnCards"); if (!g) return;
-    const L = haLampes(), tv = tvx(), P = enceintes();
+    const L = haLampes().filter(x => st(x.e)), tv = tvx(), P = enceintes();   // v177 : sans les appareils disparus
     if (!joueur || !P.some(x => x.e === joueur)) { const j = P.find(x => st(x.e).state === "playing"); joueur = j ? j.e : P.length ? P[0].e : ""; }
     let t = g.querySelector(".mnTuiles");
     if (!L.length && !tv && !P.length) { if (t) t.remove(); g.style.gridTemplateColumns = ""; }
@@ -565,7 +610,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
       const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state].join("|");
       if (ec.dataset.k !== cle) { ec.dataset.k = cle;
         ec.innerHTML = `<div class="pc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
-          <div class="ctl"><button data-a="prec" aria-label="précédent">⏮</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? "⏸" : "▶"}</button><button data-a="suiv" aria-label="suivant">⏭</button></div>`; }
+          <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>`; }
     }
     if (pan) peintPan();
   }
@@ -599,21 +644,21 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     const In = d.querySelector(".mnPanIn"), ae = document.activeElement;
     if ((ae && In.contains(ae) && ae.type === "range") || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
     const md = In.querySelector(".md"), s1 = In.scrollTop, s2 = md ? md.scrollTop : 0;
-    In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">✕</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : panMus());
+    In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">' + MN_IC.fermer + '</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : panMus());
     In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
   }
-  const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
+  const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().filter(x => st(x.e)).map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
   function panTv(){
     const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
     const T = st(tv.e) || { state: "off", attributes: {} }, A = T.attributes || {}, on = allume(tv.e), rm = telecommande(tv);
     const src = Array.isArray(A.source_list) ? A.source_list.filter(s => typeof s === "string") : [];
-    const pad = rm ? `<div class="pad"><button data-a="cmd" data-v="up" class="u" aria-label="haut">▲</button><button data-a="cmd" data-v="left" class="l" aria-label="gauche">◀</button><button data-a="cmd" data-v="select" class="ok">OK</button><button data-a="cmd" data-v="right" class="r" aria-label="droite">▶</button><button data-a="cmd" data-v="down" class="d" aria-label="bas">▼</button></div>` : `<p class="vide">Télécommande indisponible : Home Assistant ne montre pas la télécommande de l'Apple TV.</p>`;
+    const pad = rm ? `<div class="pad"><button data-a="cmd" data-v="up" class="u" aria-label="haut">${MN_IC.haut}</button><button data-a="cmd" data-v="left" class="l" aria-label="gauche">${MN_IC.gauche}</button><button data-a="cmd" data-v="select" class="ok">OK</button><button data-a="cmd" data-v="right" class="r" aria-label="droite">${MN_IC.droite}</button><button data-a="cmd" data-v="down" class="d" aria-label="bas">${MN_IC.bas}</button></div>` : `<p class="vide">Télécommande indisponible : Home Assistant ne montre pas la télécommande de l'Apple TV.</p>`;
     return `<h3>${S2e(tv.n)}</h3>
       <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.tv}</div><div><b>${S2e(on ? (A.media_title || A.app_name || "allumée") : "éteinte")}</b><span>${S2e(on && A.media_title ? (A.app_name || "") : "")}</span></div>
-        <button data-a="tvOnOff" class="pw${on ? " on" : ""}" aria-label="marche ou arrêt">⏻</button></div>
+        <button data-a="tvOnOff" class="pw${on ? " on" : ""}" aria-label="marche ou arrêt">${MN_IC.marche}</button></div>
       <div class="tvz">${pad}<div class="cote">
-          <div class="ctl">${rm ? `<button data-a="cmd" data-v="menu" aria-label="retour">↩</button>` : ""}<button data-a="tvPause" class="gros" aria-label="lecture ou pause">${T.state === "playing" ? "⏸" : "▶"}</button>${rm ? `<button data-a="cmd" data-v="home" aria-label="accueil">⌂</button>` : ""}</div>
-          <div class="ctl"><button data-a="tvVol" data-v="moins" aria-label="baisser le son">−</button><span class="vl">volume</span><button data-a="tvVol" data-v="plus" aria-label="monter le son">+</button></div>
+          <div class="ctl">${rm ? `<button data-a="cmd" data-v="menu" aria-label="retour">${MN_IC.retour}</button>` : ""}<button data-a="tvPause" class="gros" aria-label="lecture ou pause">${T.state === "playing" ? MN_IC.pause : MN_IC.lire}</button>${rm ? `<button data-a="cmd" data-v="home" aria-label="accueil">${MN_IC.accueil}</button>` : ""}</div>
+          <div class="ctl"><button data-a="tvVol" data-v="moins" aria-label="baisser le son">${MN_IC.moins}</button><span class="vl">volume</span><button data-a="tvVol" data-v="plus" aria-label="monter le son">${MN_IC.plus}</button></div>
         </div></div>
         ${appsHtml(A, src)}${on ? "" : `<p class="aide">L'Apple TV dort : la première touche la réveille.</p>`}`;
   }
@@ -646,7 +691,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state);
     return `<h3>Musique</h3><div class="mz"><div class="mg">
         <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
-        <div class="ctl"><button data-a="prec" aria-label="précédent">⏮</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? "⏸" : "▶"}</button><button data-a="suiv" aria-label="suivant">⏭</button></div>
+        <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
         ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
@@ -738,6 +783,11 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan .vl{font-size:13px;color:var(--mut);min-width:64px;text-align:center}
 #mnLay .mnPan .apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 #mnLay .mnPan .apps .ch{border-style:dashed}
+#mnLay svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#mnLay svg.ic.pl{fill:currentColor;stroke:none}
+#mnLay .gros svg.ic{width:26px;height:26px}
+#mnLay .mnPan .pad button svg.ic{width:26px;height:26px}
+#mnLay button:has(> svg.ic){display:grid;place-items:center;padding:0;line-height:0}
 #mnLay .mnEnCours{position:absolute;left:40px;top:calc(24px + var(--sat));width:250px;padding:16px;border-radius:24px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;text-align:left;color:var(--fg);text-shadow:0 1px 10px rgba(0,0,0,.7);transition:opacity 1.2s}
 #mnLay .mnEnCours .pc{width:218px;height:218px;border-radius:16px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.45);cursor:pointer}
 #mnLay .mnEnCours .pc svg{width:48px;height:48px;fill:none;stroke:#2eb8c4;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}

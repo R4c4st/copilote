@@ -18,6 +18,10 @@ def ha(route):
     u = route.request.url; m = route.request.method; d = route.request.post_data or ""
     if u.endswith("/api/states"):
         body = [{"entity_id": k, "state": v, "attributes": ATTR.get(k, {"friendly_name": k}), "last_changed": "2026-01-01T00:00:00+00:00"} for k, v in E.items()]
+    elif "/api/states/" in u and m == "GET":
+        eid = u.split("/api/states/")[1]
+        if eid not in E: return route.fulfill(status=404, body="", headers={"access-control-allow-origin": "*"})
+        body = {"entity_id": eid, "state": E[eid], "attributes": ATTR.get(eid, {"friendly_name": eid})}
     elif u.endswith("/api/template"):
         if T401: return route.fulfill(status=401, body="", headers={"access-control-allow-origin": "*"})
         body = {"p": ["media_player.ma_salon", "media_player.ma_chambre", "media_player.ma_tv"], "c": "entree-fictive"}
@@ -109,6 +113,16 @@ with sync_playwright() as p:
     pg.click(".mnPan .pad .ok"); pg.wait_for_timeout(600)
     assert any(a.startswith("remote/send_command") and "remote.apple_tv" in a for a in appels), appels
     pg.click(".mnPan .x")
+    # v177 : un appareil autorisé qui n'existe plus dans Home Assistant est dit comme tel, et signalé dans les réglages
+    pg.evaluate("""() => { const o = [...MEM.mo.values()].find(x => x.k === 'maison'); o.L = o.L.concat([{ e: 'switch.prise_disparue', n: 'Prise disparue', p: '', a: ['onoff'], c: 0 }]); o.m = Date.now(); }""")
+    r = pg.evaluate("haExec({ act: 'eteindre', L: [{ e: 'switch.prise_disparue' }] }).then(r => r.err || r.dit || '')"); print("disparue :", r[:90])
+    assert "n'existe plus" in r, r
+    if pg.evaluate("!!document.getElementById('haBox')"):
+        pg.evaluate("haPaint()"); pg.wait_for_timeout(1200)
+        tx = pg.inner_text("#haBox"); assert "n'existe plus" in tx and pg.locator("#haPartis").count() == 1, tx[:300]
+        pg.evaluate("window.haListeEcrit = async L => { window.__ecrit = L; return L; }")   # l'écriture chiffrée est testée ailleurs : ici, ce qui part
+        pg.evaluate("$('haPartis').click()"); pg.wait_for_timeout(200); pg.evaluate("$('haPartis').click()"); pg.wait_for_timeout(500)
+        ec = pg.evaluate("(window.__ecrit || []).map(x => x.e)"); assert ec and "switch.prise_disparue" not in ec and "light.lampe_salon" in ec, ec
     # message court et adresse du dehors collée avec un chemin
     assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
     assert pg.evaluate("haCxEcrit('http://192.168.1.50:8123', '', 'maison-fictive.example/lovelace/0').then(r => r.st + ' ' + HA_CX.ext)") == "ok " + EXT
@@ -125,6 +139,17 @@ with sync_playwright() as p:
     # « bonjour » : rallumé
     pg.evaluate("capture('bonjour', 'voix')"); pg.wait_for_timeout(800)
     assert pg.evaluate("window.__cvPause") is False
+    # v177 : phrases de scène souples, et reconnues aussi pendant une conversation
+    cas = {"Bonne nuit Nestor.": "nuit", "bonne nuit je vais me coucher": "nuit", "Je vais dormir, éteins tout s'il te plaît": "nuit", "Je suis réveillé": "jour",
+           "Dis bonne nuit à Annah": None, "bonjour nestor quel temps fait-il": None, "je pars bonne nuit": None, "éteins tout": None}
+    got = {k: pg.evaluate("t => sceneDe(t)", k) for k in cas}; print("scènes :", got)
+    assert got == cas, got
+    del appels[:]
+    assert pg.evaluate("cvSend('Bonne nuit Nestor, je vais me coucher', {})") is True
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("LS.get('copilote_dort',{}).v") is True and any(a.startswith("light/turn_off") for a in appels), appels
+    assert "Bonne nuit" in pg.evaluate("JV.view.slice(-1)[0].t")
+    pg.evaluate("capture('bonjour', 'voix')"); pg.wait_for_timeout(800)
     print("voie :", pg.evaluate("HA_VOIE"), "| appels :", len(appels), "| erreurs :", errs)
     assert pg.evaluate("HA_VOIE") == "dehors" and not errs
     # v171 : jeton non administrateur → le modèle est refusé, le registre passe par le WebSocket
