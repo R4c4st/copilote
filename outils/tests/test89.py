@@ -6,18 +6,21 @@ from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 E = {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
      "light.lampe_salon": "on", "switch.lampe_bureau": "off", "media_player.apple_tv": "playing", "remote.apple_tv": "on", "media_player.homepod_salon": "playing",
-     "media_player.ma_salon": "playing", "media_player.ma_chambre": "idle"}
+     "media_player.ma_salon": "playing", "media_player.ma_chambre": "idle", "media_player.ma_tv": "playing"}
 ATTR = {"media_player.homepod_salon": {"friendly_name": "HomePod salon"},
         "media_player.apple_tv": {"friendly_name": "Apple TV", "app_name": "Netflix", "media_title": "Film fictif", "source_list": ["Netflix", "YouTube", "Canal+"]},
         "remote.apple_tv": {"friendly_name": "Apple TV"},
         "media_player.ma_salon": {"friendly_name": "HomePod salon", "media_title": "Titre fictif", "media_artist": "Artiste fictif", "volume_level": .3, "group_members": ["media_player.ma_salon"]},
-        "media_player.ma_chambre": {"friendly_name": "HomePod chambre", "group_members": []}}
+        "media_player.ma_chambre": {"friendly_name": "HomePod chambre", "group_members": []}, "media_player.ma_tv": {"friendly_name": "Apple TV", "media_title": "Film fictif"}}
+T401 = []   # v171 : modèle refusé (jeton non administrateur) → second chemin par le WebSocket
 appels = []
 def ha(route):
     u = route.request.url; m = route.request.method; d = route.request.post_data or ""
     if u.endswith("/api/states"):
         body = [{"entity_id": k, "state": v, "attributes": ATTR.get(k, {"friendly_name": k}), "last_changed": "2026-01-01T00:00:00+00:00"} for k, v in E.items()]
-    elif u.endswith("/api/template"): body = {"p": ["media_player.ma_salon", "media_player.ma_chambre"], "c": "entree-fictive"}
+    elif u.endswith("/api/template"):
+        if T401: return route.fulfill(status=401, body="", headers={"access-control-allow-origin": "*"})
+        body = {"p": ["media_player.ma_salon", "media_player.ma_chambre", "media_player.ma_tv"], "c": "entree-fictive"}
     elif "get_library?return_response" in u:
         appels.append("music_assistant/get_library " + d)
         body = {"changed_states": [], "service_response": {"items": [{"uri": "apple_music://playlist/pl.fictive", "name": "Playlist fictive", "image": None}] if '"playlist"' in d else [{"uri": "apple_music://album/1", "name": "Album fictif", "image": "https://images.example/a.jpg"}]}}
@@ -52,6 +55,10 @@ with sync_playwright() as p:
     pg.click(".mnTuile[data-p=tv]"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/p_tv.png")
     pg.click(".mnPan .pad .u"); pg.click(".mnPan .apps button >> text=YouTube"); pg.click(".mnPan button[data-a=tvVol][data-v=plus]"); pg.wait_for_timeout(600)
     assert any(a.startswith("remote/send_command") and '"up"' in a for a in appels) and any(a.startswith("media_player/select_source") and "YouTube" in a for a in appels) and any(a.startswith("media_player/volume_up") for a in appels), appels
+    # v171 : choisir et ranger les applis
+    pg.click(".mnPan .apps .ch"); pg.click(".mnPan .apps button >> text=YouTube"); pg.click(".mnPan .apps button >> text=Netflix"); pg.click(".mnPan .apps .ok"); pg.wait_for_timeout(200)
+    ap = pg.eval_on_selector_all(".mnPan .apps button", "B => B.map(b => b.textContent)"); print("applis :", ap)
+    assert ap == ["YouTube", "Netflix", "modifier"], ap
     pg.mouse.click(15, 400); pg.wait_for_timeout(200); assert pg.locator(".mnPan.on").count() == 0
     # Musique : la bibliothèque, une playlist, une deuxième enceinte
     pg.click(".mnTuile[data-p=mus]"); pg.wait_for_timeout(800); pg.screenshot(path="/tmp/p_musique.png")
@@ -59,6 +66,8 @@ with sync_playwright() as p:
     assert any(a.startswith("music_assistant/play_media") and "pl.fictive" in a and "ma_salon" in a for a in appels), appels
     pg.click(".mnPan .mnChips button >> text=HomePod chambre"); pg.wait_for_timeout(500)
     assert any(a.startswith("media_player/join") and "ma_chambre" in a for a in appels), appels
+    enc = pg.eval_on_selector_all(".mnPan .mnChips button", "B => B.map(b => b.textContent)"); print("enceintes :", enc)
+    assert "Apple TV" not in enc and "HomePod chambre" in enc, enc
     pg.click(".mnPan .x")
     # message court et adresse du dehors collée avec un chemin
     assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
@@ -78,4 +87,25 @@ with sync_playwright() as p:
     assert pg.evaluate("window.__cvPause") is False
     print("voie :", pg.evaluate("HA_VOIE"), "| appels :", len(appels), "| erreurs :", errs)
     assert pg.evaluate("HA_VOIE") == "dehors" and not errs
+    # v171 : jeton non administrateur → le modèle est refusé, le registre passe par le WebSocket
+    T401.append(1); pg2 = b.new_page(viewport={"width": 1112, "height": 834}); ws_vu = []
+    def ws(r):
+        def msg(m):
+            d = json.loads(m); ws_vu.append(d.get("type"))
+            if d.get("type") == "auth": r.send(json.dumps({"type": "auth_ok"}))
+            elif d.get("type") == "config/entity_registry/list_for_display": r.send(json.dumps({"id": d["id"], "type": "result", "success": True, "result": {"entities": [{"ei": "media_player.ma_salon", "pl": "music_assistant"}, {"ei": "media_player.ma_chambre", "pl": "music_assistant"}, {"ei": "light.lampe_salon", "pl": "hue"}]}}))
+            elif d.get("type") == "config/entity_registry/get": r.send(json.dumps({"id": d["id"], "type": "result", "success": True, "result": {"entity_id": d["entity_id"], "config_entry_id": "entree-fictive"}}))
+        r.on_message(msg); r.send(json.dumps({"type": "auth_required"}))
+    pg2.route_web_socket("wss://maison-fictive.example/api/websocket", ws)
+    pg2.on("pageerror", lambda e: errs.append(str(e)))
+    pg2.route(EXT + "/**", ha); pg2.route("http://192.168.1.50:8123/**", lambda r: r.abort())
+    pg2.add_init_script(init(extra="localStorage.setItem('copilote_info20','1');"))
+    pg2.goto("http://127.0.0.1:8765/index.html"); pg2.wait_for_timeout(2000)
+    pg2.evaluate("""async (L) => { MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']); MEM.tok = 'x'.repeat(43);
+      await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example');
+      MEM.mo.set('m1', { k: 'maison', m: Date.now(), L }); await window.__mnMaison.lit(); }""", LISTE)
+    pg2.click(".mnTuile[data-p=mus]"); pg2.wait_for_timeout(1200)
+    print("websocket :", ws_vu, "|", pg2.inner_text(".mnPan .md")[:80].replace("\n", " "))
+    assert "Playlist fictive" in pg2.inner_text(".mnPan .md"), pg2.inner_text(".mnPan")
+    assert pg2.evaluate("LS.get('copilote_ha_modele', '')") == "refuse" and not errs, errs
     print("OK")
