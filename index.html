@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 171;
+window.NESTOR_BUILD = 172;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 171;
+const TEMPO_BUILD = 172;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18969,7 +18969,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false;
+  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
   const st = id => E[id] || null;
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
   async function lit(){
@@ -19079,6 +19079,20 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
         + (tv ? tuile("tv", ICO.tv, tv.n, tvOn ? (T.attributes.app_name || T.attributes.media_title || "allumée") : "éteinte", tvOn) : "")
         + (P.length ? tuile("mus", ICO.mus, "Musique", joue ? (J.attributes.media_title || "en lecture") : "à l'arrêt", joue) : "");
     }
+    // v172 : la musique en cours, en grand sous l'heure (en lecture ou en pause) ; la pochette ouvre la fenêtre Musique
+    const jouant = P.find(x => st(x.e).state === "playing");
+    if (jouant && !["playing", "paused"].includes((st(joueur) || {}).state)) joueur = jouant.e;
+    const Jx = st(joueur), vis = !!Jx && ["playing", "paused"].includes(Jx.state);
+    let ec = lay.querySelector(".mnEnCours");
+    if (!vis) { if (ec) ec.remove(); }
+    else {
+      if (!ec) { ec = document.createElement("div"); ec.className = "mnEnCours"; lay.append(ec);
+        ec.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a); else if (e.target.closest(".pc")) ouvre("mus"); }; }
+      const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state].join("|");
+      if (ec.dataset.k !== cle) { ec.dataset.k = cle;
+        ec.innerHTML = `<div class="pc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
+          <div class="ctl"><button data-a="prec" aria-label="précédent">⏮</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? "⏸" : "▶"}</button><button data-a="suiv" aria-label="suivant">⏭</button></div>`; }
+    }
     if (pan) peintPan();
   }
   function ouvre(p){
@@ -19098,12 +19112,18 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
         if (!e.target.closest(".mnPanIn")) { ferme(); return; }
         const b = e.target.closest("button[data-a]"); if (b) { e.stopPropagation(); panT = Date.now(); agit(b.dataset.a, b.dataset.v || "", b.dataset.t || ""); }
       });
-      d.addEventListener("pointerdown", () => { panT = Date.now(); });
-      d.addEventListener("input", e => { if (e.target.matches("input[type=range]")) { panT = Date.now(); clearTimeout(pT); pT = setTimeout(() => agit("vol", e.target.value), 250); } });
+      d.addEventListener("pointerdown", e => { panT = Date.now(); if (e.target.matches && e.target.matches("input[type=range]")) { glisse = Date.now(); baseVol = null; } });
+      d.addEventListener("input", e => {
+        const el = e.target; if (!el.matches("input[type=range]")) return;
+        panT = Date.now(); glisse = Date.now();
+        if (el.dataset.e === "*" && !baseVol) baseVol = { v0: +el.defaultValue, m: Object.fromEntries(groupe().map(x => [x, volDe(x)])) };   // v172 : « ensemble » garde les écarts
+        clearTimeout(pT); pT = setTimeout(() => agit("vol", el.value, el.dataset.e || joueur), 250);
+      });
+      window.addEventListener("pointerup", () => { glisse = 0; });
     }
     d.classList.add("on");
     const In = d.querySelector(".mnPanIn"), ae = document.activeElement;
-    if (ae && In.contains(ae) && ae.type === "range") return;   // pas de nouveau dessin pendant que le curseur glisse
+    if ((ae && In.contains(ae) && ae.type === "range") || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
     const md = In.querySelector(".md"), s1 = In.scrollTop, s2 = md ? md.scrollTop : 0;
     In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">✕</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : panMus());
     In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
@@ -19117,11 +19137,11 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     return `<h3>${S2e(tv.n)}</h3>
       <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.tv}</div><div><b>${S2e(on ? (A.media_title || A.app_name || "allumée") : "éteinte")}</b><span>${S2e(on && A.media_title ? (A.app_name || "") : "")}</span></div>
         <button data-a="tvOnOff" class="pw${on ? " on" : ""}" aria-label="marche ou arrêt">⏻</button></div>
-      ${on ? `<div class="tvz">${pad}<div class="cote">
+      <div class="tvz">${pad}<div class="cote">
           <div class="ctl">${rm ? `<button data-a="cmd" data-v="menu" aria-label="retour">↩</button>` : ""}<button data-a="tvPause" class="gros" aria-label="lecture ou pause">${T.state === "playing" ? "⏸" : "▶"}</button>${rm ? `<button data-a="cmd" data-v="home" aria-label="accueil">⌂</button>` : ""}</div>
           <div class="ctl"><button data-a="tvVol" data-v="moins" aria-label="baisser le son">−</button><span class="vl">volume</span><button data-a="tvVol" data-v="plus" aria-label="monter le son">+</button></div>
         </div></div>
-        ${appsHtml(A, src)}` : `<p class="vide">Touchez ⏻ pour l'allumer.</p>`}`;
+        ${appsHtml(A, src)}${on ? "" : `<p class="aide">L'Apple TV dort : la première touche la réveille.</p>`}`;
   }
   // v171 : les applis de l'Apple TV, choisies et rangées sur l'écran maison (gardé sur l'iPad)
   const APPS_LS = "copilote_tv_apps";
@@ -19141,12 +19161,19 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     const grille = (L, t) => `<div class="bgr">${L.map(x => `<button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button>`).join("")}</div>`;
     return (BIB.p.length ? `<i>Playlists</i>${grille(BIB.p, "playlist")}` : "") + (BIB.a.length ? `<i>Albums récents</i>${grille(BIB.a, "album")}` : "");
   }
+  const volDe = e => Math.round((((st(e) || {}).attributes || {}).volume_level || 0) * 100);
+  function curseurs(P, G){
+    const V = G.filter(e => st(e)).map(e => ({ e, n: (P.find(x => x.e === e) || {}).n || (st(e).attributes || {}).friendly_name || e, v: volDe(e) }));
+    if (V.length < 2) return `<input type="range" min="0" max="100" value="${volDe(joueur)}" data-e="${S2e(joueur)}" aria-label="volume">`;
+    const moy = Math.round(V.reduce((s, x) => s + x.v, 0) / V.length);
+    return `<div class="vols"><label class="ens"><span>ensemble</span><input type="range" min="0" max="100" value="${moy}" data-e="*"></label>${V.map(x => `<label><span>${S2e(x.n)}</span><input type="range" min="0" max="100" value="${x.v}" data-e="${S2e(x.e)}"></label>`).join("")}</div>`;
+  }
   function panMus(){
     const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state);
     return `<h3>Musique</h3><div class="mz"><div class="mg">
         <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
         <div class="ctl"><button data-a="prec" aria-label="précédent">⏮</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? "⏸" : "▶"}</button><button data-a="suiv" aria-label="suivant">⏭</button></div>
-        <input type="range" min="0" max="100" value="${Math.round((A.volume_level || 0) * 100)}" aria-label="volume">
+        ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
         <p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>
@@ -19157,6 +19184,9 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
     if (a === "appT") { const L = (LS.get(APPS_LS, null) || []).filter(s => typeof s === "string"), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); LS.set(APPS_LS, L); peintPan(); return; }
     const tv = haTele(); let r = null;
+    if (tv && ["tvPause", "tvVol", "app", "cmd"].includes(a) && !allume(tv.e)) {   // v172 : elle dort → on la réveille d'abord
+      await haServ("media_player", "turn_on", { entity_id: tv.e }); await new Promise(z => setTimeout(z, 1500)); if (E[tv.e]) E[tv.e].state = "on";
+    }
     if (a === "lampe") { if (haLampes().some(y => y.e === v)) r = await haServ(haDom(v), "toggle", { entity_id: v }); }
     else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
     else if (a === "tvPause" && tv) r = await haServ("media_player", "media_play_pause", { entity_id: tv.e });
@@ -19173,7 +19203,11 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     else if (joueur && a === "pause") r = await haServ("media_player", "media_play_pause", { entity_id: joueur });
     else if (joueur && a === "suiv") r = await haServ("media_player", "media_next_track", { entity_id: joueur });
     else if (joueur && a === "prec") r = await haServ("media_player", "media_previous_track", { entity_id: joueur });
-    else if (joueur && a === "vol") r = await haServ("media_player", "volume_set", { entity_id: joueur, volume_level: Math.max(0, Math.min(1, (+v || 0) / 100)) });
+    else if (a === "vol") {
+      const pc = x => Math.max(0, Math.min(1, x / 100)), G = groupe();
+      if (t === "*") { const B = baseVol || { v0: +v, m: {} }, dl = (+v || 0) - B.v0; for (const e of G) r = await haServ("media_player", "volume_set", { entity_id: e, volume_level: pc((B.m[e] != null ? B.m[e] : volDe(e)) + dl) }); }
+      else { const e = G.includes(t) ? t : joueur; if (e) r = await haServ("media_player", "volume_set", { entity_id: e, volume_level: pc(+v || 0) }); }
+    }
     if (r && !r.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(r));
     setTimeout(lit, a === "cmd" ? 1500 : 900);
   }
@@ -19230,6 +19264,21 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan .vl{font-size:13px;color:var(--mut);min-width:64px;text-align:center}
 #mnLay .mnPan .apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 #mnLay .mnPan .apps .ch{border-style:dashed}
+#mnLay .mnEnCours{position:absolute;left:40px;top:calc(132px + var(--sat));width:250px;padding:16px;border-radius:24px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;text-align:left;color:var(--fg);text-shadow:0 1px 10px rgba(0,0,0,.7);transition:opacity 1.2s}
+#mnLay .mnEnCours .pc{width:218px;height:218px;border-radius:16px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.45);cursor:pointer}
+#mnLay .mnEnCours .pc svg{width:48px;height:48px;fill:none;stroke:#2eb8c4;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnEnCours b{display:block;margin-top:12px;font-weight:400;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnEnCours span{display:block;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnEnCours .ctl{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:12px}
+#mnLay .mnEnCours .ctl button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:15px;font-family:inherit}
+#mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
+body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
+body.maison.tiroir-ouvert #mnLay .mnEnCours{opacity:0;pointer-events:none}
+#mnLay .mnPan .vols{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
+#mnLay .mnPan .vols label{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:12px;font-size:13px;color:var(--mut)}
+#mnLay .mnPan .vols label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnPan .vols .ens{color:#9fd8de;font-size:14px}
+#mnLay .mnPan .vols input[type=range]{margin:7px 0}
 #mnLay .mnPan .apps .ok{border-color:rgba(46,184,196,.85);color:#9fe3ea}
 #mnLay .mnPan .mz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:30px}
 #mnLay .mnPan .md{max-height:58vh;overflow:auto}
