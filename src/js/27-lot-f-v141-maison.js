@@ -54,7 +54,8 @@ async function haCxEcrit(url, tok, ext){
   if (tok.length < 20 || tok.length > 2000 || /\s/.test(tok)) return { st: "jeton" };
   const o = { url: u, tok, at: Date.now() };
   if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;
-  { const x = ext === undefined ? (HA_CX && HA_CX.ext) || "" : haUrlNet(ext); if (ext && !x) return { st: "adresse" }; if (x && !/^https:/.test(x)) return { st: "ext_https" }; if (x) o.ext = x; }   // v169 : l'adresse du dehors, toujours en https   // même adresse, même jeton : l'empreinte reconnue reste
+  { let e2 = String(ext || "").trim(); if (e2 && !/^[a-z]+:\/\//i.test(e2)) e2 = "https://" + e2; try { if (e2) e2 = new URL(e2).origin; } catch (e) {}   // v170 : on garde https://adresse, sans chemin
+    const x = ext === undefined ? (HA_CX && HA_CX.ext) || "" : haUrlNet(e2); if (ext && String(ext).trim() && !x) return { st: "ext_adresse" }; if (x && !/^https:/.test(x)) return { st: "ext_https" }; if (x) o.ext = x; }   // v169 : l'adresse du dehors, toujours en https   // même adresse, même jeton : l'empreinte reconnue reste
   await kvSet(HA_KV, await memSeal(HA_KV, o));
   HA_CX = o; HA_CXLU = true; HA_IDOK = null; haEtatMaj({ st: "", err: "", at: 0 });
   return { st: "ok" };
@@ -128,7 +129,7 @@ async function haVerifie(cx, voie){
 async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
-  if (!/^\/api\/[A-Za-z0-9_.\/-]*$/.test(path)) return { ok: false, err: "chemin", dit: "demande refusée" };
+  if (!/^\/api\/[A-Za-z0-9_.\/-]*(\?return_response)?$/.test(path)) return { ok: false, err: "chemin", dit: "demande refusée" };
   const natif = !!haHttp(), t = ms || HA_TO;
   // v169 : les voies possibles, dans l'ordre : l'adresse de la maison (si ce n'est pas du http depuis une page https), puis celle du dehors
   const voies = [];
@@ -627,7 +628,7 @@ async function haPaint(){
   $("haRep").value = haRepMode(); $("haRep").onchange = () => { haEcrit({ rep: $("haRep").value }); };
   $("haSave").onclick = async () => {
     const r = await haCxEcrit($("haUrl").value, $("haTok").value, $("haExt") ? $("haExt").value : undefined); $("haTok").value = "";
-    if (r.st !== "ok") { toast(r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvrez d'abord la mémoire"); return; }
+    if (r.st !== "ok") { toast(r.st === "ext_adresse" ? "adresse du dehors non reconnue : https://….ui.nabu.casa" : r.st === "ext_https" ? "l'adresse du dehors doit commencer par https://" : r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvrez d'abord la mémoire"); return; }
     toast("connexion enregistrée, chiffrée"); await haTester(); haPaint();
   };
   const tb = $("haTest"); if (tb) tb.onclick = async () => { tb.textContent = "…"; const r = await haTester(); toast(r.ok ? "Home Assistant répond ✓" : r.dit, "", null, 7000); haPaint(); };

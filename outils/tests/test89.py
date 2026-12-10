@@ -1,23 +1,31 @@
-# lot v169 : l'écran maison et Home Assistant (adresse du dehors, écran noir, carte Maison, musique, scènes) — Home Assistant simulé, données fictives
+# lots v169-v170 : l'écran maison et Home Assistant (adresse du dehors, écran noir, vignettes Lampes / Apple TV / Musique, scènes) — Home Assistant simulé, données fictives
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 E = {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
-     "light.lampe_salon": "on", "switch.lampe_bureau": "off", "media_player.apple_tv": "off", "media_player.homepod_salon": "playing"}
-ATTR = {"media_player.homepod_salon": {"friendly_name": "HomePod salon", "media_title": "Titre fictif", "media_artist": "Artiste fictif", "volume_level": .3}}
+     "light.lampe_salon": "on", "switch.lampe_bureau": "off", "media_player.apple_tv": "playing", "remote.apple_tv": "on", "media_player.homepod_salon": "playing",
+     "media_player.ma_salon": "playing", "media_player.ma_chambre": "idle"}
+ATTR = {"media_player.homepod_salon": {"friendly_name": "HomePod salon"},
+        "media_player.apple_tv": {"friendly_name": "Apple TV", "app_name": "Netflix", "media_title": "Film fictif", "source_list": ["Netflix", "YouTube", "Canal+"]},
+        "remote.apple_tv": {"friendly_name": "Apple TV"},
+        "media_player.ma_salon": {"friendly_name": "HomePod salon", "media_title": "Titre fictif", "media_artist": "Artiste fictif", "volume_level": .3, "group_members": ["media_player.ma_salon"]},
+        "media_player.ma_chambre": {"friendly_name": "HomePod chambre", "group_members": []}}
 appels = []
 def ha(route):
-    u = route.request.url; m = route.request.method
+    u = route.request.url; m = route.request.method; d = route.request.post_data or ""
     if u.endswith("/api/states"):
         body = [{"entity_id": k, "state": v, "attributes": ATTR.get(k, {"friendly_name": k}), "last_changed": "2026-01-01T00:00:00+00:00"} for k, v in E.items()]
-    elif u.endswith("/api/services") and m == "GET": body = [{"domain": "light"}, {"domain": "music_assistant"}]
-    elif "/api/services/" in u: appels.append(u.split("/api/services/")[1] + " " + (route.request.post_data or "")); body = []
+    elif u.endswith("/api/template"): body = {"p": ["media_player.ma_salon", "media_player.ma_chambre"], "c": "entree-fictive"}
+    elif "get_library?return_response" in u:
+        appels.append("music_assistant/get_library " + d)
+        body = {"changed_states": [], "service_response": {"items": [{"uri": "apple_music://playlist/pl.fictive", "name": "Playlist fictive", "image": None}] if '"playlist"' in d else [{"uri": "apple_music://album/1", "name": "Album fictif", "image": "https://images.example/a.jpg"}]}}
+    elif "/api/services/" in u: appels.append(u.split("/api/services/")[1] + " " + d); body = []
     else: body = {}
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body), headers={"access-control-allow-origin": "*"})
 LISTE = [{"e": "light.lampe_salon", "n": "Lampe salon", "p": "salon", "a": ["onoff"], "c": 0}, {"e": "switch.lampe_bureau", "n": "Lampe bureau", "p": "", "a": ["onoff"], "c": 0},
-         {"e": "media_player.apple_tv", "n": "Télé", "p": "", "a": ["onoff"], "c": 0}, {"e": "media_player.homepod_salon", "n": "HomePod salon", "p": "", "a": ["lecture", "volume"], "c": 0}]
+         {"e": "media_player.apple_tv", "n": "Apple TV", "p": "", "a": ["onoff"], "c": 0}, {"e": "media_player.homepod_salon", "n": "HomePod salon", "p": "", "a": ["lecture", "volume"], "c": 0}]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1112, "height": 834}); errs = []
@@ -29,13 +37,32 @@ with sync_playwright() as p:
       const r = await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example'); if (r.st !== 'ok') throw new Error(r.st);
       MEM.mo.set('m1', { k: 'maison', m: Date.now(), L }); await window.__mnMaison.lit(); }""", LISTE)
     pg.wait_for_timeout(500)
-    t = pg.inner_text("#mnLay"); print(t.replace("\n", " | ")[:400])
-    assert "Lampe salon" in t and "Titre fictif" in t and "je pars" in t
-    pg.click(".maisonC button[data-e='switch.lampe_bureau']"); pg.wait_for_timeout(600)
+    t = pg.inner_text(".mnTuiles"); print(t.replace("\n", " | ")[:300])
+    assert "Lampes" in t and "1 allumée" in t and "Netflix" in t and "Titre fictif" in t and "je pars" not in pg.inner_text("#mnLay"), t
+    pg.screenshot(path="/tmp/p_ecran.png")
+    # la grille des cartes est redessinée (ici par « discret ») : la colonne Maison reste
+    pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
+    pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
+    # Lampes
+    pg.click(".mnTuile[data-p=lampes]"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/p_lampes.png")
+    pg.click(".mnPan .lp[data-v='switch.lampe_bureau']"); pg.wait_for_timeout(600)
     assert any(a.startswith("switch/toggle") for a in appels), appels
-    pg.click(".mnMus"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/p_ha.png")
-    pg.click(".mnLect button[data-m=radio] >> nth=0"); pg.wait_for_timeout(500)
-    assert any(a.startswith("music_assistant/play_media") and "FIP" in a for a in appels), appels
+    pg.click(".mnPan .x"); pg.wait_for_timeout(200); assert pg.locator(".mnPan.on").count() == 0
+    # Apple TV
+    pg.click(".mnTuile[data-p=tv]"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/p_tv.png")
+    pg.click(".mnPan .pad .u"); pg.click(".mnPan .apps button >> text=YouTube"); pg.click(".mnPan button[data-a=tvVol][data-v=plus]"); pg.wait_for_timeout(600)
+    assert any(a.startswith("remote/send_command") and '"up"' in a for a in appels) and any(a.startswith("media_player/select_source") and "YouTube" in a for a in appels) and any(a.startswith("media_player/volume_up") for a in appels), appels
+    pg.mouse.click(15, 400); pg.wait_for_timeout(200); assert pg.locator(".mnPan.on").count() == 0
+    # Musique : la bibliothèque, une playlist, une deuxième enceinte
+    pg.click(".mnTuile[data-p=mus]"); pg.wait_for_timeout(800); pg.screenshot(path="/tmp/p_musique.png")
+    pg.click(".mnPan .bgr button >> text=Playlist fictive"); pg.wait_for_timeout(500)
+    assert any(a.startswith("music_assistant/play_media") and "pl.fictive" in a and "ma_salon" in a for a in appels), appels
+    pg.click(".mnPan .mnChips button >> text=HomePod chambre"); pg.wait_for_timeout(500)
+    assert any(a.startswith("media_player/join") and "ma_chambre" in a for a in appels), appels
+    pg.click(".mnPan .x")
+    # message court et adresse du dehors collée avec un chemin
+    assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
+    assert pg.evaluate("haCxEcrit('http://192.168.1.50:8123', '', 'maison-fictive.example/lovelace/0').then(r => r.st + ' ' + HA_CX.ext)") == "ok " + EXT
     # parti : l'écran devient noir, la constellation s'arrête
     E["person.moi"] = "not_home"; pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(2000)
     print("noir :", pg.evaluate("[getComputedStyle($('mnNoir')).opacity, window.__cvPause, window.__mnPourquoi]"))
