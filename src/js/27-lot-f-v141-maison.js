@@ -373,9 +373,14 @@ async function haExec(c){
     faits.push(x);
   }
   if (faits.length) await haPause(500);
-  const lus = [], muets = [];
-  for (const x of faits) { const st = await haEtatDe(x); lus.push(haDitEtat(x, st)); if (!haAttendu(c.act, st)) muets.push(x); }   // le retour est lu dans Home Assistant, pas supposé
-  const bons = faits.filter(x => !muets.includes(x));
+  const lus = [], muets = [], disparus = [];
+  for (const x of faits) {
+    const st = await haEtatDe(x);
+    if (st === null && HA_DERR && HA_DERR.err === "introuvable") { disparus.push(x); continue; }   // v177 : retiré ou renommé dans Home Assistant
+    lus.push(haDitEtat(x, st)); if (!haAttendu(c.act, st)) muets.push(x);
+  }   // le retour est lu dans Home Assistant, pas supposé
+  if (disparus.length) soucis.push(haNoms(disparus) + (disparus.length > 1 ? " n'existent plus" : " n'existe plus") + " dans Home Assistant (à retirer dans Réglages › Connexions › Maison)");
+  const bons = faits.filter(x => !muets.includes(x) && !disparus.includes(x));
   haJournal(c.act, L, bons.length === L.length);
   if (bons.length) HA_DER = { act: c.act, val: c.val, L: bons.map(x => x.e), at: Date.now() };   // v145 : mémoire vive, jamais stockée
   if (bons.length) haEtatMaj({ st: "ok", err: "", code: "", at: Date.now() });
@@ -390,7 +395,7 @@ async function haExec(c){
 }
 async function haLire(c){
   const L = c.L.slice(0, 8), lus = [];
-  for (const x of L) { const s = await haEtatDe(x); if (s === null) { const d = HA_DERR; return { err: d && ["pas_ha", "pas_maison", "cleartext"].includes(d.err) ? d.dit : "Home Assistant ne répond pas, monsieur." }; } lus.push(haDitEtat(x, s)); }
+  for (const x of L) { const s = await haEtatDe(x); if (s === null && HA_DERR && HA_DERR.err === "introuvable") { lus.push(x.n + " n'existe plus dans Home Assistant"); continue; } if (s === null) { const d = HA_DERR; return { err: d && ["pas_ha", "pas_maison", "cleartext"].includes(d.err) ? d.dit : "Home Assistant ne répond pas, monsieur." }; } lus.push(haDitEtat(x, s)); }
   try { jrnAdd("maison", { src: "maison", x: "lire · " + L.map(x => x.n).join(", ") }); } catch (e) {}
   return { dit: (c.act === "temp" ? "Chez vous : " : "") + lus.join(" · ") + "." };
 }
@@ -582,8 +587,13 @@ function haSection(){
   if (apres && apres.parentNode === pg) apres.after(d); else pg.appendChild(d);
   d.addEventListener("toggle", () => { HAR.ouvert = d.open; if (d.open) haPaint(); });
 }
+let HA_EXISTE = null, HA_EXISTE_AT = 0;   // v177 : les appareils que Home Assistant connaît encore (lu à l'ouverture des réglages)
 async function haPaint(){
   const box = $("haBox"); if (!box) return;
+  if (MEM.key && Date.now() - HA_EXISTE_AT > 60e3) {
+    HA_EXISTE_AT = Date.now();
+    haReq("GET", "/api/states", undefined, 8000).then(r => { if (r.ok && Array.isArray(r.data)) { HA_EXISTE = new Set(r.data.map(s => s && s.entity_id)); if ($("haBox")) haPaint(); } }).catch(() => {});
+  }
   if (!MEM.key) { box.innerHTML = `<p class="small">Ouvrez d'abord la mémoire : la connexion est chiffrée avec elle.</p>`; return; }
   const cx = await haCxLit(), e = haEtat(), S2 = s => esc(String(s == null ? "" : s)), L = haListe(), Bj = haBonjourCfg(), Br = haBriefCfg();
   const voie = cx ? haVoie(location.protocol, cx.url, !!haHttp()) : haVoie(location.protocol, "http://x", !!haHttp());
@@ -594,7 +604,8 @@ async function haPaint(){
     : NATIVE && nat < HA_NATIF_MIN ? "Mettez l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
     : NATIVE && ipClair && ipClair !== HA_IP_CLAIR ? HA_CLEAR_IP.replace(" Rien n'a été fait.", "") : "";
   const tvs = L.filter(x => haDom(x.e) === "media_player" && x.a.includes("onoff")), lps = L.filter(x => x.a.includes("onoff") && haDom(x.e) !== "media_player");
-  const ligne = x => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(x.n)}</span>${x.p ? " · " + S2(x.p) : ""} · ${S2(x.a.map(a => HA_PERM_NOM[a]).join(", "))}${x.c ? " · toujours confirmer" : ""} <button data-har="${S2(x.e)}" style="margin-left:8px">retirer</button></p>`;
+  const parti = x => !!HA_EXISTE && !HA_EXISTE.has(x.e), partis = L.filter(parti);
+  const ligne = x => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(x.n)}</span>${parti(x) ? ' <b style="color:#ff8c8c;font-weight:400">· n\'existe plus</b>' : ""}${x.p ? " · " + S2(x.p) : ""} · ${S2(x.a.map(a => HA_PERM_NOM[a]).join(", "))}${x.c ? " · toujours confirmer" : ""} <button data-har="${S2(x.e)}" style="margin-left:8px">retirer</button></p>`;
   const choix = HA_LUES ? `<div id="haChoix" style="margin-top:8px">${HA_LUES.length ? HA_LUES.map((y, k) => { const deja = L.find(x => x.e === y.e), P = HA_PERM[y.d];
       return `<div class="cv-p haC" data-k="${k}" style="margin-top:8px"><label class="small" style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="haOn" style="width:auto"${deja ? " checked" : ""}> <span>${S2(y.nom)} <span style="color:var(--mut)">· ${S2(y.e)} · ${S2(y.etat)}</span></span></label>
         <div class="foot" style="gap:8px;margin-top:6px"><input class="haN" maxlength="40" placeholder="nom pour Nestor : lampe salon" value="${S2(deja ? deja.n : "")}" style="flex:1;margin:0"><input class="haP" maxlength="30" placeholder="pièce" value="${S2(deja ? deja.p : "")}" style="width:34%;margin:0"></div>
@@ -607,7 +618,7 @@ async function haPaint(){
     <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
-    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun pour l'instant.</p>`}
+    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun pour l'instant.</p>`}${partis.length ? `<button id="haPartis" style="margin-top:6px">retirer ${partis.length > 1 ? "les " + partis.length + " appareils" : "l'appareil"} qui n'existe${partis.length > 1 ? "nt" : ""} plus</button>` : ""}
     ${cx ? `<div class="foot" style="margin-top:8px"><span></span><button id="haLire">choisir dans Home Assistant</button></div>` : ""}${choix}
     <div class="sub" style="margin-top:14px">Réponse maison</div>
     <select id="haRep" style="margin-top:6px"><option value="silence">Silence (un éclat doré suffit)</option><option value="bref">Très bref (« Fait. », « OK. »…)</option><option value="normal">Phrase normale (« Oui, monsieur. »)</option></select>
@@ -633,6 +644,7 @@ async function haPaint(){
   };
   const tb = $("haTest"); if (tb) tb.onclick = async () => { tb.textContent = "…"; const r = await haTester(); toast(r.ok ? "Home Assistant répond ✓" : r.dit, "", null, 7000); haPaint(); };
   const ob = $("haOff"); if (ob) ob.onclick = async () => { if (!ob.dataset.sur) { ob.dataset.sur = "1"; ob.textContent = "sûr ? touchez encore"; return; } await haCxOublie(); toast("connexion oubliée"); haPaint(); };
+  const hp = $("haPartis"); if (hp) hp.onclick = async () => { if (!hp.dataset.sur) { hp.dataset.sur = "1"; hp.textContent = "sûr ? touchez encore"; return; } await haListeEcrit(haListe().filter(x => !HA_EXISTE || HA_EXISTE.has(x.e))); haPaint(); };
   box.querySelectorAll("[data-har]").forEach(b => b.onclick = async () => { if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ?"; return; } await haListeEcrit(haListe().filter(x => x.e !== b.dataset.har)); haPaint(); });
   const lb = $("haLire"); if (lb) lb.onclick = async () => { lb.textContent = "je lis…"; const r = await haLireEntites(); if (!r.ok) toast(r.dit, "", null, 7000); haPaint(); };
   const cn = $("haChoixNo"); if (cn) cn.onclick = () => { HA_LUES = null; haPaint(); };
