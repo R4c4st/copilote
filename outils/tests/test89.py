@@ -94,6 +94,14 @@ with sync_playwright() as p:
     pg.click(".mnPan .pad .u"); pg.wait_for_timeout(2200)
     assert [a.split(" ")[0] for a in appels][:2] == ["media_player/turn_on", "remote/send_command"], appels
     pg.click(".mnPan .x"); E["media_player.apple_tv"] = "playing"
+    # v174 : l'« Apple TV » cochée est celle de Music Assistant (sans télécommande) → Nestor prend la vraie
+    pg.evaluate("""() => { const o = [...MEM.mo.values()].find(x => x.k === 'maison'); o.L = [{ e: 'media_player.salon_apple_tv', n: 'Apple Tv', p: '', a: ['onoff'], c: 0 }].concat(o.L.filter(x => x.e !== 'media_player.apple_tv')); o.m = Date.now(); }""")
+    pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(400)
+    pg.click(".mnTuile[data-p=tv]"); pg.wait_for_timeout(300); del appels[:]
+    assert pg.locator(".mnPan .pad").count() == 1, pg.inner_text(".mnPan")
+    pg.click(".mnPan .pad .ok"); pg.wait_for_timeout(600)
+    assert any(a.startswith("remote/send_command") and "remote.apple_tv" in a for a in appels), appels
+    pg.click(".mnPan .x")
     # message court et adresse du dehors collée avec un chemin
     assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
     assert pg.evaluate("haCxEcrit('http://192.168.1.50:8123', '', 'maison-fictive.example/lovelace/0').then(r => r.st + ' ' + HA_CX.ext)") == "ok " + EXT

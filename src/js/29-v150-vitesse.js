@@ -394,7 +394,7 @@ async function maisonScene(nom){
   const ok = (r, quoi) => { (r && r.ok ? fait : rate).push(quoi); };
   const toutEteindre = async () => {
     for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", { entity_id: x.e }), x.n);
-    const tv = haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
+    const tv = (window.__mnMaison && window.__mnMaison.tv && window.__mnMaison.tv()) || haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
     for (const x of haLecteurs()) { try { await haServ("media_player", "media_pause", { entity_id: x.e }); } catch (e) {} }
   };
   const cx = await haCxLit().catch(() => null);
@@ -485,7 +485,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   const fond = u => u ? ` style="background-image:url('${S2e(u.replace(/['"()\\\s<>]/g, c => encodeURIComponent(c)))}')"` : "";
   // les enceintes : celles de Music Assistant (demandées à Home Assistant), sinon les lecteurs autorisés ; jamais la télé
   function enceintes(){
-    const tv = haTele();
+    const tv = tvx();
     const L = MA && MA.p.length ? MA.p.map(e => ({ e, n: (st(e) && st(e).attributes && st(e).attributes.friendly_name) || e })) : haListe().filter(x => haDom(x.e) === "media_player").map(x => ({ e: x.e, n: x.n }));
     return L.filter(x => st(x.e) && st(x.e).state !== "unavailable" && (!tv || x.e !== tv.e) && !/(^|[^a-z])(tv|t[ée]l[ée])([^a-z]|$)|apple ?tv/i.test(x.n + " " + x.e));   // v171 : la musique, sans les télés
   }
@@ -493,7 +493,17 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   function telecommande(tv){
     const id = "remote." + tv.e.split(".")[1]; if (st(id)) return id;
     const n = (st(tv.e) && st(tv.e).attributes && st(tv.e).attributes.friendly_name) || tv.n;
-    return Object.keys(E).find(k => k.startsWith("remote.") && E[k].attributes && E[k].attributes.friendly_name === n) || "";
+    return Object.keys(E).find(k => k.startsWith("remote.") && E[k].attributes && String(E[k].attributes.friendly_name || "").toLowerCase() === String(n).toLowerCase()) || "";
+  }
+  /* v174 · la vraie télé : une Apple TV peut exister deux fois (intégration Apple TV, avec télécommande et applis,
+     et Music Assistant, simple enceinte AirPlay) ; on prend toujours celle qui a la télécommande */
+  function tvx(){
+    const t = haTele(); if (!t) return null;
+    if (st(t.e) && telecommande(t)) return t;
+    const a = haListe().find(x => haDom(x.e) === "media_player" && x.e !== t.e && /apple ?tv|apple_tv/i.test(x.n + " " + x.e) && st(x.e) && telecommande(x));
+    if (a) return a;
+    const k = Object.keys(E).find(e => e.startsWith("media_player.") && /apple ?tv|apple_tv/i.test(e + " " + ((E[e].attributes || {}).friendly_name || "")) && E["remote." + e.split(".")[1]]);
+    return k ? { e: k, n: (E[k].attributes || {}).friendly_name || t.n, a: t.a } : t;
   }
   async function maLit(){
     maAt = Date.now();
@@ -530,7 +540,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   const tuile = (p, ico, nom, etat, on) => `<button data-p="${p}" class="mnCard mnTuile${on ? " on" : ""}">${ico}<div class="tx"><b>${S2e(nom)}</b><em>${S2e(etat)}</em></div></button>`;
   function peint(){
     const lay = document.getElementById("mnLay"), g = lay && lay.querySelector(".mnCards"); if (!g) return;
-    const L = haLampes(), tv = haTele(), P = enceintes();
+    const L = haLampes(), tv = tvx(), P = enceintes();
     if (!joueur || !P.some(x => x.e === joueur)) { const j = P.find(x => st(x.e).state === "playing"); joueur = j ? j.e : P.length ? P[0].e : ""; }
     let t = g.querySelector(".mnTuiles");
     if (!L.length && !tv && !P.length) { if (t) t.remove(); g.style.gridTemplateColumns = ""; }
@@ -594,7 +604,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   }
   const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
   function panTv(){
-    const tv = haTele(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
+    const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
     const T = st(tv.e) || { state: "off", attributes: {} }, A = T.attributes || {}, on = allume(tv.e), rm = telecommande(tv);
     const src = Array.isArray(A.source_list) ? A.source_list.filter(s => typeof s === "string") : [];
     const pad = rm ? `<div class="pad"><button data-a="cmd" data-v="up" class="u" aria-label="haut">▲</button><button data-a="cmd" data-v="left" class="l" aria-label="gauche">◀</button><button data-a="cmd" data-v="select" class="ok">OK</button><button data-a="cmd" data-v="right" class="r" aria-label="droite">▶</button><button data-a="cmd" data-v="down" class="d" aria-label="bas">▼</button></div>` : `<p class="vide">Télécommande indisponible : Home Assistant ne montre pas la télécommande de l'Apple TV.</p>`;
@@ -647,7 +657,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     if (a === "ferme") { ferme(); return; }
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
     if (a === "appT") { const L = (LS.get(APPS_LS, null) || []).filter(s => typeof s === "string"), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); LS.set(APPS_LS, L); peintPan(); return; }
-    const tv = haTele(); let r = null;
+    const tv = tvx(); let r = null;
     if (tv && ["tvPause", "tvVol", "app", "cmd"].includes(a) && !allume(tv.e)) {   // v172 : elle dort → on la réveille d'abord
       await haServ("media_player", "turn_on", { entity_id: tv.e }); await new Promise(z => setTimeout(z, 1500)); if (E[tv.e]) E[tv.e].state = "on";
     }
@@ -764,7 +774,7 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:340px;height:340px}
   setInterval(() => { if (!document.hidden) lit(); }, 20e3);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) lit(); });
-  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
+  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
