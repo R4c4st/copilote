@@ -78,6 +78,11 @@ with sync_playwright() as p:
     assert "Titre fictif" in pg.inner_text(".mnEnCours")
     pg.click(".mnEnCours button[data-a=suiv]"); pg.wait_for_timeout(500)
     assert any(a.startswith("media_player/media_next_track") and "ma_salon" in a for a in appels), appels
+    # v175 : la liste tirée passe devant (cartes, vignettes et musique s'effacent, même la nuit après un toucher)
+    pg.evaluate("tiroirOuvre()"); pg.wait_for_timeout(1500)
+    op = pg.evaluate("[getComputedStyle(document.querySelector('#mnLay .mnCards')).opacity, getComputedStyle(document.querySelector('#mnLay .mnEnCours')).opacity]"); print("tiroir ouvert :", op)
+    assert op == ["0", "0"], op
+    pg.evaluate("tiroirFerme()"); pg.wait_for_timeout(1500)
     # v172 : volume enceinte par enceinte et « ensemble » (les écarts sont gardés)
     ATTR["media_player.ma_salon"]["group_members"] = ["media_player.ma_salon", "media_player.ma_chambre"]; ATTR["media_player.ma_chambre"]["volume_level"] = .2
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(500)

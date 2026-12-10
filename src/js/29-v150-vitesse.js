@@ -281,7 +281,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
 #mnLay .mnClim span{display:block;font-size:14px;color:var(--mut);margin-top:3px}
 #mnLay .mnClim .fl{color:#e0a24d}
 #mnLay .mnClim.alerte{border-color:rgba(236,95,95,.55)}
-#mnLay .mnChauf{position:absolute;right:40px;top:calc(150px + var(--sat));width:380px;padding:18px 20px;border-radius:22px;background:rgba(6,12,24,.55);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);pointer-events:auto;display:none}
+#mnLay .mnChauf{position:absolute;right:40px;top:calc(244px + var(--sat));width:380px;padding:18px 20px;border-radius:22px;background:rgba(6,12,24,.55);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);pointer-events:auto;display:none}
 #mnLay .mnChauf.on{display:block}
 #mnLay .mnChauf .pc{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
 #mnLay .mnChauf .pc:last-of-type{border-bottom:0}
@@ -738,7 +738,7 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan .vl{font-size:13px;color:var(--mut);min-width:64px;text-align:center}
 #mnLay .mnPan .apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 #mnLay .mnPan .apps .ch{border-style:dashed}
-#mnLay .mnEnCours{position:absolute;left:40px;top:calc(132px + var(--sat));width:250px;padding:16px;border-radius:24px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;text-align:left;color:var(--fg);text-shadow:0 1px 10px rgba(0,0,0,.7);transition:opacity 1.2s}
+#mnLay .mnEnCours{position:absolute;left:40px;top:calc(24px + var(--sat));width:250px;padding:16px;border-radius:24px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;text-align:left;color:var(--fg);text-shadow:0 1px 10px rgba(0,0,0,.7);transition:opacity 1.2s}
 #mnLay .mnEnCours .pc{width:218px;height:218px;border-radius:16px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.45);cursor:pointer}
 #mnLay .mnEnCours .pc svg{width:48px;height:48px;fill:none;stroke:#2eb8c4;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 #mnLay .mnEnCours b{display:block;margin-top:12px;font-weight:400;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -747,14 +747,14 @@ body.maison #hint{opacity:0}
 #mnLay .mnEnCours .ctl button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:15px;font-family:inherit}
 #mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
-body.maison.tiroir-ouvert #mnLay .mnEnCours{opacity:0;pointer-events:none}
+body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
 #mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
 body.mnDiscret #mnLay .mnCards{align-items:end}
 body.mnDiscret #mnLay .mnCards>.mnCard{min-height:0;padding:11px 18px;justify-content:center}
 body.mnDiscret #mnLay .mnCards>.mnCard span{display:none}
 body.mnDiscret #mnLay .mnCards>.mnCard i{margin:0}
-body.mnDiscret #mnLay .mnEnCours{width:372px}
-body.mnDiscret #mnLay .mnEnCours .pc{width:340px;height:340px}
+body.mnDiscret #mnLay .mnEnCours{width:432px}
+body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
 #mnLay .mnPan .vols{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
 #mnLay .mnPan .vols label{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:12px;font-size:13px;color:var(--mut)}
 #mnLay .mnPan .vols label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -807,8 +807,8 @@ body.maison .alt{font-size:15px;gap:34px}
 body.maison .tiroir{left:50%;right:auto;width:min(760px,100vw);margin-left:calc(min(760px,100vw) / -2);height:calc(100vh - var(--sat) - 150px)}
 body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0;pointer-events:none}
 #mnLay{position:fixed;inset:0;z-index:23;pointer-events:none;color:var(--fg);font-family:inherit}
-#mnLay .mnClock{position:absolute;left:40px;top:calc(14px + var(--sat));font-size:96px;font-weight:200;letter-spacing:-.02em;line-height:1;pointer-events:auto;transition:color 1.5s,opacity 1.5s}
-#mnLay .mnTop{position:absolute;right:40px;top:calc(24px + var(--sat));text-align:right}
+#mnLay .mnClock{position:absolute;right:40px;top:calc(14px + var(--sat));text-align:right;font-size:96px;font-weight:200;letter-spacing:-.02em;line-height:1;pointer-events:auto;transition:color 1.5s,opacity 1.5s}
+#mnLay .mnTop{position:absolute;right:40px;top:calc(118px + var(--sat));text-align:right}
 #mnLay .mnDate{font-size:23px;font-weight:300}
 #mnLay .mnMet{font-size:17px;font-weight:300;color:var(--mut);margin-top:6px}
 #mnLay .mnCards{position:absolute;left:40px;right:40px;bottom:calc(96px + var(--sab));display:grid;grid-template-columns:repeat(3,1fr);gap:18px;pointer-events:auto;transition:opacity 1.2s}
