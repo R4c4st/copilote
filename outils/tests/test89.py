@@ -78,6 +78,13 @@ with sync_playwright() as p:
     assert "Titre fictif" in pg.inner_text(".mnEnCours")
     pg.click(".mnEnCours button[data-a=suiv]"); pg.wait_for_timeout(500)
     assert any(a.startswith("media_player/media_next_track") and "ma_salon" in a for a in appels), appels
+    # v175 : la page ne glisse plus (barre d'état iOS), « écrire / coller » masqués sur l'écran maison
+    assert pg.evaluate("[getComputedStyle(document.body).overflow, getComputedStyle($('alt')).display, !!document.querySelector('meta[name=apple-mobile-web-app-status-bar-style][content=black-translucent]')]") == ["hidden", "none", True]
+    # v175 : la liste tirée passe devant (cartes, vignettes et musique s'effacent, même la nuit après un toucher)
+    pg.evaluate("tiroirOuvre()"); pg.wait_for_timeout(1500)
+    op = pg.evaluate("[getComputedStyle(document.querySelector('#mnLay .mnCards')).opacity, getComputedStyle(document.querySelector('#mnLay .mnEnCours')).opacity]"); print("tiroir ouvert :", op)
+    assert op == ["0", "0"], op
+    pg.evaluate("tiroirFerme()"); pg.wait_for_timeout(1500)
     # v172 : volume enceinte par enceinte et « ensemble » (les écarts sont gardés)
     ATTR["media_player.ma_salon"]["group_members"] = ["media_player.ma_salon", "media_player.ma_chambre"]; ATTR["media_player.ma_chambre"]["volume_level"] = .2
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(500)
@@ -94,6 +101,14 @@ with sync_playwright() as p:
     pg.click(".mnPan .pad .u"); pg.wait_for_timeout(2200)
     assert [a.split(" ")[0] for a in appels][:2] == ["media_player/turn_on", "remote/send_command"], appels
     pg.click(".mnPan .x"); E["media_player.apple_tv"] = "playing"
+    # v174 : l'« Apple TV » cochée est celle de Music Assistant (sans télécommande) → Nestor prend la vraie
+    pg.evaluate("""() => { const o = [...MEM.mo.values()].find(x => x.k === 'maison'); o.L = [{ e: 'media_player.salon_apple_tv', n: 'Apple Tv', p: '', a: ['onoff'], c: 0 }].concat(o.L.filter(x => x.e !== 'media_player.apple_tv')); o.m = Date.now(); }""")
+    pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(400)
+    pg.click(".mnTuile[data-p=tv]"); pg.wait_for_timeout(300); del appels[:]
+    assert pg.locator(".mnPan .pad").count() == 1, pg.inner_text(".mnPan")
+    pg.click(".mnPan .pad .ok"); pg.wait_for_timeout(600)
+    assert any(a.startswith("remote/send_command") and "remote.apple_tv" in a for a in appels), appels
+    pg.click(".mnPan .x")
     # message court et adresse du dehors collée avec un chemin
     assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
     assert pg.evaluate("haCxEcrit('http://192.168.1.50:8123', '', 'maison-fictive.example/lovelace/0').then(r => r.st + ' ' + HA_CX.ext)") == "ok " + EXT
