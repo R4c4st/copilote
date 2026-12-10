@@ -684,7 +684,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
 #mnLay .mnChips button.on,#mnLay .mnPan .apps button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
 body.maison #hint{opacity:0}
 #mnLay .mnTuiles{display:flex;flex-direction:column;gap:12px;min-width:0}
-#mnLay .mnTuile{flex:1 1 0;flex-direction:row;align-items:center;gap:14px;min-height:0;padding:10px 18px;cursor:pointer}
+#mnLay .mnTuile{flex:1 1 0;flex-direction:row;align-items:center;gap:14px;min-height:48px;padding:10px 18px;cursor:pointer}
 #mnLay .mnTuile svg{width:30px;height:30px;flex:none;fill:none;stroke:#9fd8de;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #mnLay .mnTuile.on{border-color:rgba(214,158,58,.7)}
 #mnLay .mnTuile.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
@@ -738,6 +738,13 @@ body.maison #hint{opacity:0}
 #mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
 body.maison.tiroir-ouvert #mnLay .mnEnCours{opacity:0;pointer-events:none}
+#mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
+body.mnDiscret #mnLay .mnCards{align-items:end}
+body.mnDiscret #mnLay .mnCards>.mnCard{min-height:0;padding:11px 18px;justify-content:center}
+body.mnDiscret #mnLay .mnCards>.mnCard span{display:none}
+body.mnDiscret #mnLay .mnCards>.mnCard i{margin:0}
+body.mnDiscret #mnLay .mnEnCours{width:372px}
+body.mnDiscret #mnLay .mnEnCours .pc{width:340px;height:340px}
 #mnLay .mnPan .vols{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
 #mnLay .mnPan .vols label{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:12px;font-size:13px;color:var(--mut)}
 #mnLay .mnPan .vols label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -934,7 +941,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
     const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");
     bD.title = "mode discret"; bX.title = "quitter l'écran maison (deux appuis)";
-    bD.onclick = () => { discret = !discret; bD.classList.toggle("on", discret); peint(); };
+    bD.onclick = () => { discret = !discret; bD.classList.toggle("on", discret); document.body.classList.toggle("mnDiscret", discret); peint(); };
     bX.onclick = () => { if (quitT) { clearTimeout(quitT); quitT = 0; quitte(); } else { bX.textContent = "?"; bX.classList.add("on"); quitT = setTimeout(() => { quitT = 0; bX.textContent = "✕"; bX.classList.remove("on"); }, 2500); } };
     btns.append(bD, bX);
     lay.append(el("div", "mnClock"), top, el("div", "mnCards"), el("div", "mnNuit"), el("div", "mnTem"), btns);
