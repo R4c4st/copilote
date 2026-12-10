@@ -1035,7 +1035,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 168;
+window.NESTOR_BUILD = 169;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1158,7 +1158,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 168;
+const TEMPO_BUILD = 169;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3839,6 +3839,7 @@ function cvInit(){
   }
 }
 function cvFrame(t){
+  if (window.__cvPause) { requestAnimationFrame(cvFrame); return; }   // v169 : écran noir, rien ne se dessine
   requestAnimationFrame(cvFrame);
   if (!isConst() || document.hidden) return;
   cvInit();
@@ -17177,7 +17178,7 @@ async function haCxLit(){
   if (HA_CX && !(HA_CX.url && HA_CX.tok)) HA_CX = null;
   HA_CXLU = true; return HA_CX;
 }
-async function haCxEcrit(url, tok){
+async function haCxEcrit(url, tok, ext){
   if (!MEM.key) return { st: "verrouillée" };
   const u = haUrlNet(url); if (!u) return { st: "adresse" };
   await haCxLit();
@@ -17186,7 +17187,8 @@ async function haCxEcrit(url, tok){
   if (garde) tok = HA_CX.tok;   // changer l'adresse sans recoller le jeton
   if (tok.length < 20 || tok.length > 2000 || /\s/.test(tok)) return { st: "jeton" };
   const o = { url: u, tok, at: Date.now() };
-  if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;   // même adresse, même jeton : l'empreinte reconnue reste
+  if (garde && HA_CX.emp && HA_CX.url === u) o.emp = HA_CX.emp;
+  { const x = ext === undefined ? (HA_CX && HA_CX.ext) || "" : haUrlNet(ext); if (ext && !x) return { st: "adresse" }; if (x && !/^https:/.test(x)) return { st: "ext_https" }; if (x) o.ext = x; }   // v169 : l'adresse du dehors, toujours en https   // même adresse, même jeton : l'empreinte reconnue reste
   await kvSet(HA_KV, await memSeal(HA_KV, o));
   HA_CX = o; HA_CXLU = true; HA_IDOK = null; haEtatMaj({ st: "", err: "", at: 0 });
   return { st: "ok" };
@@ -17261,22 +17263,30 @@ async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
   if (!/^\/api\/[A-Za-z0-9_.\/-]*$/.test(path)) return { ok: false, err: "chemin", dit: "demande refusée" };
-  const url = cx.url + path, voie = haVoie(location.protocol, cx.url, !!haHttp()), t = ms || HA_TO;
-  if (voie === "mixte") return { ok: false, err: "mixte", dit: HA_MIXTE };
-  const v = await haVerifie(cx, voie);   // sans jeton : est-ce bien SA maison ? sinon le jeton ne part pas
-  if (!v.ok) return v;
-  const headers = { Authorization: "Bearer " + cx.tok, "Content-Type": "application/json" };
-  let status = 0, data = null;
-  try { ({ status, data } = await haEnvoi(voie, url, method, headers, body, t)); }
-  catch (e) { return haErrTransport(e, voie, t, cx.url); }
-  if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
-  if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
-  if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
-  if (!cx.emp && v.id && HA_CX === cx) {   // premier appel accepté avec le jeton (le premier « tester ») : l'empreinte est apprise
-    try { cx.emp = { h: v.id.h, t: v.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {}
+  const natif = !!haHttp(), t = ms || HA_TO;
+  // v169 : les voies possibles, dans l'ordre : l'adresse de la maison (si ce n'est pas du http depuis une page https), puis celle du dehors
+  const voies = [];
+  if (haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
+  if (cx.ext && cx.ext !== cx.url) voies.push({ base: cx.ext, ext: true });
+  if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoutez l'adresse du dehors (https) dans les réglages." };
+  let der = null;
+  for (let k = 0; k < voies.length; k++) {
+    const V = voies[k], voie = haVoie(location.protocol, V.base, natif), dernier = k === voies.length - 1, tk = dernier ? t : Math.min(t, 2500);
+    if (!V.ext) { const v = await haVerifie(cx, voie); if (!v.ok) { der = v; if (!dernier && (v.err === "injoignable" || v.err === "delai")) continue; return v; } }
+    const headers = { Authorization: "Bearer " + cx.tok, "Content-Type": "application/json" };
+    let status = 0, data = null;
+    try { ({ status, data } = await haEnvoi(voie, V.base + path, method, headers, body, tk)); }
+    catch (e) { der = haErrTransport(e, voie, tk, V.base); if (!dernier) continue; return der; }
+    if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
+    if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
+    if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
+    if (!V.ext && !cx.emp && HA_IDOK && HA_IDOK.id && HA_CX === cx) { try { cx.emp = { h: HA_IDOK.id.h, t: HA_IDOK.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {} }
+    HA_VOIE = V.ext ? "dehors" : "maison";
+    return { ok: true, status, data };
   }
-  return { ok: true, status, data };
+  return der || { ok: false, err: "injoignable", dit: "Home Assistant injoignable." };
 }
+let HA_VOIE = "";
 async function haTester(){
   const r = await haReq("GET", "/api/", undefined, 5000);
   const ok = r.ok && r.data && typeof r.data === "object" && /api running/i.test(String(r.data.message || ""));
@@ -17726,6 +17736,7 @@ async function haPaint(){
   box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que vous autorisez ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
     <p class="small" id="haSt" style="margin:4px 0">${st}</p>${lim ? `<p class="small" id="haLim" style="margin:4px 0;color:var(--u3)">${S2(lim)}</p>` : ""}
     <input id="haUrl" placeholder="adresse locale : http://192.168.1.20:8123" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
+    <input id="haExt" placeholder="adresse du dehors (https://….ui.nabu.casa), facultatif" value="${S2(cx && cx.ext ? cx.ext : "")}" autocomplete="off" inputmode="url">
     <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
@@ -17749,7 +17760,7 @@ async function haPaint(){
   $("haBrMode").value = Br.mode;
   $("haRep").value = haRepMode(); $("haRep").onchange = () => { haEcrit({ rep: $("haRep").value }); };
   $("haSave").onclick = async () => {
-    const r = await haCxEcrit($("haUrl").value, $("haTok").value); $("haTok").value = "";
+    const r = await haCxEcrit($("haUrl").value, $("haTok").value, $("haExt") ? $("haExt").value : undefined); $("haTok").value = "";
     if (r.st !== "ok") { toast(r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvrez d'abord la mémoire"); return; }
     toast("connexion enregistrée, chiffrée"); await haTester(); haPaint();
   };
@@ -18782,7 +18793,9 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     cancelAnimationFrame(raf); window.removeEventListener("resize", place); document.removeEventListener("pointerup", onde, true);
     cvD.remove(); cvA.remove(); cvD = cvA = xa = null; sc = null; nom = ""; ondes = [];
   }
-  window.__mnFond = { monte, demonte, charge };
+  let enPause = false;
+  function pause(p){ if (p === enPause || !cvA) return; enPause = p; if (p) cancelAnimationFrame(raf); else { dernier = 0; raf = requestAnimationFrame(image); } }
+  window.__mnFond = { monte, demonte, charge, pause };
 })();
 
 /* ---------- v168 · ÉCRAN MAISON : le chauffage du salon, en verre ----------
@@ -18870,6 +18883,186 @@ body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay 
   setInterval(() => { if (document.body.classList.contains("maison") && !document.hidden) lit(false); }, 30e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && document.body.classList.contains("maison")) lit(true); });
   window.__mnSalon = { monte(){ css(); lit(true); }, peint, lit };
+})();
+
+/* ---------- v169 · ÉCRAN MAISON × HOME ASSISTANT : écran noir, scènes, lumières, télé, musique ----------
+   L'iPad lit Home Assistant (adresse du dehors, en https) toutes les 20 s. L'appli Companion du téléphone lui dit
+   où est monsieur (person.*), son prochain réveil, le mode Ne pas déranger et si l'écran du téléphone est allumé.
+   L'écran devient noir (animations arrêtées) quand monsieur est parti ou dort ; il se rallume au retour, au réveil, au toucher.
+   Les appareils pilotés sont ceux autorisés dans Réglages › Connexions › Maison (la liste suit par la mémoire chiffrée). */
+const DORT_LS = "copilote_dort";
+async function haServ(dom, srv, data){ return haReq("POST", "/api/services/" + dom + "/" + srv, data || {}, 8000); }
+const haLampes = () => haListe().filter(x => ["light", "switch", "input_boolean"].includes(haDom(x.e)) && x.a.includes("onoff"));
+const haTele = () => haListe().find(x => haDom(x.e) === "media_player" && x.a.includes("onoff") && /t[ée]l[ée]|tv|apple ?tv/i.test(x.n + " " + x.e)) || null;
+const haLecteurs = () => haListe().filter(x => haDom(x.e) === "media_player" && (x.a.includes("lecture") || x.a.includes("volume")) && x !== haTele());
+function dortPose(v, pourquoi){
+  LS.set(DORT_LS, { v: !!v, at: Date.now(), pq: pourquoi || "" });
+  try { etatPlus(300); } catch (e) {}   // le téléphone le dit à l'écran maison (avec les clés)
+  try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {}
+}
+/* les scènes : à la voix (« je pars », « je rentre », « bonne nuit », « bonjour »), sur le téléphone comme sur l'iPad, ou par les boutons */
+async function maisonScene(nom){
+  const fait = [], rate = [];
+  const ok = (r, quoi) => { (r && r.ok ? fait : rate).push(quoi); };
+  const toutEteindre = async () => {
+    for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", { entity_id: x.e }), x.n);
+    const tv = haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
+    for (const x of haLecteurs()) { try { await haServ("media_player", "media_pause", { entity_id: x.e }); } catch (e) {} }
+  };
+  const cx = await haCxLit().catch(() => null);
+  if (nom === "pars") {
+    if (cx) await toutEteindre();
+    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "absent" }); (r && r.ok ? fait : rate).push("chauffage absent"); } } catch (e) {}
+    return { dit: "Bonne journée, monsieur. " + (fait.length ? "J'ai tout éteint." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+  }
+  if (nom === "rentre") {
+    dortPose(false, "retour");
+    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.ok ? fait : rate).push("chauffage"); } } catch (e) {}
+    let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
+    if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
+    return { dit: "Bon retour, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+  }
+  if (nom === "nuit") {
+    if (cx) await toutEteindre();
+    dortPose(true, "bonne nuit");
+    return { dit: "Bonne nuit, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+  }
+  if (nom === "jour") {
+    dortPose(false, "bonjour");
+    try { if (cx && typeof haBonjour === "function" && haEtat().bonjour && haEtat().bonjour.on) await haBonjour(); } catch (e) {}
+    return { dit: "Bonjour, monsieur." };
+  }
+  return { dit: "" };
+}
+const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors)( de la maison)?[.!]?$/], ["rentre", /^(nestor,? )?(je rentre|je suis rentr[ée]e?|me voil[àa]|je suis (de retour|l[àa]))[.!]?$/],
+  ["nuit", /^(nestor,? )?(bonne nuit|je vais (me coucher|dormir)|je me couche)( nestor)?[.!]?$/], ["jour", /^(nestor,? )?(bonjour|je suis r[ée]veill[ée]e?)( nestor)?[.!]?$/]];
+{ const f = capture; capture = function(text){
+    const t = String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const m = SCENES_RE.find(([, re]) => re.test(t));
+    if (m) { maisonScene(m[0]).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
+    return f.apply(this, arguments);
+  }; }
+
+/* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
+(function(){
+  let E = {}, lu = 0, svcMA = null, noir = false, vu = 0, pT = 0, ouvert = false, joueur = "";
+  const radios = ["FIP", "France Inter", "France Culture", "France Musique", "TSF Jazz", "Radio Nova"];
+  const st = id => E[id] || null;
+  const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
+  async function lit(){
+    if (!document.body.classList.contains("maison")) return;
+    const cx = await haCxLit().catch(() => null); if (!cx) return;
+    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = r.dit || "?"; return; }
+    E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
+    lu = Date.now(); window.__haErr = "";
+    if (svcMA === null) { const s = await haReq("GET", "/api/services", undefined, 8000); svcMA = !!(s.ok && Array.isArray(s.data) && s.data.some(d => d.domain === "music_assistant")); }
+    decide(); peint();
+  }
+  /* le noir : parti (person ≠ home), ou endormi (bonne nuit, ou Ne pas déranger le soir) ; réveillé par le réveil, le téléphone allumé le matin, « bonjour » */
+  function decide(){
+    const now = new Date(), h = now.getHours(), D = LS.get(DORT_LS, null) || { v: false, at: 0 };
+    const pers = Object.values(E).filter(x => x.entity_id.startsWith("person.") && x.state !== "unknown");
+    const absent = pers.length ? pers.every(x => x.state !== "home") : false;
+    const dnd = st(trouve(/^sensor\..*do_not_disturb/)), al = st(trouve(/^sensor\..*next_alarm$/)), inter = st(trouve(/^binary_sensor\..*interactive$/));
+    let dort = !!D.v;
+    if (!dort && dnd && dnd.state && dnd.state !== "off" && (h >= 21 || h < 5) && Date.now() - D.at > 3600e3) { dort = true; LS.set(DORT_LS, { v: true, at: Date.now(), pq: "ne pas déranger" }); }
+    if (dort) {
+      const reveil = al && al.state && Date.parse(al.state), aSonne = reveil && reveil <= Date.now() && Date.now() - reveil < 3 * 3600e3 && reveil > D.at;
+      const tel = inter && inter.state === "on" && h >= 5 && h < 12 && (!dnd || dnd.state === "off") && Date.parse(inter.last_changed || 0) > D.at;
+      if (aSonne || tel || (h >= 11 && h < 20 && Date.now() - D.at > 6 * 3600e3)) { dort = false; LS.set(DORT_LS, { v: false, at: Date.now(), pq: aSonne ? "réveil" : tel ? "téléphone" : "journée" }); }
+    }
+    const n = absent || dort;
+    if (n !== noir) { noir = n; applique(); }
+    window.__mnPourquoi = absent ? "parti" : dort ? "dort" : "";
+  }
+  function applique(){
+    let v = document.getElementById("mnNoir");
+    if (!v) { v = document.createElement("div"); v.id = "mnNoir"; v.style.cssText = "position:fixed;inset:0;background:#000;z-index:9998;opacity:0;pointer-events:none;transition:opacity 1.6s"; document.body.appendChild(v);
+      v.addEventListener("pointerdown", () => { vu = Date.now(); applique(); setTimeout(applique, 60500); }); }
+    const cache = noir && Date.now() - vu > 60000;
+    v.style.opacity = cache ? "1" : "0"; v.style.pointerEvents = cache ? "auto" : "none";
+    window.__cvPause = cache; try { window.__mnFond && window.__mnFond.pause && window.__mnFond.pause(cache); } catch (e) {}
+  }
+  const S2e = t => esc(String(t == null ? "" : t));
+  function peint(){
+    const lay = document.getElementById("mnLay"); if (!lay) return;
+    const L = haLampes(), tv = haTele(), MA = Object.values(E).filter(x => x.entity_id.startsWith("media_player.") && x.attributes && (x.attributes.mass_player_type || x.attributes.mass_player_id)).map(x => ({ e: x.entity_id, n: x.attributes.friendly_name || x.entity_id, a: ["lecture", "volume"] })),
+      P = haLecteurs().concat(MA).filter((x, i, A) => A.findIndex(y => y.e === x.e) === i);
+    // la carte Maison, quatrième carte en verre
+    let c = lay.querySelector(".mnCard.maisonC");
+    if (!c && (L.length || tv)) { c = document.createElement("div"); c.className = "mnCard maisonC"; lay.querySelector(".mnCards").append(c); lay.querySelector(".mnCards").style.gridTemplateColumns = "repeat(4,1fr)";
+      c.onclick = e => { const b = e.target.closest("button[data-h]"); if (b) { e.stopPropagation(); agit(b.dataset.h, b.dataset.e); } }; }
+    if (c) {
+      const on = id => { const x = st(id); return x && (x.state === "on" || x.state === "playing" || x.state === "idle" || x.state === "paused"); };
+      c.innerHTML = `<i style="color:#9fd8de">Maison</i><div class="mnChips">${L.map(x => `<button data-h="lampe" data-e="${S2e(x.e)}" class="${on(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}${tv ? `<button data-h="tv" data-e="${S2e(tv.e)}" class="${on(tv.e) ? "on" : ""}">${S2e(tv.n)}</button>` : ""}</div>
+        <div class="mnChips sc"><button data-h="pars">je pars</button><button data-h="nuit">bonne nuit</button></div>`;
+    }
+    // la musique : une pastille sous l'heure, un lecteur en verre au toucher
+    let m = lay.querySelector(".mnMus");
+    if (!m && P.length) { m = document.createElement("button"); m.className = "mnMus"; lay.append(m); m.onclick = e => { e.stopPropagation(); ouvert = !ouvert; peint(); };
+      const pan = document.createElement("div"); pan.className = "mnLect"; lay.append(pan); pan.onclick = e => { const b = e.target.closest("button[data-m]"); if (b) { e.stopPropagation(); musique(b.dataset.m, b.dataset.v); } };
+      pan.addEventListener("input", e => { if (e.target.matches("input[type=range]")) { clearTimeout(pT); pT = setTimeout(() => musique("vol", e.target.value), 250); } }); }
+    if (m) {
+      const joue = P.map(x => st(x.e)).find(x => x && x.state === "playing");
+      if (!joueur || !P.some(x => x.e === joueur)) joueur = (joue && joue.entity_id) || P[0].e;
+      const J = st(joueur) || {}, A = J.attributes || {}, titre = A.media_title ? A.media_title + (A.media_artist ? " · " + A.media_artist : "") : "";
+      m.innerHTML = `<span class="mnNote">♪</span><span>${joue ? S2e(titre || "en lecture") : "musique"}</span>`;
+      const pan = lay.querySelector(".mnLect"); pan.classList.toggle("on", ouvert);
+      if (ouvert) {
+        const cx = HA_CX || {}, base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url), img = A.entity_picture && base ? base + A.entity_picture : "";
+        pan.innerHTML = `<div class="lt">${img ? `<img src="${S2e(img)}" alt="">` : `<div class="ph">♪</div>`}<div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.app_name || J.state || "")}</span></div></div>
+          <div class="ctl"><button data-m="prec" aria-label="précédent">⏮</button><button data-m="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? "⏸" : "▶"}</button><button data-m="suiv" aria-label="suivant">⏭</button></div>
+          <input type="range" min="0" max="100" value="${Math.round((A.volume_level || 0) * 100)}" aria-label="volume">
+          <div class="mnChips">${P.map(x => `<button data-m="choix" data-v="${S2e(x.e)}" class="${x.e === joueur ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
+          ${svcMA ? `<div class="mnChips">${radios.map(r => `<button data-m="radio" data-v="${S2e(r)}">${S2e(r)}</button>`).join("")}</div>` : `<p class="small" style="margin:8px 0 0">Les radios arrivent avec Music Assistant.</p>`}`;
+      }
+    }
+  }
+  async function agit(h, e){
+    if (h === "lampe") { const x = haLampes().find(y => y.e === e); if (x) { await haServ(haDom(e) === "input_boolean" ? "input_boolean" : haDom(e), "toggle", { entity_id: e }); } }
+    else if (h === "tv") { const on = st(e) && st(e).state !== "off" && st(e).state !== "standby"; await haServ("media_player", on ? "turn_off" : "turn_on", { entity_id: e }); }
+    else if (h === "pars" || h === "nuit") { const r = await maisonScene(h); try { toast(r.dit); speak(r.dit); } catch (x) {} }
+    setTimeout(lit, 900);
+  }
+  async function musique(a, v){
+    const e = joueur; if (!e && a !== "choix") return;
+    if (a === "choix") { joueur = v; peint(); return; }
+    if (a === "pause") await haServ("media_player", "media_play_pause", { entity_id: e });
+    else if (a === "suiv") await haServ("media_player", "media_next_track", { entity_id: e });
+    else if (a === "prec") await haServ("media_player", "media_previous_track", { entity_id: e });
+    else if (a === "vol") await haServ("media_player", "volume_set", { entity_id: e, volume_level: Math.max(0, Math.min(1, (+v || 0) / 100)) });
+    else if (a === "radio") await haServ("music_assistant", "play_media", { entity_id: e, media_id: v, media_type: "radio" });
+    setTimeout(lit, 1200);
+  }
+  function css(){
+    if (document.getElementById("mnHaCss")) return;
+    const s = document.createElement("style"); s.id = "mnHaCss";
+    s.textContent = `
+#mnLay .mnChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#mnLay .mnChips button{padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:13px;background:transparent}
+#mnLay .mnChips button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
+#mnLay .mnChips.sc button{border-style:dashed}
+#mnLay .mnMus{position:absolute;left:40px;top:calc(122px + var(--sat));display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.1);color:var(--fg);font-size:15px;max-width:340px;pointer-events:auto;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+#mnLay .mnMus span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnNote{color:#2eb8c4;font-size:18px}
+#mnLay .mnLect{position:absolute;left:40px;top:calc(172px + var(--sat));width:360px;padding:18px 20px;border-radius:22px;background:rgba(6,12,24,.55);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:auto;display:none}
+#mnLay .mnLect.on{display:block}
+#mnLay .mnLect .lt{display:flex;gap:14px;align-items:center}
+#mnLay .mnLect img,#mnLay .mnLect .ph{width:64px;height:64px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.05);display:grid;place-items:center;color:#2eb8c4;font-size:26px}
+#mnLay .mnLect b{display:block;font-weight:400;font-size:17px}
+#mnLay .mnLect .lt span{font-size:13px;color:var(--mut)}
+#mnLay .mnLect .ctl{display:flex;justify-content:center;gap:18px;margin:14px 0 8px}
+#mnLay .mnLect .ctl button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);font-size:16px}
+#mnLay .mnLect .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:20px}
+#mnLay .mnLect input[type=range]{width:100%;accent-color:#2eb8c4}
+body.maison.mnVeille:not(.mnReveil) #mnLay .mnMus{opacity:.35}`;
+    document.head.appendChild(s);
+  }
+  document.addEventListener("pointerdown", e => { if (ouvert && !e.target.closest(".mnLect,.mnMus")) { ouvert = false; peint(); } }, true);
+  setInterval(() => { if (!document.hidden) lit(); }, 20e3);
+  setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) lit(); });
+  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
@@ -19040,7 +19233,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (lay) return;
     css(); LS.set("copilote_recepteur", "on"); try { window.__recepteurFige && window.__recepteurFige(); } catch (e) {}
     try { if (!jourVue()) jourMets(true); } catch (e) {}
-    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {} try { window.__mnSalon.monte(); } catch (e) {}
+    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {} try { window.__mnSalon.monte(); } catch (e) {} try { window.__mnMaison.monte(); } catch (e) {}
     lay = el("div"); lay.id = "mnLay";
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
     const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");
@@ -19229,7 +19422,8 @@ const ilya = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60
 window.__mnTemoin = () => {
   if (!MEM.key) return "mémoire verrouillée (" + (window.__keyErr || "pas encore ouverte") + ") : phrase secrète dans Réglages > Mémoire";
   const att = ordresAtt().length, g = ETAT_INFO.gen;
-  return (g ? "état du téléphone " + ilya(g) : "en attente du téléphone") + (att ? " · " + att + (att > 1 ? " changements" : " changement") + " en route vers le téléphone" : "");
+  const hm = window.__mnMaison ? window.__mnMaison.etat() : null;
+  return (g ? "état du téléphone " + ilya(g) : "en attente du téléphone") + (window.__haErr ? " · maison : " + window.__haErr : hm && hm.lu ? " · maison " + ilya(hm.lu) : "") + (att ? " · " + att + (att > 1 ? " changements" : " changement") + " en route vers le téléphone" : "");
 };
 function etatStPeint(){
   const e = $("etatSt"); if (!e || !e.offsetParent) return;
@@ -19243,9 +19437,9 @@ setInterval(etatStPeint, 5000);
 const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000-0000-4000-8000-000000040000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
-  let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0 }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "" };
-  const sig = JSON.stringify([o.cles, ha, o.fond]); if (!force && sig === etatSig.cles) return;
+  let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0, ext: c.ext || "" }; } catch (e) {}
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
+  const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null)]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
   memSync();
@@ -19262,10 +19456,11 @@ async function clesApplique(){
     try { if ($("sKey")) $("sKey").value = k; if ($("vKey")) $("vKey").value = m; } catch (e) {}
   }
   try {
-    if (o.ha && o.ha.url && o.ha.tok) { const x = { url: o.ha.url, tok: o.ha.tok, at: o.ha.at || Date.now() }; if (o.ha.emp) x.emp = o.ha.emp; await kvSet(HA_KV, await memSeal(HA_KV, x)); HA_CX = x; HA_CXLU = true; HA_IDOK = null; }
+    if (o.ha && o.ha.url && o.ha.tok) { const x = { url: o.ha.url, tok: o.ha.tok, at: o.ha.at || Date.now() }; if (o.ha.emp) x.emp = o.ha.emp; if (o.ha.ext) x.ext = o.ha.ext; await kvSet(HA_KV, await memSeal(HA_KV, x)); HA_CX = x; HA_CXLU = true; HA_IDOK = null; }
     else if (!o.ha) await haCxOublie();
   } catch (e) {}
   if (o.fond && o.fond !== LS.get("copilote_fond_nom", "")) { LS.set("copilote_fond_nom", o.fond); try { window.__mnFond.charge(o.fond); } catch (e) {} }   // v166 : le même fond que le téléphone
+  if (o.dort && (!LS.get("copilote_dort", null) || (o.dort.at || 0) > (LS.get("copilote_dort", {}).at || 0))) { LS.set("copilote_dort", o.dort); try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {} }   // v169 : « bonne nuit » dit au téléphone
   etatGenVu.cles = o.gen; LS.set("copilote_etat_gen", etatGenVu);
 }
 { const f = etatPublie; etatPublie = async function(force){ const r = await f.apply(this, arguments); try { await clesPublie(force); } catch (e) {} return r; }; }
