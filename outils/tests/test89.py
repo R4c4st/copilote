@@ -45,7 +45,11 @@ with sync_playwright() as p:
     assert "Lampes" in t and "1 allumée" in t and "Netflix" in t and "Titre fictif" in t and "je pars" not in pg.inner_text("#mnLay"), t
     pg.wait_for_timeout(1500); pg.screenshot(path="/tmp/p_ecran.png")
     # la grille des cartes est redessinée (ici par « discret ») : la colonne Maison reste
-    pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
+    pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(700); assert pg.locator(".mnTuiles").count() == 1
+    # v172 : en discret, les cartes deviennent de fines barres, les vignettes gardent leur taille, la pochette grandit
+    h = pg.evaluate("[document.querySelector('.mnTuile').getBoundingClientRect().height, document.querySelector('.mnCards > .mnCard').getBoundingClientRect().height, document.querySelector('.mnEnCours .pc').getBoundingClientRect().width]")
+    print("discret (vignette, barre, pochette) :", h); pg.screenshot(path="/tmp/p_discret.png")
+    assert h[0] >= 46 and h[1] < 50 and h[2] >= 330, h
     pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
     # Lampes
     pg.click(".mnTuile[data-p=lampes]"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/p_lampes.png")
