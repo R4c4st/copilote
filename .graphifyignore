@@ -5,3 +5,4 @@ outils/fonds/
 donnees/
 app/android/app/src/main/res/
 graphify-out/
+.token-savior-cache.json

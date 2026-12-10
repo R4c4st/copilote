@@ -10,13 +10,22 @@ Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) 
   Sans hook : `python3 outils/assembler.py`. Avant tout commit : `python3 outils/assembler.py --verifier`.
 - **Pour trouver où est quelque chose, dans cet ordre :**
   1. `src/CARTE.md` : sommaire de chaque morceau (sections et numéros de ligne). Le lire plutôt que d'ouvrir des fichiers.
-  2. graphify (graphe du code, construit au début de session, sans IA) :
-     `graphify def NOM`, `graphify callers NOM`, `graphify callees NOM`, `graphify chain A B`, `graphify outline FICHIER`,
-     `graphify query "question"`. S'il manque : `sh outils/debut-session.sh` (≈ 1 min en arrière-plan).
-  3. `grep -n` ciblé sur `src/js/`, sortie limitée (`| head`).
+  2. token-savior (index du code, en ligne de commande, pas de MCP) : le plus compact.
+     `ts --text ctx NOM` = source + dépendances + appelants d'un coup (≈ 60 % de moins qu'à la main) ;
+     `ts --text get NOM` = la source seule ; `ts --text structure FICHIER` = le plan d'un morceau ; `ts find-dead-code`.
+     **Il rate ≈ 5 % des fonctions de Nestor** (dont `jvBrief`) : « not found » ne veut PAS dire que ça n'existe pas → étape 3.
+  3. graphify (graphe complet, fiable à ≈ 100 %) : `graphify def NOM`, `graphify callers NOM`, `graphify callees NOM`,
+     `graphify chain A B`, `graphify outline FICHIER`, `graphify query "question"`.
+     Les deux s'installent et s'indexent au début de session (`sh outils/debut-session.sh`, ≈ 1 min en arrière-plan).
+  4. `grep -n` ciblé sur `src/js/`, sortie limitée (`| head`).
 - Lire avec `offset`/`limit` autour des lignes trouvées, jamais un morceau entier sans raison. Ne pas relire après une modification.
 - Fouilles larges et lancement des tests : les confier à un sous-agent léger (modèle haiku) qui ne renvoie que la conclusion.
 - Sorties de commandes : toujours filtrées (`| tail`, `| head`, `grep`). Pas de gros JSON dans la conversation.
+- Code : la solution la plus simple qui marche. Pas d'abstraction pour un seul usage, pas de fonctionnalité « au cas où »,
+  pas de commentaires ni de gestion d'erreurs ajoutés au code qu'on ne modifie pas.
+- Débogage : ne jamais supposer une cause sans avoir lu le code concerné. Dire ce qu'on a trouvé, où, et le correctif.
+  Si la cause reste floue, le dire au lieu de deviner. Ne jamais inventer une API, une option ou un nom de paquet.
+- Réponses : le résultat d'abord, pas de préambule ni de formule de politesse, pas d'explication si elle n'apporte rien.
 
 ## Où est quoi
 
