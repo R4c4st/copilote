@@ -357,6 +357,28 @@ body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay 
    Les appareils pilotés sont ceux autorisés dans Réglages › Connexions › Maison (la liste suit par la mémoire chiffrée). */
 const DORT_LS = "copilote_dort";
 const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas votre maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
+/* v171 · quelques commandes par le WebSocket de Home Assistant (lectures permises sans droits administrateur) ;
+   une commande peut être une fonction des résultats précédents (null = on s'arrête) */
+function haWs(cmds, ms){
+  return new Promise(res => {
+    const cx = HA_CX; if (!cx || !cx.tok) return res(null);
+    const base = haVoie(location.protocol, cx.url, !!haHttp()) === "mixte" || HA_VOIE === "dehors" ? cx.ext : cx.url;
+    if (!base) return res(null);
+    let ws = null, k = 0; const R = [];
+    const fin = v => { clearTimeout(to); try { ws && ws.close(); } catch (e) {} res(v); };
+    const to = setTimeout(() => fin(null), ms || 10000);
+    const suite = () => { const c = typeof cmds[k] === "function" ? cmds[k](R) : cmds[k]; if (!c) return fin(R); ws.send(JSON.stringify(Object.assign({ id: k + 1 }, c))); };
+    try { ws = new WebSocket(base.replace(/^http/i, "ws") + "/api/websocket"); } catch (e) { return fin(null); }
+    ws.onerror = () => fin(null);
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: cx.tok }));
+      else if (m.type === "auth_ok") suite();
+      else if (m.type === "auth_invalid") fin(null);
+      else if (m.type === "result" && m.id === k + 1) { R.push(m.success ? m.result : null); k++; if (k >= cmds.length) fin(R); else suite(); }
+    };
+  });
+}
 async function haServ(dom, srv, data){ return haReq("POST", "/api/services/" + dom + "/" + srv, data || {}, 8000); }
 const haLampes = () => haListe().filter(x => ["light", "switch", "input_boolean"].includes(haDom(x.e)) && x.a.includes("onoff"));
 const haTele = () => haListe().find(x => haDom(x.e) === "media_player" && x.a.includes("onoff") && /t[ée]l[ée]|tv|apple ?tv/i.test(x.n + " " + x.e)) || null;
@@ -411,7 +433,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0;
+  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false;
   const st = id => E[id] || null;
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
   async function lit(){
@@ -465,7 +487,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   function enceintes(){
     const tv = haTele();
     const L = MA && MA.p.length ? MA.p.map(e => ({ e, n: (st(e) && st(e).attributes && st(e).attributes.friendly_name) || e })) : haListe().filter(x => haDom(x.e) === "media_player").map(x => ({ e: x.e, n: x.n }));
-    return L.filter(x => st(x.e) && st(x.e).state !== "unavailable" && (!tv || x.e !== tv.e));
+    return L.filter(x => st(x.e) && st(x.e).state !== "unavailable" && (!tv || x.e !== tv.e) && !/(^|[^a-z])(tv|t[ée]l[ée])([^a-z]|$)|apple ?tv/i.test(x.n + " " + x.e));   // v171 : la musique, sans les télés
   }
   function groupe(){ const J = st(joueur), gm = J && J.attributes && Array.isArray(J.attributes.group_members) ? J.attributes.group_members : []; return joueur ? [joueur].concat(gm.filter(e => e !== joueur)) : []; }
   function telecommande(tv){
@@ -475,9 +497,22 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   }
   async function maLit(){
     maAt = Date.now();
-    const r = await haReq("POST", "/api/template", { template: "{% set p = integration_entities('music_assistant') | select('match', 'media_player') | list %}{{ {'p': p, 'c': (config_entry_id(p[0]) if p else '')} | tojson }}" }, 8000);
+    // le modèle est réservé aux comptes administrateurs : refusé une fois, on ne le redemande plus (chaque refus = « Login attempt failed » côté Home Assistant)
+    const refuse = LS.get("copilote_ha_modele", "") === "refuse";
+    const r = refuse ? { ok: false, status: 401 } : await haReq("POST", "/api/template", { template: "{% set p = integration_entities('music_assistant') | select('match', 'media_player') | list %}{{ {'p': p, 'c': (config_entry_id(p[0]) if p else '')} | tojson }}" }, 8000);
+    if (!refuse && !r.ok && (r.status === 401 || r.status === 403)) LS.set("copilote_ha_modele", "refuse");
     const d = r.ok && r.data && typeof r.data === "object" ? r.data : null;
-    MA = { p: d && Array.isArray(d.p) ? d.p.filter(e => haEid(e)) : [], c: d && typeof d.c === "string" ? d.c : "" };
+    if (d && Array.isArray(d.p) && d.p.length) { MA = { p: d.p.filter(e => haEid(e)), c: typeof d.c === "string" ? d.c : "", err: "" }; return; }
+    // v171 : second chemin, sans droits administrateur : le registre des entités, par le WebSocket de Home Assistant
+    let p2 = [];
+    const w = await haWs([{ type: "config/entity_registry/list_for_display" }, R => {
+      const L = (R[0] && (Array.isArray(R[0]) ? R[0] : R[0].entities)) || [];
+      p2 = L.filter(x => x && /^media_player\./.test(x.ei || x.entity_id || "") && (x.pl || x.platform) === "music_assistant").map(x => x.ei || x.entity_id).filter(e => haEid(e));
+      return p2.length ? { type: "config/entity_registry/get", entity_id: p2[0] } : null;
+    }, R => R[1] && R[1].config_entry_id ? null : { type: "config_entries/get", domain: "music_assistant" }], 10000);
+    const c2 = w && w[1] && typeof w[1].config_entry_id === "string" ? w[1].config_entry_id : w && Array.isArray(w[2]) && w[2][0] && typeof w[2][0].entry_id === "string" ? w[2][0].entry_id : "";
+    if (p2.length) { MA = { p: p2, c: c2, err: c2 ? "" : "identifiant de Music Assistant introuvable" }; return; }
+    MA = { p: [], c: "", err: d ? "aucune enceinte Music Assistant dans Home Assistant" : !r.ok && (r.status === 401 || r.status === 403) ? "lecture refusée (droits du jeton) et second chemin sans réponse" : (r.ok ? "réponse inattendue" : haErrCourt(r) + (r.status ? " (" + r.status + ")" : "")) + (w ? "" : ", second chemin sans réponse") };
   }
   // la bibliothèque (playlists, albums récents) : à l'ouverture de la fenêtre Musique, gardée 10 min
   async function bibLit(force){
@@ -487,8 +522,8 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     const [p, a] = await Promise.all([q("playlist", "name", 40), q("album", "last_played", 12)]);
     const it = r => r.ok && r.data && r.data.service_response && Array.isArray(r.data.service_response.items)
       ? r.data.service_response.items.filter(x => x && x.uri && x.name).map(x => ({ u: String(x.uri), n: String(x.name), i: typeof x.image === "string" ? x.image : (x.image && (x.image.url || x.image.path)) || "" })) : null;
-    const P = it(p), A = it(a);
-    BIB = P === null && A === null ? { err: true } : { p: P || [], a: A || [] };
+    const P = it(p), A = it(a), pq = r => r.ok ? "réponse inattendue" : r.status === 400 ? "Music Assistant a refusé la demande (400)" : haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
+    BIB = P === null && A === null ? { err: true, pq: pq(p) } : { p: P || [], a: A || [] };
     if (pan === "mus") peintPan();
   }
   // la quatrième colonne : trois vignettes en verre (Lampes, Apple TV, Musique) ; un appui ouvre la grande fenêtre
@@ -510,8 +545,12 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
     }
     if (pan) peintPan();
   }
-  function ouvre(p){ pan = p; panT = Date.now(); if (p === "mus") bibLit(); peintPan(); }
-  function ferme(){ pan = ""; peintPan(); }
+  function ouvre(p){
+    pan = p; panT = Date.now(); choixApps = false;
+    if (p === "mus") { if (!MA || !MA.c) maLit().then(() => { peint(); bibLit(); }).catch(() => {}); else bibLit(); }   // v171 : on réessaie à chaque ouverture
+    peintPan();
+  }
+  function ferme(){ pan = ""; choixApps = false; peintPan(); }
   function peintPan(){
     const lay = document.getElementById("mnLay"); if (!lay) return;
     let d = lay.querySelector(".mnPan");
@@ -537,7 +576,7 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   function panTv(){
     const tv = haTele(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
     const T = st(tv.e) || { state: "off", attributes: {} }, A = T.attributes || {}, on = allume(tv.e), rm = telecommande(tv);
-    const src = Array.isArray(A.source_list) ? A.source_list.slice(0, 18) : [];
+    const src = Array.isArray(A.source_list) ? A.source_list.filter(s => typeof s === "string") : [];
     const pad = rm ? `<div class="pad"><button data-a="cmd" data-v="up" class="u" aria-label="haut">▲</button><button data-a="cmd" data-v="left" class="l" aria-label="gauche">◀</button><button data-a="cmd" data-v="select" class="ok">OK</button><button data-a="cmd" data-v="right" class="r" aria-label="droite">▶</button><button data-a="cmd" data-v="down" class="d" aria-label="bas">▼</button></div>` : `<p class="vide">Télécommande indisponible : Home Assistant ne montre pas la télécommande de l'Apple TV.</p>`;
     return `<h3>${S2e(tv.n)}</h3>
       <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.tv}</div><div><b>${S2e(on ? (A.media_title || A.app_name || "allumée") : "éteinte")}</b><span>${S2e(on && A.media_title ? (A.app_name || "") : "")}</span></div>
@@ -546,12 +585,23 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
           <div class="ctl">${rm ? `<button data-a="cmd" data-v="menu" aria-label="retour">↩</button>` : ""}<button data-a="tvPause" class="gros" aria-label="lecture ou pause">${T.state === "playing" ? "⏸" : "▶"}</button>${rm ? `<button data-a="cmd" data-v="home" aria-label="accueil">⌂</button>` : ""}</div>
           <div class="ctl"><button data-a="tvVol" data-v="moins" aria-label="baisser le son">−</button><span class="vl">volume</span><button data-a="tvVol" data-v="plus" aria-label="monter le son">+</button></div>
         </div></div>
-        ${src.length ? `<div class="apps">${src.map(s => `<button data-a="app" data-v="${S2e(s)}" class="${A.source === s || A.app_name === s ? "on" : ""}">${S2e(s)}</button>`).join("")}</div>` : ""}` : `<p class="vide">Touchez ⏻ pour l'allumer.</p>`}`;
+        ${appsHtml(A, src)}` : `<p class="vide">Touchez ⏻ pour l'allumer.</p>`}`;
+  }
+  // v171 : les applis de l'Apple TV, choisies et rangées sur l'écran maison (gardé sur l'iPad)
+  const APPS_LS = "copilote_tv_apps";
+  function appsHtml(A, src){
+    if (!src.length) return "";
+    const sel = LS.get(APPS_LS, null), choix = Array.isArray(sel) ? sel : null;
+    if (choixApps) return `<div class="apps">${src.map(s => { const i = choix ? choix.indexOf(s) : -1; return `<button data-a="appT" data-v="${S2e(s)}" class="${i >= 0 ? "on" : ""}">${i >= 0 ? (i + 1) + " · " : ""}${S2e(s)}</button>`; }).join("")}<button data-a="appsOk" class="ok">terminé</button></div><p class="aide">Touchez les applis à garder, dans l'ordre où vous les voulez.</p>`;
+    const L = choix ? choix.filter(s => src.includes(s)) : src;
+    return `<div class="apps">${L.map(s => `<button data-a="app" data-v="${S2e(s)}" class="${A.source === s || A.app_name === s ? "on" : ""}">${S2e(s)}</button>`).join("")}<button data-a="appsChoix" class="ch">${choix ? "modifier" : "choisir"}</button></div>`;
   }
   function bibHtml(){
-    if (!MA || !MA.c) return `<p class="vide">Vos playlists apparaîtront ici quand Music Assistant sera relié à Home Assistant.</p>`;
+    if (!MA) return `<p class="vide">Je cherche Music Assistant…</p>`;
+    if (!MA.c) return `<p class="vide">${MA.err ? "Music Assistant indisponible : " + S2e(MA.err) + "." : "Vos playlists apparaîtront ici quand Music Assistant sera relié à Home Assistant."}</p>`;
     if (!BIB) return `<p class="vide">Je charge la bibliothèque…</p>`;
-    if (BIB.err || (!BIB.p.length && !BIB.a.length)) return `<p class="vide">Bibliothèque vide : reliez Apple Music dans Music Assistant (le jeton), puis rouvrez cette fenêtre.</p>`;
+    if (BIB.err) return `<p class="vide">Bibliothèque illisible : ${S2e(BIB.pq || "erreur")}.</p>`;
+    if (!BIB.p.length && !BIB.a.length) return `<p class="vide">Bibliothèque vide : reliez Apple Music dans Music Assistant (le jeton), puis rouvrez cette fenêtre.</p>`;
     const grille = (L, t) => `<div class="bgr">${L.map(x => `<button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button>`).join("")}</div>`;
     return (BIB.p.length ? `<i>Playlists</i>${grille(BIB.p, "playlist")}` : "") + (BIB.a.length ? `<i>Albums récents</i>${grille(BIB.a, "album")}` : "");
   }
@@ -568,6 +618,8 @@ const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors
   }
   async function agit(a, v, t){
     if (a === "ferme") { ferme(); return; }
+    if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
+    if (a === "appT") { const L = (LS.get(APPS_LS, null) || []).filter(s => typeof s === "string"), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); LS.set(APPS_LS, L); peintPan(); return; }
     const tv = haTele(); let r = null;
     if (a === "lampe") { if (haLampes().some(y => y.e === v)) r = await haServ(haDom(v), "toggle", { entity_id: v }); }
     else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
@@ -641,6 +693,8 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan .ctl .gros{width:62px;height:62px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:20px}
 #mnLay .mnPan .vl{font-size:13px;color:var(--mut);min-width:64px;text-align:center}
 #mnLay .mnPan .apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#mnLay .mnPan .apps .ch{border-style:dashed}
+#mnLay .mnPan .apps .ok{border-color:rgba(46,184,196,.85);color:#9fe3ea}
 #mnLay .mnPan .mz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:30px}
 #mnLay .mnPan .md{max-height:58vh;overflow:auto}
 #mnLay .mnPan input[type=range]{width:100%;accent-color:#2eb8c4;margin:6px 0 14px}
