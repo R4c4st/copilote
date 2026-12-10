@@ -40,9 +40,10 @@ with sync_playwright() as p:
       const r = await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example'); if (r.st !== 'ok') throw new Error(r.st);
       MEM.mo.set('m1', { k: 'maison', m: Date.now(), L }); await window.__mnMaison.lit(); }""", LISTE)
     pg.wait_for_timeout(500)
+    pg.evaluate("document.body.classList.add('mnReveil')")   # la nuit (veille 23 h – 6 h 30), comme un toucher : les cartes restent touchables
     t = pg.inner_text(".mnTuiles"); print(t.replace("\n", " | ")[:300])
     assert "Lampes" in t and "1 allumée" in t and "Netflix" in t and "Titre fictif" in t and "je pars" not in pg.inner_text("#mnLay"), t
-    pg.screenshot(path="/tmp/p_ecran.png")
+    pg.wait_for_timeout(1500); pg.screenshot(path="/tmp/p_ecran.png")
     # la grille des cartes est redessinée (ici par « discret ») : la colonne Maison reste
     pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
     pg.click(".mnBtns button >> text=discret"); pg.wait_for_timeout(200); assert pg.locator(".mnTuiles").count() == 1
@@ -69,6 +70,26 @@ with sync_playwright() as p:
     enc = pg.eval_on_selector_all(".mnPan .mnChips button", "B => B.map(b => b.textContent)"); print("enceintes :", enc)
     assert "Apple TV" not in enc and "HomePod chambre" in enc, enc
     pg.click(".mnPan .x")
+    # v172 : la musique en cours sous l'heure
+    assert "Titre fictif" in pg.inner_text(".mnEnCours")
+    pg.click(".mnEnCours button[data-a=suiv]"); pg.wait_for_timeout(500)
+    assert any(a.startswith("media_player/media_next_track") and "ma_salon" in a for a in appels), appels
+    # v172 : volume enceinte par enceinte et « ensemble » (les écarts sont gardés)
+    ATTR["media_player.ma_salon"]["group_members"] = ["media_player.ma_salon", "media_player.ma_chambre"]; ATTR["media_player.ma_chambre"]["volume_level"] = .2
+    pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(500)
+    pg.click(".mnEnCours .pc"); pg.wait_for_timeout(400); pg.screenshot(path="/tmp/p_musique.png")
+    assert pg.locator(".mnPan .vols input[type=range]").count() == 3
+    del appels[:]
+    pg.evaluate("""(() => { const el = document.querySelector('.mnPan .vols input[data-e="*"]'); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.value = String(+el.defaultValue + 10); el.dispatchEvent(new Event('input', { bubbles: true })); })()""")
+    pg.wait_for_timeout(800); print("ensemble :", [a[:90] for a in appels if "volume_set" in a])
+    assert any("ma_salon" in a and '"volume_level":0.4' in a for a in appels) and any("ma_chambre" in a and '"volume_level":0.3' in a for a in appels), appels
+    pg.click(".mnPan .x")
+    # v172 : l'Apple TV dort → la télécommande est là, la première touche la réveille
+    E["media_player.apple_tv"] = "standby"; pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(400)
+    pg.click(".mnTuile[data-p=tv]"); pg.wait_for_timeout(300); del appels[:]
+    pg.click(".mnPan .pad .u"); pg.wait_for_timeout(2200)
+    assert [a.split(" ")[0] for a in appels][:2] == ["media_player/turn_on", "remote/send_command"], appels
+    pg.click(".mnPan .x"); E["media_player.apple_tv"] = "playing"
     # message court et adresse du dehors collée avec un chemin
     assert pg.evaluate("haErrCourt({ err: 'mixte' })") == "adresse du dehors manquante"
     assert pg.evaluate("haCxEcrit('http://192.168.1.50:8123', '', 'maison-fictive.example/lovelace/0').then(r => r.st + ' ' + HA_CX.ext)") == "ok " + EXT
@@ -104,6 +125,7 @@ with sync_playwright() as p:
     pg2.evaluate("""async (L) => { MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']); MEM.tok = 'x'.repeat(43);
       await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example');
       MEM.mo.set('m1', { k: 'maison', m: Date.now(), L }); await window.__mnMaison.lit(); }""", LISTE)
+    pg2.evaluate("document.body.classList.add('mnReveil')")
     pg2.click(".mnTuile[data-p=mus]"); pg2.wait_for_timeout(1200)
     print("websocket :", ws_vu, "|", pg2.inner_text(".mnPan .md")[:80].replace("\n", " "))
     assert "Playlist fictive" in pg2.inner_text(".mnPan .md"), pg2.inner_text(".mnPan")
