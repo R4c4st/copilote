@@ -1036,7 +1036,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 177;
+window.NESTOR_BUILD = 178;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1159,7 +1159,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 177;
+const TEMPO_BUILD = 178;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18987,13 +18987,42 @@ async function maisonScene(nom){
   }
   return { dit: "" };
 }
-const SCENES_RE = [["pars", /^(nestor,? )?(je pars|je m'en vais|j'y vais|je sors)( de la maison)?[.!]?$/], ["rentre", /^(nestor,? )?(je rentre|je suis rentr[ée]e?|me voil[àa]|je suis (de retour|l[àa]))[.!]?$/],
-  ["nuit", /^(nestor,? )?(bonne nuit|je vais (me coucher|dormir)|je me couche)( nestor)?[.!]?$/], ["jour", /^(nestor,? )?(bonjour|je suis r[ée]veill[ée]e?)( nestor)?[.!]?$/]];
+/* v177 · une phrase de scène : la phrase entière ne doit contenir que ça (et des mots de politesse) ;
+   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Annah » non */
+const SCENES_PH = {
+  nuit: ["bonne nuit", "je vais me coucher", "je vais dormir", "je vais au lit", "je file au lit", "je me couche"],
+  jour: ["bonjour", "bon matin", "je suis reveille", "je suis reveillee", "je suis debout", "je me leve"],
+  pars: ["je pars", "je m'en vais", "j'y vais", "je sors", "je quitte la maison", "je sors de la maison", "je pars de la maison"],
+  rentre: ["je rentre", "je suis rentre", "je suis rentree", "me voila", "je suis de retour", "je suis la", "je suis a la maison", "je suis chez moi"]
+};
+const SCENES_MOTS = ["nestor", "s'il te plait", "s'il vous plait", "merci", "eteins tout", "tu peux tout eteindre", "tout eteindre", "eteins les lumieres", "eteins la lumiere",
+  "a demain", "a plus tard", "a plus", "allez", "bon", "ok", "voila", "salut", "bisous"];
+function sceneDe(text){
+  let s = " " + String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+  if (s.trim().split(" ").length > 14) return null;
+  const vu = new Set(), ote = (p, nom) => { let k = 0; while (s.includes(" " + p + " ") && k++ < 6) { s = s.replace(" " + p + " ", " "); if (nom) vu.add(nom); } };
+  const tout = Object.entries(SCENES_PH).flatMap(([nom, L]) => L.map(p => [p, nom])).sort((a, b) => b[0].length - a[0].length);
+  for (const [p, nom] of tout) ote(p, nom);
+  for (const p of SCENES_MOTS.slice().sort((a, b) => b.length - a.length)) ote(p, "");
+  return !s.trim() && vu.size === 1 ? [...vu][0] : null;
+}
 { const f = capture; capture = function(text){
-    const t = String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const m = SCENES_RE.find(([, re]) => re.test(t));
-    if (m) { maisonScene(m[0]).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
+    const sc = sceneDe(text);
+    if (sc) { maisonScene(sc).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
     return f.apply(this, arguments);
+  }; }
+/* v177 · et pendant une conversation avec Nestor : la scène part tout de suite, sans passer par l'IA, et reste dans la conversation */
+{ const f = cvSend; cvSend = async function(text, opt){
+    const sc = !JV.busy && !jvFcOn() ? sceneDe(text) : null;
+    if (sc !== "nuit" && sc !== "jour") return f.apply(this, arguments);   // « je pars », « je rentre » : les raccourcis de la conversation s'en chargent déjà
+    JV.busy = true; try { cvStatus("je m'en occupe…"); } catch (e) {}
+    let r = { dit: "" }; try { r = await maisonScene(sc); } catch (e) {} finally { JV.busy = false; try { cvStatus(""); } catch (e) {} }
+    const q = String(text || "").trim(), d = r.dit || "C'est noté, monsieur.";
+    JV.view.push({ r: "u", t: q }, { r: "a", t: d, usd: 0 });
+    JV.msgs.push({ role: "user", content: q }, { role: "assistant", content: d });
+    if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(d)); } catch (e) {} }
+    JV.at = Date.now(); try { await cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {}
+    return true;
   }; }
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */

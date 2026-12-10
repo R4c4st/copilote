@@ -139,6 +139,17 @@ with sync_playwright() as p:
     # « bonjour » : rallumé
     pg.evaluate("capture('bonjour', 'voix')"); pg.wait_for_timeout(800)
     assert pg.evaluate("window.__cvPause") is False
+    # v177 : phrases de scène souples, et reconnues aussi pendant une conversation
+    cas = {"Bonne nuit Nestor.": "nuit", "bonne nuit je vais me coucher": "nuit", "Je vais dormir, éteins tout s'il te plaît": "nuit", "Je suis réveillé": "jour",
+           "Dis bonne nuit à Annah": None, "bonjour nestor quel temps fait-il": None, "je pars bonne nuit": None, "éteins tout": None}
+    got = {k: pg.evaluate("t => sceneDe(t)", k) for k in cas}; print("scènes :", got)
+    assert got == cas, got
+    del appels[:]
+    assert pg.evaluate("cvSend('Bonne nuit Nestor, je vais me coucher', {})") is True
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("LS.get('copilote_dort',{}).v") is True and any(a.startswith("light/turn_off") for a in appels), appels
+    assert "Bonne nuit" in pg.evaluate("JV.view.slice(-1)[0].t")
+    pg.evaluate("capture('bonjour', 'voix')"); pg.wait_for_timeout(800)
     print("voie :", pg.evaluate("HA_VOIE"), "| appels :", len(appels), "| erreurs :", errs)
     assert pg.evaluate("HA_VOIE") == "dehors" and not errs
     # v171 : jeton non administrateur → le modèle est refusé, le registre passe par le WebSocket
