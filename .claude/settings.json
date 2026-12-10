@@ -1,0 +1,47 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./index.html)",
+      "Edit(./index.html)",
+      "Write(./index.html)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/outils/debut-session.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/outils/garde-graphe.sh\" search",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/outils/apres-modif.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

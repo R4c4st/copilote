@@ -1,0 +1,456 @@
+</style>
+</head>
+<body class="tirCache">
+
+<div class="top"><span id="date"></span><span class="spc" id="spc"><button data-sp="pro">pro</button><button data-sp="jour">jour</button><button data-sp="perso">perso</button></span><button id="bSet" aria-label="Réglages">···</button></div>
+<p class="point" id="point"></p>
+<div class="fil" id="fil" hidden></div>
+<div class="glance" id="glance"></div>
+
+<div class="stage">
+  <button class="ring" id="ring" aria-label="Parler"><span class="ripple"></span><span class="ripple"></span><span class="ripple"></span><span class="orbit"></span><span class="orbit o2"></span><span class="core"></span><canvas id="constel" width="320" height="320"></canvas></button>
+  <div class="hint" id="hint"></div>
+  <div class="live" id="live"></div>
+  <textarea class="typed" id="typed" rows="2" placeholder="écrivez en vrac…"></textarea>
+  <div class="acts" id="acts"><button id="aNo">annuler</button><button class="yes" id="aYes">c'est noté</button></div>
+  <div class="alt" id="alt"><button id="bConv">Nestor</button><button id="bType">écrire</button><button id="bPaste">coller</button><button id="bMail" style="display:none">mails</button></div>
+</div>
+
+<div class="apercu" id="apercu"></div>
+<div class="tiroir-fond" id="tirFond"></div>
+<div class="tiroir" id="tiroir" role="region" aria-label="Toutes les tâches">
+  <div class="t-poignee" id="tirPoignee"><span class="t-barre" aria-hidden="true"></span><button class="t-txt" id="tirTxt">tout voir</button><span class="t-res" id="tirRes"></span></div>
+  <div class="t-corps" id="tirCorps"><div class="list" id="list"></div></div>
+</div>
+
+<div class="mask" id="mask"></div>
+
+<div class="sheet" id="edit">
+  <textarea class="etitle" id="eTitle" rows="2"></textarea>
+  <div class="eFait"><button id="eFait">c'est fait</button><button id="eNon">pas pertinent</button></div>
+  <div class="eRaisons" id="eRaisons" hidden><span class="small">pourquoi ?</span><button data-r="info">juste de l'info</button><button data-r="pasmoi">pas pour moi</button><button data-r="compris">mal compris</button><button data-r="fait">déjà fait</button></div>
+  <div class="lab">Quand</div>
+  <div class="sl" id="eSlot"></div>
+  <div class="lab">Urgence</div>
+  <div class="ug" id="eUrg">
+    <button data-u="3" style="--c:var(--u3)">urgent</button><button data-u="2" style="--c:var(--u2)">important</button><button data-u="1" style="--c:var(--u1)">plus tard</button>
+  </div>
+  <div class="lab" id="lPour" style="display:none">Pour qui</div>
+  <div class="pchips" id="ePour" style="display:none"></div>
+  <p class="small" id="lPourH" style="margin:6px 0 0"></p>
+  <div class="two">
+    <div><div class="lab" id="lCh">Chantier</div><select id="eCh"></select></div>
+    <div><div class="lab">Type</div><select id="eCat"></select></div>
+  </div>
+  <div class="two">
+    <div><div class="lab">Date</div><input type="date" id="eDate"></div>
+    <div><div class="lab">Heure</div><input type="time" id="eTime"></div>
+  </div>
+  <div class="two" id="eMemoRow" style="display:none">
+    <div><div class="lab">Rubrique</div><select id="eRb"></select></div>
+    <div><div class="lab">Montant €</div><input id="eAmt" inputmode="decimal" placeholder="—"></div>
+  </div>
+  <div class="lab">Répéter</div>
+  <select id="eRec"><option value="">jamais</option><option value="jour">chaque jour</option><option value="ouvre">en semaine (lun–ven)</option><option value="semaine">chaque semaine</option><option value="mois">chaque mois</option><option value="an">chaque année</option></select>
+  <div class="lab">Note</div>
+  <textarea id="eNote" rows="1" placeholder="—"></textarea>
+  <div id="eMailBox" style="display:none">
+    <div class="lab">Mail</div>
+    <input id="eTo" placeholder="à (adresse mail)">
+    <input id="eSubj" placeholder="objet">
+    <textarea id="eBody" rows="7" style="line-height:1.5"></textarea>
+    <div class="foot" style="margin-top:16px">
+      <div class="l"><button id="eReMail">réécrire</button><button id="eCopy">copier</button></div>
+      <span style="display:flex;gap:8px"><button class="ok" id="eWa" style="display:none;background:#25d366;color:#05230f">WhatsApp</button><button class="ok" id="eSend">envoyer le mail</button></span>
+    </div>
+  </div>
+  <button id="eMk" style="margin-top:18px;font-size:14px;color:rgb(var(--glow))">préparer un message</button>
+  <div class="foot">
+    <div class="l"><button id="eFocus" style="color:rgb(var(--glow))">focus</button><button id="eFiche">fiche</button><button id="eCal">agenda</button><button id="eShare">envoyer</button><button id="eSpace">→ perso</button><button id="eDel" class="del">supprimer</button></div>
+    <button class="ok" id="eSave">OK</button>
+  </div>
+</div>
+
+<div class="sheet full" id="reg">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <button id="regBack" style="font-size:15px;color:var(--mut);display:none;flex:none">‹ retour</button>
+    <div class="tabs" style="flex:1;min-width:0"><button class="on" id="regT">réglages</button></div>
+    <button id="regClose" style="font-size:14px;color:var(--mut)">fermer</button>
+  </div>
+  <div class="menu" id="regHome">
+    <button data-p="nestor">Nestor<span class="regSub" id="regSub-nestor">son caractère, le veilleur, ce qu'il a appris, la bêta, le carnet</span></button>
+    <button data-p="voix">Voix et dictée<span class="regSub" id="regSub-voix">sa voix, quand il parle, la dictée</span></button>
+    <button data-p="memoire">Mémoire et journal<span class="regSub" id="regSub-memoire">vos lieux, vos proches, vos souvenirs, le journal de bord</span></button>
+    <button data-p="journee">Ma journée<span class="regSub" id="regSub-journee">briefs, rituels, relances, focus, rappels</span></button>
+    <button data-p="moi">Moi<span class="regSub" id="regSub-moi">qui je suis, signature, chantiers ou thèmes, contacts, ce que j'écoute, mes messages</span></button>
+    <button data-p="connexions">Connexions<span class="regSub" id="regSub-connexions">Claude, Google, Outlook, Gmail, téléphone, chauffage, santé</span></button>
+    <button data-p="coulisses">Coulisses<span class="regSub" id="regSub-coulisses">ses spécialistes, le chrono, la boîte noire, le rapport du dimanche</span></button>
+    <button data-p="appli">Appli<span class="regSub" id="regSub-appli">nuit étoilée, mise à jour, widget, sauvegarde</span></button>
+  </div>
+  <div class="regP" id="regP-nestor" style="display:none">
+    <div class="lab">Son caractère</div>
+    <div id="cvCurs"></div>
+    <div class="foot" style="margin-top:8px"><p class="small" style="margin:0;flex:1;min-width:0">ou dites-lui « sois moins impertinent », « montre-moi ton carnet de blagues »</p><button id="cvEssai" style="margin-right:16px">essayer</button><button id="cvCursDef">par défaut</button></div>
+    <p class="small" id="cvEssaiTxt" style="margin:8px 0 0;display:none"></p>
+    <div class="lab">Un seul Nestor</div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="cvUniqueChk" style="width:auto"> tout ce que je dis au rond passe par lui : il range, répond ou me pose une question (décoché : le tri rapide d'avant)</label>
+    <div class="lab">Ce qu'il a appris de vous</div>
+    <div id="cvApprend" style="margin-top:4px"></div>
+    <div class="lab">Le veilleur</div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="cvVeilChk" style="width:auto"> chaque matin, un pressentiment : ce à quoi je n'ai pas pensé (« bien vu » ou « à côté » : il apprend)</label>
+    <p class="small" id="cvVeilSt" style="margin-top:6px"></p>
+    <div class="foot" style="margin-top:8px"><div class="l"><button id="cvVeilGo">un pressentiment maintenant</button></div></div>
+    <div class="lab">Bêta</div>
+    <p class="small" style="margin-top:4px">Des essais : décochez ce qui vous encombre. Si vous n'en voulez plus, je les retire.</p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvBetaMatchChk" style="width:auto"> Cote &amp; Match : votre sélection le jeudi soir et le vendredi matin</label>
+    <input id="cvBetaClub" placeholder="votre club de cœur (facultatif)" style="margin-top:6px">
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="cvBetaCineChk" style="width:auto"> Ciné du week-end : les sorties de la semaine, le vendredi soir et le samedi matin</label>
+    <input id="cvBetaCinema" placeholder="votre cinéma (nom et ville)" style="margin-top:6px">
+    <p class="small" id="cvBetaSt" style="margin-top:6px"></p>
+    <div class="lab">Carnet d'évolutions</div>
+    <p class="small" style="margin:4px 0 6px">Ce qu'il ne sait pas encore faire : Claude le lit à chaque session de développement.</p>
+    <div id="cvCarnet"></div>
+  </div>
+  <div class="regP" id="regP-voix" style="display:none">
+    <div class="lab">Son nom et sa voix</div>
+    <input id="cvNom" list="cvNoms" placeholder="son nom (ex. Nestor, Véga)" style="margin-top:4px">
+    <datalist id="cvNoms"><option value="Jarvis"></option><option value="Nestor"></option><option value="Véga"></option></datalist>
+    <select id="cvVoix" style="margin-top:8px"></select>
+    <div id="cvStyleBox" style="display:none;margin-top:8px">
+      <label class="small" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cvStyleChk" style="width:auto"> style majordome (Gemini) : la voix suit la consigne ci-dessous · environ 1 à 2 $ par mois</label>
+      <textarea id="cvStyleTxt" rows="2" style="margin-top:6px"></textarea>
+    </div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px">grave <input type="range" id="cvPitch" min="0.6" max="1.3" step="0.05" style="flex:1"> aigu</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:6px">posé <input type="range" id="cvRate" min="0.75" max="1.3" step="0.05" style="flex:1"> rapide</label>
+    <label class="small" id="cvExprBox" style="display:none;gap:10px;align-items:center;margin-top:6px">sobre <input type="range" id="cvExpr" min="1" max="5" step="0.1" style="flex:1"> expressif</label>
+    <div class="foot" style="margin-top:10px"><p class="small" id="cvVoixSt" style="margin:0;flex:1;min-width:0;overflow-wrap:anywhere"></p><button class="ok" id="cvVoixTest">écouter</button></div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvParleChk" style="width:auto"> il me répond à voix haute quand je lui parle</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvViteChk" style="width:auto"> il commence à parler dès la première phrase (plus vif ; décochez si sa voix change de ton en cours de réponse)</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvDiscretChk" style="width:auto"> mode discret : il ne parle plus du tout (ou dites-lui « mode discret » / « tu peux parler »)</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvDiscretAutoChk" style="width:auto"> se taire tout seul quand le téléphone est en silencieux, vibreur ou « ne pas déranger » (sauf casque ou Bluetooth)</label>
+  <div class="lab">Nestor me répond à voix haute</div>
+  <select id="vSay"><option value="auto">quand il m'écoute dès l'ouverture</option><option value="1">toujours</option><option value="0">jamais</option></select>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:14px"><input type="checkbox" id="vAuto" style="width:auto"> ouvrir Nestor = il m'écoute tout de suite (idéal avec la touche latérale)</label>
+  <div class="lab">Reconnaissance vocale</div>
+  <select id="vMode"><option value="google">Google — gratuit, dans le téléphone</option><option value="voxtral">Voxtral (Mistral) — plus précis, payant</option></select>
+  <div id="vBox" style="display:none">
+    <input type="password" id="vKey" placeholder="clé API Mistral" style="margin-top:10px">
+    <div class="two"><div><div class="lab">Plafond par mois</div><select id="vCap"><option value="1">1 €</option><option value="2">2 €</option><option value="3">3 €</option><option value="5">5 €</option><option value="10">10 €</option></select></div><div><div class="lab">Dictée max</div><select id="vMax"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option></select></div></div>
+    <p class="small" id="vUse"></p>
+  </div>
+  <div class="lab">Fin de dictée</div>
+  <select id="sSil"><option value="0">je touche le rond pour finir</option><option value="1">après 1 s de silence</option><option value="1.5">après 1,5 s de silence</option><option value="2">après 2 s de silence</option><option value="3">après 3 s de silence</option><option value="5">après 5 s de silence</option></select>
+  <p class="small">Vous pouvez aussi finir en disant « c'est tout ».</p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="casqueChk" style="width:auto"> Micro des écouteurs Bluetooth quand ils sont connectés (bien meilleur dans le bruit)</label>
+  <div class="lab">Visuel d'écoute</div>
+  <select id="sVis"><option value="const">la constellation</option><option value="rond">le rond (pulsar)</option></select>
+  </div>
+  <div class="regP" id="regP-memoire" style="display:none">
+  <div id="regMemLock" style="display:none"><p class="small" style="margin-top:18px">Votre mémoire est verrouillée sur ce téléphone.</p><div class="foot"><span></span><button class="ok" id="regMemOpen">la déverrouiller</button></div></div>
+    <div class="lab" style="margin-top:18px">Mes lieux</div>
+    <div id="cvLieux"></div>
+    <input id="cvLieuNom" placeholder="nom : maison, golf, médecin, Intermarché…">
+    <input id="cvLieuAdr" placeholder="adresse (vide = l'endroit où je suis)">
+    <div class="foot" style="margin-top:12px"><select id="cvLieuType" style="width:auto"><option value="maison">maison</option><option value="arret">arrêt de bus</option><option value="golf">golf</option><option value="medecin">médecin</option><option value="magasin">magasin</option><option value="relais">relais colis</option><option value="autre" selected>autre</option></select><button class="ok" id="cvLieuGo">ajouter</button></div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:16px"><input type="checkbox" id="cvAlChk" style="width:auto"> me prévenir quand j'arrive à un lieu (bus, colis, choses à faire)</label>
+    <p class="small" id="cvAlSt" style="margin-top:4px"></p>
+    <div class="lab">Mes proches</div>
+    <div id="cvProches"></div>
+    <div class="lab">Le mémorialiste</div>
+    <div id="moBox"></div>
+    <div class="lab">Mes souvenirs</div>
+    <input id="cvQ" placeholder="chercher dans ma mémoire…" style="margin-top:4px">
+    <div class="sl memF" id="cvMemF" hidden></div>
+    <div id="cvMemList" style="margin-top:6px"></div>
+    <div class="lab">Ajouter à la main</div>
+    <textarea id="cvAdd" rows="2" placeholder="une chose à retenir, en une phrase"></textarea>
+    <div class="foot" style="margin-top:12px"><div class="sl" id="cvAddDom"><button data-d="pro">pro</button><button data-d="perso" class="on">perso</button><button data-d="pin">épingler</button></div><button class="ok" id="cvAddGo">retenir</button></div>
+    <div class="lab">Importer une liste</div>
+    <p class="small" style="margin-top:0">Choisissez un fichier .txt ou collez votre liste : chaque ligne qui commence par « - » devient un souvenir. Repères reconnus : (pro), (perso), [épingle].</p>
+    <textarea id="cvImpTxt" rows="3" placeholder="collez votre liste ici…"></textarea>
+    <input type="file" id="cvImpIn" accept=".txt,text/plain" hidden>
+    <div class="foot" style="margin-top:12px"><div class="l"><button id="cvImpFile">choisir un fichier</button></div><button class="ok" id="cvImpGo">lire la liste</button></div>
+    <div id="cvImpList"></div>
+    <div class="lab">Journal de bord</div>
+    <div id="cvJournal"></div>
+    <input type="file" id="cvJrIn" accept=".json,application/json" multiple hidden>
+    <p class="small">Votre mémoire est chiffrée sur ce téléphone avec votre phrase secrète : le serveur ne garde que du chiffré illisible, et seuls les souvenirs utiles à une question partent chez Claude. Ce plafond s'ajoute à celui que vous fixez dans la console Claude.</p>
+    <div class="foot" style="margin-top:18px"><div class="l"><button id="cvLockBtn">verrouiller sur cet appareil</button></div><span></span></div>
+  </div>
+  <div class="regP" id="regP-journee" style="display:none">
+  <div class="lab">Briefs et rappels de Nestor</div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvBriefChk" style="width:auto"> brief du jour à la première ouverture du matin</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvProChk" style="width:auto"> Nestor anticipe aussi le pro</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvBnChk" style="width:auto"> brief en notification, le matin et le soir (aux heures des rituels)</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvMeteoChk" style="width:auto"> météo automatique dans les briefs (sinon, demandez-la à Nestor)</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvEchChk" style="width:auto"> repérer les échéances dans mes mails et SMS</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvRelChk" style="width:auto"> relancer une fois les tâches qui traînent</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvEspChk" style="width:auto"> ranger tout seul chaque chose en pro ou en perso</label>
+  <div class="lab">Pourquoi pas de brief ?</div>
+  <div class="foot" style="margin-top:6px"><div class="l"><button id="bDiag">diagnostic des briefs</button><button id="bDiagCopy" style="display:none">copier</button></div></div>
+  <textarea id="bDiagTxt" readonly style="display:none;width:100%;height:260px;font:12px/1.4 monospace;margin-top:8px"></textarea>
+  <div class="lab">Rituels</div>
+  <label class="small" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="rOn" style="width:auto"> point du matin, bilan du soir et bilan du dimanche</label>
+  <div class="two"><div><div class="lab">Matin</div><input type="time" id="rM"></div><div><div class="lab">Soir</div><input type="time" id="rS"></div><div><div class="lab">Dimanche</div><input type="time" id="rW"></div></div>
+  <div class="foot" style="margin-top:12px"><div class="l"><button id="rTry1">voir le matin</button><button id="rTry2">le soir</button><button id="rTry3">la semaine</button></div></div>
+  <div class="lab">Focus (minutes)</div>
+  <select id="sFoc"><option>15</option><option>20</option><option>25</option><option>45</option></select>
+  <div class="lab">Notifications des rappels</div>
+  <div class="foot" style="margin-top:6px"><div class="l"><button id="sNotif">activer ou tester</button></div></div>
+  </div>
+  <div class="regP" id="regP-moi" style="display:none">
+  <div class="lab" id="lProf">Qui je suis (lu par Claude à chaque tri)</div>
+  <textarea id="sProfile" rows="7" placeholder="Prénom Nom, votre métier, ce que vous faites, vos contacts clés, ce qui passe en premier pour vous…"></textarea>
+  <div class="lab">Signature des rapports (espace pro)</div>
+  <input id="sSign" placeholder="Prénom Nom, fonction">
+  <div class="lab" id="lChs">Mes chantiers — Nom : mots-clés</div>
+  <textarea id="sCh" rows="6"></textarea>
+  <div class="lab" id="lTeam">Mon équipe</div>
+  <input id="sTeam">
+  <div class="lab">Contacts clés — Prénom : mail : téléphone : rôle</div>
+  <textarea id="sContacts" rows="4"></textarea>
+  <button id="sPick" style="margin-top:10px;font-size:14px;color:rgb(var(--glow));display:none">＋ ajouter depuis mes contacts</button>
+  <div class="lab" id="lStyle">Ma façon d'écrire mes mails</div>
+  <textarea id="sStyle" rows="8"></textarea>
+  <div class="lab">Ce que j'écoute</div>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="ecouteChk" style="width:auto"> Nestor apprend ce que j'écoute : musique, podcasts, vidéos (relevé sur le téléphone)</label>
+  <p class="small" id="ecouteSt"></p>
+  <div class="foot" style="margin-top:6px"><div class="l"><button id="ecouteVide">effacer ce qu'il a relevé</button></div></div>
+  <div class="lab">Messages lus par Nestor</div>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="lecChk" style="width:auto"> Nestor lit mes conversations en entier (WhatsApp, textos, Snapchat, mails perso) et ne me crée « Répondre à… » que quand on attend vraiment une réponse de moi</label>
+  <p class="small" id="lecSt"></p>
+  <div class="lab">Savoir que j'ai répondu</div>
+  <p class="small" style="margin:2px 0 0">Le texte que j'envoie, ou qu'un vocal, une photo ou un snap est parti, dans WhatsApp, Messages et Snapchat. Rien d'autre n'est lu.</p>
+  <p class="small" id="accSt"></p>
+  <div class="foot" style="margin-top:6px"><div class="l"><button id="accApp">paramètres restreints</button><button id="accOn">activer</button></div></div>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="accDiag" style="width:auto"> relevé de réglage (part dans le rapport technique, pour ajuster)</label>
+  <div class="lab">Snapchat</div>
+  <input id="snapNoms" placeholder="seulement ces prénoms (mes enfants), séparés par des virgules" autocomplete="off">
+  <div class="lab">Ce qu'il a appris de mes retours</div>
+  <div id="lecRegles" class="small"></div>
+  <div class="lab">Ma parole et le bon moment</div>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="promChk" style="width:auto"> Nestor relève les promesses dans mes conversations : les miennes deviennent des tâches, celles qu'on me fait reviennent si rien ne vient</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="bmChk" style="width:auto"> Pendant une réunion ou au golf (d'après l'agenda), mes rappels attendent la fin ; après une nuit courte, rien ne sonne le soir</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="ffChk" style="width:auto"> Fiche flash : quand quelqu'un m'écrit ou m'appelle, une ligne sur ce qui est en cours avec lui</label>
+  <p class="small" id="ffSt"></p>
+  <div class="lab">L'accueil</div>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="filChk" style="width:auto"> Le fil du jour à la place des compteurs (décoché : l'ancien accueil)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filElChk" style="width:auto"> Ce qui est souple glisse seul au prochain trou quand l'heure est passée (jamais les rendez-vous, l'heure fixe ni l'urgent)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filEcChk" style="width:auto"> Le fil sur l'écran verrouillé : une notification discrète qui avance toute seule</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filRoChk" style="width:auto"> En voiture : les appels possibles en montant, ce qui attendait en me garant</label>
+  <p class="small" id="filNatSt"></p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="cielChk" style="width:auto"> Le ciel du jour : la journée traverse la constellation, chaque chose s'allume à son heure (décoché : le fil au-dessus)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="pasChk" style="width:auto"> Pas à pas tout seul les jours chargés (une chose allumée à la fois)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="jourChk" style="width:auto"> Ouvrir sur « jour » : pro et perso dans un seul ciel (décoché : le dernier espace ouvert, comme avant)</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px">Sur « jour », le pro s'endort à <input type="time" id="jourDortH" style="width:auto"> en semaine (et tout le week-end)</label>
+  </div>
+  <div class="regP" id="regP-connexions" style="display:none">
+  <div class="lab" style="margin-top:0">Claude</div>
+  <input type="password" id="sKey" placeholder="clé API Anthropic (sk-ant-…)">
+  <p class="small">Sans clé, Nestor trie seul avec ses règles. Avec, c'est Claude qui comprend, découpe et range — en s'appuyant sur la fiche ci-dessous et sur vos corrections.</p>
+    <div class="lab">Plafond mensuel de la conversation (Claude Sonnet)</div>
+    <input id="cvCapIn" type="number" min="1" max="200" step="1" inputmode="numeric">
+  <div class="lab">Google Agenda</div>
+  <p class="small" id="gState"></p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="gAll" style="width:auto"> aussi les tâches avec une heure (rappels), pas seulement les rendez-vous</label>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="gGo" style="color:var(--fg)">connecter Google Agenda</button><button id="gOff">déconnecter</button><button id="gMen">Nettoyer l'agenda (tâches faites)</button></div></div>
+  <div id="msBox">
+  <div class="lab">Outlook perso (lecture des mails)</div>
+  <input id="sMsId" placeholder="ID d'application (client) Azure">
+  <p class="small" id="sMsState"></p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="sCal" style="width:auto"> mettre mes tâches datées dans l'agenda Outlook (cochées « ✓ » quand c'est fait)</label>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="sMsGo" style="color:var(--fg)">connecter Outlook</button><button id="sMsOff">déconnecter</button></div></div>
+  </div>
+    <div class="lab">Mail « Nestor »</div>
+    <p class="small" id="cvMnSt" style="margin-top:4px"></p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvMnChk" style="width:auto"> lire mes mails « Nestor » (Gmail)</label>
+    <input id="cvMnDe" placeholder="accepter aussi les mails envoyés depuis… (adresse pro, par ex.)" autocomplete="off" style="margin-top:8px">
+    <div class="foot" style="margin-top:10px"><button class="ok" id="cvMnGo">relever maintenant</button></div>
+  <div class="lab">Réservations (mails avec un .ics)</div>
+  <input id="sBook" placeholder="mots ou expéditeurs, séparés par des virgules (ex. golf)">
+  <p class="small">Un mail de réservation qui contient un de ces mots (Outlook perso ou Gmail) devient un rendez-vous perso : rappel la veille au soir et 1 h avant. Une modification ou une annulation met le rendez-vous à jour.</p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:22px"><input type="checkbox" id="sAg" style="width:auto"> proposer d'ajouter les rendez-vous à mon agenda</label>
+  <div class="lab">Colis</div>
+  <p class="small" id="cState"></p>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cGm" style="width:auto"> lire aussi les mails de colis dans Gmail</label>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="cSee" style="color:var(--fg)">voir mes colis</button><button id="cGmGo">autoriser Gmail</button></div></div>
+  <div class="lab">Téléphone · appels manqués, SMS, WhatsApp</div>
+  <p class="small" id="iState"></p>
+  <div class="lab">Messages lus par Claude</div>
+  <select id="sMsg"><option value="connus">seulement mes contacts (recommandé)</option><option value="tous">tout le monde</option><option value="aucun">aucun (seulement les appels manqués)</option></select>
+  <p class="small">Claude ne garde que ce qui compte : une question à laquelle répondre, un rendez-vous, une chose à faire, une info à garder (code, adresse, référence) ou une tâche à mettre à jour. Le reste est oublié.</p>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="iGo" style="color:var(--fg)">activer</button></div></div>
+  <div id="aBox" style="display:none">
+    <div class="lab">Autres applis lues par Nestor</div>
+    <p class="small">En plus de Téléphone, Messages et WhatsApp, Nestor lit seulement les applis cochées. Applis de colis : il n'en garde que les colis. Messageries (Snapchat…) : seulement les prénoms ci-dessous et vos contacts.</p>
+    <div id="aList" style="margin-top:8px"></div>
+    <button id="aMore" style="margin-top:6px;font-size:13px;color:rgb(var(--glow))">voir toutes mes applis</button>
+    <div class="lab">Snapchat et messageries · prénoms lus</div>
+    <input id="sChat" placeholder="prénoms, comme affichés dans Snapchat (séparés par des virgules)">
+    <p class="small">Les Snaps photo ne se lisent pas : seulement les messages écrits, quand Snapchat affiche le texte dans la notification. Nestor n'ouvre et ne marque rien comme lu.</p>
+  </div>
+    <div class="lab">Chauffage</div>
+    <p class="small" id="cvNetSt" style="margin-top:4px"></p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvChauffeChk" style="width:auto"> selon ma présence : absent quand je pars, planning quand je rentre</label>
+    <div class="foot" style="margin-top:10px"><button id="cvNetOff" style="color:var(--mut);display:none">déconnecter</button><button class="ok" id="cvNetGo">connecter Netatmo</button></div>
+    <div class="lab">Santé</div>
+    <p class="small" id="cvSanteSt" style="margin-top:4px"></p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvSanteBriefChk" style="width:auto"> dans le brief du matin, seulement ce qui sort de mes habitudes</label>
+    <div class="foot" style="margin-top:10px"><button id="cvSanteOff" style="color:var(--mut);display:none">couper</button><button id="cvSanteGerer" style="display:none">autorisations</button><button class="ok" id="cvSanteGo">relier ma montre et ma balance</button></div>
+  </div>
+  <div class="regP" id="regP-coulisses" style="display:none">
+    <div class="lab">Ses spécialistes</div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="couAigChk" style="width:auto"> l'aiguilleur confie tâches, rappels et agenda au secrétaire, les recherches au documentaliste, la maison et les trajets à l'intendant, le reste au majordome · même voix, mêmes souvenirs</label>
+    <p class="small" id="couAigSt" style="margin-top:6px"></p>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="couDiagChk" style="width:auto"> mode diagnostic : sous chaque réponse, en petit, qui a répondu et en combien de temps</label>
+    <div class="lab">Le chrono</div>
+    <div id="couChrono"></div>
+    <div class="lab">La boîte noire</div>
+    <p class="small" style="margin:4px 0 6px">Ses ratés : erreurs, lenteurs, corrections, annulations, incompris. Dites « Nestor, ça c'est raté » pour en signaler un.</p>
+    <div id="couBN"></div>
+    <div class="foot" style="margin-top:8px"><div class="l"><button id="couBNVide" style="color:var(--mut)">vider la boîte noire</button></div></div>
+    <div class="lab">Le rapport technique</div>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="couRapChk" style="width:auto"> le préparer chaque dimanche soir</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="couExtChk" style="width:auto"> y joindre les extraits des ratés (ce que j'ai dit, ce qu'il a répondu)</label>
+    <p class="small" style="margin-top:6px">Un fichier .txt, sans texte de dictée ni donnée de santé : à envoyer à Claude pour une séance de réglages.</p>
+    <p class="small" id="couRapAtt" style="margin-top:6px;display:none">Le rapport de la semaine vous attend.</p>
+    <div class="foot" style="margin-top:10px"><div class="l"><button id="couRapGo" style="color:var(--fg)">envoyer le rapport de la semaine</button></div></div>
+  </div>
+  <div class="regP" id="regP-appli" style="display:none">
+  <div class="lab">Nuit étoilée</div>
+  <div class="sl" id="nuitSl"><button data-v="off">jamais</button><button data-v="auto">automatique</button><button data-v="on">toujours</button></div>
+  <p class="small" id="nuitSt"></p>
+  <p class="small" id="etatSt"></p>
+  <div id="appBox">
+    <div class="lab">Appli Android</div>
+    <p class="small" id="appState"></p>
+    <div class="foot" style="margin-top:10px"><div class="l"><button id="appGet" style="color:var(--fg)">installer l'appli</button><button id="appUpd">mettre à jour</button></div></div>
+  </div>
+  <div id="fdBox" style="display:none">
+    <div class="lab">Fond d'écran animé</div>
+    <div id="fdList" class="fdList"></div>
+    <p class="small" id="fdSt"></p>
+    <div class="foot" style="margin-top:10px"><div class="l"><button id="fdGo" style="color:var(--fg)">mettre en fond d'écran</button></div></div>
+  </div>
+  <p class="small" id="sLearn"></p>
+  <div class="foot" style="flex-wrap:wrap;gap:16px"><div class="l" style="flex-wrap:wrap"><button id="sExp">sauvegarder</button><button id="sImp">restaurer</button><button id="sForget">oublier mes corrections</button></div></div>
+  <input type="file" id="sFile" accept=".json" hidden>
+  <div id="mnBox">
+  <div class="lab">Écran maison</div>
+  <div class="sl" id="mnSl"><button data-v="off">non</button><button data-v="on">oui</button></div>
+  <p class="small">Pour l'iPad fixe (grand écran seulement) : plein écran, grande constellation, heure, météo et tes choses du jour, reçues du téléphone. Pour en sortir : appui long sur l'heure, ou deux appuis sur ✕.</p>
+  </div>
+  </div>
+  <p class="small" style="margin-top:24px;text-align:center"><span data-jvtitre>N.E.S.T.O.R.</span> v<span id="jvVer"></span> · Rc4st</p>
+</div>
+
+<div class="sheet" id="menu">
+  <div class="menu">
+    <button id="mConv">conversation avec Nestor</button>
+    <button id="mMemo">mémos & frais</button>
+    <button id="mHist">historique & chantiers</button>
+    <button id="mSet">réglages</button>
+  </div>
+</div>
+
+<div class="sheet" id="pp">
+  <div class="lab" style="margin-top:0">Reporter</div>
+  <p id="ppTitle" style="font-size:18px;line-height:1.4;margin-bottom:18px"></p>
+  <div class="menu" id="ppList"></div>
+</div>
+
+<div class="sheet" id="ack">
+  <div class="lab" style="margin-top:0" id="ackLab">Appel</div>
+  <p id="ackTitle" style="font-size:18px;line-height:1.4;margin-bottom:18px"></p>
+  <div class="menu" id="ackList"></div>
+</div>
+
+<div class="sheet full" id="hist">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="tabs" id="hTabs"></div>
+    <button id="hClose" style="font-size:14px;color:var(--mut)">fermer</button>
+  </div>
+  <div class="sl" id="hChips" style="margin-top:20px"></div>
+  <div id="hList" style="margin-top:8px"></div>
+</div>
+
+<div class="sheet full" id="memos">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="tabs" id="mTabs"></div>
+    <button id="mClose" style="font-size:14px;color:var(--mut)">fermer</button>
+  </div>
+  <div id="mHead" style="margin-top:18px"></div>
+  <div id="mList" style="margin-top:6px"></div>
+</div>
+
+<div class="sheet" id="jvRel">
+  <div class="lab" style="margin-top:0">Elles traînent depuis plus d'une semaine</div>
+  <p class="small" style="margin:4px 0 0">Je ne vous les ressortirai pas une deuxième fois.</p>
+  <div id="jvRelList"></div>
+  <div class="foot" style="margin-top:14px"><div class="l"></div><button class="ok" id="jvRelOk">fermer</button></div>
+</div>
+<div class="sheet full" id="colis">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="tabs"><button class="on">colis</button></div>
+    <button id="cClose" style="font-size:14px;color:var(--mut)">fermer</button>
+  </div>
+  <div id="cBody" style="margin-top:10px"></div>
+  <div class="lab">Ajouter à la main</div>
+  <textarea id="cAdd" rows="2" placeholder="collez le SMS du colis, ou tapez juste le code"></textarea>
+  <div class="foot" style="margin-top:10px"><div class="l"><button id="cGmail">relever Gmail</button></div><button class="ok" id="cAddGo">ajouter</button></div>
+</div>
+
+<div class="sheet full" id="ritual"><div id="ritBody"></div></div>
+<div class="sheet full" id="report"><div id="repBody"></div></div>
+<div class="sheet full" id="fiche"><div id="ficheBody"></div></div>
+
+<div class="sheet full" id="conv">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="tabs" id="cvTabs"><button data-t="parler" class="on" data-jvtitre>N.E.S.T.O.R.</button><button data-t="memoire">mémoire</button></div>
+    <button id="cvClose" style="font-size:14px;color:var(--mut)">fermer</button>
+  </div>
+  <div id="cvLock" style="display:none"></div>
+  <div id="cvChat">
+    <div class="cv-list" id="cvList"></div>
+    <p class="small" id="cvStat"></p>
+    <div class="cv-bar">
+      <textarea id="cvIn" rows="1" placeholder="écrivez, ou touchez le rond pour parler…"></textarea>
+      <button class="cv-mic" id="cvMic" aria-label="Parler à Nestor"></button>
+      <button class="cv-go" id="cvGo">envoyer</button>
+    </div>
+    <p class="small" id="cvCost"></p>
+  </div>
+  <div id="cvMem" style="display:none"></div>
+</div>
+
+<div id="focus">
+  <button id="fStop" class="fX">arrêter</button>
+  <svg viewBox="0 0 320 320" class="fSvg"><circle cx="160" cy="160" r="140" class="fBg"/><circle cx="160" cy="160" r="140" id="fArc" class="fArc"/></svg>
+  <div class="fCore"></div>
+  <div class="fTime" id="fTime">25:00</div>
+  <div class="fTitle" id="fTitle"></div>
+  <div class="fStep" id="fStep"></div>
+  <div class="fBtns"><button id="fPause">pause</button><button id="fDone" class="ok">c'est fait</button></div>
+</div>
+
+<div class="toast" id="toast"><span id="tTxt"></span><button id="tBtn"></button></div>
+
+<script>
+/* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
+   Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
+   et garde la dernière erreur pour le rapport technique. */
+window.NESTOR_BUILD = 168;
+window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
+setTimeout(async () => {
+  if (window.__nestorPret && window.__nestorRendu) return;
+  try {
+    const C = window.Capacitor, T = C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.TempoNative;
+    if (!T) return;
+    const base = "https://r4c4st.github.io/copilote/";
+    const v = await (await fetch(base + "version.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const info = (await T.info()) || {};
+    if (v && v.build > window.NESTOR_BUILD && (info.native || 0) >= (v.minNative || 0)) await T.updateWeb({ base, files: ["index.html", "bulle.html", "messages.html"], version: String(v.build) });
+  } catch (x) {}
+}, 6000);
+</script>
+<script>
