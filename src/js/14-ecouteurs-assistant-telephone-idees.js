@@ -327,8 +327,6 @@ async function openConv(){
     $("cvLock").style.display = "none";
     if (!(await memUnlock())) { cvLockUI(); return; }
     cvFraiche(); cvTab("parler"); memSync(); jvGeoSync();
-    const h = new Date().getHours();
-    if (CFG.jvBrief !== false && !jvBriefFait() && h >= 5 && h < 11 && CFG.key) setTimeout(() => { if (!jvBriefFait()) jvBrief(); }, 400);   // v147 : jamais deux fois (le point d'entrée jvBriefAuto passe aussi par ici)
   }, 60);
 }
 /* v147 · le brief du matin à la première ouverture, quelle que soit la vue d'arrivée.
@@ -347,7 +345,7 @@ async function jvBriefAuto(src){
     if (!MEM.key && !(await memUnlock())) return jvBriefTry(src + " : mémoire non déverrouillée");
     if (jvBriefFait() || JV.busy || listening || typing) return;   // quelque chose a bougé pendant le déverrouillage
     jvBriefTry(src + " : lancé");
-    await openConv();   // la conversation s'ouvre ; son dernier geste lance jvBrief (une seule fois)
+    await jvBrief();   // v179 : sur la constellation, plus dans la page de conversation
   } catch (e) { jvBriefTry(src + " : erreur " + String((e && e.message) || e).slice(0, 80)); }
 }
 setTimeout(() => { if (!/[?&](?:ritual|task|fiche|colis|waze|focus)=/.test(location.search)) jvBriefAuto("démarrage"); }, 3500);

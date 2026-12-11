@@ -584,6 +584,7 @@ function eclatMaison(){
     } catch (e) {}
     if (reduit) mode += "-reduit";
   } catch (e) {}
+  try { if (!document.hidden && !document.body.classList.contains("maison")) toast("fait ✓", "", null, 1600); } catch (e) {}   // v179 : un « fait » discret, en plus de l'éclat
   window.JV_ECLAT_DERN = mode;
 }
 /* écran allumé pendant une dictée : sinon la mise en veille couperait la phrase en cours */

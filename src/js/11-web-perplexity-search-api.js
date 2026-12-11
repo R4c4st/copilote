@@ -697,7 +697,7 @@ function jvPourNestor(text){
   if (reste === null) return false;
   if (!reste) { try { idle(); } catch (e) {} openConv(); return true; }   // « Nestor » tout seul : la conversation s'ouvre
   if (/^(?:(?:fais|donne|lance)[- ]moi |(?:mon|le|ton) )?(?:brief|point)(?: du (?:jour|matin))?[ .!?]*$/i.test(cvNorm(reste))) {   // « Nestor, mon brief »
-    try { idle(); } catch (e) {} LS.set("copilote_brief", ymd(new Date())); openConv(); setTimeout(() => jvBrief().catch(() => {}), 500); return true;
+    try { idle(); } catch (e) {} LS.set("copilote_brief", ymd(new Date())); setTimeout(() => jvBrief().catch(() => {}), 300); return true;
   }
   if (typeof alarmIntent === "function" && typeof ALARM_RX !== "undefined" && (ALARM_RX.test(norm(reste)) || TIMER_RX.test(norm(reste)))) {   // réveil, minuteur : l'Horloge du téléphone, sans Claude
     alarmIntent(reste).then(ok => { if (!ok) return jvAuCercle(reste); }).catch(() => jvAuCercle(reste)).catch(() => {});

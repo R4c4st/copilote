@@ -30,4 +30,5 @@ js/26-lot-c-v140-skills.js
 js/27-lot-f-v141-maison.js
 js/28-v148-lot-h-humour.js
 js/29-v150-vitesse.js
+js/30-v179-ecran-de.js
 page/fin.html
