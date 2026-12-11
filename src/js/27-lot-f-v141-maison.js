@@ -203,8 +203,8 @@ async function haLireEntites(){
 
 /* ---------- 3. comprendre une commande (sur le téléphone, sans Claude) ---------- */
 const haN = t => jvNorm34(String(t || "").replace(/[’`]/g, "'"))
-  .replace(/\b(?:televiseur|television|tele|tv|teve)\b/g, "tele").replace(/\b(?:lumieres?|lampes)\b/g, "lampe").replace(/\bappletv\b/g, "apple tv").replace(/\s+/g, " ").trim();
-const HA_VIDE = new Set(["le", "la", "les", "l", "du", "de", "des", "d", "au", "aux", "dans", "en", "sur", "ma", "mon", "mes", "a", "un", "une", "et", "s", "il", "te", "plait", "stp", "moi", "chez", "piece", "maison", "toute", "svp"]);
+  .replace(/\b(?:televiseur|television|tele|tv|teve)\b/g, "tele").replace(/\b(?:lumieres?|lampes|eclairages?)\b/g, "lampe").replace(/\bappletv\b/g, "apple tv").replace(/\s+/g, " ").trim();
+const HA_VIDE = new Set(["le", "la", "les", "l", "du", "de", "des", "d", "au", "aux", "dans", "en", "sur", "ma", "mon", "mes", "a", "un", "une", "et", "s", "il", "te", "plait", "stp", "moi", "chez", "piece", "maison", "toute", "svp", "juste", "bon", "alors", "euh", "hein", "donc", "encore", "please", "nestor", "jarvis", "celle", "celles", "ci", "toi", "vous", "tu", "veux", "voudrais", "peux", "pourrais"]);
 const haMots = t => haN(t).split(" ").filter(w => w && !HA_VIDE.has(w));
 const HA_TOUT = /^(?:tout|tous|toutes)$/;
 const HA_FUTUR = /\b(?:demain|ce soir|cette nuit|dans (?:une|un|deux|trois|cinq|dix|quinze|vingt|trente|\d+) (?:minute|heure|seconde)s?|a \d{1,2} ?h|\d{1,2} ?h ?\d{0,2}|rappelle|n oublie pas|pense a|quand je|si je|programme|tous les)\b/;
@@ -224,11 +224,15 @@ const HA_FEM = /^(?:lampe|tele|prise|enceinte|guirlande|box|applique|suspension|
 function haPieces(){ return [...new Set(haListe().map(x => haN(x.p)).filter(Boolean))]; }
 /* les appareils visés : par nom (tous ses mots), par pièce, ou « tout … » ; jamais un appareil hors liste */
 function haCibles(tgt, perm){
-  const L = haListe(), w = haMots(tgt), tout = w.some(v => HA_TOUT.test(v)), W = w.filter(v => !HA_TOUT.test(v));
+  const L = haListe(), w = haMots(tgt), tout = w.some(v => HA_TOUT.test(v));
+  let W = w.filter(v => !HA_TOUT.test(v));
   if (!W.length && !tout) return { L: [], vide: true };
   const connus = new Set(L.flatMap(x => haMots(x.n).concat(haMots(x.p))).concat(["petite", "grande", "petit", "grand", "maintenant", "aussi", "vite"]));
   const inconnus = W.filter(v => !connus.has(v));
-  if (inconnus.length) return { L: [], sans: [], tout, piece: "", cible: moCut(String(tgt || ""), 40), inconnu: inconnus.join(" ") };   // « la lampe du garage » ne vise pas une autre lampe
+  // v179 : un mot en trop (« allume la lampe là ») ne bloque plus ; un lieu inconnu (« la lampe du garage ») bloque toujours
+  const T = haN(tgt).split(" "), lieu = new Set(T.filter((v, i) => i && /^(?:du|de|dans|au|chez|salle|cote)$/.test(T[i - 1])));
+  if (inconnus.length && inconnus.length <= 2 && !inconnus.some(v => lieu.has(v)) && W.some(v => connus.has(v))) W = W.filter(v => connus.has(v));
+  else if (inconnus.length) return { L: [], sans: [], tout, piece: "", cible: moCut(String(tgt || ""), 40), inconnu: inconnus.join(" ") };   // « la lampe du garage » ne vise pas une autre lampe
   const pieces = haPieces(), piece = pieces.filter(p => p.split(" ").every(m => W.includes(m))).sort((a, b) => b.length - a.length)[0] || "";
   const pw = piece ? piece.split(" ") : [];
   let C = [];
@@ -266,7 +270,12 @@ function haComprend(text){
     const L = haListe().filter(x => x.a.includes("lire") && (!pc || haN(x.p) === pc));
     return L.length ? { act: "temp", L, piece: pc } : null;
   }
-  const C = (act, tgt, perm, val) => { const c = haCibles(tgt, perm); if (c.vide) return null; return Object.assign(c, { act, val, perm }); };
+  const C = (act, tgt, perm, val) => { const en = /\bmusique\b/.test(haN(tgt)) && haEnceinte(); if (en) return { L: [en], sans: [], tout: false, piece: "", cible: "musique", act, val, perm };   // « mets la musique en pause »
+    const c = haCibles(tgt, perm); if (c.vide) return null; return Object.assign(c, { act, val, perm }); };
+  if (/^(?:mets|met|lance|joue|demarre|envoie|remets|relance|reprends) (?:(?:de la|la|un peu de|ma) )?musique(?: (?:sur|dans) .+)?$/.test(n)) return { act: "musique", q: "", L: [] };   // v179 : la musique à la voix
+  if ((m = n.match(/^(?:mets|met|lance|joue) (?:moi )?(?:ce que j ?aime|mes favoris|mes titres preferes|ma playlist favoris?)$/))) return { act: "musique", q: CFG.haPlaylist || "Favoris", type: "playlist", L: [] };
+  if ((m = n.match(/^(?:mets|met|lance|joue) (?:moi )?(?:ma |la )?playlist (.+)$/))) return { act: "musique", q: m[1], type: "playlist", L: [] };
+  if ((m = n.match(/^joue (.+?)(?: sur (?:les |le )?homepods?)?$/)) || (m = n.match(/^(?:mets|met|lance) (.+?) sur (?:les |le )?homepods?$/))) return { act: "musique", q: m[1], L: [] };
   if (/^r?allume(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("allumer");   // v145 : sans objet explicite → la dernière action
   if (/^(?:eteins|eteint|eteindre)(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("eteindre");
   if (/^remets(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("inverse");
@@ -279,8 +288,9 @@ function haComprend(text){
   if ((m = n.match(/^(?:coupe|mute) (?:le )?son (?:de |du |des |sur )?(.+)$/))) return C("muet", m[1], "volume");
   if ((m = n.match(/^(?:quel est le |c est quoi le )?(?:son|volume) (?:de |du |des |sur )(.+?)$/))) return C("etat", m[1], "volume");
   if ((m = n.match(/^(?:mets|passe|bascule) (.+?) sur (.+)$/))) { const c = haCibles(m[1], "source"); if (c.L.length) return Object.assign(c, { act: "source", perm: "source", val: moCut(m[2], 40) }); }
-  if ((m = n.match(/^(?:allume|rallume|mets en marche|demarre|active) (.+)$/))) return C("allumer", m[1], "onoff");
-  if ((m = n.match(/^(?:eteins|eteint|eteindre|coupe|arrete|desactive) (.+)$/))) return C("eteindre", m[1], "onoff");
+  if ((m = n.match(/^(?:mets|fais) (?:de )?(?:la )?(lampe.*)$/))) return C("allumer", m[1], "onoff");
+  if ((m = n.match(/^(?:allume|allumez|allumer|allumes|rallume|mets en marche|demarre|active) (.+)$/))) return C("allumer", m[1], "onoff");
+  if ((m = n.match(/^(?:eteins|eteint|eteindre|eteignez|eteignes|coupe|arrete|desactive) (.+)$/))) return C("eteindre", m[1], "onoff");
   if ((m = n.match(/^(?:est ce que )?(.+?) est (?:allumee?|eteinte?|en marche|en route)$/))) { const c = haCibles(m[1], ""); if (c.L.length) return Object.assign(c, { act: "etat" }); }
   return null;
 }
@@ -414,6 +424,7 @@ async function haFaireTexte(t){
   if (c.act === "annuler") { if (HA_ATT) haCarteMaj(HA_ATT.id, "non"); HA_ATT = null; return { dit: "Très bien, je ne touche à rien." }; }
   if (c.act === "bonjour") return haBonjour();
   if (c.act === "temp") return haLire(c);
+  if (c.act === "musique") return haMusique(c);
   if (!c.L.length) {
     if (c.sans && c.sans.length) return { err: `${haNoms(c.sans)} : je n'ai pas le droit ${haDe(HA_VERBE[c.act] || "le lire")} (réglages › Connexions › Maison).` };
     try { jrnAdd("maison", { src: "maison", x: c.act + " · refusé (hors liste)" }); } catch (e) {}
@@ -421,6 +432,26 @@ async function haFaireTexte(t){
   }
   if (c.act === "etat") return haLire(c);
   return haDemande(c);
+}
+/* v179 · la musique à la voix : Music Assistant sur l'enceinte autorisée (le groupe HomePods de préférence) */
+function haEnceinte(){
+  const sc = x => { const t = haN(x.n + " " + x.e.replace(/[._]/g, " ")); return (/homepods/.test(t) ? 4 : 0) + (/homepod|enceinte|music|musique|sonos/.test(t) ? 2 : 0) - (/tele|apple tv|tv\b/.test(t) ? 5 : 0); };
+  return haListe().filter(x => haDom(x.e) === "media_player" && x.a.includes("lecture") && sc(x) > 0).sort((a, b) => sc(b) - sc(a))[0] || null;
+}
+async function haMusique(c){
+  const x = haEnceinte();
+  if (!x) return { err: "Je n'ai aucune enceinte autorisée pour la musique, monsieur : ajoutez le groupe HomePods dans Réglages › Connexions › Maison, avec « lecture / pause »." };
+  const joue = (q, t) => haReq("POST", "/api/services/music_assistant/play_media", { entity_id: x.e, media_id: q, media_type: t, enqueue: "replace" });
+  let r;
+  if (c.q) r = await joue(c.q, c.type);
+  else { const s = await haEtatDe(x); r = s && s.state === "paused" ? await haReq("POST", "/api/services/media_player/media_play", { entity_id: x.e }) : await joue(CFG.haPlaylist || "Favoris", "playlist"); }
+  if (!r.ok) return { err: "La musique n'a pas démarré : " + r.dit + "." };
+  await haPause(2500);
+  const s = await haEtatDe(x);
+  haJournal("lecture", [x], haAttendu("lecture", s));
+  if (!haAttendu("lecture", s)) return { err: `${x.n} ne joue pas, monsieur. Si c'est le groupe HomePods, il est peut-être vide : vérifiez ses membres dans Music Assistant.` };
+  try { eclatMaison(); } catch (e) {}
+  const dit = haBref(); return { dit, silence: !dit, eclat: true };
 }
 /* agit tout de suite sur les appareils sans « toujours confirmer » ; ne demande que pour les autres */
 async function haDemande(c){

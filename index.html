@@ -1036,7 +1036,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 178;
+window.NESTOR_BUILD = 179;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1159,7 +1159,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 178;
+const TEMPO_BUILD = 179;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3992,6 +3992,7 @@ function eclatMaison(){
     } catch (e) {}
     if (reduit) mode += "-reduit";
   } catch (e) {}
+  try { if (!document.hidden && !document.body.classList.contains("maison")) toast("fait ✓", "", null, 1600); } catch (e) {}   // v179 : un « fait » discret, en plus de l'éclat
   window.JV_ECLAT_DERN = mode;
 }
 /* écran allumé pendant une dictée : sinon la mise en veille couperait la phrase en cours */
@@ -7880,7 +7881,7 @@ function jvPourNestor(text){
   if (reste === null) return false;
   if (!reste) { try { idle(); } catch (e) {} openConv(); return true; }   // « Nestor » tout seul : la conversation s'ouvre
   if (/^(?:(?:fais|donne|lance)[- ]moi |(?:mon|le|ton) )?(?:brief|point)(?: du (?:jour|matin))?[ .!?]*$/i.test(cvNorm(reste))) {   // « Nestor, mon brief »
-    try { idle(); } catch (e) {} LS.set("copilote_brief", ymd(new Date())); openConv(); setTimeout(() => jvBrief().catch(() => {}), 500); return true;
+    try { idle(); } catch (e) {} LS.set("copilote_brief", ymd(new Date())); setTimeout(() => jvBrief().catch(() => {}), 300); return true;
   }
   if (typeof alarmIntent === "function" && typeof ALARM_RX !== "undefined" && (ALARM_RX.test(norm(reste)) || TIMER_RX.test(norm(reste)))) {   // réveil, minuteur : l'Horloge du téléphone, sans Claude
     alarmIntent(reste).then(ok => { if (!ok) return jvAuCercle(reste); }).catch(() => jvAuCercle(reste)).catch(() => {});
@@ -8999,6 +9000,7 @@ async function jvBulleClic(e){
     else if (d.bvtc) await cvDecide(+d.bvtc, d.app);
     else if (d.bundo) await cvUndo(+d.bundo);
     else if (d.bwaze) { const v = JV.view[+d.bwaze]; if (v && v.lieu) jvWaze(v.lieu); }
+    else if (d.brejoue) { if (B) { try { jvVoixDebut(); hush(); } catch (er) {} speak(jvPourVoix(B.ph.join(" "))); } return; }
     else if (d.bvoir) { jvBulleFerme(false); openConv(); return; }
     else if (d.bretry) {
       const i = +d.bretry, v = JV.view[i]; if (!v) return;
@@ -9035,7 +9037,8 @@ function jvBulleRange(B){
   if (B.dit < B.ph.length - 1) { B.dit = Infinity; jvBullePeins(B); }
   if (!B.pose) { B.pose = true; jvBullePose(B); }
   if (!B.suite && jvFinitParQuestion(B)) { B.suite = true; jvSuiteEcoute(B); B.to = setTimeout(() => jvBulleRange(B), 600); return; }
-  const n = B.ph.join(" ").length, ms = jvBulleAttend(B) || B.err ? 30000 : Math.min(25000, 8000 + Math.max(0, n - 140) * 35);
+  if (B.brief && !B.rejoue) { B.rejoue = true; $("jvBulleAct").insertAdjacentHTML("beforeend", `<div class="b-l"><button class="g" data-brejoue="1">réécouter</button></div>`); }
+  const n = B.ph.join(" ").length, ms = B.brief ? 120000 : jvBulleAttend(B) || B.err ? 30000 : Math.min(25000, 8000 + Math.max(0, n - 140) * 35);
   B.to = setTimeout(() => jvBulleFerme(false), ms);
 }
 function jvBulleSursis(){ const B = JV_BULLE; if (B && B.fini) jvBulleRange(B); }   // il la touche : le compte repart
@@ -9087,10 +9090,16 @@ async function jvBrief(){
   LS.set("copilote_brief", ymd(new Date()));
   const we = [0, 6].includes(new Date().getDay());
   let sante = ""; try { sante = await jvSantePrep(); } catch (e) {}
-  let voix = false;   // lot 26 : écouteurs branchés → il vous le lit (sinon il s'affiche, sans déranger)
-  if (NATIVE && CFG.jvBriefVoix !== false && CFG.jvParle !== false && !CFG.jvDiscret) { try { const r = await tn("sonState"); voix = !!(r && r.casque); } catch (e) {} }
-  await cvSend("Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : reposA(today(), nowHM()) ? " Je suis de repos : côté pro, seulement l'urgent et l'heure fixe." : ""), voix ? { voix: true } : undefined);
-  // calculée dans le téléphone, montrée telle quelle : elle ne part pas chez Claude, et n'est pas gardée avec la conversation
+  // v179 : le brief se joue sur la constellation (halo), à voix haute même sans écouteurs ; muet seulement en discret ou voix coupée
+  const voix = CFG.jvBriefVoix !== false && CFG.jvParle !== false && CFG.vSay !== "0" && !CFG.jvDiscret;
+  const q = "Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : reposA(today(), nowHM()) ? " Je suis de repos : côté pro, seulement l'urgent et l'heure fixe." : "");
+  if (cvVisible()) await cvSend(q, voix ? { voix: true } : undefined);   // demandé depuis la conversation : il y reste
+  else {
+    const n0 = JV.view.length, B = jvBulle("Mon brief du jour", n0); B.brief = true; if (!voix) B.muet = true;
+    await cvSend(q, { voix, phrase: B.phrase });
+    try { idle(); } catch (e) {}
+    B.fin(JV.view.slice(n0));
+  }
   if (sante) { JV.view.push({ r: "a", t: sante.replace(/^Santé · /, "**Santé** · "), loc: 1 }); cvPaint(); }
 }
 
@@ -9576,8 +9585,6 @@ async function openConv(){
     $("cvLock").style.display = "none";
     if (!(await memUnlock())) { cvLockUI(); return; }
     cvFraiche(); cvTab("parler"); memSync(); jvGeoSync();
-    const h = new Date().getHours();
-    if (CFG.jvBrief !== false && !jvBriefFait() && h >= 5 && h < 11 && CFG.key) setTimeout(() => { if (!jvBriefFait()) jvBrief(); }, 400);   // v147 : jamais deux fois (le point d'entrée jvBriefAuto passe aussi par ici)
   }, 60);
 }
 /* v147 · le brief du matin à la première ouverture, quelle que soit la vue d'arrivée.
@@ -9596,7 +9603,7 @@ async function jvBriefAuto(src){
     if (!MEM.key && !(await memUnlock())) return jvBriefTry(src + " : mémoire non déverrouillée");
     if (jvBriefFait() || JV.busy || listening || typing) return;   // quelque chose a bougé pendant le déverrouillage
     jvBriefTry(src + " : lancé");
-    await openConv();   // la conversation s'ouvre ; son dernier geste lance jvBrief (une seule fois)
+    await jvBrief();   // v179 : sur la constellation, plus dans la page de conversation
   } catch (e) { jvBriefTry(src + " : erreur " + String((e && e.message) || e).slice(0, 80)); }
 }
 setTimeout(() => { if (!/[?&](?:ritual|task|fiche|colis|waze|focus)=/.test(location.search)) jvBriefAuto("démarrage"); }, 3500);
@@ -17338,8 +17345,8 @@ async function haLireEntites(){
 
 /* ---------- 3. comprendre une commande (sur le téléphone, sans Claude) ---------- */
 const haN = t => jvNorm34(String(t || "").replace(/[’`]/g, "'"))
-  .replace(/\b(?:televiseur|television|tele|tv|teve)\b/g, "tele").replace(/\b(?:lumieres?|lampes)\b/g, "lampe").replace(/\bappletv\b/g, "apple tv").replace(/\s+/g, " ").trim();
-const HA_VIDE = new Set(["le", "la", "les", "l", "du", "de", "des", "d", "au", "aux", "dans", "en", "sur", "ma", "mon", "mes", "a", "un", "une", "et", "s", "il", "te", "plait", "stp", "moi", "chez", "piece", "maison", "toute", "svp"]);
+  .replace(/\b(?:televiseur|television|tele|tv|teve)\b/g, "tele").replace(/\b(?:lumieres?|lampes|eclairages?)\b/g, "lampe").replace(/\bappletv\b/g, "apple tv").replace(/\s+/g, " ").trim();
+const HA_VIDE = new Set(["le", "la", "les", "l", "du", "de", "des", "d", "au", "aux", "dans", "en", "sur", "ma", "mon", "mes", "a", "un", "une", "et", "s", "il", "te", "plait", "stp", "moi", "chez", "piece", "maison", "toute", "svp", "juste", "bon", "alors", "euh", "hein", "donc", "encore", "please", "nestor", "jarvis", "celle", "celles", "ci", "toi", "vous", "tu", "veux", "voudrais", "peux", "pourrais"]);
 const haMots = t => haN(t).split(" ").filter(w => w && !HA_VIDE.has(w));
 const HA_TOUT = /^(?:tout|tous|toutes)$/;
 const HA_FUTUR = /\b(?:demain|ce soir|cette nuit|dans (?:une|un|deux|trois|cinq|dix|quinze|vingt|trente|\d+) (?:minute|heure|seconde)s?|a \d{1,2} ?h|\d{1,2} ?h ?\d{0,2}|rappelle|n oublie pas|pense a|quand je|si je|programme|tous les)\b/;
@@ -17359,11 +17366,15 @@ const HA_FEM = /^(?:lampe|tele|prise|enceinte|guirlande|box|applique|suspension|
 function haPieces(){ return [...new Set(haListe().map(x => haN(x.p)).filter(Boolean))]; }
 /* les appareils visés : par nom (tous ses mots), par pièce, ou « tout … » ; jamais un appareil hors liste */
 function haCibles(tgt, perm){
-  const L = haListe(), w = haMots(tgt), tout = w.some(v => HA_TOUT.test(v)), W = w.filter(v => !HA_TOUT.test(v));
+  const L = haListe(), w = haMots(tgt), tout = w.some(v => HA_TOUT.test(v));
+  let W = w.filter(v => !HA_TOUT.test(v));
   if (!W.length && !tout) return { L: [], vide: true };
   const connus = new Set(L.flatMap(x => haMots(x.n).concat(haMots(x.p))).concat(["petite", "grande", "petit", "grand", "maintenant", "aussi", "vite"]));
   const inconnus = W.filter(v => !connus.has(v));
-  if (inconnus.length) return { L: [], sans: [], tout, piece: "", cible: moCut(String(tgt || ""), 40), inconnu: inconnus.join(" ") };   // « la lampe du garage » ne vise pas une autre lampe
+  // v179 : un mot en trop (« allume la lampe là ») ne bloque plus ; un lieu inconnu (« la lampe du garage ») bloque toujours
+  const T = haN(tgt).split(" "), lieu = new Set(T.filter((v, i) => i && /^(?:du|de|dans|au|chez|salle|cote)$/.test(T[i - 1])));
+  if (inconnus.length && inconnus.length <= 2 && !inconnus.some(v => lieu.has(v)) && W.some(v => connus.has(v))) W = W.filter(v => connus.has(v));
+  else if (inconnus.length) return { L: [], sans: [], tout, piece: "", cible: moCut(String(tgt || ""), 40), inconnu: inconnus.join(" ") };   // « la lampe du garage » ne vise pas une autre lampe
   const pieces = haPieces(), piece = pieces.filter(p => p.split(" ").every(m => W.includes(m))).sort((a, b) => b.length - a.length)[0] || "";
   const pw = piece ? piece.split(" ") : [];
   let C = [];
@@ -17401,7 +17412,12 @@ function haComprend(text){
     const L = haListe().filter(x => x.a.includes("lire") && (!pc || haN(x.p) === pc));
     return L.length ? { act: "temp", L, piece: pc } : null;
   }
-  const C = (act, tgt, perm, val) => { const c = haCibles(tgt, perm); if (c.vide) return null; return Object.assign(c, { act, val, perm }); };
+  const C = (act, tgt, perm, val) => { const en = /\bmusique\b/.test(haN(tgt)) && haEnceinte(); if (en) return { L: [en], sans: [], tout: false, piece: "", cible: "musique", act, val, perm };   // « mets la musique en pause »
+    const c = haCibles(tgt, perm); if (c.vide) return null; return Object.assign(c, { act, val, perm }); };
+  if (/^(?:mets|met|lance|joue|demarre|envoie|remets|relance|reprends) (?:(?:de la|la|un peu de|ma) )?musique(?: (?:sur|dans) .+)?$/.test(n)) return { act: "musique", q: "", L: [] };   // v179 : la musique à la voix
+  if ((m = n.match(/^(?:mets|met|lance|joue) (?:moi )?(?:ce que j ?aime|mes favoris|mes titres preferes|ma playlist favoris?)$/))) return { act: "musique", q: CFG.haPlaylist || "Favoris", type: "playlist", L: [] };
+  if ((m = n.match(/^(?:mets|met|lance|joue) (?:moi )?(?:ma |la )?playlist (.+)$/))) return { act: "musique", q: m[1], type: "playlist", L: [] };
+  if ((m = n.match(/^joue (.+?)(?: sur (?:les |le )?homepods?)?$/)) || (m = n.match(/^(?:mets|met|lance) (.+?) sur (?:les |le )?homepods?$/))) return { act: "musique", q: m[1], L: [] };
   if (/^r?allume(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("allumer");   // v145 : sans objet explicite → la dernière action
   if (/^(?:eteins|eteint|eteindre)(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("eteindre");
   if (/^remets(?: (?:les|le|la|les deux|ca))?$/.test(n)) return haDerCible("inverse");
@@ -17414,8 +17430,9 @@ function haComprend(text){
   if ((m = n.match(/^(?:coupe|mute) (?:le )?son (?:de |du |des |sur )?(.+)$/))) return C("muet", m[1], "volume");
   if ((m = n.match(/^(?:quel est le |c est quoi le )?(?:son|volume) (?:de |du |des |sur )(.+?)$/))) return C("etat", m[1], "volume");
   if ((m = n.match(/^(?:mets|passe|bascule) (.+?) sur (.+)$/))) { const c = haCibles(m[1], "source"); if (c.L.length) return Object.assign(c, { act: "source", perm: "source", val: moCut(m[2], 40) }); }
-  if ((m = n.match(/^(?:allume|rallume|mets en marche|demarre|active) (.+)$/))) return C("allumer", m[1], "onoff");
-  if ((m = n.match(/^(?:eteins|eteint|eteindre|coupe|arrete|desactive) (.+)$/))) return C("eteindre", m[1], "onoff");
+  if ((m = n.match(/^(?:mets|fais) (?:de )?(?:la )?(lampe.*)$/))) return C("allumer", m[1], "onoff");
+  if ((m = n.match(/^(?:allume|allumez|allumer|allumes|rallume|mets en marche|demarre|active) (.+)$/))) return C("allumer", m[1], "onoff");
+  if ((m = n.match(/^(?:eteins|eteint|eteindre|eteignez|eteignes|coupe|arrete|desactive) (.+)$/))) return C("eteindre", m[1], "onoff");
   if ((m = n.match(/^(?:est ce que )?(.+?) est (?:allumee?|eteinte?|en marche|en route)$/))) { const c = haCibles(m[1], ""); if (c.L.length) return Object.assign(c, { act: "etat" }); }
   return null;
 }
@@ -17549,6 +17566,7 @@ async function haFaireTexte(t){
   if (c.act === "annuler") { if (HA_ATT) haCarteMaj(HA_ATT.id, "non"); HA_ATT = null; return { dit: "Très bien, je ne touche à rien." }; }
   if (c.act === "bonjour") return haBonjour();
   if (c.act === "temp") return haLire(c);
+  if (c.act === "musique") return haMusique(c);
   if (!c.L.length) {
     if (c.sans && c.sans.length) return { err: `${haNoms(c.sans)} : je n'ai pas le droit ${haDe(HA_VERBE[c.act] || "le lire")} (réglages › Connexions › Maison).` };
     try { jrnAdd("maison", { src: "maison", x: c.act + " · refusé (hors liste)" }); } catch (e) {}
@@ -17556,6 +17574,26 @@ async function haFaireTexte(t){
   }
   if (c.act === "etat") return haLire(c);
   return haDemande(c);
+}
+/* v179 · la musique à la voix : Music Assistant sur l'enceinte autorisée (le groupe HomePods de préférence) */
+function haEnceinte(){
+  const sc = x => { const t = haN(x.n + " " + x.e.replace(/[._]/g, " ")); return (/homepods/.test(t) ? 4 : 0) + (/homepod|enceinte|music|musique|sonos/.test(t) ? 2 : 0) - (/tele|apple tv|tv\b/.test(t) ? 5 : 0); };
+  return haListe().filter(x => haDom(x.e) === "media_player" && x.a.includes("lecture") && sc(x) > 0).sort((a, b) => sc(b) - sc(a))[0] || null;
+}
+async function haMusique(c){
+  const x = haEnceinte();
+  if (!x) return { err: "Je n'ai aucune enceinte autorisée pour la musique, monsieur : ajoutez le groupe HomePods dans Réglages › Connexions › Maison, avec « lecture / pause »." };
+  const joue = (q, t) => haReq("POST", "/api/services/music_assistant/play_media", { entity_id: x.e, media_id: q, media_type: t, enqueue: "replace" });
+  let r;
+  if (c.q) r = await joue(c.q, c.type);
+  else { const s = await haEtatDe(x); r = s && s.state === "paused" ? await haReq("POST", "/api/services/media_player/media_play", { entity_id: x.e }) : await joue(CFG.haPlaylist || "Favoris", "playlist"); }
+  if (!r.ok) return { err: "La musique n'a pas démarré : " + r.dit + "." };
+  await haPause(2500);
+  const s = await haEtatDe(x);
+  haJournal("lecture", [x], haAttendu("lecture", s));
+  if (!haAttendu("lecture", s)) return { err: `${x.n} ne joue pas, monsieur. Si c'est le groupe HomePods, il est peut-être vide : vérifiez ses membres dans Music Assistant.` };
+  try { eclatMaison(); } catch (e) {}
+  const dit = haBref(); return { dit, silence: !dit, eclat: true };
 }
 /* agit tout de suite sur les appareils sans « toujours confirmer » ; ne demande que pour les autres */
 async function haDemande(c){
@@ -19029,13 +19067,24 @@ function sceneDe(text){
 (function(){
   let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
   const st = id => E[id] || null;
+  let rT = 0, rN = 0;
+  /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
+  function haErrIpad(r, cx){
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "l'iPad n'a pas internet (Wi-Fi ?)";
+    if (!cx.ext) return "adresse du dehors (Nabu Casa) manquante : Réglages › Connexions › Maison";
+    if (r.err === "jeton") return "jeton refusé : à recréer dans Home Assistant";
+    if (r.err === "delai") return "Nabu Casa trop lent (plus de 9 s), je réessaie";
+    if (r.status === 502 || r.status === 503 || r.status === 504) return "Nabu Casa joint, mais la maison n'y est pas reliée (" + r.status + ") : Home Assistant › Paramètres › Home Assistant Cloud";
+    if (r.err === "injoignable") return "Nabu Casa injoignable (certificat ou connexion de la maison au cloud), je réessaie";
+    return haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
+  }
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
   async function lit(){
     if (!document.body.classList.contains("maison")) return;
     const cx = await haCxLit().catch(() => null); if (!cx) return;
-    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrCourt(r); return; }
+    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrIpad(r, cx); clearTimeout(rT); rT = setTimeout(lit, Math.min(20e3, 4e3 * ++rN)); return; }   // v179 : la vraie cause, et on réessaie vite
     E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
-    lu = Date.now(); window.__haErr = "";
+    lu = Date.now(); window.__haErr = ""; rN = 0;
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
     decide(); peint();
   }
@@ -19375,7 +19424,9 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   setInterval(() => { if (pan && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
   setInterval(() => { if (!document.hidden) lit(); }, 20e3);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) lit(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
+  window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
+  window.addEventListener("pageshow", () => { rN = 0; lit(); });
   window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 
@@ -19803,6 +19854,188 @@ async function clesApplique(){
 })();
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
+/* ---------- v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces) ----------
+   Une seule colonne calée à droite, de la largeur d'une carte du bas : en haut l'horloge (60 étoiles qui s'allument
+   au fil des minutes, l'étoile dorée pour l'heure, la blanche pour les secondes, le ciel du moment au centre),
+   en bas le dé (Lampes, Apple TV, Musique, Chauffage, Scènes, Paramètres) à la place des trois vignettes.
+   Le dé ne refait rien : il appuie sur les vignettes, le chauffage et le bouton des réglages déjà en place (cachés).
+   Pour le retirer : ce morceau (et sa ligne dans ordre.txt). */
+(function(){
+  const NS = "http://www.w3.org/2000/svg", DE_LS = "copilote_de_face";
+  const FACES = [
+    { id: "lampes", nom: "Lampes", d: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" },
+    { id: "tv", nom: "Apple TV", d: "M3 5h18v11H3zM8 20h8" },
+    { id: "mus", nom: "Musique", d: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" },
+    { id: "chauf", nom: "Chauffage", d: "M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z" },
+    { id: "scenes", nom: "Scènes", d: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" },
+    { id: "reglages", nom: "Paramètres", d: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" }
+  ];
+  const SCENES = [["jour", "Bonjour"], ["pars", "Je pars"], ["rentre", "Je rentre"], ["nuit", "Bonne nuit"]];
+  const CL = "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z";
+  const J = ["DIM.", "LUN.", "MAR.", "MER.", "JEU.", "VEN.", "SAM."], M = ["JANV.", "FÉVR.", "MARS", "AVR.", "MAI", "JUIN", "JUIL.", "AOÛT", "SEPT.", "OCT.", "NOV.", "DÉC."];
+  let H = null, D = null, face = +LS.get(DE_LS, 0) || 0, touche = Date.now(), sc = null;
+  const P = (r, a) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)];
+
+  function css(){
+    if (document.getElementById("mnDeCss")) return;
+    const s = document.createElement("style"); s.id = "mnDeCss";
+    s.textContent = `
+#mnLay .mnClock{right:40px;top:calc(18px + var(--sat));width:var(--mnCol);height:var(--mnCol);color:transparent!important;font-size:0!important;text-shadow:none!important}
+#mnLay .mnTop{display:none}
+#mnLay .mnTuiles{display:none!important}
+#mnLay .mnCards{grid-template-columns:repeat(4,1fr)!important}
+#mnLay .mnChauf{top:calc(var(--mnCol) + 36px + var(--sat))!important;right:40px;width:min(380px,calc(var(--mnCol) * 1.5))}
+#mnLay .mnHorloge{position:absolute;right:40px;top:calc(18px + var(--sat));width:var(--mnCol);height:var(--mnCol);pointer-events:none;transition:opacity 1.2s}
+#mnLay .mnHorloge svg{display:block;width:100%;height:100%;overflow:visible}
+#mnLay .mnHorloge text{font-family:Oswald,"Avenir Next Condensed","Arial Narrow",sans-serif}
+@keyframes mnDrift{0%,100%{transform:translateX(-2px)}50%{transform:translateX(2px)}}
+@keyframes mnDrop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(9px);opacity:0}}
+@keyframes mnPulse{0%,100%{opacity:.55}50%{opacity:.85}}
+#mnLay .mnHorloge .dr{animation:mnDrift 7s ease-in-out infinite}
+#mnLay .mnHorloge .dp{animation:mnDrop 1.1s linear infinite}
+#mnLay .mnHorloge .fl{animation:mnDrop 2.6s linear infinite}
+#mnLay .mnHorloge .pu{animation:mnPulse 5s ease-in-out infinite}
+#mnLay .mnDe{position:absolute;right:40px;bottom:calc(80px + var(--sab));width:var(--mnCol);height:calc(var(--mnDeH, 128px) + 16px);pointer-events:auto;overflow:hidden;perspective:700px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:opacity 1.2s}
+#mnLay .mnDeR{position:absolute;left:calc(var(--mnCol) * .1);top:0;width:calc(var(--mnCol) * .8);height:calc(100% - 16px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+#mnLay .mnDeF{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px;background:rgba(8,26,34,.72);border:1px solid rgba(150,220,230,.3);color:var(--fg);font:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:opacity .4s,border-color .4s;padding:0 8px}
+#mnLay .mnDeF.av{border-color:rgba(232,182,74,.75)}
+#mnLay .mnDeF svg{width:30px;height:30px;fill:none;stroke:#cfe9ee;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnDeF.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
+#mnLay .mnDeF b{font-weight:400;font-size:17px}
+#mnLay .mnDeF em{font-style:normal;font-size:13px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnDeF.on em{color:#f2cd82}
+#mnLay .mnDePts{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:8px}
+#mnLay .mnDePts i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.28)}
+#mnLay .mnDePts i.av{background:#e8b64a}
+#mnLay .mnDeSc{position:absolute;right:40px;bottom:calc(96px + var(--sab) + var(--mnDeH, 128px) + 12px);width:var(--mnCol);box-sizing:border-box;padding:14px;border-radius:20px;background:rgba(8,26,34,.92);border:1px solid rgba(150,220,230,.35);display:none;flex-direction:column;gap:8px;pointer-events:auto}
+#mnLay .mnDeSc.on{display:flex}
+#mnLay .mnDeSc button{min-height:44px;border-radius:22px;border:1px solid rgba(150,220,230,.4);background:rgba(95,212,224,.1);color:var(--fg);font:inherit;font-size:16px}
+body.maison.tiroir-ouvert #mnLay .mnHorloge,body.maison.tiroir-ouvert #mnLay .mnDe,body.maison.tiroir-ouvert #mnLay .mnChauf,body.maison.tiroir-ouvert #mnLay .mnDeSc,body.maison.tiroir-ouvert #mnLay .mnEnCours{opacity:.12!important;pointer-events:none!important}
+body.maison.tiroir-ouvert #mnLay .mnClock{pointer-events:none}
+body.maison.mnVeille:not(.mnReveil) #mnLay .mnHorloge{opacity:.45}
+body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mnLay .mnDe,body.maison:has(.sheet.show) #mnLay .mnDe{opacity:0;pointer-events:none}`;
+    document.head.appendChild(s);
+  }
+
+  /* ----- l'horloge ----- */
+  const svgEl = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  function horloge(lay){
+    H = document.createElement("div"); H.className = "mnHorloge"; H.setAttribute("aria-hidden", "true");
+    const s = svgEl("svg", { viewBox: "0 0 200 200", fill: "none" });
+    const pluie = Array.from({ length: 26 }, (_, i) => `<path class="dp" style="animation-delay:${((i * 37) % 100) / 100}s" d="M${32 + (i * 53) % 136} ${30 + (i * 71) % 130} l-3 9" stroke="rgba(158,240,248,.55)" stroke-width="1.2" stroke-linecap="round"/>`).join("");
+    const neige = Array.from({ length: 28 }, (_, i) => `<circle class="fl" style="animation-delay:${((i * 41) % 260) / 100}s" cx="${32 + (i * 59) % 136}" cy="${30 + (i * 67) % 130}" r="${[1.2, 1.6, 2][i % 3]}" fill="rgba(255,255,255,.8)"/>`).join("");
+    const etoiles = Array.from({ length: 60 }, (_, i) => { const [x, y] = P(92, i * 6); return `<circle data-m="${i}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${i % 5 ? 1 : 1.7}"/>`; }).join("");
+    s.innerHTML = `<defs><clipPath id="mnHq"><circle cx="100" cy="100" r="80"/></clipPath><radialGradient id="mnHs" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#e8b64a" stop-opacity=".55"/><stop offset="1" stop-color="#e8b64a" stop-opacity="0"/></radialGradient></defs>
+<g clip-path="url(#mnHq)"><circle cx="100" cy="100" r="80" fill="rgba(10,36,46,.55)"/>
+<g data-c="soleil"><circle class="pu" cx="100" cy="100" r="80" fill="url(#mnHs)"/></g>
+<g data-c="nuages" fill="rgba(207,233,238,.16)"><path class="dr" d="${CL}" transform="translate(40 40) scale(4)"/><path class="dr" style="animation-delay:-3s" d="${CL}" transform="translate(70 75) scale(3.4)"/></g>
+<g data-c="pluie">${pluie}</g><g data-c="neige">${neige}</g></g>
+<g class="et">${etoiles}</g>
+<g data-r="h"><circle cx="100" cy="8" r="8" fill="rgba(232,182,74,.25)"/><circle cx="100" cy="8" r="4" fill="#e8b64a"/></g>
+<g data-r="s"><circle cx="100" cy="8" r="2.4" fill="#ffffff"/></g>
+<text data-t="hm" x="100" y="108" text-anchor="middle" fill="#ffffff" style="font-size:40px;font-weight:500"></text>
+<text data-t="me" x="100" y="128" text-anchor="middle" fill="#ffffff" style="font-size:11px;font-weight:400;letter-spacing:1.5px"></text>
+<text data-t="da" x="100" y="144" text-anchor="middle" fill="rgba(207,233,238,.8)" style="font-size:9px;font-weight:400;letter-spacing:2px"></text>`;
+    H.append(s); lay.append(H);
+  }
+  /* le ciel du moment : la météo que l'écran maison va déjà chercher (open-meteo), heure par heure */
+  function ciel(){
+    const c = LS.get("copilote_meteo", null), h = new Date().getHours();
+    let code = null, t = null;
+    try { const j = c.h.time.indexOf(today() + "T" + pad(h) + ":00"); if (j >= 0) t = Math.round(c.h.temperature_2m[j]); const k = c.d.time.indexOf(today()); if (k >= 0) code = c.d.weather_code[k]; } catch (e) {}
+    const k = code == null ? "" : code >= 71 && code <= 77 || code === 85 || code === 86 ? "neige" : code >= 51 && code <= 67 || code >= 80 ? "pluie" : code >= 2 ? "nuages" : (h >= 7 && h < 19 ? "soleil" : "");
+    const lib = { soleil: "ENSOLEILLÉ", nuages: "NUAGEUX", pluie: "PLUIE", neige: "NEIGE", "": code != null ? "CIEL CLAIR" : "" }[k];
+    return { k, txt: [t != null ? t + "°" : "", lib].filter(Boolean).join(" · ") };
+  }
+  function tic(){
+    if (!H || !H.isConnected) return;
+    const d = new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds(), q = sel => H.querySelector(sel);
+    const rot = (g, a) => g.setAttribute("transform", `rotate(${a.toFixed(2)} 100 100)`);
+    rot(q('[data-r="h"]'), (h % 12) * 30 + m * 0.5); rot(q('[data-r="s"]'), s * 6);
+    if (H.dataset.m !== String(m)) {
+      H.dataset.m = m;
+      H.querySelectorAll(".et circle").forEach(c => c.setAttribute("fill", +c.dataset.m <= m ? "#9ef0f8" : "rgba(207,233,238,.22)"));
+      q('[data-t="hm"]').textContent = pad(h) + ":" + pad(m);
+      q('[data-t="da"]').textContent = J[d.getDay()] + " " + d.getDate() + " " + M[d.getMonth()];
+      const c = ciel(); q('[data-t="me"]').textContent = c.txt;
+      H.querySelectorAll("[data-c]").forEach(g => g.style.display = g.dataset.c === c.k ? "" : "none");
+    }
+  }
+
+  /* ----- le dé ----- */
+  function de(lay){
+    D = document.createElement("div"); D.className = "mnDe"; D.setAttribute("role", "group"); D.setAttribute("aria-label", "Commandes de la maison : glisser pour tourner, toucher pour ouvrir");
+    D.innerHTML = `<div class="mnDeR">${FACES.map((f, i) => `<button class="mnDeF" data-f="${i}" aria-label="${f.nom}"><svg viewBox="0 0 24 24"><path d="${f.d}"/></svg><b>${f.nom}</b><em></em></button>`).join("")}</div><div class="mnDePts">${FACES.map(() => "<i></i>").join("")}</div>`;
+    sc = document.createElement("div"); sc.className = "mnDeSc";
+    sc.innerHTML = SCENES.map(([k, n]) => `<button data-s="${k}">${n}</button>`).join("");
+    sc.onclick = async e => { const b = e.target.closest("button[data-s]"); if (!b) return; e.stopPropagation(); sc.classList.remove("on"); try { toast("scène " + b.textContent.toLowerCase() + "…", "", null, 1500); await maisonScene(b.dataset.s); } catch (er) { toast("la scène n'a pas pu se faire"); } };
+    lay.append(D, sc);
+    let x0 = null;
+    D.addEventListener("pointerdown", e => { x0 = e.clientX; touche = Date.now(); });
+    D.addEventListener("pointerup", e => {
+      if (x0 == null) return; const dx = e.clientX - x0; x0 = null; touche = Date.now();
+      if (Math.abs(dx) > 30) { tourne(face + (dx < 0 ? 1 : -1)); return; }
+      const b = e.target.closest(".mnDeF"); if (!b) return;
+      if (+b.dataset.f !== ((face % 6) + 6) % 6) { tourne(+b.dataset.f + Math.round((face - +b.dataset.f) / 6) * 6); return; }   // une face de côté : elle vient devant
+      ouvre(FACES[+b.dataset.f].id);
+    });
+    D.addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("pointerdown", e => { if (sc.classList.contains("on") && !e.target.closest(".mnDeSc,.mnDe")) sc.classList.remove("on"); }, true);
+    place(); tourne(face, true);
+  }
+  const vignette = p => document.querySelector(`#mnLay .mnTuiles button[data-p="${p}"]`);
+  function ouvre(id){
+    if (id === "scenes") { sc.classList.toggle("on"); return; }
+    sc.classList.remove("on");
+    if (id === "reglages") { const b = $("bSet"); if (b) b.click(); return; }
+    if (id === "chauf") { const w = document.querySelector("#mnLay .mnClim"); if (w && w.style.display !== "none") w.click(); else toast("chauffage non relié (Réglages › Connexions)"); return; }
+    const b = vignette(id === "mus" ? "mus" : id); if (b) b.click(); else toast("aucun appareil pour cela dans Home Assistant (Réglages › Connexions › Maison)");
+  }
+  function tourne(n, sans){
+    face = n; const k = ((n % 6) + 6) % 6; LS.set(DE_LS, k);
+    const R = D.querySelector(".mnDeR"), w = R.offsetWidth || 200, a = w * 0.866;
+    if (sans) R.style.transition = "none";
+    R.style.transform = `translateZ(${-a}px) rotateY(${-60 * n}deg)`;
+    if (sans) requestAnimationFrame(() => { R.style.transition = ""; });
+    R.querySelectorAll(".mnDeF").forEach((f, i) => { f.style.transform = `rotateY(${60 * i}deg) translateZ(${a}px)`; f.classList.toggle("av", i === k); f.style.opacity = i === k ? 1 : .45; f.tabIndex = i === k ? 0 : -1; });
+    D.querySelectorAll(".mnDePts i").forEach((p, i) => p.classList.toggle("av", i === k));
+  }
+  /* l'état de chaque face : relu dans les vignettes, le chauffage et l'heure */
+  function etats(){
+    if (!D || !D.isConnected) return;
+    const F = D.querySelectorAll(".mnDeF");
+    FACES.forEach((f, i) => {
+      let t = "", on = false;
+      if (f.id === "chauf") { const w = document.querySelector("#mnLay .mnClim b"); t = w ? w.textContent + " au salon" : "non relié"; }
+      else if (f.id === "scenes") t = "bonjour · nuit…";
+      else if (f.id === "reglages") t = "écran maison";
+      else { const b = vignette(f.id), e = b && b.querySelector("em"); t = e ? e.textContent : "non relié"; on = !!(b && b.classList.contains("on")); }
+      const em = F[i].querySelector("em"); if (em.textContent !== t) em.textContent = t;
+      F[i].classList.toggle("on", on);
+    });
+    // trois minutes sans toucher : la face utile du moment revient devant
+    if (Date.now() - touche > 180e3 && !sc.classList.contains("on")) {
+      const h = new Date().getHours(), v = h >= 5 && h < 10 ? 4 : h >= 17 && h < 19 ? 0 : h >= 19 && h < 23 ? 2 : -1, k = ((face % 6) + 6) % 6;
+      if (v >= 0 && v !== k) { let dl = (((v - k) % 6) + 6) % 6; if (dl > 3) dl -= 6; tourne(face + dl); }
+    }
+  }
+  /* la largeur d'une carte du bas : l'horloge et le dé s'y calent */
+  function place(){
+    const r = document.documentElement.style, W = window.innerWidth, col = Math.round((W - 80 - 3 * 18) / 4);
+    r.setProperty("--mnCol", col + "px");
+    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.max(118, g ? g.offsetHeight : 128) + "px");
+    if (D) tourne(face, true);
+  }
+  function monte(){
+    const lay = document.getElementById("mnLay");
+    if (!lay || !document.body.classList.contains("maison") || lay.querySelector(".mnHorloge")) return;
+    css(); horloge(lay); de(lay); tic(); etats();
+  }
+  setInterval(() => { monte(); if (!document.hidden) { tic(); etats(); } }, 1000);
+  setInterval(() => { if (D && D.isConnected) place(); }, 5000);
+  window.addEventListener("resize", () => { if (D && D.isConnected) place(); });
+  window.__mnDe = { monte, tourne: n => tourne(n), face: () => ((face % 6) + 6) % 6, ouvre };
+})();
 </script>
 </body>
 </html>

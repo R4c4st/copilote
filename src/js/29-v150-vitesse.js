@@ -480,13 +480,24 @@ function sceneDe(text){
 (function(){
   let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
   const st = id => E[id] || null;
+  let rT = 0, rN = 0;
+  /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
+  function haErrIpad(r, cx){
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "l'iPad n'a pas internet (Wi-Fi ?)";
+    if (!cx.ext) return "adresse du dehors (Nabu Casa) manquante : Réglages › Connexions › Maison";
+    if (r.err === "jeton") return "jeton refusé : à recréer dans Home Assistant";
+    if (r.err === "delai") return "Nabu Casa trop lent (plus de 9 s), je réessaie";
+    if (r.status === 502 || r.status === 503 || r.status === 504) return "Nabu Casa joint, mais la maison n'y est pas reliée (" + r.status + ") : Home Assistant › Paramètres › Home Assistant Cloud";
+    if (r.err === "injoignable") return "Nabu Casa injoignable (certificat ou connexion de la maison au cloud), je réessaie";
+    return haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
+  }
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
   async function lit(){
     if (!document.body.classList.contains("maison")) return;
     const cx = await haCxLit().catch(() => null); if (!cx) return;
-    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrCourt(r); return; }
+    const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrIpad(r, cx); clearTimeout(rT); rT = setTimeout(lit, Math.min(20e3, 4e3 * ++rN)); return; }   // v179 : la vraie cause, et on réessaie vite
     E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
-    lu = Date.now(); window.__haErr = "";
+    lu = Date.now(); window.__haErr = ""; rN = 0;
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
     decide(); peint();
   }
@@ -826,7 +837,9 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   setInterval(() => { if (pan && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
   setInterval(() => { if (!document.hidden) lit(); }, 20e3);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) lit(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
+  window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
+  window.addEventListener("pageshow", () => { rN = 0; lit(); });
   window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 

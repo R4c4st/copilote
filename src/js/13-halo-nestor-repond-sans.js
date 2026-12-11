@@ -353,6 +353,7 @@ async function jvBulleClic(e){
     else if (d.bvtc) await cvDecide(+d.bvtc, d.app);
     else if (d.bundo) await cvUndo(+d.bundo);
     else if (d.bwaze) { const v = JV.view[+d.bwaze]; if (v && v.lieu) jvWaze(v.lieu); }
+    else if (d.brejoue) { if (B) { try { jvVoixDebut(); hush(); } catch (er) {} speak(jvPourVoix(B.ph.join(" "))); } return; }
     else if (d.bvoir) { jvBulleFerme(false); openConv(); return; }
     else if (d.bretry) {
       const i = +d.bretry, v = JV.view[i]; if (!v) return;
@@ -389,7 +390,8 @@ function jvBulleRange(B){
   if (B.dit < B.ph.length - 1) { B.dit = Infinity; jvBullePeins(B); }
   if (!B.pose) { B.pose = true; jvBullePose(B); }
   if (!B.suite && jvFinitParQuestion(B)) { B.suite = true; jvSuiteEcoute(B); B.to = setTimeout(() => jvBulleRange(B), 600); return; }
-  const n = B.ph.join(" ").length, ms = jvBulleAttend(B) || B.err ? 30000 : Math.min(25000, 8000 + Math.max(0, n - 140) * 35);
+  if (B.brief && !B.rejoue) { B.rejoue = true; $("jvBulleAct").insertAdjacentHTML("beforeend", `<div class="b-l"><button class="g" data-brejoue="1">réécouter</button></div>`); }
+  const n = B.ph.join(" ").length, ms = B.brief ? 120000 : jvBulleAttend(B) || B.err ? 30000 : Math.min(25000, 8000 + Math.max(0, n - 140) * 35);
   B.to = setTimeout(() => jvBulleFerme(false), ms);
 }
 function jvBulleSursis(){ const B = JV_BULLE; if (B && B.fini) jvBulleRange(B); }   // il la touche : le compte repart
@@ -441,10 +443,16 @@ async function jvBrief(){
   LS.set("copilote_brief", ymd(new Date()));
   const we = [0, 6].includes(new Date().getDay());
   let sante = ""; try { sante = await jvSantePrep(); } catch (e) {}
-  let voix = false;   // lot 26 : écouteurs branchés → il vous le lit (sinon il s'affiche, sans déranger)
-  if (NATIVE && CFG.jvBriefVoix !== false && CFG.jvParle !== false && !CFG.jvDiscret) { try { const r = await tn("sonState"); voix = !!(r && r.casque); } catch (e) {} }
-  await cvSend("Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : reposA(today(), nowHM()) ? " Je suis de repos : côté pro, seulement l'urgent et l'heure fixe." : ""), voix ? { voix: true } : undefined);
-  // calculée dans le téléphone, montrée telle quelle : elle ne part pas chez Claude, et n'est pas gardée avec la conversation
+  // v179 : le brief se joue sur la constellation (halo), à voix haute même sans écouteurs ; muet seulement en discret ou voix coupée
+  const voix = CFG.jvBriefVoix !== false && CFG.jvParle !== false && CFG.vSay !== "0" && !CFG.jvDiscret;
+  const q = "Mon brief du jour." + (we ? " C'est le week-end : rien de pro." : reposA(today(), nowHM()) ? " Je suis de repos : côté pro, seulement l'urgent et l'heure fixe." : "");
+  if (cvVisible()) await cvSend(q, voix ? { voix: true } : undefined);   // demandé depuis la conversation : il y reste
+  else {
+    const n0 = JV.view.length, B = jvBulle("Mon brief du jour", n0); B.brief = true; if (!voix) B.muet = true;
+    await cvSend(q, { voix, phrase: B.phrase });
+    try { idle(); } catch (e) {}
+    B.fin(JV.view.slice(n0));
+  }
   if (sante) { JV.view.push({ r: "a", t: sante.replace(/^Santé · /, "**Santé** · "), loc: 1 }); cvPaint(); }
 }
 
