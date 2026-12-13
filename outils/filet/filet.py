@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 12 scénarios vérifiés à chaque version, avant toute publication.
+"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 13 scénarios vérifiés à chaque version, avant toute publication.
 
 Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assistant. Données fictives, aucun réseau réel.
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
@@ -193,6 +193,25 @@ def s12(pg):
     return ok_a and ok_b, "chemin direct : compteur %d → %d, ligne %s · toucher : compteur %d → %d, raison %s" % (
         n[0], n[1], "datée" if ok_a else "ABSENTE", n2, n3, "gardée" if ok_b else "PERDUE")
 
+@scenario("13. fiches : « ma mère » = « maman », « Martin » = « l'EPSM » (sans réseau)")
+def s13(pg):
+    r = pg.evaluate("""() => {
+      MEM.items.set('fiche-mere', { id: 'fiche-mere', t: 'Hélène Martin, sa mère', d: 'perso', q: '2026-12-01', pe: { nom: 'Hélène Martin', lien: 'mère' } });
+      MEM.items.set('fiche-soeur', { id: 'fiche-soeur', t: 'Claire, sa sœur', d: 'perso', q: '2026-12-01', pe: { nom: 'Claire Martin', lien: 'sœur' } });
+      MEM.items.set('souv-epsm', { id: 'souv-epsm', t: "Baie de brassage de l'Martin : 3 switchs à reprendre au 1er étage", d: 'pro', q: '2026-12-02' });
+      const st = spaceState('pro'); st.items.unshift({ id: 'tache-Martin', title: 'Reprendre la baie de brassage', ch: 'Martin', sp: 'pro', done: false, u: 2, created: Date.now() }); putSpace('pro', st);
+      FI_CACHE = null;
+      const id = t => (fichesDans(t)[0] || { f: {} }).f.id || null;
+      return { mere: id('il faut que je rappelle ma mère'), maman: id('rappeler maman ce soir'), soeur: id('ma sœur vient dimanche'),
+        Martin: id('où en est Martin ?'), epsm: id("le rapport pour l'EPSM"), grandmere: id('ma grand-mère'),
+        souv: memSearch('où en est Martin ?', 5).map(i => i.id), ctx: cvSouvenirs('où en est Martin ?', 7000).slice(0, 600) }; }""")
+    sur = pg.evaluate("""async () => { const r = await fiSurnomAjoute({ fiche: 'Martin', surnom: "l'hôpital" }); return [r.ok === true, (fichesDans("je passe à l'hôpital demain")[0] || { f: {} }).f.id || null]; }""")
+    r["surnom"] = sur
+    ok = sur[0] and sur[1] == "ch:Martin" and r["mere"] == "fiche-mere" == r["maman"] and r["soeur"] == "fiche-soeur" and r["Martin"] == r["epsm"] == "ch:Martin" \
+        and r["grandmere"] is None and "souv-epsm" in r["souv"] and "Reprendre la baie de brassage" in r["ctx"]
+    return ok, "ma mère→%s · maman→%s · Martin→%s · l'EPSM→%s · grand-mère→%s · souvenir trouvé : %s · contexte : %s" % (
+        r["mere"], r["maman"], r["Martin"], r["epsm"], r["grandmere"], "oui" if "souv-epsm" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s" % r["surnom"][1]
+
 @scenario("8. texto de colis rangé une seule fois")
 def s7(pg):
     t = "Votre colis est disponible au relais Tabac du Centre. Code de retrait : 482913. Retrait avant le 20/12."
@@ -242,7 +261,7 @@ with sync_playwright() as p:
     s1(pg)
     if PANNE: pg.evaluate("captureFin = () => true")   # ce qui est compris n'est plus rangé : le scénario 2 doit échouer
     pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); MEM.tok = 'x'.repeat(43); CFG.key = 'sk-ant-factice'; }""")
-    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10): s(pg)
+    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13): s(pg)
     b.close()
 srv.shutdown()
 

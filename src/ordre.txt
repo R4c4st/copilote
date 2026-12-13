@@ -32,4 +32,5 @@ js/28-v148-lot-h-humour.js
 js/29-v150-vitesse.js
 js/30-v179-ecran-de.js
 js/31-journal-unique.js
+js/32-fiches.js
 page/fin.html

@@ -122,16 +122,16 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 531: lot 8 : son nom à l'écran, sa voix
 - 639: lot 21 : branchements (messages, cercle, agenda, voix)
 
-## js/15-ecouteurs-appui-long-assistant.js (707 l.)
+## js/15-ecouteurs-appui-long-assistant.js (708 l.)
 - 1: écouteurs (appui long) et assistant du téléphone : Nestor écoute, mains libres
 - 127: lot 34 · les coulisses : l'aiguilleur, le secrétaire, la boîte noire, le chrono, le rappor…
 - 147: l'aiguilleur : le tri sur le téléphone
 - 241: le chrono : de la fin de sa phrase au premier son
 - 262: la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le télé…
 - 362: le rapport technique : un .txt chaque dimanche soir, à envoyer à Claude (rien de ses dicté…
-- 445: réglages · les coulisses
-- 486: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
-- 528: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
+- 446: réglages · les coulisses
+- 487: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
+- 529: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
 
 ## js/16-vitesse-specialistes.js (722 l.)
 - 1: lot 37 · la vitesse des spécialistes
@@ -309,7 +309,10 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 ## js/30-v179-ecran-de.js (183 l.)
 - 1: v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces)
 
-## js/31-journal-unique.js (70 l.)
+## js/31-journal-unique.js (82 l.)
 - 1: lot 3 de l'audit (13/12/2026) · le journal unique
+
+## js/32-fiches.js (87 l.)
+- 1: lot 4 de l'audit (13/12/2026) · des fiches reliées
 
 ## page/fin.html (4 l.)
