@@ -1055,7 +1055,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 185;
+window.NESTOR_BUILD = 186;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1178,7 +1178,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 185;
+const TEMPO_BUILD = 186;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1355,7 +1355,7 @@ function parseWhen(t){
       let diff = (i - new Date().getDay() + 7) % 7; if (diff === 0) diff = 7; date = addDays(diff); break;
     }
   }
-  const tm = n.match(/(?<!\bdans\s)\b(\d{1,2}) ?h(?:eures?)? ?(\d{2})?\b/);   // « dans 2 heures » n'est pas « à 2 h »
+  const tm = n.match(/(?<!\bdans\s)\b(\d{1,2}) ?(?:h(?:eures?)?|:) ?(\d{2})?\b/);   // « dans 2 heures » n'est pas « à 2 h » ; « 6:06 » comme « 6h06 » (la dictée écrit les deux)
   if (tm && +tm[1] < 24) time = pad(+tm[1]) + ":" + (tm[2] || "00");
   else if (/\bce matin|demain matin|le matin\b/.test(n)) time = "09:00";
   else if (/\bmidi\b/.test(n)) time = "12:00";
@@ -1376,7 +1376,7 @@ function cleanTitle(t){
     .replace(/\s+(c'est urgent|urgent|urgente|en urgence|asap)\s*$/i, "");
   const V = { appelle: "appeler", rappelle: "rappeler", envoie: "envoyer", commande: "commander", passe: "passer", vois: "voir", voie: "voir", fasse: "faire", fais: "faire", prépare: "préparer", prepare: "préparer", relance: "relancer", vérifie: "vérifier", verifie: "vérifier", réponde: "répondre", reponde: "répondre", demande: "demander", termine: "terminer", finisse: "finir", aille: "aller", récupère: "récupérer", recupere: "récupérer" };
   s = s.replace(/^(\S+)/, w => V[w.toLowerCase()] || w);
-  s = s.replace(/(?:^|\s)(à|a|vers|pour|dès|des)\s+\d{1,2}\s?h(eures?)?\s?(\d{2})?(?=\s|$|[,.])/gi, " ")
+  s = s.replace(/(?:^|\s)(à|a|vers|pour|dès|des)\s+\d{1,2}\s?(?:h(?:eures?)?|:)\s?(\d{2})?(?=\s|$|[,.])/gi, " ")
        .replace(/\s*\b(aujourd'hui|après[- ]demain|apres[- ]demain|demain( matin| midi| après[- ]midi| aprem| soir)?|ce matin|ce midi|cet après[- ]midi|cet aprem|ce soir|(la )?semaine prochaine)\b/gi, "")
        .replace(/\s*\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( prochain| matin| soir| après[- ]midi)?\b(?!s)/gi, "")
        .replace(/\s*\ble (\d{1,2}|1er) (janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\b/gi, "")
@@ -1641,6 +1641,20 @@ function localDone(text){
 const ALARM_RX = /\b(reveille[- ]?moi|reveiller moi|(mets?|regle|programme|ajoute|cale)[- ]?(moi )?(un|une|le|mon) (reveil|alarme)|(un|une) (reveil|alarme) (a|pour|demain|ce|tous|chaque|en semaine)|(reveil|alarme) (a|pour|vers) (?=\d))\b/;
 const TIMER_RX = /\b((mets?|lance|regle|demarre|programme)[- ]?(moi )?(un|le) (minuteur|timer|compte a rebours)|minuteur (de )?(\d+|un|une|deux|trois|cinq|dix|quinze|vingt|trente))\b/;
 const NUMS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50 };
+/* l'heure d'un réveil, dite clairement : « 6h06 », « 6:06 », « 6 h 6 », « six heures douze », « 6 h et quart » ; plusieurs heures = plusieurs réveils */
+const AL_NB = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50 };
+const AL_MOT = "(?:(?:vingt|trente|quarante|cinquante)(?:[- ]et[- ]une?|[- ](?:deux|trois|quatre|cinq|six|sept|huit|neuf))?|dix[- ](?:sept|huit|neuf)|zero|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize)";
+const alMot = m => m.split(/[- ]/).reduce((a, x) => a + (AL_NB[x] || 0), 0);
+function alHeures(n){
+  n = n.replace(new RegExp("\\b(" + AL_MOT + ") heures?(?: (" + AL_MOT + ")\\b)?", "g"), (x, h, m) => alMot(h) + " h" + (m ? " " + alMot(m) : ""));
+  const out = [], re = /(?<!\bdans )\b([01]?\d|2[0-3]) ?(?:heures?|h|:) ?([0-5]?\d)?(?!\d) ?(et quart|et demie?|moins le quart|du soir|de l.apres[- ]midi)?/g; let m;
+  while ((m = re.exec(n))) {
+    let h = +m[1], mi = m[2] != null ? +m[2] : 0; const s = m[3] || "";
+    if (/moins/.test(s)) { h = (h + 23) % 24; mi = 45; } else if (/quart/.test(s)) mi = 15; else if (/demi/.test(s)) mi = 30; else if (s && h < 12) h += 12;
+    if (!out.some(([a, b]) => a === h && b === mi)) out.push([h, mi]);
+  }
+  return out;
+}
 async function alarmIntent(text){
   const n = norm(text); if (n.length > 160) return false;
   if (TIMER_RX.test(n)) {
@@ -1656,17 +1670,21 @@ async function alarmIntent(text){
     return true;
   }
   if (!ALARM_RX.test(n)) return false;
-  const w = parseWhen(text); if (!w.time) return false;
+  const H = alHeures(n);   // une heure dite clairement : jamais le « matin = 9 h » des tâches
+  if (!H.length) { if (!parseWhen(text).time || typeof jvAuCercle !== "function") return false; jvAuCercle(text).catch(() => {}); return true; }   // « demain matin » sans heure : Claude la lui demande
   if (!NATIVE) { toast("les réveils se règlent depuis l'appli Android"); return false; }
-  const [h, mi] = w.time.split(":").map(Number);
   const days = /\b(en semaine|du lundi au vendredi|jours ouvres|les jours de semaine)\b/.test(n) ? [2, 3, 4, 5, 6] : /\b(tous les jours|chaque jour|tous les matins)\b/.test(n) ? [1, 2, 3, 4, 5, 6, 7] : [];
   const label = (text.match(/\b(?:pour|:)\s+(.{3,40})$/i) || [])[1] || jvNom();
-  const ok = await tn("setAlarm", { hour: h, minute: mi, label, days }) !== null;
-  if (ok) { try { if (typeof jhNoteReveil === "function") jhNoteReveil(h, mi); } catch (e) {} }   // v148
-  const hh = h + "h" + (mi ? pad(mi) : "");
-  const pq = ok && h < 6 ? jvSuite("reveil", { title: label }) : "";
-  idle(); flashOk(); vib(18); toast(ok ? `${IC.reveil} réveil ${hh} réglé${days.length ? days.length === 5 ? " en semaine" : " tous les jours" : ""}${pq}` : "l'Horloge n'a pas répondu", ok ? "voir" : "", () => tn("showAlarms"));
-  if (ok && shouldSpeak()) speak(`Très bien, monsieur. Réveil réglé à ${h} heures${mi ? " " + pad(mi) : ""}.${pq ? " " + pq.slice(3) : ""}`);
+  let ok = true;
+  for (const [k, [h, mi]] of H.entries()) {   // « à 6h06 et à 6h12 » : deux réveils
+    if (k) await new Promise(r => setTimeout(r, 500));
+    const r = await tn("setAlarm", { hour: h, minute: mi, label, days }) !== null; ok = ok && r;
+    if (r) { try { if (typeof jhNoteReveil === "function") jhNoteReveil(h, mi); } catch (e) {} }   // v148
+  }
+  const pl = H.length > 1 ? "s" : "", hh = H.map(([h, mi]) => h + "h" + (mi ? pad(mi) : "")).join(" et ");
+  const pq = ok && H[0][0] < 6 ? jvSuite("reveil", { title: label }) : "";
+  idle(); flashOk(); vib(18); toast(ok ? `${IC.reveil} réveil${pl} ${hh} réglé${pl}${days.length ? days.length === 5 ? " en semaine" : " tous les jours" : ""}${pq}` : "l'Horloge n'a pas répondu", ok ? "voir" : "", () => tn("showAlarms"));
+  if (ok && shouldSpeak()) speak(`Très bien, monsieur. Réveil${pl} réglé${pl} à ${H.map(([h, mi]) => h + " heures" + (mi ? " " + pad(mi) : "")).join(" et à ")}.${pq ? " " + pq.slice(3) : ""}`);
   return true;
 }
 async function capture(text, src, kind, ctx){

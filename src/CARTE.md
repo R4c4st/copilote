@@ -8,7 +8,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## page/corps.html (458 l.)
 
-## js/01-socle-stockage-outils.js (740 l.)
+## js/01-socle-stockage-outils.js (758 l.)
 - 2: storage
 - 94: helpers
 - 108: APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone
