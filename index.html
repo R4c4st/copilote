@@ -595,6 +595,10 @@ body.cielOn #fil,body.cielOn #apercu,body.cielOn #tirRes{display:none}
 body.cielOn :is(.sejB,.veilB){display:none!important}
 body.cielOn:not(.tiroir-ouvert) .tiroir .t-corps{opacity:0;transition:opacity .25s}
 body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34px}
+/* lot 3 : la raison d'un report, facultative (un toucher, ou rien) */
+.ppPq{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ppPq button{font-size:14px;padding:7px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--mut);background:transparent;transition:all .2s}
+.ppPq button.on{color:rgb(var(--glow));border-color:rgba(var(--glow),.6);background:rgba(var(--glow),.10)}
 </style>
 </head>
 <body class="tirCache">
@@ -952,7 +956,8 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 
 <div class="sheet" id="pp">
   <div class="lab" style="margin-top:0">Reporter</div>
-  <p id="ppTitle" style="font-size:18px;line-height:1.4;margin-bottom:18px"></p>
+  <p id="ppTitle" style="font-size:18px;line-height:1.4;margin-bottom:14px"></p>
+  <div class="ppPq" id="ppPq"></div>
   <div class="menu" id="ppList"></div>
 </div>
 
@@ -1036,7 +1041,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 182;
+window.NESTOR_BUILD = 183;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1159,7 +1164,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 182;
+const TEMPO_BUILD = 183;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -3309,7 +3314,7 @@ function postponeChoices(){
   return c;
 }
 function openPostpone(it){
-  pp = it; const ch = postponeChoices(), n0 = it.ppN || 0;
+  pp = it; const ch = postponeChoices(), n0 = it.ppN || 0; ppPqPeint();
   $("ppTitle").innerHTML = esc(it.title) + (n0 >= 2 ? `<span style="display:block;font-size:14px;color:var(--mut);margin-top:8px">déjà reportée ${n0} fois. et si on la démarrait juste 2 minutes ?</span>` : "");
   $("ppList").innerHTML = (n0 >= 2 ? `<button data-n="go2" style="color:rgb(var(--glow))">2 minutes, maintenant</button><button data-n="cut" style="color:rgb(var(--glow))">la découper : juste le 1er pas</button>` : "")
     + ch.map(([l], n) => `<button data-n="${n}">${l}</button>`).join("") + `<button data-n="date">choisir une date…</button>`;
@@ -3319,9 +3324,9 @@ function openPostpone(it){
     if (b.dataset.n === "go2") { setTimeout(() => startFocus(it2.id, SPACE, 2), 150); return; }
     if (b.dataset.n === "cut") { cutTask(it2); return; }
     if (b.dataset.n === "date") { openEdit(it2); setTimeout(() => { try { $("eDate").showPicker(); } catch (er) { $("eDate").focus(); } }, 350); return; }
-    const before = { due: it2.due, time: it2.time, u: it2.u };
-    ch[+b.dataset.n][1](it2); it2.notified = false; it2.ppN = (it2.ppN || 0) + 1; save(); render(); calSync(it2);
-    toast("reporté · " + ch[+b.dataset.n][0] + jvSuite("report", it2), "annuler", () => { Object.assign(it2, before); save(); render(); calSync(it2); });
+    const before = { due: it2.due, time: it2.time, u: it2.u, ppN: it2.ppN };
+    jrnDe("toucher", PP_RAISON); ch[+b.dataset.n][1](it2); it2.notified = false; it2.ppN = (it2.ppN || 0) + 1; save(); render(); calSync(it2);
+    toast("reporté · " + ch[+b.dataset.n][0] + (PP_RAISON ? " · " + PP_RAISON : "") + jvSuite("report", it2), "annuler", () => { jrnDe("annulation"); Object.assign(it2, before); save(); render(); calSync(it2); });
   };
   show("pp");
 }
@@ -5149,6 +5154,8 @@ function jrnAdd(type, info){
     const e = { t: Date.now(), ty: cut(type, 24) || "?" };
     const so = cut(i.src, 20), r = cut(i.raison, 60), x = cut(i.x, 160);
     if (so) e.so = so; if (i.sp === "pro" || i.sp === "perso") e.sp = i.sp; if (r) e.r = r; if (x) e.x = x;
+    const id = cut(i.id, 40), av = cut(i.av, 20), ap = cut(i.ap, 20), or = cut(i.or, 20);   // lot 3 : quoi, avant → après, d'où vient la tâche
+    if (id) e.id = id; if (av) e.av = av; if (ap) e.ap = ap; if (or) e.or = or; if (+i.n > 0) e.n = +i.n;
     LS.set(JRN_ATT, (LS.get(JRN_ATT, []) || []).concat([e]).slice(-300));
     jrnFlush();
   } catch (e) {}
@@ -5160,9 +5167,10 @@ async function jrnVide(){
   const parts = new Map(), taille = o => TE.encode(JSON.stringify(o)).length;
   for (const e of att) {
     const j = ymd(new Date(e.t || Date.now()));
-    let cur = [...parts.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0];
-    if (!cur) { const m = [...MEM.jrn.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0]; if (m) { cur = JSON.parse(JSON.stringify(m)); parts.set(m.id, cur); } }
-    if (!cur || taille(cur) + taille(e) + 1 > JRN_MAX) { const n = cur ? cur.n + 1 : 0; cur = { id: uuid4(), k: "jrn", j, n, e: [] }; parts.set(cur.id, cur); }
+    const aMoi = o => o.j === j && (o.dv || "") === DEVICE;   // lot 3 : une ligne par jour ET par appareil (les anciennes, sans appareil, ne sont plus réécrites)
+    let cur = [...parts.values()].filter(aMoi).sort((a, b) => b.n - a.n)[0];
+    if (!cur) { const m = [...MEM.jrn.values()].filter(aMoi).sort((a, b) => b.n - a.n)[0]; if (m) { cur = JSON.parse(JSON.stringify(m)); parts.set(m.id, cur); } }
+    if (!cur || taille(cur) + taille(e) + 1 > JRN_MAX) { const n = cur ? cur.n + 1 : 0; cur = { id: uuid4(), k: "jrn", j, dv: DEVICE, n, e: [] }; parts.set(cur.id, cur); }
     cur.e.push(e);
   }
   const rows = [];
@@ -10322,6 +10330,7 @@ async function jvRapportTech(jours){
     if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${e.ag ? (JV_AGENTS[e.ag] || {}).nom || e.ag : "avant le lot 34"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
   } else L.push("- aucune mesure sur la période");
   try { jvRapportDemarrage(dep, L); } catch (e) {}   // lot 2 de l'audit
+  try { jvRapportJournal(dep, L); } catch (e) {}   // lot 3 de l'audit
   // 3. boîte noire
   L.push("", "3. BOÎTE NOIRE");
   const nb = {}; B.forEach(e => { nb[e.k] = (nb[e.k] || 0) + (e.n || 1); });
@@ -20107,6 +20116,87 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   window.addEventListener("resize", () => { if (D && D.isConnected) place(); });
   window.__mnDe = { monte, tourne: n => tourne(n), face: () => ((face % 6) + 6) % 6, ouvre };
 })();
+/* ---------- lot 3 de l'audit (13/12/2026) · le journal unique ----------
+   Un seul point de passage : chaque écriture d'un espace (pro, perso), quel que soit le chemin (toucher, voix, Nestor,
+   notification, glissement du Fil, écran maison), est comparée à la précédente. Ce qui a changé devient une ligne datée du
+   journal chiffré : créée, planifiée / reportée / avancée, faite / rouverte, supprimée, avec avant → après, d'où ça vient et
+   la raison si elle a été donnée. Le compteur de reports (ppN) monte sur tous les chemins.
+   Seul le téléphone tient ce journal : l'écran maison passe par des ordres que le téléphone applique. */
+const JRN_VU = {}, PP_RAISONS = ["pas le temps", "j'attends quelqu'un", "pas prioritaire", "pas envie", "trop flou"];
+let JRN_SRC = null, PP_RAISON = "";
+function jrnDe(s, r){ JRN_SRC = { s, r: r || "", at: Date.now() }; }
+const jrnProj = it => ({ t: it.title || "", d: it.due || "", h: it.time || "", f: !!it.done, p: +it.ppN || 0 });
+const jrnQuand = p => p.d + (p.h ? " " + p.h : "");
+function jrnType(a, b){
+  if (!a.d) return "planifie";
+  if (!b.d) return "deplanifie";
+  if (a.d !== b.d) return b.d > a.d ? "reporte" : "avance";
+  if (a.h && b.h) return b.h > a.h ? "reporte" : "avance";
+  return "heure";
+}
+function jrnEcrit(sp, st){
+  try {
+    if (recepteur() || !st || !Array.isArray(st.items)) return;
+    const av = JRN_VU[sp] || new Map(((LS.get(SKEY(sp), null) || {}).items || []).filter(i => i && i.id).map(i => [i.id, jrnProj(i)]));
+    const src = JRN_SRC && Date.now() - JRN_SRC.at < 20000 ? JRN_SRC : null, so = src ? src.s : "appli", r = src ? src.r : "";
+    const nv = new Map(); let n = 0;
+    const note = (ty, it, plus) => { n++; jrnAdd(ty, Object.assign({ src: so, sp, id: it.id, x: it.title, or: jrnSrc(it) }, plus || {})); };
+    for (const it of st.items) {
+      if (!it || !it.id) continue;
+      const a = av.get(it.id), b = jrnProj(it);
+      if (!a) note("cree", it, { ap: jrnQuand(b) });
+      else if (a.f !== b.f) note(b.f ? "fait" : "rouvert", it);
+      else if (!b.f && (a.d !== b.d || a.h !== b.h)) {
+        const ty = jrnType(a, b);
+        if (ty === "reporte" && b.p === a.p) { it.ppN = a.p + 1; b.p = it.ppN; }   // le compteur monte sur tous les chemins
+        note(ty, it, { av: jrnQuand(a), ap: jrnQuand(b), n: ty === "reporte" ? b.p : 0, raison: ty === "reporte" ? r : "" });
+      }
+      nv.set(it.id, b);
+    }
+    for (const [id, a] of av) if (!nv.has(id)) { n++; jrnAdd("supprime", { src: so, sp, id, x: a.t }); }
+    JRN_VU[sp] = nv;
+    if (n) JRN_SRC = null;
+  } catch (e) {}
+}
+{ const set = LS.set; LS.set = function(k, v){ if (k === SKEY("pro")) jrnEcrit("pro", v); else if (k === SKEY("perso")) jrnEcrit("perso", v); return set.call(LS, k, v); }; }
+
+/* d'où vient le changement : les chemins connus le disent le temps de leur passage (s'ils n'ont rien changé, l'étiquette d'avant revient) */
+function jrnAvec(s, f){
+  return function(){
+    const avant = JRN_SRC, moi = { s: typeof s === "function" ? s.apply(this, arguments) : s, r: "", at: Date.now() };
+    JRN_SRC = moi; const fin = () => { if (JRN_SRC === moi) JRN_SRC = avant; };
+    let r; try { r = f.apply(this, arguments); } catch (e) { fin(); throw e; }
+    if (r && typeof r.then === "function") return r.finally(fin);
+    fin(); return r;
+  };
+}
+jvNoterApply = jrnAvec((x, text, src) => "nestor-" + (src || "texte"), jvNoterApply);
+for (const k of Object.keys(JV_LOCAL)) JV_LOCAL[k] = jrnAvec("nestor", JV_LOCAL[k]);
+lnAction = jrnAvec("notification", lnAction);
+{ const f = lnReporter; lnReporter = function(){ jrnDe("notification"); return f.apply(this, arguments); }; }   // le choix vient après, d'un toucher sur la feuille
+filGlisse = jrnAvec("fil-auto", filGlisse);
+ordresApplique = jrnAvec("ecran-maison", ordresApplique);
+capture = jrnAvec((text, src) => src === "voix" ? "voix" : src || "texte", capture);
+
+/* la raison d'un report au toucher : facultative, un toucher sur une pastille avant de choisir la date */
+function ppPqPeint(){
+  PP_RAISON = "";
+  const el = $("ppPq"); if (!el) return;
+  el.innerHTML = PP_RAISONS.map(r => `<button data-r="${esc(r)}">${esc(r)}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; const on = !b.classList.contains("on"); el.querySelectorAll("button").forEach(x => x.classList.remove("on")); if (on) b.classList.add("on"); PP_RAISON = on ? b.dataset.r : ""; };
+}
+
+/* le rapport du dimanche dit ce que le journal a vu dans la semaine (de quoi vérifier qu'aucun report n'échappe) */
+function jvRapportJournal(dep, L){
+  const E = [...(LS.get(JRN_ATT, []) || []), ...[...MEM.jrn.values()].flatMap(o => o.e || [])].filter(e => (e.t || 0) >= dep && e.id);
+  const R = E.filter(e => e.ty === "reporte"), c = (A, f) => Object.entries(jvCompte(A, f)).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · ");
+  L.push("", "2 ter. JOURNAL DES TÂCHES (lot 3)");
+  if (!E.length) { L.push("- rien de noté sur la période"); return; }
+  L.push(`- ${E.length} changements : ${c(E, e => e.ty)}`);
+  if (R.length) L.push(`- reports par chemin : ${c(R, e => e.so || "?")}`, `- raisons données : ${c(R.filter(e => e.r), e => e.r) || "aucune"}`);
+  const top = Object.entries(jvCompte(R, e => e.x || "?")).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (top.length) L.push("- reportées plusieurs fois cette semaine : " + top.map(([k, v]) => `« ${k} » ×${v}`).join(", "));
+}
 </script>
 </body>
 </html>

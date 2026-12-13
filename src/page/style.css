@@ -584,3 +584,7 @@ body.cielOn #fil,body.cielOn #apercu,body.cielOn #tirRes{display:none}
 body.cielOn :is(.sejB,.veilB){display:none!important}
 body.cielOn:not(.tiroir-ouvert) .tiroir .t-corps{opacity:0;transition:opacity .25s}
 body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34px}
+/* lot 3 : la raison d'un report, facultative (un toucher, ou rien) */
+.ppPq{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ppPq button{font-size:14px;padding:7px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--mut);background:transparent;transition:all .2s}
+.ppPq button.on{color:rgb(var(--glow));border-color:rgba(var(--glow),.6);background:rgba(var(--glow),.10)}

@@ -391,6 +391,8 @@ function jrnAdd(type, info){
     const e = { t: Date.now(), ty: cut(type, 24) || "?" };
     const so = cut(i.src, 20), r = cut(i.raison, 60), x = cut(i.x, 160);
     if (so) e.so = so; if (i.sp === "pro" || i.sp === "perso") e.sp = i.sp; if (r) e.r = r; if (x) e.x = x;
+    const id = cut(i.id, 40), av = cut(i.av, 20), ap = cut(i.ap, 20), or = cut(i.or, 20);   // lot 3 : quoi, avant → après, d'où vient la tâche
+    if (id) e.id = id; if (av) e.av = av; if (ap) e.ap = ap; if (or) e.or = or; if (+i.n > 0) e.n = +i.n;
     LS.set(JRN_ATT, (LS.get(JRN_ATT, []) || []).concat([e]).slice(-300));
     jrnFlush();
   } catch (e) {}
@@ -402,9 +404,10 @@ async function jrnVide(){
   const parts = new Map(), taille = o => TE.encode(JSON.stringify(o)).length;
   for (const e of att) {
     const j = ymd(new Date(e.t || Date.now()));
-    let cur = [...parts.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0];
-    if (!cur) { const m = [...MEM.jrn.values()].filter(o => o.j === j).sort((a, b) => b.n - a.n)[0]; if (m) { cur = JSON.parse(JSON.stringify(m)); parts.set(m.id, cur); } }
-    if (!cur || taille(cur) + taille(e) + 1 > JRN_MAX) { const n = cur ? cur.n + 1 : 0; cur = { id: uuid4(), k: "jrn", j, n, e: [] }; parts.set(cur.id, cur); }
+    const aMoi = o => o.j === j && (o.dv || "") === DEVICE;   // lot 3 : une ligne par jour ET par appareil (les anciennes, sans appareil, ne sont plus réécrites)
+    let cur = [...parts.values()].filter(aMoi).sort((a, b) => b.n - a.n)[0];
+    if (!cur) { const m = [...MEM.jrn.values()].filter(aMoi).sort((a, b) => b.n - a.n)[0]; if (m) { cur = JSON.parse(JSON.stringify(m)); parts.set(m.id, cur); } }
+    if (!cur || taille(cur) + taille(e) + 1 > JRN_MAX) { const n = cur ? cur.n + 1 : 0; cur = { id: uuid4(), k: "jrn", j, dv: DEVICE, n, e: [] }; parts.set(cur.id, cur); }
     cur.e.push(e);
   }
   const rows = [];

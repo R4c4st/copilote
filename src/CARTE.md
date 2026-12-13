@@ -4,9 +4,9 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## page/debut.html (12 l.)
 
-## page/style.css (587 l.)
+## page/style.css (591 l.)
 
-## page/corps.html (457 l.)
+## page/corps.html (458 l.)
 
 ## js/01-socle-stockage-outils.js (740 l.)
 - 2: storage
@@ -52,7 +52,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 600: RAPPORTS À LA DEMANDE
 - 733: espaces pro / perso
 
-## js/07-boot.js (608 l.)
+## js/07-boot.js (611 l.)
 - 1: boot
 - 104: APPLI ANDROID : liens copilote://, partage, notifications touchées, bouton retour, mises à…
 - 177: Jarvis — lot c : mémoire chiffrée + conversation (Claude Sonnet)
@@ -60,9 +60,9 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 216: chiffrement
 - 240: mémoire : ouverture, synchro, retenir, oublier
 - 372: journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'…
-- 419: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
-- 537: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
-- 572: recherche locale
+- 422: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
+- 540: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
+- 575: recherche locale
 
 ## js/08-conversation.js (387 l.)
 - 1: conversation
@@ -308,5 +308,8 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## js/30-v179-ecran-de.js (183 l.)
 - 1: v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces)
+
+## js/31-journal-unique.js (70 l.)
+- 1: lot 3 de l'audit (13/12/2026) · le journal unique
 
 ## page/fin.html (4 l.)

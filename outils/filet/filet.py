@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 11 scénarios vérifiés à chaque version, avant toute publication.
+"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 12 scénarios vérifiés à chaque version, avant toute publication.
 
 Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assistant. Données fictives, aucun réseau réel.
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
@@ -168,6 +168,31 @@ def s11(pg):
     lum = any("turn_off" in x and "lampe_salon" in x for x in vus); musique = any("media_pause" in x and '"all"' in x for x in vus)
     return ok and lum and musique, "écran maison prévenu : %s · lumières : %s · musique : %s" % ("oui" if ok else "non", "oui" if lum else "non", "oui" if musique else "non")
 
+EVTS = "() => [...(LS.get('copilote_jrn_att', []) || []), ...[...MEM.jrn.values()].flatMap(o => o.e || [])]"
+
+@scenario("11. report par tous les chemins → ligne datée")
+def s12(pg):
+    # a) un chemin qui ne comptait pas (notification, glissement du Fil, outil de Nestor) : une écriture directe de l'espace
+    n = pg.evaluate("""() => { const st = spaceState('perso'), it = st.items.find(i => /garagiste/.test(i.title)); const n0 = +it.ppN || 0;
+      it.due = '%s'; putSpace('perso', st); return [n0, +spaceState('perso').items.find(i => /garagiste/.test(i.title)).ppN || 0]; }""" % jour(3))
+    pg.wait_for_timeout(300)
+    ev = [e for e in pg.evaluate(EVTS) if e.get("ty") == "reporte" and "garagiste" in e.get("x", "")]
+    ok_a = n[1] == n[0] + 1 and any(e.get("ap") == jour(3) and e.get("n") == n[1] for e in ev)
+    # b) au toucher, avec une raison : compté une seule fois, raison gardée
+    pg.evaluate("""() => { const st = spaceState('perso'), it = st.items.find(i => /garagiste/.test(i.title)); it.due = today(); it.time = '08:00'; putSpace('perso', st);
+      openPostpone(spaceState('perso').items.find(i => /garagiste/.test(i.title))); }""")
+    pg.wait_for_timeout(300)
+    n2 = pg.evaluate("+spaceState('perso').items.find(i => /garagiste/.test(i.title)).ppN || 0")
+    pg.evaluate("""() => { [...document.querySelectorAll('#ppPq button')].find(b => b.textContent === 'pas le temps').click();
+      [...document.querySelectorAll('#ppList button')].find(b => /demain matin/.test(b.textContent)).click(); }"""); pg.wait_for_timeout(400)
+    n3 = pg.evaluate("+spaceState('perso').items.find(i => /garagiste/.test(i.title)).ppN || 0")
+    ev = [e for e in pg.evaluate(EVTS) if e.get("ty") == "reporte" and e.get("so") == "toucher"]
+    ok_b = n3 == n2 + 1 and any(e.get("r") == "pas le temps" for e in ev)
+    rap = pg.evaluate("(() => { const L = []; jvRapportJournal(0, L); return L.join('\\n'); })()")
+    ok_b = ok_b and "reports par chemin" in rap and "pas le temps" in rap
+    return ok_a and ok_b, "chemin direct : compteur %d → %d, ligne %s · toucher : compteur %d → %d, raison %s" % (
+        n[0], n[1], "datée" if ok_a else "ABSENTE", n2, n3, "gardée" if ok_b else "PERDUE")
+
 @scenario("8. texto de colis rangé une seule fois")
 def s7(pg):
     t = "Votre colis est disponible au relais Tabac du Centre. Code de retrait : 482913. Retrait avant le 20/12."
@@ -194,7 +219,7 @@ def s9(pg):
     coffre["refus"] = False
     return ok, "alerte " + ("affichée" if ok else "absente")
 
-@scenario("11. lien venu d'ailleurs filtré")
+@scenario("12. lien venu d'ailleurs filtré")
 def s10(pg):
     pg.evaluate("""() => { window.__cap = 0; const f = capture; capture = function(){ window.__cap++; return f.apply(this, arguments); };
       window.__ch = []; jvChauffeLien = async m => { window.__ch.push(m); }; }""")
@@ -217,7 +242,7 @@ with sync_playwright() as p:
     s1(pg)
     if PANNE: pg.evaluate("captureFin = () => true")   # ce qui est compris n'est plus rangé : le scénario 2 doit échouer
     pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); MEM.tok = 'x'.repeat(43); CFG.key = 'sk-ant-factice'; }""")
-    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s10): s(pg)
+    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10): s(pg)
     b.close()
 srv.shutdown()
 

@@ -445,7 +445,7 @@ function postponeChoices(){
   return c;
 }
 function openPostpone(it){
-  pp = it; const ch = postponeChoices(), n0 = it.ppN || 0;
+  pp = it; const ch = postponeChoices(), n0 = it.ppN || 0; ppPqPeint();
   $("ppTitle").innerHTML = esc(it.title) + (n0 >= 2 ? `<span style="display:block;font-size:14px;color:var(--mut);margin-top:8px">déjà reportée ${n0} fois. et si on la démarrait juste 2 minutes ?</span>` : "");
   $("ppList").innerHTML = (n0 >= 2 ? `<button data-n="go2" style="color:rgb(var(--glow))">2 minutes, maintenant</button><button data-n="cut" style="color:rgb(var(--glow))">la découper : juste le 1er pas</button>` : "")
     + ch.map(([l], n) => `<button data-n="${n}">${l}</button>`).join("") + `<button data-n="date">choisir une date…</button>`;
@@ -455,9 +455,9 @@ function openPostpone(it){
     if (b.dataset.n === "go2") { setTimeout(() => startFocus(it2.id, SPACE, 2), 150); return; }
     if (b.dataset.n === "cut") { cutTask(it2); return; }
     if (b.dataset.n === "date") { openEdit(it2); setTimeout(() => { try { $("eDate").showPicker(); } catch (er) { $("eDate").focus(); } }, 350); return; }
-    const before = { due: it2.due, time: it2.time, u: it2.u };
-    ch[+b.dataset.n][1](it2); it2.notified = false; it2.ppN = (it2.ppN || 0) + 1; save(); render(); calSync(it2);
-    toast("reporté · " + ch[+b.dataset.n][0] + jvSuite("report", it2), "annuler", () => { Object.assign(it2, before); save(); render(); calSync(it2); });
+    const before = { due: it2.due, time: it2.time, u: it2.u, ppN: it2.ppN };
+    jrnDe("toucher", PP_RAISON); ch[+b.dataset.n][1](it2); it2.notified = false; it2.ppN = (it2.ppN || 0) + 1; save(); render(); calSync(it2);
+    toast("reporté · " + ch[+b.dataset.n][0] + (PP_RAISON ? " · " + PP_RAISON : "") + jvSuite("report", it2), "annuler", () => { jrnDe("annulation"); Object.assign(it2, before); save(); render(); calSync(it2); });
   };
   show("pp");
 }
