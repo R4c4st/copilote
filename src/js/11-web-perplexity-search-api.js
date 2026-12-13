@@ -667,12 +667,12 @@ function jvAppel(text){
 }
 /* raccourcis : faits tout de suite, sans passer par Claude (les prochains automatismes s'ajoutent ici) */
 const JV_RACCOURCIS = [
-  { nom: "rentre", pret: () => jvNetOn(),
+  { nom: "rentre", pret: () => jvNetOn() || haPret(),
     rx: /^(?:je (?:rentre|reviens|suis rentree?|suis sur le (?:chemin du )?retour|suis en route pour la maison|suis (?:a la maison|chez moi)|arrive (?:a la maison|chez moi))|on rentre|j'arrive a la maison)(?: (?:a la maison|chez moi|du (?:boulot|travail|taf|bureau|golf|chantier)))?(?: (?:maintenant|la|tout de suite|bientot))?$/,
-    faire: async () => { const r = await jvNetMode("schedule"); return r.ok ? { dit: "Très bien, monsieur. Chauffage remis au planning : la maison sera chaude à votre retour." + jvDitPique("rentre") } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } },
-  { nom: "pars", pret: () => jvNetOn(),
+    faire: async () => { const r = await maisonScene("rentre"); return /pas pu/.test(r.dit) ? { err: r.dit } : { dit: r.dit + jvDitPique("rentre") }; } },   // 13/12/2026 : la même scène partout (chauffage, lumière le soir, écran maison)
+  { nom: "pars", pret: () => jvNetOn() || haPret(),
     rx: /^(?:je (?:pars|m'en vais|file|suis partie?|suis sortie? de (?:la maison|chez moi)|ne suis plus (?:a la maison|chez moi)|quitte (?:la maison|chez moi)|sors de (?:la maison|chez moi)|vais (?:au|a l') ?(?:boulot|travail|taf|bureau|chantier|agence))|j'ai quitte (?:la maison|chez moi)|on part|on est partis?)(?: (?:de la maison|de chez moi|(?:au|a l') ?(?:boulot|travail|taf|bureau|chantier|agence)))?(?: (?:maintenant|la|tout de suite|ce matin))?$/,
-    faire: async () => { const r = await jvNetMode("away"); return r.ok ? { dit: "Très bien, monsieur. Maison en absent, le chauffage baisse." + jvDitPique("pars") + (jvChauffeAuto() ? " Il reprendra tout seul à votre retour." : " Dites « Nestor, je rentre » à votre retour.") } : { err: "J'ai bien peur que Netatmo ne réponde pas, monsieur. Le chauffage n'a pas changé." }; } }
+    faire: async () => { const r = await maisonScene("pars"); return /pas pu/.test(r.dit) && !/tout éteint/.test(r.dit) ? { err: r.dit } : { dit: r.dit + jvDitPique("pars") }; } },   // 13/12/2026 : lumières, télé, musique, chauffage, écran maison
 ];
 /* fait le raccourci et le garde dans la conversation : s'il l'ouvre ensuite, Nestor sait ce qui a été fait */
 async function jvFaireRaccourci(r, texte){

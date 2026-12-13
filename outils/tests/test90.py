@@ -40,9 +40,16 @@ with sync_playwright() as p:
     # 2. démarrage alors qu'il est déjà parti : pas de notification (rien vu partir)
     pg.evaluate("localStorage.removeItem('copilote_noir_prevenu')"); pg.reload(); pg.wait_for_timeout(2000)
     avant = len(appels)
-    pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']); MEM.tok = 'x'.repeat(43); await window.__mnMaison.lit(); }""")
+    pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']); MEM.tok = 'x'.repeat(43);
+      const r = await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example'); if (r.st !== 'ok') throw new Error(r.st);
+      await window.__mnMaison.lit(); }""")
     pg.wait_for_timeout(500)
-    r["pas_au_demarrage"] = not any(a.startswith("notify/") for a in appels[avant:])
+    r["pas_au_demarrage"] = pg.evaluate("window.__mnPourquoi") == "parti" and not any(a.startswith("notify/") for a in appels[avant:])
+    # 2 bis. « je pars » dit au téléphone (drapeau reçu avec les clés) : l'écran se coupe même si Home Assistant le voit encore à la maison
+    E["person.moi"] = "home"; pg.evaluate("LS.set('copilote_parti', { v: true, at: Date.now() }); window.__mnMaison.lit()"); pg.wait_for_timeout(500)
+    r["je_pars_coupe"] = pg.evaluate("window.__mnPourquoi") == "parti"
+    pg.evaluate("LS.set('copilote_parti', { v: false, at: Date.now() }); window.__mnMaison.decide()"); pg.wait_for_timeout(200)
+    r["je_rentre_rallume"] = pg.evaluate("window.__mnPourquoi") == ""
     # 3. les clés Claude et Mistral ne partent plus vers l'écran maison
     r["cles_vides"] = 'cles: { key: "", mkey: "",' in pg.evaluate("clesPublie.toString()")
     # 4. écran maison sans clé : « Nestor, … » renvoie au téléphone, une note simple reste au tri local

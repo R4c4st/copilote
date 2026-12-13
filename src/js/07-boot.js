@@ -301,7 +301,8 @@ async function memSync(){
       await kvSet("last", MEM.last);
       plus = !!j.plus;
     }
-  } catch (e) { window.__memErr = (e && (e.error || e.message)) || "erreur"; /* hors ligne ou serveur indisponible : la file attend, on réessaiera */ }
+  } catch (e) { window.__memErr = (e && (e.error || e.message)) || "erreur"; /* hors ligne ou serveur indisponible : la file attend, on réessaiera */
+    try { if (e && e.error) memRefus(e.error); } catch (er) {} }
   window.__memFin = Date.now();
   MEM.busy = false;
   if (regVu("memoire")) paintMem();

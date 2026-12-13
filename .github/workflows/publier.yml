@@ -1,6 +1,6 @@
 name: Publier Nestor
 
-# Met le site en ligne (GitHub Pages) seulement après l'approbation de Raphaël (environnement github-pages),
+# Met le site en ligne (GitHub Pages) seulement si le filet est vert, puis après l'approbation de Raphaël (environnement github-pages),
 # avec un manifeste signé : l'appli Android (natif 50 et plus) n'installe que des fichiers signés par cette clé.
 # La clé privée est rangée chiffrée dans le dépôt (outils/signature/), avec le secret NESTOR_SIGNATURE de
 # l'environnement, lisible seulement après approbation. Au tout premier passage, la clé est créée ici.
@@ -19,7 +19,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Lot 2 de l'audit : le filet passe avant tout. Rouge = pas de demande d'approbation, rien n'est mis en ligne.
+  filet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Playwright (le navigateur Chrome de la machine sert tel quel)
+        run: pip install -q playwright
+
+      - name: Les scénarios de Nestor
+        run: python3 outils/filet/filet.py
+
+      - name: Le filet sait virer au rouge (panne volontaire)
+        run: |
+          if python3 outils/filet/filet.py --panne; then echo "::error::La panne volontaire n'a pas été vue : le filet ne protège plus rien"; exit 1; fi
+          echo "panne volontaire bien détectée"
+
+      - name: Résultat détaillé
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filet
+          path: outils/filet/resultat*.json
+
   publier:
+    needs: filet
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

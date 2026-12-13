@@ -404,6 +404,14 @@ function dortPose(v, pourquoi){
   try { etatPlus(300); } catch (e) {}   // le téléphone le dit à l'écran maison (avec les clés)
   try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {}
 }
+/* 13/12/2026 · « je pars » dit au téléphone : l'écran maison se coupe sans attendre que Home Assistant le voie dehors.
+   Le drapeau suit les clés vers l'écran maison ; il tombe à son retour (« je rentre », « bonjour », ou Home Assistant le voit rentrer), 12 h au plus. */
+const PARTI_LS = "copilote_parti";
+function partiPose(v){
+  LS.set(PARTI_LS, { v: !!v, at: Date.now() });
+  try { etatPlus(300); } catch (e) {}
+  try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {}
+}
 /* les scènes : à la voix (« je pars », « je rentre », « bonne nuit », « bonjour »), sur le téléphone comme sur l'iPad, ou par les boutons */
 async function maisonScene(nom){
   const fait = [], rate = [];
@@ -412,15 +420,17 @@ async function maisonScene(nom){
     for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", { entity_id: x.e }), x.n);
     const tv = (window.__mnMaison && window.__mnMaison.tv && window.__mnMaison.tv()) || haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
     for (const x of haLecteurs()) { try { await haServ("media_player", "media_pause", { entity_id: x.e }); } catch (e) {} }
+    try { await haServ("media_player", "media_pause", { entity_id: "all" }); } catch (e) {}   // 13/12/2026 : toute la musique en cours (Music Assistant, HomePod groupés), pas seulement les lecteurs de sa liste
   };
   const cx = await haCxLit().catch(() => null);
   if (nom === "pars") {
+    partiPose(true);
     if (cx) await toutEteindre();
     try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "absent" }); (r && r.ok ? fait : rate).push("chauffage absent"); } } catch (e) {}
     return { dit: "Bonne journée, monsieur. " + (fait.length ? "J'ai tout éteint." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "rentre") {
-    dortPose(false, "retour");
+    dortPose(false, "retour"); partiPose(false);
     try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.ok ? fait : rate).push("chauffage"); } } catch (e) {}
     let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
     if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
@@ -432,7 +442,7 @@ async function maisonScene(nom){
     return { dit: "Bonne nuit, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "jour") {
-    dortPose(false, "bonjour");
+    dortPose(false, "bonjour"); partiPose(false);
     try { if (cx && typeof haBonjour === "function" && haEtat().bonjour && haEtat().bonjour.on) await haBonjour(); } catch (e) {}
     return { dit: "Bonjour, monsieur." };
   }
@@ -505,7 +515,8 @@ function sceneDe(text){
   function decide(){
     const now = new Date(), h = now.getHours(), D = LS.get(DORT_LS, null) || { v: false, at: 0 };
     const pers = Object.values(E).filter(x => x.entity_id.startsWith("person.") && x.state !== "unknown");
-    const absent = pers.length ? pers.every(x => x.state !== "home") : false;
+    const P = LS.get(PARTI_LS, null), rentre = P && pers.some(x => x.state === "home" && Date.parse(x.last_changed || 0) > P.at + 60e3);
+    const absent = (pers.length ? pers.every(x => x.state !== "home") : false) || !!(P && P.v && !rentre && Date.now() - P.at < 12 * 3600e3);
     const dnd = st(trouve(/^sensor\..*do_not_disturb/)), al = st(trouve(/^sensor\..*next_alarm$/)), inter = st(trouve(/^binary_sensor\..*interactive$/));
     let dort = !!D.v;
     if (!dort && dnd && dnd.state && dnd.state !== "off" && (h >= 21 || h < 5) && Date.now() - D.at > 3600e3) { dort = true; LS.set(DORT_LS, { v: true, at: Date.now(), pq: "ne pas déranger" }); }
@@ -1227,8 +1238,8 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0, ext: c.ext || "" }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
-  const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null)]); if (!force && sig === etatSig.cles) return;
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null), parti: LS.get(PARTI_LS, null) };
+  const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null), LS.get(PARTI_LS, null)]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
   memSync();
@@ -1250,6 +1261,7 @@ async function clesApplique(){
   } catch (e) {}
   if (o.fond && o.fond !== LS.get("copilote_fond_nom", "")) { LS.set("copilote_fond_nom", o.fond); try { window.__mnFond.charge(o.fond); } catch (e) {} }   // v166 : le même fond que le téléphone
   if (o.dort && (!LS.get("copilote_dort", null) || (o.dort.at || 0) > (LS.get("copilote_dort", {}).at || 0))) { LS.set("copilote_dort", o.dort); try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {} }   // v169 : « bonne nuit » dit au téléphone
+  if (o.parti && (o.parti.at || 0) > ((LS.get(PARTI_LS, null) || {}).at || 0)) { LS.set(PARTI_LS, o.parti); try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {} }   // « je pars » dit au téléphone
   etatGenVu.cles = o.gen; LS.set("copilote_etat_gen", etatGenVu);
 }
 { const f = etatPublie; etatPublie = async function(force){ const r = await f.apply(this, arguments); try { await clesPublie(force); } catch (e) {} return r; }; }
@@ -1284,3 +1296,40 @@ async function clesApplique(){
 { const f = openConv; openConv = function(){ if (recepteur() && !CFG.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
+
+/* ---------- lot 2 de l'audit (13/12/2026) · le filet côté téléphone ----------
+   1. Le temps de démarrage (page prête, puis mémoire ouverte), relevé à chaque lancement pour le rapport du dimanche.
+   2. Une écriture refusée par le serveur (et pas seulement « hors ligne ») se dit tout de suite, une fois toutes les 6 h :
+      rien n'est perdu (la file reste sur le téléphone), mais il faut le savoir. */
+const DEM_LS = "copilote_demarrages", REFUS_LS = "copilote_ecritures_refusees";
+(function(){
+  const e = { at: Date.now(), pret: Math.round(performance.now()), mem: null, v: TEMPO_BUILD };
+  LS.set(DEM_LS, (LS.get(DEM_LS, null) || []).concat([e]).slice(-120));
+  const att = setInterval(() => {
+    if (!MEM.key) return;
+    clearInterval(att);
+    const L = LS.get(DEM_LS, null) || [], x = L.find(y => y.at === e.at);
+    if (x) { x.mem = Math.round(performance.now()); LS.set(DEM_LS, L); }
+  }, 250);
+  setTimeout(() => clearInterval(att), 60000);
+})();
+function memRefus(motif){
+  const L = (LS.get(REFUS_LS, null) || []).filter(x => Date.now() - x.at < 35 * 864e5);
+  const dernier = L.length ? L[L.length - 1].at : 0;
+  L.push({ at: Date.now(), motif: String(motif).slice(0, 30) }); LS.set(REFUS_LS, L.slice(-200));
+  if (Date.now() - dernier < 6 * 3600e3) return;
+  const pq = { rate: "trop d'essais d'un coup", jeton: "jeton refusé", phrase: "phrase secrète refusée", db: "base indisponible", server: "erreur du serveur", too_big: "envoi trop gros" }[motif] || motif;
+  toast(`Mémoire : le serveur a refusé l'enregistrement (${pq}). Rien n'est perdu ici, je réessaie.`, "", null, 9000);
+}
+function jvRapportDemarrage(dep, L){
+  const s = ms => ms == null ? null : ms / 1000, q = (a, f) => `${jvS(jvQuant(a.map(f), .5))} / ${jvS(jvQuant(a.map(f), .9))}`;
+  const D = (LS.get(DEM_LS, null) || []).filter(e => e.at >= dep), R = (LS.get(REFUS_LS, null) || []).filter(e => e.at >= dep);
+  L.push("", "2 bis. DÉMARRAGE ET DURÉES PAR USAGE (médiane / 90 %, en secondes)");
+  if (D.length) L.push(`- page prête                               ${q(D, e => s(e.pret))}  (${D.length} lancement${D.length > 1 ? "s" : ""})`,
+    `- mémoire ouverte                          ${q(D.filter(e => e.mem != null), e => s(e.mem))}`);
+  else L.push("- aucun lancement relevé");
+  const P = pfLit(), U = {}, d0 = ymd(new Date(dep));
+  Object.keys(P.j).filter(d => d >= d0).forEach(d => Object.entries(P.j[d]).forEach(([k, c]) => { const u = U[k] = U[k] || { n: 0, l: [] }; u.n += c.n || 0; u.l.push(...(c.l || [])); }));
+  Object.entries(U).sort((a, b) => b[1].n - a[1].n).slice(0, 12).forEach(([k, u]) => L.push(`- ${k.padEnd(41, " ")}${q(u.l, s)}  (${u.n} fois)`));
+  L.push(`- écritures refusées par le serveur : ${R.length}${R.length ? " (" + Object.entries(jvCompte(R, e => e.motif)).map(([k, v]) => `${k} ${v}`).join(" · ") + ")" : ""}`);
+}

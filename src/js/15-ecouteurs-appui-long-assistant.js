@@ -397,6 +397,7 @@ async function jvRapportTech(jours){
     const lents = C.filter(e => e.pe != null || e.total != null).sort((a, b) => (b.pe || b.total || 0) - (a.pe || a.total || 0)).slice(0, 6);
     if (lents.length) { L.push("- les plus lentes :"); lents.forEach(e => L.push(`  ${jvDt34(e.at || e.id)} · ${e.ag ? (JV_AGENTS[e.ag] || {}).nom || e.ag : "avant le lot 34"} (${e.mo || "?"}, ${e.pq || "-"}) · ${e.etapes || 1} étape${(e.etapes || 1) > 1 ? "s" : ""}${e.on ? " [" + e.on + "]" : ""} · écoute ${jvS(e.ec)} · prépa ${jvS(e.av)} · réflexion ${jvS(e.premier)} · outils ${jvS(e.ou)} · voix ${jvS(jvVoixPure(e))} · perçu ${jvS(e.pe)} · ${e.src || ""}`)); }
   } else L.push("- aucune mesure sur la période");
+  try { jvRapportDemarrage(dep, L); } catch (e) {}   // lot 2 de l'audit
   // 3. boîte noire
   L.push("", "3. BOÎTE NOIRE");
   const nb = {}; B.forEach(e => { nb[e.k] = (nb[e.k] || 0) + (e.n || 1); });

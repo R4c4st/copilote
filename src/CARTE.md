@@ -52,17 +52,17 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 600: RAPPORTS À LA DEMANDE
 - 733: espaces pro / perso
 
-## js/07-boot.js (607 l.)
+## js/07-boot.js (608 l.)
 - 1: boot
 - 104: APPLI ANDROID : liens copilote://, partage, notifications touchées, bouton retour, mises à…
 - 177: Jarvis — lot c : mémoire chiffrée + conversation (Claude Sonnet)
 - 194: petits outils
 - 216: chiffrement
 - 240: mémoire : ouverture, synchro, retenir, oublier
-- 371: journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'…
-- 418: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
-- 536: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
-- 571: recherche locale
+- 372: journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'…
+- 419: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
+- 537: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
+- 572: recherche locale
 
 ## js/08-conversation.js (387 l.)
 - 1: conversation
@@ -122,16 +122,16 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 531: lot 8 : son nom à l'écran, sa voix
 - 639: lot 21 : branchements (messages, cercle, agenda, voix)
 
-## js/15-ecouteurs-appui-long-assistant.js (706 l.)
+## js/15-ecouteurs-appui-long-assistant.js (707 l.)
 - 1: écouteurs (appui long) et assistant du téléphone : Nestor écoute, mains libres
 - 127: lot 34 · les coulisses : l'aiguilleur, le secrétaire, la boîte noire, le chrono, le rappor…
 - 147: l'aiguilleur : le tri sur le téléphone
 - 241: le chrono : de la fin de sa phrase au premier son
 - 262: la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le télé…
 - 362: le rapport technique : un .txt chaque dimanche soir, à envoyer à Claude (rien de ses dicté…
-- 444: réglages · les coulisses
-- 485: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
-- 527: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
+- 445: réglages · les coulisses
+- 486: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
+- 528: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
 
 ## js/16-vitesse-specialistes.js (722 l.)
 - 1: lot 37 · la vitesse des spécialistes
@@ -288,22 +288,23 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 668: 3. faire clignoter
 - 721: 4. retrouver une tâche dite autrement (« Resto réservé avec Paul »)
 
-## js/29-v150-vitesse.js (1287 l.)
+## js/29-v150-vitesse.js (1336 l.)
 - 1: v150 : la vitesse
 - 23: v152 : colis fusionnés, chauffage toujours par Netatmo
 - 37: v153 : une notification affichée disparaît dès que sa tâche est faite, reportée, supprimée…
 - 74: v166 · ÉCRAN MAISON : le fond animé du téléphone, en grand
 - 282: v168 · ÉCRAN MAISON : le chauffage du salon, en verre
 - 369: v169 · ÉCRAN MAISON × HOME ASSISTANT : écran noir, scènes, lumières, télé, musique
-- 479: côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique
-- 856: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
-- 1067: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
-- 1129: côté écran maison : ranger l'état reçu
-- 1169: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
-- 1191: côté téléphone : appliquer les ordres reçus
-- 1209: témoins : ce que chaque appareil sait de l'autre
-- 1223: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
-- 1260: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
+- 489: côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique
+- 867: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
+- 1078: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
+- 1140: côté écran maison : ranger l'état reçu
+- 1180: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
+- 1202: côté téléphone : appliquer les ordres reçus
+- 1220: témoins : ce que chaque appareil sait de l'autre
+- 1234: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
+- 1272: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
+- 1300: lot 2 de l'audit (13/12/2026) · le filet côté téléphone
 
 ## js/30-v179-ecran-de.js (183 l.)
 - 1: v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces)
