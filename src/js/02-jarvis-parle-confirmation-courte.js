@@ -489,8 +489,7 @@ function paintMailBtn(){ $("bMail").style.display = CFG.msId && (MS.rt || MS.at)
 const G_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/tempo-google";
 const G_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64";
 const G_CAL = "https://www.googleapis.com/auth/calendar.events", G_MAIL = "https://www.googleapis.com/auth/gmail.readonly";
-const G_ENVOI = "https://www.googleapis.com/auth/gmail.send";
-const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL + (LS.get("copilote_msg_mails_envoi", false) === true ? " " + G_ENVOI : "") : G_CAL;   // lot 74 : l'envoi, seulement s'il l'a demandé dans Messages
+const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL : G_CAL;   // lot 74 : l'envoi, seulement s'il l'a demandé dans Messages
 let G = LS.get("tempo_g", {});
 /* lot 74 : Messages (même stockage) rafraîchit lui-même le jeton Google pour lire et envoyer ses mails */
 try { const f = LS.get("copilote_gfn", null); if (!f || f.u !== G_FN || f.k !== G_KEY) LS.set("copilote_gfn", { u: G_FN, k: G_KEY }); } catch (e) {}
@@ -499,8 +498,10 @@ const gOn = () => !!G.rt;
 const gMailOk = () => gOn() && /gmail/.test(G.scope || "");
 /* dans l'appli, Google refuse la connexion « embarquée » : on passe par Chrome, qui renvoie le code à l'appli (copilote://gauth) */
 const gRedirect = () => NATIVE ? PWA_URL : location.origin + location.pathname;
+/* 13/12/2026 · le jeton de la mémoire ouvre aussi Google, la dictée et la dictée en direct (fonctions serveur fermées aux inconnus) */
+function jetonMem(){ try { return MEM.tok || ""; } catch (e) { return ""; } }
 async function gFn(body){
-  const r = await fetch(G_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(body) });
+  const r = await fetch(G_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(Object.assign({ jeton: jetonMem() }, body)) });
   let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, j };
 }
 async function gLogin(){
@@ -524,10 +525,6 @@ async function gFinish(p){
     if (CFG.gmail && !gMailOk()) toast("Google connecté, mais pas Gmail : recommencez et cochez bien l'accès à Gmail", "", null, 9000);
     else toast(gMailOk() ? "Google connecté ✓ agenda + colis Gmail" : "Google Agenda connecté ✓"); render();
     if (gMailOk()) setTimeout(() => gmailColis(true), 1500);
-    if (LS.get("copilote_msg_mails_envoi", false) === true && LS.get("copilote_msg_mails_retour", 0) > Date.now() - 15 * 60e3) {   // lot 74 : on venait de Messages
-      LS.set("copilote_msg_mails_retour", 0);
-      setTimeout(() => toast(/gmail\.send/.test(G.scope || "") ? "Gmail : vous pouvez répondre aux mails depuis Messages ✓" : "Google n'a pas donné l'envoi des mails : recommencez en cochant cet accès", "", null, 7000), 2600);
-    }
     S.items.filter(gWants).forEach(i => gSync(i));
   } catch (e) { toast("échec connexion Google"); }
   LS.set("tempo_gstate", ""); return true;

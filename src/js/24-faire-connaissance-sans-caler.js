@@ -459,7 +459,7 @@ function jvRtOuvre(V){
   V.pcm.forEach(a => rt.file.push(a));
   const push = V.pcm.push.bind(V.pcm);
   V.pcm.push = (...a) => { a.forEach(envoie); return push(...a); };
-  ws.onopen = () => { try { ws.send(JSON.stringify({ type: "start", key: CFG.mkey, device: DEVICE, bias: voxBias(), delay: 480 })); rt.file.splice(0).forEach(x => ws.send(x)); } catch (e) { jvRtKo(V, "ouverture"); } };
+  ws.onopen = () => { try { ws.send(JSON.stringify({ type: "start", key: CFG.mkey, jeton: jetonMem(), device: DEVICE, bias: voxBias(), delay: 480 })); rt.file.splice(0).forEach(x => ws.send(x)); } catch (e) { jvRtKo(V, "ouverture"); } };
   ws.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (er) { return; } try { jvRtEvt(V, m); } catch (er) {} };
   ws.onerror = () => jvRtKo(V, "réseau");
   ws.onclose = () => { if (!rt.done) jvRtKo(V, "fermé"); };

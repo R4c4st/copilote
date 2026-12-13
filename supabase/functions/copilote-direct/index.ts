@@ -40,6 +40,31 @@ async function spent(kh: string) {
 async function allow(k: string, max: number, win: number) {
   try { const d = await db(); if (!d) return true; const { data, error } = await d.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
 }
+const DBC = db;
+/* 13/12/2026 · fermée aux inconnus : il faut le jeton de la mémoire (comme copilote-voix). Jusqu'au 20/12/2026, un appel
+   sans jeton passe encore, le temps que la page du téléphone se mette à jour. Mêmes compteurs d'échecs que la mémoire. */
+const GRACE = Date.parse("2026-12-20T00:00:00Z");
+const okTokJ = (t: unknown) => typeof t === "string" && /^[A-Za-z0-9_-]{40,64}$/.test(t);
+async function shaJ(s: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function sameJ(a: string, b: string) { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; }
+async function tropJ(d: any, k: string, max: number) {
+  const { data: f } = await d.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
+  return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
+}
+async function jetonOk(j: unknown, ip: string): Promise<string> {   // "" = d'accord, sinon "jeton" ou "rate"
+  if (j === undefined || j === null || j === "") return Date.now() < GRACE ? "" : "jeton";
+  if (!okTokJ(j)) return "jeton";
+  const d = await DBC(); if (!d) return "jeton";
+  const connue = async () => { const { data: f } = await d.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle(); return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3; };
+  if ((await tropJ(d, "mem:fail:" + ip, 10)) || ((await tropJ(d, "mem:fail:tous", 60)) && !(await connue()))) return "rate";
+  const { data: c } = await d.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
+  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return "jeton"; }
+  const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ }
+  return "";
+}
 const okKey = (k: unknown) => typeof k === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(k);
 const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 
@@ -127,6 +152,7 @@ Deno.serve((req: Request) => {
     let m: any = null; try { m = JSON.parse(e.data); } catch (_e) { return; }
     if (m.type === "start" && !up) {
       if (!okKey(m.key)) return finir("key");
+      { const er = await jetonOk(m.jeton, ip); if (er) return finir(er); }
       if (!(await allow("vx:rt:" + ip, 200, 3600))) return finir("rate");
       kh = await sha(m.key); cap = await capOf(kh); deja = await spent(kh);
       if (deja.usd + (MAX_SEC / 60) * USD_PER_MIN > cap) { dire({ t: "capped", month_usd: deja.usd, month_sec: deja.sec, cap_usd: cap }); return finir(); }

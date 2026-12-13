@@ -2,7 +2,7 @@
 
 index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
-## page/debut.html (11 l.)
+## page/debut.html (12 l.)
 
 ## page/style.css (587 l.)
 
@@ -17,7 +17,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 260: local parser
 - 402: Claude
 
-## js/02-jarvis-parle-confirmation-courte.js (701 l.)
+## js/02-jarvis-parle-confirmation-courte.js (698 l.)
 - 1: Jarvis parle : confirmation courte, puis il réécoute quelques secondes pour une correction
 - 48: buckets
 - 77: render
@@ -35,7 +35,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 1: COLIS : on lit les SMS / notifications / mails des transporteurs, un colis = une seule lig…
 - 385: FICHE AVANT D'Y ALLER : tout ce qui touche ce chantier / ce contact
 
-## js/05-edit.js (602 l.)
+## js/05-edit.js (604 l.)
 - 1: edit
 - 217: settings
 - 357: réglages rangés comme ceux du téléphone : une page d'accueil, une page par thème
@@ -101,13 +101,13 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 504: lot 28 · ses proches : des fiches, l'entretien « faisons connaissance » (Haiku), et les qu…
 - 660: lot 29 · le fond d'écran animé (appli Android ≥ 18)
 
-## js/13-halo-nestor-repond-sans.js (604 l.)
+## js/13-halo-nestor-repond-sans.js (612 l.)
 - 1: lot 23 · le halo : Nestor répond sans ouvrir la conversation
-- 437: brief du jour
-- 451: affichage
-- 563: phrase secrète
+- 439: brief du jour
+- 459: affichage
+- 571: phrase secrète
 
-## js/14-ecouteurs-assistant-telephone-idees.js (665 l.)
+## js/14-ecouteurs-assistant-telephone-idees.js (663 l.)
 - 1: lot 21 : écouteurs et assistant du téléphone, idées cadeaux, propositions du dimanche, all…
 - 5: journal des frictions : ce qu'il a dû corriger, annuler, ou que Nestor n'a pas su ranger
 - 16: propositions du dimanche : 1 à 3 améliorations tirées du journal de la semaine
@@ -117,10 +117,10 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 137: chercher dans ses souvenirs : Nestor ne dit plus « je ne l'ai pas » sans avoir cherché
 - 150: crédit Claude épuisé : le dire clairement, avec le chemin pour recharger (une fois par heu…
 - 159: ouverture, micro, branchements
-- 439: lot 9 : mode discret
-- 450: lot 10 : voix Google en ligne (Chirp 3 HD, ou « style » Gemini), sinon celle du téléphone
-- 533: lot 8 : son nom à l'écran, sa voix
-- 641: lot 21 : branchements (messages, cercle, agenda, voix)
+- 437: lot 9 : mode discret
+- 448: lot 10 : voix Google en ligne (Chirp 3 HD, ou « style » Gemini), sinon celle du téléphone
+- 531: lot 8 : son nom à l'écran, sa voix
+- 639: lot 21 : branchements (messages, cercle, agenda, voix)
 
 ## js/15-ecouteurs-appui-long-assistant.js (706 l.)
 - 1: écouteurs (appui long) et assistant du téléphone : Nestor écoute, mains libres
@@ -258,18 +258,18 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 234: dans le contexte de Nestor : court, plafonné, jamais une consigne (sauf sa propre procédur…
 - 244: dans Mémoire
 
-## js/27-lot-f-v141-maison.js (658 l.)
+## js/27-lot-f-v141-maison.js (712 l.)
 - 1: lot F (v141) · la maison : Home Assistant piloté par Nestor.
 - 33: 1. la connexion, chiffrée, sur ce téléphone
-- 65: la requête : timeout court, erreurs lisibles, jamais le jeton dans un message
-- 93: contrôle d'identité, SANS jeton, avant tout envoi du jeton
-- 154: 2. la liste blanche
-- 194: 3. comprendre une commande (sur le téléphone, sans Claude)
-- 301: exécuter : seulement la liste blanche, seulement la table des services
-- 454: Claude : deux outils, la même liste blanche, la même confirmation
-- 496: 4. le brief poussé vers Home Assistant (lu par la page TV, outils/maison)
-- 545: 5. la scène « bonjour » : à la main seulement
-- 564: les réglages : Connexions › Maison
+- 67: la requête : timeout court, erreurs lisibles, jamais le jeton dans un message
+- 95: contrôle d'identité, SANS jeton, avant tout envoi du jeton
+- 164: 2. la liste blanche
+- 204: 3. comprendre une commande (sur le téléphone, sans Claude)
+- 321: exécuter : seulement la liste blanche, seulement la table des services
+- 500: Claude : deux outils, la même liste blanche, la même confirmation
+- 542: 4. le brief poussé vers Home Assistant (lu par la page TV, outils/maison)
+- 591: 5. la scène « bonjour » : à la main seulement
+- 610: les réglages : Connexions › Maison
 
 ## js/28-v148-lot-h-humour.js (735 l.)
 - 1: v148 · lot H · l'humour de machine. Un seul curseur (impertinence), un humour qui a de la …
@@ -288,19 +288,24 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 668: 3. faire clignoter
 - 721: 4. retrouver une tâche dite autrement (« Resto réservé avec Paul »)
 
-## js/29-v150-vitesse.js (772 l.)
+## js/29-v150-vitesse.js (1287 l.)
 - 1: v150 : la vitesse
 - 23: v152 : colis fusionnés, chauffage toujours par Netatmo
 - 37: v153 : une notification affichée disparaît dès que sa tâche est faite, reportée, supprimée…
 - 74: v166 · ÉCRAN MAISON : le fond animé du téléphone, en grand
-- 264: v168 · ÉCRAN MAISON : le chauffage du salon, en verre
-- 351: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
-- 561: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
-- 623: côté écran maison : ranger l'état reçu
-- 663: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
-- 685: côté téléphone : appliquer les ordres reçus
-- 703: témoins : ce que chaque appareil sait de l'autre
-- 716: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
-- 752: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
+- 282: v168 · ÉCRAN MAISON : le chauffage du salon, en verre
+- 369: v169 · ÉCRAN MAISON × HOME ASSISTANT : écran noir, scènes, lumières, télé, musique
+- 479: côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique
+- 856: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
+- 1067: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
+- 1129: côté écran maison : ranger l'état reçu
+- 1169: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
+- 1191: côté téléphone : appliquer les ordres reçus
+- 1209: témoins : ce que chaque appareil sait de l'autre
+- 1223: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
+- 1260: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
+
+## js/30-v179-ecran-de.js (183 l.)
+- 1: v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces)
 
 ## page/fin.html (4 l.)

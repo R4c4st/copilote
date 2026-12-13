@@ -44,8 +44,9 @@ with sync_playwright() as p:
     assert pi.evaluate("STARS.length") == 5, pi.evaluate("STARS.length")
     assert pi.evaluate("LS.get('tempo_ritcfg',{}).on") is False
     pi.wait_for_timeout(500)
-    cl = pi.evaluate("async () => { const c = await haCxLit(); return [CFG.key, CFG.mkey, c && c.url, c && c.tok.length]; }"); print("clés reçues :", cl[0][:7] + '…', cl[2])
-    assert cl[0] == 'sk-ant-FICTIVE-0000' and cl[1] == 'mistral-fictive' and cl[2] == 'https://maison-fictive.example' and cl[3] > 20
+    cl = pi.evaluate("async () => { const c = await haCxLit(); return [CFG.key, CFG.mkey, c && c.url, c && c.tok.length]; }"); print("clés reçues : Claude", repr(cl[0]), "Mistral", repr(cl[1]), cl[2])
+    # v180 (audit, lot 0) : l'écran maison ne reçoit plus les clés Claude et Mistral ; la maison, oui
+    assert cl[0] == '' and cl[1] == '' and cl[2] == 'https://maison-fictive.example' and cl[3] > 20
     assert "e7a70000-0000-4000-8000-000000040000" in STORE
     # sur l'iPad : un geste, puis la tâche « Devis fictif » est cochée
     pi.mouse.click(5, 400)

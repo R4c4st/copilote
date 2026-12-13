@@ -32,7 +32,7 @@ Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) 
 - `src/ordre.txt` : ordre des morceaux. `src/page/` : en-tête, `style.css`, `corps.html` (balisage + petit script de démarrage), fin.
   `src/js/NN-*.js` : le code, découpé par thème (≈ 350 à 770 lignes). Un seul script au final : les morceaux partagent tout.
   Nouveau morceau : créer le fichier et l'ajouter à `src/ordre.txt` au bon endroit (l'ordre d'exécution compte).
-- `bulle.html`, `messages.html` : pages séparées, petites, modifiées directement.
+- `bulle.html` : page séparée, petite, modifiée directement.
 - `app/android/.../fr/rc4st/copilote/*.java` : pont natif (`TempoNativePlugin.java` = le gros). Changer `app/` refait l'APK (`.github/workflows/android.yml`).
 - `supabase/functions/` : fonctions serveur. `outils/` : scripts, tests, maison (Home Assistant), dépôt chiffré.
 - `outils/tests/` : tests Playwright (`testNN.py`, un par lot). Ne pas tout lire : `grep -n "testNN" outils/tests/LISEZMOI.md`.
@@ -43,7 +43,7 @@ Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) 
 
 1. Modifier `src/` (ou les autres fichiers). 2. `python3 outils/version.py` (build + 1 partout : version.json, sw.js,
    NESTOR_BUILD, TEMPO_BUILD, puis réassemblage). 3. Test du lot concerné. 4. Commit sur `main` → GitHub Pages ;
-   l'appli se met à jour seule via `version.json` (elle télécharge `index.html`, `bulle.html`, `messages.html` : rester en un seul fichier).
+   l'appli se met à jour seule via `version.json` (elle télécharge `index.html` et `bulle.html` : rester en un seul fichier).
 
 ## Règles de Raphaël
 

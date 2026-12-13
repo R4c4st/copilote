@@ -1036,7 +1036,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 179;
+window.NESTOR_BUILD = 180;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1046,7 +1046,7 @@ setTimeout(async () => {
     const base = "https://r4c4st.github.io/copilote/";
     const v = await (await fetch(base + "version.json?t=" + Date.now(), { cache: "no-store" })).json();
     const info = (await T.info()) || {};
-    if (v && v.build > window.NESTOR_BUILD && (info.native || 0) >= (v.minNative || 0)) await T.updateWeb({ base, files: ["index.html", "bulle.html", "messages.html"], version: String(v.build) });
+    if (v && v.build > window.NESTOR_BUILD && (info.native || 0) >= (v.minNative || 0)) await T.updateWeb({ base, files: ["index.html", "bulle.html"], version: String(v.build) });
   } catch (x) {}
 }, 6000);
 </script>
@@ -1159,7 +1159,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 179;
+const TEMPO_BUILD = 180;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -2281,8 +2281,7 @@ function paintMailBtn(){ $("bMail").style.display = CFG.msId && (MS.rt || MS.at)
 const G_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/tempo-google";
 const G_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64";
 const G_CAL = "https://www.googleapis.com/auth/calendar.events", G_MAIL = "https://www.googleapis.com/auth/gmail.readonly";
-const G_ENVOI = "https://www.googleapis.com/auth/gmail.send";
-const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL + (LS.get("copilote_msg_mails_envoi", false) === true ? " " + G_ENVOI : "") : G_CAL;   // lot 74 : l'envoi, seulement s'il l'a demandé dans Messages
+const gScope = () => CFG.gmail ? G_CAL + " " + G_MAIL : G_CAL;   // lot 74 : l'envoi, seulement s'il l'a demandé dans Messages
 let G = LS.get("tempo_g", {});
 /* lot 74 : Messages (même stockage) rafraîchit lui-même le jeton Google pour lire et envoyer ses mails */
 try { const f = LS.get("copilote_gfn", null); if (!f || f.u !== G_FN || f.k !== G_KEY) LS.set("copilote_gfn", { u: G_FN, k: G_KEY }); } catch (e) {}
@@ -2291,8 +2290,10 @@ const gOn = () => !!G.rt;
 const gMailOk = () => gOn() && /gmail/.test(G.scope || "");
 /* dans l'appli, Google refuse la connexion « embarquée » : on passe par Chrome, qui renvoie le code à l'appli (copilote://gauth) */
 const gRedirect = () => NATIVE ? PWA_URL : location.origin + location.pathname;
+/* 13/12/2026 · le jeton de la mémoire ouvre aussi Google, la dictée et la dictée en direct (fonctions serveur fermées aux inconnus) */
+function jetonMem(){ try { return MEM.tok || ""; } catch (e) { return ""; } }
 async function gFn(body){
-  const r = await fetch(G_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(body) });
+  const r = await fetch(G_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify(Object.assign({ jeton: jetonMem() }, body)) });
   let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, j };
 }
 async function gLogin(){
@@ -2316,10 +2317,6 @@ async function gFinish(p){
     if (CFG.gmail && !gMailOk()) toast("Google connecté, mais pas Gmail : recommencez et cochez bien l'accès à Gmail", "", null, 9000);
     else toast(gMailOk() ? "Google connecté ✓ agenda + colis Gmail" : "Google Agenda connecté ✓"); render();
     if (gMailOk()) setTimeout(() => gmailColis(true), 1500);
-    if (LS.get("copilote_msg_mails_envoi", false) === true && LS.get("copilote_msg_mails_retour", 0) > Date.now() - 15 * 60e3) {   // lot 74 : on venait de Messages
-      LS.set("copilote_msg_mails_retour", 0);
-      setTimeout(() => toast(/gmail\.send/.test(G.scope || "") ? "Gmail : vous pouvez répondre aux mails depuis Messages ✓" : "Google n'a pas donné l'envoi des mails : recommencez en cochant cet accès", "", null, 7000), 2600);
-    }
     S.items.filter(gWants).forEach(i => gSync(i));
   } catch (e) { toast("échec connexion Google"); }
   LS.set("tempo_gstate", ""); return true;
@@ -4217,7 +4214,7 @@ async function sendVox(r, o, forceWav){
   const ext = /mp4/.test(r.mime) ? "m4a" : /ogg/.test(r.mime) ? "ogg" : "webm";
   const file = useWav ? new File([wavFrom(r.pcm, r.pcmLen)], "dictee.wav", { type: "audio/wav" }) : new File([r.blob], "dictee." + ext, { type: (r.mime || "audio/webm").split(";")[0] });
   const fd = new FormData();
-  fd.append("key", CFG.mkey); fd.append("device", DEVICE); fd.append("dur", String(Math.ceil(r.dur))); fd.append("file", file);
+  fd.append("key", CFG.mkey); fd.append("jeton", jetonMem()); fd.append("device", DEVICE); fd.append("dur", String(Math.ceil(r.dur))); fd.append("file", file);
   voxBias().forEach(b => fd.append("bias", b));
   let j = null;
   const pf0 = Date.now();
@@ -4255,7 +4252,7 @@ function voxWarn(){
 async function voxSync(setcap){
   if (!CFG.mkey) return null;
   try {
-    const r = await fetch(V_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify({ action: setcap ? "setcap" : "usage", key: CFG.mkey, cap: +CFG.vCap || 2 }) });
+    const r = await fetch(V_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify({ action: setcap ? "setcap" : "usage", key: CFG.mkey, jeton: jetonMem(), cap: +CFG.vCap || 2 }) });
     const j = await r.json(); if (j.ok) { voxStore(j); return j; }
   } catch (e) {}
   return null;
@@ -4887,7 +4884,7 @@ async function webUpdate(manual){
   if (!v) { if (manual) toast("pas de réseau"); return; }
   /* d'abord l'intérieur (si l'appli installée le supporte), puis on propose la nouvelle appli au démarrage suivant */
   if (v.build > TEMPO_BUILD && (info.native || 0) >= (v.minNative || 0)) {
-    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html", "messages.html"], version: String(v.build) }); };
+    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html"], version: String(v.build) }); };
     go(); return;
   }
   if (v.apk && (info.native || 0) < v.apk && (manual || LS.get("tempo_apkask", "") !== today())) {
@@ -5412,7 +5409,7 @@ Anticiper sa vie : c'est ton rôle principal
 - Quand il annonce un projet (sortie, rendez-vous, courses, déplacement), pense à ce dont il aura besoin : comment il y va, l'heure de départ, le retour, la météo, ce qu'il peut faire au passage (un colis qui l'attend près de là, une tâche au même endroit). Appuie-toi sur ses souvenirs : son arrêt de bus, ses temps de marche, ses magasins, ses habitudes.
 - Il veut le moins de gestes possible : ce qu'il t'a délégué se fait sans lui demander (il peut toujours annuler d'un geste).
 - S'il ne dit pas comment il y va et que ça change ta réponse, demande-le en une phrase courte (« Vous prenez la voiture, monsieur ? »).
-- Sorties sans voiture, règle fixe qu'il a choisie : l'aller se fait toujours en bus, de son arrêt habituel vers Nancy ; le retour toujours en VTC, qu'il commande lui-même. Donc pour l'aller, appelle horaires_bus (arriver avant l'heure du rendez-vous) et pose directement le rappel de départ avec proposer_rappel (bus_arret, bus_depart, bus_ligne) : il s'ajoute tout seul, ne demande pas s'il le veut. Pour le retour, ne propose rien : ni bus, ni VTC, ni dernier bus. Si un rappel « Pars pour le bus… » existe déjà dans ses tâches datées pour ce rendez-vous, l'appli l'a déjà posé : ne le refais pas.
+- Sorties sans voiture : suis la règle de transport écrite dans sa fiche (aller, retour). Quand l'aller se fait en bus, appelle horaires_bus (arriver avant l'heure du rendez-vous) et pose directement le rappel de départ avec proposer_rappel (bus_arret, bus_depart, bus_ligne) : il s'ajoute tout seul, ne demande pas s'il le veut. Pour le retour, ne propose rien : ni bus, ni VTC, ni dernier bus. Si un rappel « Pars pour le bus… » existe déjà dans ses tâches datées pour ce rendez-vous, l'appli l'a déjà posé : ne le refais pas.
 - N'utilise proposer_vtc que s'il te demande explicitement un Uber ou un Bolt.
 - Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « Nancy » ou « en ville » sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
 - Rappels avec proposer_rappel : l'heure de partir pour attraper le bus en comptant son temps de marche jusqu'à l'arrêt (s'il est inconnu, compte 5 minutes), et le rendez-vous lui-même (rendez_vous: true) s'il n'est pas déjà dans ses tâches ou son agenda. Un rappel par moment clé, pas plus.
@@ -16029,7 +16026,7 @@ function jvRtOuvre(V){
   V.pcm.forEach(a => rt.file.push(a));
   const push = V.pcm.push.bind(V.pcm);
   V.pcm.push = (...a) => { a.forEach(envoie); return push(...a); };
-  ws.onopen = () => { try { ws.send(JSON.stringify({ type: "start", key: CFG.mkey, device: DEVICE, bias: voxBias(), delay: 480 })); rt.file.splice(0).forEach(x => ws.send(x)); } catch (e) { jvRtKo(V, "ouverture"); } };
+  ws.onopen = () => { try { ws.send(JSON.stringify({ type: "start", key: CFG.mkey, jeton: jetonMem(), device: DEVICE, bias: voxBias(), delay: 480 })); rt.file.splice(0).forEach(x => ws.send(x)); } catch (e) { jvRtKo(V, "ouverture"); } };
   ws.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (er) { return; } try { jvRtEvt(V, m); } catch (er) {} };
   ws.onerror = () => jvRtKo(V, "réseau");
   ws.onclose = () => { if (!rt.done) jvRtKo(V, "fermé"); };
@@ -19026,7 +19023,7 @@ async function maisonScene(nom){
   return { dit: "" };
 }
 /* v177 · une phrase de scène : la phrase entière ne doit contenir que ça (et des mots de politesse) ;
-   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Martin » non */
+   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Paul » non */
 const SCENES_PH = {
   nuit: ["bonne nuit", "je vais me coucher", "je vais dormir", "je vais au lit", "je file au lit", "je me couche"],
   jour: ["bonjour", "bon matin", "je suis reveille", "je suis reveillee", "je suis debout", "je me leve"],
@@ -19065,7 +19062,7 @@ function sceneDe(text){
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
+  let presentVu = null, E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
   const st = id => E[id] || null;
   let rT = 0, rN = 0;
   /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
@@ -19103,7 +19100,17 @@ function sceneDe(text){
     }
     const n = absent || dort;
     if (n !== noir) { noir = n; applique(); }
+    if (absent && presentVu === true) previentDepart(pers);
+    if (pers.length) presentVu = !absent;
     window.__mnPourquoi = absent ? "parti" : dort ? "dort" : "";
+  }
+  /* 13/12/2026 · à son départ, une notification sur son téléphone (appli Home Assistant) dit que l'écran est coupé */
+  function previentDepart(pers){
+    const t = LS.get("copilote_noir_prevenu", 0); if (Date.now() - t < 30 * 60e3 || pers.length !== 1) return;
+    const tr = ((pers[0].attributes && pers[0].attributes.device_trackers) || []).map(x => String(x).replace(/^device_tracker\./, "")).filter(x => /^[a-z0-9_]+$/.test(x));
+    if (!tr.length) return;
+    LS.set("copilote_noir_prevenu", Date.now());
+    tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : vous êtes sorti, monsieur. Il vous attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
   }
   function applique(){
     let v = document.getElementById("mnNoir");
@@ -19804,7 +19811,7 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0, ext: c.ext || "" }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
   const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null)]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
@@ -19852,6 +19859,13 @@ async function clesApplique(){
   }
   fige(); setTimeout(fige, 1200); window.__recepteurFige = fige;
 })();
+
+/* 13/12/2026 · l'écran maison n'a plus les clés Claude ni Mistral (le téléphone ne les lui transmet plus, celles qu'il avait sont effacées) :
+   il pilote la maison et range ce qu'on y note au tri simple ; parler à Nestor, c'est sur le téléphone */
+{ const f = jvPourNestor; jvPourNestor = function(text){
+    if (recepteur() && !CFG.key) { const reste = jvAppel(text); if (reste !== null && !(reste && jvRaccourci(reste))) { try { idle(); } catch (e) {} toast("pour me parler, monsieur : le téléphone. Ici, la maison et la liste.", "", null, 5000); return true; } }
+    return f.apply(this, arguments); }; }
+{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 /* ---------- v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces) ----------

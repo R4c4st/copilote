@@ -17,6 +17,13 @@ const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.head
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
 }
+/* 13/12/2026 · le verrou commun (60 échecs en une heure, venus de n'importe où) ne bloque plus que les adresses inconnues :
+   une adresse qui a donné le bon jeton ces deux derniers jours passe toujours. Le plafond par adresse (10 échecs) reste. */
+async function connue(ip: string) {
+  const { data: f } = await db.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle();
+  return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3;
+}
+function retenir(ip: string) { const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ } }
 async function sha(s: string, sel = "copilote-memoire:") {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sel + s));
   return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -118,7 +125,7 @@ Deno.serve(async (req: Request) => {
     const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:" + ip).maybeSingle();
     if (f && f.n >= 10 && Date.parse(f.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
     const { data: g } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:tous").maybeSingle();
-    if (g && g.n >= 60 && Date.parse(g.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
+    if (g && g.n >= 60 && Date.parse(g.win_start) > Date.now() - 3600e3 && !(await connue(ip))) return json({ error: "rate" }, 429);
     const row = await ligne();
 
     // qui parle : le jeton de la mémoire (connexion) ou la clé maison (pilotage)
@@ -129,6 +136,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!viaJeton && okTok(b.cle) && row?.cle_hash) viaCle = same(await sha(b.cle, "copilote-netatmo:"), row.cle_hash);
     if (!viaJeton && !viaCle) { await allow("net:fail:" + ip, 10, 3600); await allow("net:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
+    retenir(ip);
 
     const pret = !!CID() && !!CSEC();
     if (b.action === "etat") return json({ ok: true, pret, connecte: !!row?.refresh });

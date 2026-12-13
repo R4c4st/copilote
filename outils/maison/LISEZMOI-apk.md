@@ -7,7 +7,7 @@ Le reste de Nestor (l'écran, v142) se met à jour tout seul, même avec l'ancie
 ## Comment l'APK est fabriqué (GitHub Actions, `.github/workflows/android.yml`)
 
 - **Déclencheur** : un `push` sur **main** qui touche `app/**` ou le workflow lui-même, ou le bouton « Run workflow » (onglet Actions › « Appli Android »). Un push sur la branche `lot-f-maison` ne fabrique **rien**.
-- **Fabrication** : Ubuntu, Java 21, Node 22 → `npm ci` dans `app/` → copie de `index.html`, `bulle.html`, `messages.html`, `manifest.json` et des icônes dans `app/www` → `npx cap sync android` → `./gradlew assembleRelease`.
+- **Fabrication** : Ubuntu, Java 21, Node 22 → `npm ci` dans `app/` → copie de `index.html`, `bulle.html`, `manifest.json` et des icônes dans `app/www` → `npx cap sync android` → `./gradlew assembleRelease`.
 - **Signature** : la clé de l'appli est dans le dépôt **chiffrée** (`app/copilote-release.jks.enc`) ; GitHub la déchiffre avec le secret `COPILOTE_KEY`. Toujours la même clé : la nouvelle version s'installe par-dessus l'ancienne, sans perdre les données. Sans le secret : compilation de contrôle (debug), rien n'est publié.
 - **Distribution** : `copilote.apk` est déposé (remplacé) dans la release GitHub `app` : https://github.com/R4c4st/copilote/releases/download/app/copilote.apk
 - **Journal** : la branche `build-log` reçoit `status.txt`, `build-tail.txt` et `errors.txt` à chaque fabrication (réussie ou non).

@@ -141,7 +141,7 @@ with sync_playwright() as p:
     assert pg.evaluate("window.__cvPause") is False
     # v177 : phrases de scène souples, et reconnues aussi pendant une conversation
     cas = {"Bonne nuit Nestor.": "nuit", "bonne nuit je vais me coucher": "nuit", "Je vais dormir, éteins tout s'il te plaît": "nuit", "Je suis réveillé": "jour",
-           "Dis bonne nuit à Martin": None, "bonjour nestor quel temps fait-il": None, "je pars bonne nuit": None, "éteins tout": None}
+           "Dis bonne nuit à Paul": None, "bonjour nestor quel temps fait-il": None, "je pars bonne nuit": None, "éteins tout": None}
     got = {k: pg.evaluate("t => sceneDe(t)", k) for k in cas}; print("scènes :", got)
     assert got == cas, got
     del appels[:]

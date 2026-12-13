@@ -439,7 +439,7 @@ async function maisonScene(nom){
   return { dit: "" };
 }
 /* v177 · une phrase de scène : la phrase entière ne doit contenir que ça (et des mots de politesse) ;
-   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Martin » non */
+   « bonne nuit Nestor », « bonne nuit je vais me coucher », « je vais dormir, éteins tout » oui ; « dis bonne nuit à Paul » non */
 const SCENES_PH = {
   nuit: ["bonne nuit", "je vais me coucher", "je vais dormir", "je vais au lit", "je file au lit", "je me couche"],
   jour: ["bonjour", "bon matin", "je suis reveille", "je suis reveillee", "je suis debout", "je me leve"],
@@ -478,7 +478,7 @@ function sceneDe(text){
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
+  let presentVu = null, E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
   const st = id => E[id] || null;
   let rT = 0, rN = 0;
   /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
@@ -516,7 +516,17 @@ function sceneDe(text){
     }
     const n = absent || dort;
     if (n !== noir) { noir = n; applique(); }
+    if (absent && presentVu === true) previentDepart(pers);
+    if (pers.length) presentVu = !absent;
     window.__mnPourquoi = absent ? "parti" : dort ? "dort" : "";
+  }
+  /* 13/12/2026 · à son départ, une notification sur son téléphone (appli Home Assistant) dit que l'écran est coupé */
+  function previentDepart(pers){
+    const t = LS.get("copilote_noir_prevenu", 0); if (Date.now() - t < 30 * 60e3 || pers.length !== 1) return;
+    const tr = ((pers[0].attributes && pers[0].attributes.device_trackers) || []).map(x => String(x).replace(/^device_tracker\./, "")).filter(x => /^[a-z0-9_]+$/.test(x));
+    if (!tr.length) return;
+    LS.set("copilote_noir_prevenu", Date.now());
+    tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : vous êtes sorti, monsieur. Il vous attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
   }
   function applique(){
     let v = document.getElementById("mnNoir");
@@ -1217,7 +1227,7 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0, ext: c.ext || "" }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: CFG.key || "", mkey: CFG.mkey || "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null) };
   const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null)]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
@@ -1265,5 +1275,12 @@ async function clesApplique(){
   }
   fige(); setTimeout(fige, 1200); window.__recepteurFige = fige;
 })();
+
+/* 13/12/2026 · l'écran maison n'a plus les clés Claude ni Mistral (le téléphone ne les lui transmet plus, celles qu'il avait sont effacées) :
+   il pilote la maison et range ce qu'on y note au tri simple ; parler à Nestor, c'est sur le téléphone */
+{ const f = jvPourNestor; jvPourNestor = function(text){
+    if (recepteur() && !CFG.key) { const reste = jvAppel(text); if (reste !== null && !(reste && jvRaccourci(reste))) { try { idle(); } catch (e) {} toast("pour me parler, monsieur : le téléphone. Ici, la maison et la liste.", "", null, 5000); return true; } }
+    return f.apply(this, arguments); }; }
+{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas

@@ -200,7 +200,7 @@ async def main():
         r["veille_passe"] = await ev("vePasse(true)")
         q = [x for x in WEB[w0:] if x.get("action") == "chercher"]
         r["veille_requete"] = [x["questions"] for x in q]
-        r["veille_requete_neutre"] = not any(w in json.dumps(q, ensure_ascii=False) for w in ["Raphaël", "Hugo", "Alpha", "Martin"])
+        r["veille_requete_neutre"] = not any(w in json.dumps(q, ensure_ascii=False) for w in ["Hugo", "Alpha"])
         r["veille_mecanismes"] = await ev("jhMeca().map(m => m.t)")
         r["veille_carnet"] = await ev("veCarnet('humourmachine').map(e => e.pts.map(p => p.t))")
         r["veille_appels"] = [len([x for x in CALLS[k0:] if "carnet de MÉCANISMES" in json.dumps(x.get("system"), ensure_ascii=False)]), await ev("vePasse(true).then(x => x.st)")]

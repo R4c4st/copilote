@@ -206,7 +206,7 @@ async function sendVox(r, o, forceWav){
   const ext = /mp4/.test(r.mime) ? "m4a" : /ogg/.test(r.mime) ? "ogg" : "webm";
   const file = useWav ? new File([wavFrom(r.pcm, r.pcmLen)], "dictee.wav", { type: "audio/wav" }) : new File([r.blob], "dictee." + ext, { type: (r.mime || "audio/webm").split(";")[0] });
   const fd = new FormData();
-  fd.append("key", CFG.mkey); fd.append("device", DEVICE); fd.append("dur", String(Math.ceil(r.dur))); fd.append("file", file);
+  fd.append("key", CFG.mkey); fd.append("jeton", jetonMem()); fd.append("device", DEVICE); fd.append("dur", String(Math.ceil(r.dur))); fd.append("file", file);
   voxBias().forEach(b => fd.append("bias", b));
   let j = null;
   const pf0 = Date.now();
@@ -244,7 +244,7 @@ function voxWarn(){
 async function voxSync(setcap){
   if (!CFG.mkey) return null;
   try {
-    const r = await fetch(V_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify({ action: setcap ? "setcap" : "usage", key: CFG.mkey, cap: +CFG.vCap || 2 }) });
+    const r = await fetch(V_FN, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + G_KEY, apikey: G_KEY }, body: JSON.stringify({ action: setcap ? "setcap" : "usage", key: CFG.mkey, jeton: jetonMem(), cap: +CFG.vCap || 2 }) });
     const j = await r.json(); if (j.ok) { voxStore(j); return j; }
   } catch (e) {}
   return null;
