@@ -1,0 +1,74 @@
+name: Publier Nestor
+
+# Met le site en ligne (GitHub Pages) seulement après l'approbation de Raphaël (environnement github-pages),
+# avec un manifeste signé : l'appli Android (natif 50 et plus) n'installe que des fichiers signés par cette clé.
+# La clé privée est rangée chiffrée dans le dépôt (outils/signature/), avec le secret NESTOR_SIGNATURE de
+# l'environnement, lisible seulement après approbation. Au tout premier passage, la clé est créée ici.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clé de signature (créée au premier passage)
+        env:
+          NESTOR_SIGNATURE: ${{ secrets.NESTOR_SIGNATURE }}
+        run: |
+          set -e
+          [ -n "$NESTOR_SIGNATURE" ] || { echo "::error::Secret NESTOR_SIGNATURE absent de l'environnement github-pages"; exit 1; }
+          umask 077
+          if [ ! -f outils/signature/cle-privee.pem.enc ]; then
+            mkdir -p outils/signature app/android/app/src/main/res/raw
+            openssl ecparam -name prime256v1 -genkey -noout -out "$RUNNER_TEMP/cle.pem"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$RUNNER_TEMP/cle.pem" -out outils/signature/cle-privee.pem.enc -pass env:NESTOR_SIGNATURE
+            openssl ec -in "$RUNNER_TEMP/cle.pem" -pubout -out outils/signature/cle-publique.pem
+            openssl ec -in "$RUNNER_TEMP/cle.pem" -pubout -outform DER -out app/android/app/src/main/res/raw/nestor_signature.der
+            git add outils/signature app/android/app/src/main/res/raw/nestor_signature.der
+            git -c user.name="nestor-ci" -c user.email="nestor-ci@users.noreply.github.com" commit -qm "Clé publique de signature des mises à jour (la clé privée reste chiffrée)"
+            git pull -q --rebase origin main
+            git push -q origin HEAD:main
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in outils/signature/cle-privee.pem.enc -out "$RUNNER_TEMP/cle.pem" -pass env:NESTOR_SIGNATURE
+          fi
+
+      - name: Site et manifeste signé
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/site"
+          rsync -a --exclude .git --exclude .github --exclude outils/signature/cle-privee.pem.enc ./ "$RUNNER_TEMP/site/"
+          python3 - "$RUNNER_TEMP/site" <<'PY'
+          import hashlib, json, sys
+          d = sys.argv[1]
+          b = json.load(open(d + "/version.json"))["build"]
+          f = {n: hashlib.sha256(open(d + "/" + n, "rb").read()).hexdigest() for n in ("index.html", "bulle.html")}
+          open(d + "/manifeste.json", "w").write(json.dumps({"build": b, "fichiers": f}, separators=(",", ":"), sort_keys=True))
+          PY
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/cle.pem" -out "$RUNNER_TEMP/site/manifeste.sig" "$RUNNER_TEMP/site/manifeste.json"
+          openssl dgst -sha256 -verify outils/signature/cle-publique.pem -signature "$RUNNER_TEMP/site/manifeste.sig" "$RUNNER_TEMP/site/manifeste.json"
+          rm -f "$RUNNER_TEMP/cle.pem"
+          cat "$RUNNER_TEMP/site/manifeste.json"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+      - id: deploiement
+        uses: actions/deploy-pages@v4
