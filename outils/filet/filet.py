@@ -207,10 +207,13 @@ def s13(pg):
         souv: memSearch('où en est Martin ?', 5).map(i => i.id), ctx: cvSouvenirs('où en est Martin ?', 7000).slice(0, 600) }; }""")
     sur = pg.evaluate("""async () => { const r = await fiSurnomAjoute({ fiche: 'Martin', surnom: "l'hôpital" }); return [r.ok === true, (fichesDans("je passe à l'hôpital demain")[0] || { f: {} }).f.id || null]; }""")
     r["surnom"] = sur
-    ok = sur[0] and sur[1] == "ch:Martin" and r["mere"] == "fiche-mere" == r["maman"] and r["soeur"] == "fiche-soeur" and r["Martin"] == r["epsm"] == "ch:Martin" \
+    ui = pg.evaluate("""() => { fiOuvre('ch:Martin'); const t = document.getElementById('fiche').textContent; hide();
+      return [/Reprendre la baie de brassage/.test(t), /hôpital/.test(t), !!document.getElementById('mFiches')]; }""")
+    r["ui"] = ui
+    ok = all(ui) and sur[0] and sur[1] == "ch:Martin" and r["mere"] == "fiche-mere" == r["maman"] and r["soeur"] == "fiche-soeur" and r["Martin"] == r["epsm"] == "ch:Martin" \
         and r["grandmere"] is None and "souv-epsm" in r["souv"] and "Reprendre la baie de brassage" in r["ctx"]
     return ok, "ma mère→%s · maman→%s · Martin→%s · l'EPSM→%s · grand-mère→%s · souvenir trouvé : %s · contexte : %s" % (
-        r["mere"], r["maman"], r["Martin"], r["epsm"], r["grandmere"], "oui" if "souv-epsm" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s" % r["surnom"][1]
+        r["mere"], r["maman"], r["Martin"], r["epsm"], r["grandmere"], "oui" if "souv-epsm" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s · écran fiche : %s" % (r["surnom"][1], "ok" if all(r["ui"]) else r["ui"])
 
 @scenario("8. texto de colis rangé une seule fois")
 def s7(pg):

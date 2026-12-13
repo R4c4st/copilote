@@ -546,11 +546,11 @@ const FIL_JOURS = ["dimanches", "lundis", "mardis", "mercredis", "jeudis", "vend
   }; }
 /* le soir : la phrase raconte la journée */
 function filRecit(B){
-  const nb = k => k <= 10 ? NB_F[k] : String(k), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const nb = k => k <= 10 ? NB_F[k] : String(k), nbM = k => k === 1 ? "un" : nb(k), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const parts = [];
-  if (B.imp) parts.push(`${nb(B.imp)} imprévu${B.imp > 1 ? "s" : ""}`);
+  if (B.imp) parts.push(`${nbM(B.imp)} imprévu${B.imp > 1 ? "s" : ""}`);
   if (B.faits && B.derive / B.faits >= 45) parts.push("une journée bousculée");
-  else if (B.glisses) parts.push(`${nb(B.glisses)} glissement${B.glisses > 1 ? "s" : ""}`);
+  else if (B.glisses) parts.push(`${nbM(B.glisses)} glissement${B.glisses > 1 ? "s" : ""}`);
   const fin = B.ess ? (parts.length ? "l'essentiel tenu" : "une journée tenue de bout en bout") : B.faits ? `${nb(B.faits)} sur ${nb(B.prevus)} de faites` : "une journée qui a eu ses raisons";
   return cap((parts.length ? parts.join(", ") + " ; " : "") + fin) + (B.piliers ? ". Pilier tenu." : ".");
 }

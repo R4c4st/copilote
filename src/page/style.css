@@ -588,3 +588,17 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 .ppPq{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .ppPq button{font-size:14px;padding:7px 13px;border-radius:999px;border:1px solid var(--faint);color:var(--mut);background:transparent;transition:all .2s}
 .ppPq button.on{color:rgb(var(--glow));border-color:rgba(var(--glow),.6);background:rgba(var(--glow),.10)}
+/* lot 4 : les fiches */
+.fiNom{font-size:24px;line-height:1.3;margin:2px 0 12px}
+.fiSous{display:block;font-size:14px;color:var(--mut);margin-top:4px}
+.fiSouv{font-size:15px;line-height:1.5;color:var(--mut);margin:6px 0 4px}
+.ppPq .fiPlus{border-style:dashed}
+.fiIn{width:100%;font-size:16px;padding:9px 13px;border-radius:999px;border:1px solid var(--faint);background:transparent;color:var(--fg);margin:2px 0 6px}
+.fiLien{font-size:12px;letter-spacing:.04em;color:rgb(var(--glow));background:transparent;border:0;padding:0 0 0 6px;text-transform:none}
+/* lot 4 : les fiches */
+.fiNom{font-size:24px;line-height:1.3;margin:2px 0 12px}
+.fiSous{display:block;font-size:14px;color:var(--mut);margin-top:4px}
+.fiSouv{font-size:15px;line-height:1.5;color:var(--mut);margin:6px 0 4px}
+.ppPq .fiPlus{border-style:dashed}
+.fiIn{width:100%;font-size:16px;padding:9px 13px;border-radius:999px;border:1px solid var(--faint);background:transparent;color:var(--fg);margin:2px 0 6px}
+.fiLien{font-size:12px;letter-spacing:.04em;color:rgb(var(--glow));background:transparent;border:0;padding:0 0 0 6px;text-transform:none}

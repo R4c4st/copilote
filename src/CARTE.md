@@ -4,7 +4,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## page/debut.html (12 l.)
 
-## page/style.css (591 l.)
+## page/style.css (605 l.)
 
 ## page/corps.html (458 l.)
 
@@ -312,7 +312,8 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 ## js/31-journal-unique.js (82 l.)
 - 1: lot 3 de l'audit (13/12/2026) · le journal unique
 
-## js/32-fiches.js (87 l.)
+## js/32-fiches.js (154 l.)
 - 1: lot 4 de l'audit (13/12/2026) · des fiches reliées
+- 105: l'écran des fiches : la liste (menu ···) et une fiche (depuis la liste, ou le chantier d'u…
 
 ## page/fin.html (4 l.)
