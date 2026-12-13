@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
+      url: ${{ steps.essai.outputs.page_url || steps.deploiement.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -96,9 +96,24 @@ jobs:
           rm -f "$RUNNER_TEMP/cle.pem"
           cat "$RUNNER_TEMP/site/manifeste.json"
 
+      # un envoi par tentative : une relance ne bute plus sur le doublon
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site
+          name: site-${{ github.run_attempt }}
+
+      # GitHub met parfois quelques secondes à voir l'envoi : on réessaie une fois après une pause
+      - id: essai
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-${{ github.run_attempt }}
+
+      - if: steps.essai.outcome == 'failure'
+        run: sleep 30
 
       - id: deploiement
+        if: steps.essai.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-${{ github.run_attempt }}
