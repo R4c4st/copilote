@@ -52,17 +52,17 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 600: RAPPORTS À LA DEMANDE
 - 733: espaces pro / perso
 
-## js/07-boot.js (601 l.)
+## js/07-boot.js (607 l.)
 - 1: boot
 - 104: APPLI ANDROID : liens copilote://, partage, notifications touchées, bouton retour, mises à…
-- 171: Jarvis — lot c : mémoire chiffrée + conversation (Claude Sonnet)
-- 188: petits outils
-- 210: chiffrement
-- 234: mémoire : ouverture, synchro, retenir, oublier
-- 365: journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'…
-- 412: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
-- 530: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
-- 565: recherche locale
+- 177: Jarvis — lot c : mémoire chiffrée + conversation (Claude Sonnet)
+- 194: petits outils
+- 216: chiffrement
+- 240: mémoire : ouverture, synchro, retenir, oublier
+- 371: journal chiffré de ses retours : « c'est fait », « pas pertinent », règles, corrections d'…
+- 418: lot A · boîte de dépôt chiffrée : Claude (ailleurs) → Nestor
+- 536: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
+- 571: recherche locale
 
 ## js/08-conversation.js (387 l.)
 - 1: conversation

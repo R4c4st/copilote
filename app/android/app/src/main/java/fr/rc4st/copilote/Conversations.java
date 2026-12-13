@@ -572,7 +572,7 @@ final class Conversations {
         List<JSONObject> out = new ArrayList<>();
         Map<String, JSONObject> parId = new java.util.HashMap<>();
         for (JSONObject cv : l) {
-            try { JSONObject o = resume(cv, peut(cv.optString("id"))); out.add(o); parId.put(cv.optString("id"), o); } catch (Exception ignored) {}
+            try { JSONObject o = resume(cv, false); out.add(o); parId.put(cv.optString("id"), o); } catch (Exception ignored) {}
         }
         if (Textos.lecture(c)) {
             boolean envoi = Textos.envoi(c), change = false;
@@ -662,20 +662,18 @@ final class Conversations {
                 r.put("moi", cv != null ? cv.optLong("moi") : 0L);
                 r.put("maj", cv != null ? cv.optLong("maj") : 0L);
                 r.put("m", unir(cv != null ? cv.optJSONArray("m") : null, Textos.messages(c, th)));
-                r.put("peut", (capte != null && peut(capte)) || (Textos.envoi(c) && !Textos.auto(num)));
+                r.put("peut", false);   // audit lot 1 : on ne répond plus d'ici
                 return r;
             }
             if (!ACTIONS.containsKey(id)) rafraichir(c);
             JSONObject cv = fils(c).optJSONObject(id);
             if (cv == null) { r.put("id", id); r.put("nom", ""); r.put("m", new JSONArray()); r.put("peut", false); return r; }
             r = new JSONObject(cv.toString());
-            boolean p = peut(id);
             long cth = cv.optLong("th", -1);
             if ("SMS".equals(cv.optString("app")) && cth >= 0 && Textos.lecture(c)) {
                 r.put("m", unir(cv.optJSONArray("m"), Textos.messages(c, cth)));
-                p = p || (Textos.envoi(c) && !Textos.auto(cv.optString("num")));
             }
-            r.put("peut", p);
+            r.put("peut", false);   // audit lot 1 : on ne répond plus d'ici
         } catch (Exception ignored) {}
         return r;
     }

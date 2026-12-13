@@ -102,7 +102,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 49;
+    static final int NATIVE_BUILD = 50;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -736,19 +736,8 @@ public class TempoNativePlugin extends Plugin {
         }
     }
 
-    @PluginMethod
-    public void repondre(PluginCall call) {
-        final String id = call.getString("id", ""), texte = call.getString("texte", "");
-        final Context c = getContext();
-        // lot 68 : un texto attend l'accusé du réseau ; on ne bloque pas les autres appels de la page pendant ce temps
-        new Thread(() -> {
-            try {
-                call.resolve(new JSObject(Conversations.repondre(c, id, texte).toString()));
-            } catch (Exception e) {
-                call.reject("repondre");
-            }
-        }, "nestor-repondre").start();
-    }
+    // audit, lot 1 (13/12/2026) : plus aucun envoi (texto, réponse par notification) sans son geste dans l'appli de la conversation ;
+    // la page ouvre la conversation, texte prêt (repOuvrir).
 
     @PluginMethod
     public void repOuvrir(PluginCall call) {
@@ -1787,26 +1776,39 @@ public class TempoNativePlugin extends Plugin {
 
     // ------------------------------------------------------------------ mise à jour de l'intérieur (page web)
 
+    // audit, lot 1 (13/12/2026) : l'adresse est fixée ici (la page ne la choisit plus) et rien n'est installé sans un manifeste
+    // signé par la clé de Nestor, chaque fichier vérifié sur son empreinte. Un échec laisse la version actuelle en place.
+    private static final String WEB_BASE = "https://r4c4st.github.io/copilote/";
+
     @PluginMethod
     public void updateWeb(PluginCall call) {
-        final String base = call.getString("base");
-        final String version = call.getString("version", "").replaceAll("[^A-Za-z0-9._-]", "_");
-        final JSArray files = call.getArray("files");
-        if (base == null || version.isEmpty() || files == null || !base.startsWith("https://")) {
+        final String version = call.getString("version", "").replaceAll("[^0-9]", "");
+        if (version.isEmpty()) {
             call.reject("bad_request");
             return;
         }
         new Thread(() -> {
             try {
+                String q = "?v=" + version + "&t=" + System.currentTimeMillis();
+                byte[] man = downloadBytes(WEB_BASE + "manifeste.json" + q);
+                byte[] sig = downloadBytes(WEB_BASE + "manifeste.sig" + q);
+                byte[] cle;
+                try (InputStream in = getContext().getResources().openRawResource(R.raw.nestor_signature)) { cle = lireTout(in); }
+                if (!SignatureWeb.signee(man, sig, cle)) throw new Exception("signature refusée");
+                JSONObject m = new JSONObject(new String(man, StandardCharsets.UTF_8));
+                if (!version.equals(String.valueOf(m.optLong("build")))) throw new Exception("manifeste d'une autre version");
+                JSONObject fichiers = m.getJSONObject("fichiers");
+                if (!fichiers.has("index.html")) throw new Exception("manifeste sans index.html");
                 File root = new File(getContext().getFilesDir(), "web");
                 File dir = new File(root, version);
                 dir.mkdirs();
-                for (int k = 0; k < files.length(); k++) {
-                    String f = files.getString(k);
-                    if (f.contains("..") || f.startsWith("/")) continue;
-                    File dest = new File(dir, f);
-                    if (dest.getParentFile() != null) dest.getParentFile().mkdirs();
-                    download(base + f + "?v=" + version, dest);
+                Iterator<String> noms = fichiers.keys();
+                while (noms.hasNext()) {
+                    String f = noms.next();
+                    if (!f.matches("[a-z0-9_-]+\\.html")) throw new Exception("nom refusé");
+                    byte[] b = downloadBytes(WEB_BASE + f + q);
+                    if (!SignatureWeb.empreinte(b).equals(fichiers.getString(f))) throw new Exception("empreinte de " + f);
+                    try (OutputStream o = new FileOutputStream(new File(dir, f))) { o.write(b); }
                 }
                 File index = new File(dir, "index.html");
                 if (!index.exists() || index.length() < 2000) throw new Exception("index.html incomplet");
@@ -1825,6 +1827,31 @@ public class TempoNativePlugin extends Plugin {
                 call.reject("update: " + e.getMessage());
             }
         }).start();
+    }
+
+    private static byte[] downloadBytes(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("Cache-Control", "no-cache");
+        try {
+            int code = c.getResponseCode();
+            if (code != 200) throw new Exception("HTTP " + code + " " + url);
+            try (InputStream in = c.getInputStream()) { return lireTout(in); }
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static byte[] lireTout(InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            if (out.size() > 16 * 1024 * 1024) throw new Exception("trop gros");
+        }
+        return out.toByteArray();
     }
 
     @PluginMethod
@@ -1846,25 +1873,6 @@ public class TempoNativePlugin extends Plugin {
             .apply();
         call.resolve();
         getBridge().setServerAssetPath("public");
-    }
-
-    private static void download(String url, File dest) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("Cache-Control", "no-cache");
-        int code = c.getResponseCode();
-        if (code != 200) throw new Exception("HTTP " + code + " " + url);
-        File tmp = new File(dest.getAbsolutePath() + ".tmp");
-        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        } finally {
-            c.disconnect();
-        }
-        if (dest.exists()) dest.delete();
-        if (!tmp.renameTo(dest)) throw new Exception("rename");
     }
 
     private static void deleteRec(File f) {

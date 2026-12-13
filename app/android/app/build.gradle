@@ -8,8 +8,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // NATIVE_BUILD (TempoNativePlugin.java) et version.json "apk" doivent suivre ce numéro
-        versionCode 49
-        versionName "0.9.27"
+        versionCode 50
+        versionName "0.9.28"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -19,12 +19,12 @@ android {
     }
     signingConfigs {
         release {
-            // clé de signature stable, déchiffrée par GitHub avec le secret COPILOTE_KEY (jamais en clair dans le dépôt) :
+            // clé de signature stable, déchiffrée par GitHub avec le secret NESTOR_SIGNATURE (après approbation) (jamais en clair dans le dépôt) :
             // chaque nouvelle version s'installe par-dessus l'ancienne sans perdre les données
             storeFile file('../../copilote-release.jks')
-            storePassword System.getenv('COPILOTE_KEY') ?: ''
+            storePassword System.getenv('NESTOR_SIGNATURE') ?: ''
             keyAlias 'copilote'
-            keyPassword System.getenv('COPILOTE_KEY') ?: ''
+            keyPassword System.getenv('NESTOR_SIGNATURE') ?: ''
         }
     }
     buildTypes {

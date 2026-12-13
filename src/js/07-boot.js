@@ -126,7 +126,7 @@ async function webUpdate(manual){
   if (!v) { if (manual) toast("pas de réseau"); return; }
   /* d'abord l'intérieur (si l'appli installée le supporte), puis on propose la nouvelle appli au démarrage suivant */
   if (v.build > TEMPO_BUILD && (info.native || 0) >= (v.minNative || 0)) {
-    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); tn("updateWeb", { base: PWA_URL, files: ["index.html", "bulle.html"], version: String(v.build) }); };
+    const go = () => { if (listening || typing || document.querySelector(".sheet.show") || $("ring").classList.contains("think")) { setTimeout(go, 20000); return; } toast("mise à jour de Nestor…"); Promise.resolve(TN && TN.updateWeb({ base: PWA_URL, files: ["index.html", "bulle.html"], version: String(v.build) })).catch(e => { if (/signature|empreinte/.test(String((e && e.message) || e))) toast("mise à jour refusée : elle n'est pas signée par Nestor", "", null, 9000); }); };
     go(); return;
   }
   if (v.apk && (info.native || 0) < v.apk && (manual || LS.get("tempo_apkask", "") !== today())) {
@@ -134,7 +134,13 @@ async function webUpdate(manual){
   }
   if (manual) toast("Nestor est à jour ✓");
 }
-function openInternal(url){ try { const u = new URL(url || "./", location.href); history.replaceState(null, "", location.pathname + u.search); handleShare(); } catch (e) {} }
+/* audit, lot 1 (13/12/2026) : un lien copilote://ouvrir peut venir de n'importe quelle appli ou page web. Jamais de texte à ranger
+   par là (le partage Android a son propre chemin) ; le chauffage demande une confirmation. Tâches, fiches, colis : ça ne fait qu'ouvrir. */
+function openInternal(url){ try {
+  const u = new URL(url || "./", location.href); ["text", "title", "url"].forEach(k => u.searchParams.delete(k));
+  const ch = u.searchParams.get("chauffe");
+  if (ch) { u.searchParams.delete("chauffe"); setTimeout(() => toast(ch === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur votre planning ?", "oui", () => jvChauffeLien(ch), 12000), 400); }
+  history.replaceState(null, "", location.pathname + u.search); handleShare(); } catch (e) {} }
 function appUrl(url){
   let u; try { u = new URL(url); } catch (e) { return; }
   const what = (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase();

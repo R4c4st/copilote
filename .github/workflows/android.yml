@@ -2,7 +2,8 @@ name: Appli Android
 
 # Fabrique copilote.apk (Jarvis) à chaque changement de l'appli (dossier app/) et le publie
 # sur https://github.com/R4c4st/copilote/releases/download/app/copilote.apk
-# La clé de signature n'est jamais en clair dans le dépôt : elle est chiffrée avec le secret COPILOTE_KEY.
+# La clé de signature n'est jamais en clair dans le dépôt : elle est chiffrée avec le secret NESTOR_SIGNATURE de l'environnement
+# github-pages, lisible seulement après l'approbation de Raphaël.
 on:
   push:
     branches: [main]
@@ -20,6 +21,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # audit, lot 1 : l'appli n'est fabriquée et signée qu'après l'approbation de Raphaël (environnement protégé)
+    environment: github-pages
     steps:
       - uses: actions/checkout@v4
 
@@ -43,42 +46,48 @@ jobs:
           cp ../index.html ../bulle.html ../manifest.json ../icon-192.png ../icon-512.png www/
           npx cap sync android
 
-      - name: Clé de signature (secret COPILOTE_KEY)
+      - name: Clé de signature de l'appli (secret NESTOR_SIGNATURE, lisible après approbation)
         id: key
         env:
+          NESTOR_SIGNATURE: ${{ secrets.NESTOR_SIGNATURE }}
           COPILOTE_KEY: ${{ secrets.COPILOTE_KEY }}
         run: |
-          if [ -z "$COPILOTE_KEY" ]; then
-            echo "nokey=1" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret COPILOTE_KEY absent : compilation de contrôle seulement, rien n'est publié."
-            exit 0
-          fi
+          set -e
+          [ -n "$NESTOR_SIGNATURE" ] || { echo "::error::Secret NESTOR_SIGNATURE absent de l'environnement github-pages"; exit 1; }
+          umask 077
           cd app
-          if [ ! -f copilote-release.jks.enc ]; then
-            # première fois : GitHub crée la clé de l'appli et la range chiffrée avec le secret
-            keytool -genkeypair -keystore copilote-release.jks -alias copilote -keyalg RSA -keysize 2048 -validity 36500 \
-              -storepass "$COPILOTE_KEY" -keypass "$COPILOTE_KEY" -dname "CN=Rc4st, O=Rc4st, C=FR"
-            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in copilote-release.jks -out copilote-release.jks.enc -pass env:COPILOTE_KEY
-            git add copilote-release.jks.enc
-            git -c user.name="copilote-ci" -c user.email="copilote-ci@users.noreply.github.com" commit -qm "Clé de signature de l'appli (chiffrée avec le secret COPILOTE_KEY)"
+          if [ ! -f copilote-release.p12.enc ]; then
+            # une seule fois (audit, lot 1) : la MÊME clé de l'appli (sinon Android refuse la mise à jour) passe sous NESTOR_SIGNATURE ;
+            # ensuite le secret de dépôt COPILOTE_KEY ne sert plus à rien et peut être supprimé
+            [ -n "$COPILOTE_KEY" ] || { echo "::error::COPILOTE_KEY nécessaire pour la bascule unique de la clé"; exit 1; }
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copilote-release.jks.enc -out "$RUNNER_TEMP/ancienne.jks" -pass env:COPILOTE_KEY
+            keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/ancienne.jks" -srcstorepass:env COPILOTE_KEY -srckeypass:env COPILOTE_KEY -srcalias copilote \
+              -destkeystore copilote-release.jks -deststoretype PKCS12 -deststorepass:env NESTOR_SIGNATURE -destkeypass:env NESTOR_SIGNATURE -destalias copilote
+            A=$(keytool -list -v -keystore "$RUNNER_TEMP/ancienne.jks" -storepass:env COPILOTE_KEY -alias copilote | grep -m1 "SHA256:")
+            N=$(keytool -list -v -keystore copilote-release.jks -storepass:env NESTOR_SIGNATURE -alias copilote | grep -m1 "SHA256:")
+            [ -n "$A" ] && [ "$A" = "$N" ] || { echo "::error::Le certificat a changé : bascule annulée"; exit 1; }
+            echo "certificat inchangé : $N"
+            rm -f "$RUNNER_TEMP/ancienne.jks"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in copilote-release.jks -out copilote-release.p12.enc -pass env:NESTOR_SIGNATURE
+            git rm -q copilote-release.jks.enc
+            git add copilote-release.p12.enc
+            git -c user.name="copilote-ci" -c user.email="copilote-ci@users.noreply.github.com" commit -qm "Clé de l'appli rangée sous le secret de l'environnement (approbation requise)"
             git pull -q --rebase origin main
             git push -q origin HEAD:main
           else
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copilote-release.jks.enc -out copilote-release.jks -pass env:COPILOTE_KEY
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copilote-release.p12.enc -out copilote-release.jks -pass env:NESTOR_SIGNATURE
           fi
 
-      - name: Compilation
+      - name: Tests et compilation
         working-directory: app/android
         env:
-          COPILOTE_KEY: ${{ secrets.COPILOTE_KEY }}
+          NESTOR_SIGNATURE: ${{ secrets.NESTOR_SIGNATURE }}
         run: |
           chmod +x gradlew
           set -o pipefail
-          if [ "${{ steps.key.outputs.nokey }}" = "1" ]; then TASK=assembleDebug; else TASK=assembleRelease; fi
-          ./gradlew $TASK --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
       - name: Publication de copilote.apk
-        if: steps.key.outputs.nokey != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -91,7 +100,7 @@ jobs:
         run: |
           mkdir -p /tmp/journal && cd /tmp/journal
           git init -q && git checkout -q -b build-log
-          NOTE=""; [ "${{ steps.key.outputs.nokey }}" = "1" ] && NOTE=" · secret COPILOTE_KEY absent : compilation de contrôle, rien publié"
+          NOTE=""
           echo "${{ job.status }} · run ${GITHUB_RUN_NUMBER} · $(date -u +%FT%TZ) · ${GITHUB_SHA}${NOTE}" > status.txt
           if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
             tail -n 400 "$GITHUB_WORKSPACE/build.log" > build-tail.txt

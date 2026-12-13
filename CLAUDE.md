@@ -42,8 +42,11 @@ Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) 
 ## Livrer une version
 
 1. Modifier `src/` (ou les autres fichiers). 2. `python3 outils/version.py` (build + 1 partout : version.json, sw.js,
-   NESTOR_BUILD, TEMPO_BUILD, puis réassemblage). 3. Test du lot concerné. 4. Commit sur `main` → GitHub Pages ;
-   l'appli se met à jour seule via `version.json` (elle télécharge `index.html` et `bulle.html` : rester en un seul fichier).
+   NESTOR_BUILD, TEMPO_BUILD, puis réassemblage). 3. Test du lot concerné. 4. Commit sur `main` → le workflow « Publier Nestor »
+   attend l'approbation de Raphaël (environnement `github-pages`), puis met en ligne avec un manifeste signé (`manifeste.json` +
+   `manifeste.sig`) ; l'appli se met à jour seule via `version.json` (elle télécharge `index.html` et `bulle.html` : rester en un
+   seul fichier) et, depuis l'appli 50, refuse toute page non signée. L'APK aussi n'est fabriqué qu'après approbation.
+   Lien direct pour approuver : onglet Actions du dépôt › le passage en attente › Review deployments.
 
 ## Règles de Raphaël
 
