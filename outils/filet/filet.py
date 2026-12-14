@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 13 scénarios vérifiés à chaque version, avant toute publication.
+"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 14 scénarios vérifiés à chaque version, avant toute publication.
 
 Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assistant. Données fictives, aucun réseau réel.
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
@@ -66,6 +66,8 @@ def faux_claude(q):
             return claude_reponse(None, [("noter", {"items": [{"title": "Acheter du pain", "sp": "perso", "cat": "courses", "u": 1}], "updates": []})])
         if "garagiste" in phrase:
             return claude_reponse(None, [("noter", {"items": [], "updates": [{"id": trouve("Prendre rendez-vous chez le garagiste"), "due": DEMAIN}]})])
+        if "planning" in phrase:   # lot 98 : le planning dit, un chantier par jour
+            return claude_reponse(None, [("noter_planning", {"jours": [{"date": DEMAIN, "journee": "chantiers", "chantiers": [{"nom": "Chantier Filet"}]}]})])
         if "sœur" in phrase:
             return claude_reponse(None, [("noter", {"items": [], "updates": [{"id": trouve("Rappeler ma sœur"), "done": True}]})])
         return claude_reponse("Demain, monsieur : relancer le client pour le PV à 9 h 30.")
@@ -251,6 +253,12 @@ def s10(pg):
     demande = "chauffage" in pg.evaluate("(document.getElementById('tTxt') || {}).textContent || ''") and pg.evaluate("window.__ch.length") == 0
     return cap == 0 and demande, "texte rangé : %d · chauffage %s" % (cap, "demandé avant d'agir" if demande else "PAS demandé")
 
+@scenario("14. planning dicté → journée de chantier posée")
+def s14(pg):
+    pg.evaluate("capture('mon planning : demain je suis toute la journée au Chantier Filet', 'voix')")
+    ok = attend(pg, "(spaceState('pro').items || []).some(i => i.pl && i.ch === 'Chantier Filet' && i.due === '%s' && i.time === '08:00' && i.fin === '17:00')" % DEMAIN)
+    return ok, "Chantier Filet " + ("posé demain 8 h → 17 h" if ok else "absent")
+
 # ---------- le passage ----------
 CHROME = next((c for c in ("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable") if os.path.exists(c)), None)
 with sync_playwright() as p:
@@ -264,7 +272,7 @@ with sync_playwright() as p:
     s1(pg)
     if PANNE: pg.evaluate("captureFin = () => true")   # ce qui est compris n'est plus rangé : le scénario 2 doit échouer
     pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); MEM.tok = 'x'.repeat(43); CFG.key = 'sk-ant-factice'; }""")
-    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13): s(pg)
+    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13, s14): s(pg)
     b.close()
 srv.shutdown()
 

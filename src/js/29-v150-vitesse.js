@@ -426,12 +426,13 @@ async function maisonScene(nom){
   if (nom === "pars") {
     partiPose(true);
     if (cx) await toutEteindre();
-    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "absent" }); (r && r.ok ? fait : rate).push("chauffage absent"); } } catch (e) {}
+    try { if (jvNetOn()) { const hg = typeof plHorsGel === "function" ? plHorsGel() : null;   // lot 98 : des nuits dehors → hors-gel jusqu'au retour
+      const r = await toolChauffageMode(hg ? { mode: "hors_gel", jusqua: hg } : { mode: "absent" }); (r && r.fait ? fait : rate).push(hg ? "chauffage hors-gel" : "chauffage absent"); } } catch (e) {}
     return { dit: "Bonne journée, monsieur. " + (fait.length ? "J'ai tout éteint." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "rentre") {
     dortPose(false, "retour"); partiPose(false);
-    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.ok ? fait : rate).push("chauffage"); } } catch (e) {}
+    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.fait ? fait : rate).push("chauffage"); } } catch (e) {}
     let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
     if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
     return { dit: "Bon retour, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };

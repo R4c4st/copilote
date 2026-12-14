@@ -357,6 +357,7 @@ async function cvSend(text, opt){
       if (t.name === "portrait") { try { if (await jvPortraitApply(x)) JV_FC.n++; } catch (e) {} }
       if (t.name === "fil") { try { jvFilApply(x); } catch (e) {} }   // lot 96
       if (t.name === "noter_deplacement") { try { jvSejApply(x); } catch (e) {} }   // lot 63
+      if (t.name === "noter_planning") { try { jvPlanApply(x); } catch (e) {} }   // lot 98
       if (t.name === "veiller") { try { veilApply(x); } catch (e) {} }   // lot 71
       if (t.name === "proposer_souvenir" && x.texte) JV.view.push({ r: "p", k: "retenir", t: String(x.texte).slice(0, 2000), d: x.domaine === "pro" ? "pro" : "perso", pin: !!x.epingle, st: "" });
       if (t.name === "proposer_rappel" && x.titre && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && /^\d{1,2}:\d{2}$/.test(x.heure || "")) JV.view.push({ r: "p", k: "rappel", t: String(x.titre).slice(0, 200), date: x.date, heure: x.heure.padStart(5, "0"), sp: x.espace === "pro" ? "pro" : "perso", rdv: !!x.rendez_vous, lieu: x.lieu || "", note: x.note || "", bus: x.bus_arret && /^\d{1,2}:\d{2}$/.test(x.bus_depart || "") ? { arret: x.bus_arret, dep: x.bus_depart.padStart(5, "0"), ligne: x.bus_ligne || "" } : null, st: "" });

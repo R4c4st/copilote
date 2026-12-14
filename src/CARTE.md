@@ -8,7 +8,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## page/corps.html (458 l.)
 
-## js/01-socle-stockage-outils.js (758 l.)
+## js/01-socle-stockage-outils.js (759 l.)
 - 2: storage
 - 94: helpers
 - 108: APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone
@@ -64,15 +64,15 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 540: lot A · étape 3 : une synthèse partagée depuis Android (« NESTOR-SYNTHESE v1 » puis des li…
 - 575: recherche locale
 
-## js/08-conversation.js (387 l.)
+## js/08-conversation.js (388 l.)
 - 1: conversation
-- 318: correctif doublons : un message déjà traité ne refait ni tâche ni mémo, même si tu l'as su…
+- 319: correctif doublons : un message déjà traité ne refait ni tâche ni mémo, même si tu l'as su…
 
-## js/09-reponse-fil-eau.js (697 l.)
+## js/09-reponse-fil-eau.js (698 l.)
 - 1: lot 20 : la réponse au fil de l'eau
-- 437: outils : bus Stan, météo, rappels, VTC
-- 529: lot 13 : ce qui t'arrive (messages, mails, agenda, tâches), lu à la demande
-- 611: correctif du 25/11 : corriger plutôt qu'ajouter
+- 438: outils : bus Stan, météo, rappels, VTC
+- 530: lot 13 : ce qui t'arrive (messages, mails, agenda, tâches), lu à la demande
+- 612: correctif du 25/11 : corriger plutôt qu'ajouter
 
 ## js/10-chauffage-netatmo.js (742 l.)
 - 1: lot 16 : le chauffage (Netatmo)
@@ -201,7 +201,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 350: lot 78 · le fil vécu, le fil sur l'écran verrouillé, la route et « garé » (appli 0.9.21)
 - 490: lot 79 · le double fil du soir et les marges apprises
 
-## js/22-ciel-jour-information-passe.js (744 l.)
+## js/22-ciel-jour-information-passe.js (745 l.)
 - 1: lot 80 · le ciel du jour : l'information passe dans le ciel, au bon moment
 - 93: le dessin : l'arc dans la scène
 - 233: les branchements
@@ -220,7 +220,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 664: la phrase annonce les bascules
 - 684: les dessins, les deux espaces ensemble
 - 705: agir dans l'autre espace
-- 722: réglages, ouverture, rapport
+- 723: réglages, ouverture, rapport
 
 ## js/23-jour-off.js (703 l.)
 - 1: lot 83 : le jour off
@@ -288,23 +288,23 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 668: 3. faire clignoter
 - 721: 4. retrouver une tâche dite autrement (« Resto réservé avec Paul »)
 
-## js/29-v150-vitesse.js (1336 l.)
+## js/29-v150-vitesse.js (1337 l.)
 - 1: v150 : la vitesse
 - 23: v152 : colis fusionnés, chauffage toujours par Netatmo
 - 37: v153 : une notification affichée disparaît dès que sa tâche est faite, reportée, supprimée…
 - 74: v166 · ÉCRAN MAISON : le fond animé du téléphone, en grand
 - 282: v168 · ÉCRAN MAISON : le chauffage du salon, en verre
 - 369: v169 · ÉCRAN MAISON × HOME ASSISTANT : écran noir, scènes, lumières, télé, musique
-- 489: côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique
-- 867: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
-- 1078: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
-- 1140: côté écran maison : ranger l'état reçu
-- 1180: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
-- 1202: côté téléphone : appliquer les ordres reçus
-- 1220: témoins : ce que chaque appareil sait de l'autre
-- 1234: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
-- 1272: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
-- 1300: lot 2 de l'audit (13/12/2026) · le filet côté téléphone
+- 490: côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique
+- 868: v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162)
+- 1079: v163 · synchro avec l'écran maison, dans les deux sens (chiffrée, même coffre que la mémoi…
+- 1141: côté écran maison : ranger l'état reçu
+- 1181: côté écran maison : ce que tu y fais part en ordres (seulement après un geste de ta part :…
+- 1203: côté téléphone : appliquer les ordres reçus
+- 1221: témoins : ce que chaque appareil sait de l'autre
+- 1235: v164 · les clés suivent : le téléphone les transmet à l'écran maison par le coffre chiffré
+- 1273: v163 · l'écran maison ne fait rien tout seul à la place du téléphone
+- 1301: lot 2 de l'audit (13/12/2026) · le filet côté téléphone
 
 ## js/30-v179-ecran-de.js (183 l.)
 - 1: v179 · ÉCRAN MAISON : la colonne de droite (horloge à étoiles + dé à six faces)
@@ -315,5 +315,8 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 ## js/32-fiches.js (154 l.)
 - 1: lot 4 de l'audit (13/12/2026) · des fiches reliées
 - 105: l'écran des fiches : la liste (menu ···) et une fiche (depuis la liste, ou le chantier d'u…
+
+## js/33-planning.js (235 l.)
+- 1: lot 98 (14/12/2026) · le planning chantiers, dit à Nestor
 
 ## page/fin.html (4 l.)

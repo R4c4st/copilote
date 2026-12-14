@@ -106,7 +106,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 186;
+const TEMPO_BUILD = 187;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -529,6 +529,7 @@ async function aiMail(it){
 function applyUpdates(ups){
   const res = { n: 0, done: [], undo: [] };
   for (const u of ups) {
+    try { if (typeof jourPrends === "function") jourPrends(u.id); } catch (e) {}   // v187 : en vue « jour », une tâche de l'autre espace se modifie aussi
     const it = S.items.find(i => i.id === u.id); if (!it) continue;
     const snap = JSON.parse(JSON.stringify(it)), idx = S.items.indexOf(it);
     if (u.delete) { S.items.splice(idx, 1); calDel(it); res.undo.push(() => { S.items.splice(idx, 0, snap); calSync(snap); }); res.n++; continue; }

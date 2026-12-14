@@ -557,7 +557,7 @@ async function gSync1(it){
   if (!gOn() || !it) return;
   if (it.done || !gWants(it)) { if (it.gId) await gDel1(it); return; }   // v146 : une tâche faite quitte l'agenda (plus de « grisé », Waze n'y va plus)
   const t = await gToken(); if (!t) return;
-  const dur = it.cat === "rdv" ? 60 : 30;
+  const dur = it.cat === "rdv" ? (it.fin && tMin(it.fin) > tMin(it.time) ? tMin(it.fin) - tMin(it.time) : 60) : 30;   // lot 98 : un chantier occupe ses heures
   let start, end;
   /* v147 : une date ou une heure mal formée donnait « erreur 400 » chez Google : on la remet d'aplomb, sinon on n'envoie rien */
   const dOk = /^\d{4}-\d{2}-\d{2}$/.test(String(it.due || "")) && !isNaN(new Date(it.due + "T12:00").getTime());

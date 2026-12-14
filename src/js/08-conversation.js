@@ -275,8 +275,9 @@ async function cvContexte(){
   try {   // lot 24 : un seul Nestor, il voit sa liste (avec les id) pour cocher ou corriger sans doublon
     if (jvUniqueOn()) {
       const ligne = i => `- id=${i.id} : ${i.title}${i.ch ? " [" + i.ch + "]" : ""}${i.due ? " (" + i.due + (i.time ? " " + i.time : "") + ")" : ""}${i.fil ? " [fil « " + jvFilNom(i.fil) + " »]" : ""}${i.note && (i.fil || jvProcheDate(i.due)) ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 70) : ""}`;
-      const open = S.items.filter(i => !i.done && !isMemo(i)).slice(0, 30).map(ligne);
-      if (open.length) L.push(`Sa liste ouverte (espace ${SPACE}), avec les id pour noter.updates :\n` + open.join("\n"));
+      const sp2 = SPACE === "pro" ? "perso" : "pro", autre = typeof jourVue === "function" && jourVue() ? (spaceState(sp2).items || []).filter(i => !i.done && !isMemo(i)).slice(0, 25) : [];   // v187 : en vue « jour », les deux listes
+      const open = S.items.filter(i => !i.done && !isMemo(i)).slice(0, 30).map(i => ligne(i) + (autre.length ? ` [${SPACE}]` : "")).concat(autre.map(i => ligne(i) + ` [${sp2}]`));
+      if (open.length) L.push(`Sa liste ouverte (${autre.length ? "pro et perso" : "espace " + SPACE}), avec les id pour noter.updates :\n` + open.join("\n"));
       const last = lastItems(); if (last.length) L.push("Ce qu'il vient de noter (il y a moins de 3 min) :\n" + last.map(ligne).join("\n"));
     }
   } catch (e) {}

@@ -709,6 +709,7 @@ function jourChose(it){ if (!jourVue() || !it || !it.id || S.items.includes(it))
 { const f = openEdit; openEdit = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
 { const f = openFiche; openFiche = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
 { const f = markDone; markDone = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }
+{ const f = openPostpone; openPostpone = function(it, ...a){ return f.call(this, jourChose(it), ...a); }; }   // v187 : reporter une tâche de l'autre espace (notification, Nestor)
 { const f = filCaser; filCaser = function(){
     if (!jourVue()) return f.apply(this, arguments);
     const L = jourMele(() => { const D = filDonnees(today()); return [...D.retard, ...D.flott].filter(i => !i.time).map(i => ({ id: i.id, sp: jourSp(i.id) })); }, this, []);

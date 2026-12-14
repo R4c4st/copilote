@@ -33,4 +33,5 @@ js/29-v150-vitesse.js
 js/30-v179-ecran-de.js
 js/31-journal-unique.js
 js/32-fiches.js
+js/33-planning.js
 page/fin.html
