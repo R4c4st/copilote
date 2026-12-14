@@ -516,7 +516,7 @@ async function gLogin(){
 async function gFinish(p){
   const st = p.get("state") || "";
   if (p.get("error")) { toast("connexion Google annulée"); return true; }
-  if (st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommencez"); return true; }
+  if (!st || st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommencez"); return true; }   // lot 1 : pas de connexion sans « state »
   try {
     const r = await gFn({ action: "exchange", code: p.get("code"), redirect_uri: gRedirect() });
     if (!r.j.refresh_token) { toast("Google n'a pas donné l'accès (" + (r.j.error || "?") + "), recommencez"); return true; }

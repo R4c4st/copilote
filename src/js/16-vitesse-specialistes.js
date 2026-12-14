@@ -557,7 +557,7 @@ document.addEventListener("click", e => { REP.tap = !!(e.target && e.target.clos
 /* la bulle → « copilote://reponse?c=… » (raccourci de conversation) */
 { const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "reponse") { const id = (u.searchParams.get("c") || "").replace(/[^A-Za-z0-9_]/g, ""); if (id) repOuvreId(id); return; } return f.apply(this, arguments); }; }
 /* les conversations se relisent d'elles-mêmes (au plus toutes les 20 s, quand l'écran se redessine) */
-{ const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { f.call(this); } catch (e) {} } }); } return r; }; }
+{ const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { render(); } catch (e) {} } }); } return r; }; }
 { const f = onVisible; onVisible = function(){ const r = f.apply(this, arguments); REP.at = 0; repFile(); setTimeout(repTheme, 3200); return r; }; }
 { const f = nuitApplique; nuitApplique = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 3200); return r; }; }
 { const f = switchSpace; switchSpace = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 700); return r; }; }

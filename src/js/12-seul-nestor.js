@@ -187,12 +187,13 @@ var JV_EVOL_TOOLS = [{ name: "noter_evolution", description: "Quand il te demand
     exemple: { type: "string", description: "Facultatif : sa demande telle qu'il l'a formulée, sans détail personnel." } },
     required: ["demande"] } }];
 const JV_EVOL_LS = "copilote_evolutions";
+const JV_EVOL_PART = new Set();   // lot 1 : une demande en cours d'envoi ne repart pas
 function jvEvolEnvoie(){
   if (!MEM.tok) return;
   const L = LS.get(JV_EVOL_LS, []) || [];
-  L.filter(e => !e.env).slice(0, 5).forEach(e => wFn({ action: "evolution", demande: e.d, contexte: e.ex || "" }, 10000).then(r => {
+  L.filter(e => !e.env && !JV_EVOL_PART.has(e.at)).slice(0, 5).forEach(e => (JV_EVOL_PART.add(e.at), wFn({ action: "evolution", demande: e.d, contexte: e.ex || "" }, 10000).then(r => {
     if (r && r.ok) { const L2 = LS.get(JV_EVOL_LS, []) || [], m = L2.find(y => y.at === e.at && y.d === e.d); if (m) { m.env = true; LS.set(JV_EVOL_LS, L2); } }
-  }).catch(() => {}));
+  }).catch(() => {}).finally(() => JV_EVOL_PART.delete(e.at))));
 }
 function jvEvolution(x){
   const d = String((x && x.demande) || "").trim().slice(0, 600); if (d.length < 5) return;

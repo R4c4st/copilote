@@ -99,14 +99,14 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ymd(new Date());
 const addDays = (n, base) => { const d = base ? new Date(base) : new Date(); d.setDate(d.getDate() + n); return d; };
-const esc = s => (s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = s => (s ? String(s) : "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const richText = s => esc(s || "").replace(/[\uE001-\uE00F]\s?/g, ch => (ICO[ch[0]] ? icoSvg(ch[0]) : ""));
 const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 187;
+const TEMPO_BUILD = 188;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -481,11 +481,16 @@ ICI C'EST UNE LIGNE D'UN MAIL qu'il s'est envoyé à lui-même pour te confier q
   return aiNorm(obj, kind);
 }
 /* le JSON de tri (Haiku, ou l'outil noter de Nestor) → éléments propres */
+/* lot 1 (14/12) · ce que l'IA renvoie est remis au bon format : une heure « 9:30 » ou « 14h » bloquait tous les rappels,
+   un titre ou une note qui n'est pas du texte empêchait l'appli de démarrer */
+function normDue(d){ const m = String(d || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (!m) return null; const s = m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0"); return isNaN(new Date(s + "T12:00")) ? null : s; }
+function normTime(t){ const m = String(t || "").trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?$/); if (!m) return null; const h = +m[1], mi = +(m[2] || 0); return h < 24 && mi < 60 ? String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0") : null; }
+function enTexte(v){ return v == null ? "" : typeof v === "string" ? v : Array.isArray(v) ? v.map(enTexte).join(" ") : typeof v === "object" ? "" : String(v); }
 function aiNorm(obj, kind){
   obj = obj || {};
   const items = (obj.items || []).map(it => { const sp = CFG.jvEsp !== false && (it.sp === "pro" || it.sp === "perso") ? it.sp : SPACE, CX = sp === "perso" ? CATS_PERSO : CATS_PRO; return ({
-    sp, title: it.title || "", cat: CX[it.cat] ? it.cat : "remarque", ch: it.ch || "",
-    u: [1, 2, 3].includes(+it.u) ? +it.u : 1, due: it.due || null, time: it.time || null, note: it.note || "", ai: true, pour: typeof it.pour === "string" && it.pour.trim() ? it.pour.trim().slice(0, 40) : undefined,
+    sp, title: enTexte(it.title), cat: CX[it.cat] ? it.cat : "remarque", ch: enTexte(it.ch),
+    u: [1, 2, 3].includes(+it.u) ? +it.u : 1, due: normDue(it.due), time: normTime(it.time), note: enTexte(it.note), ai: true, pour: typeof it.pour === "string" && it.pour.trim() ? it.pour.trim().slice(0, 40) : undefined,
     mail: it.mail && (it.mail.body || (kind === "phone" && it.cat === "message" && it.mail.to)) ? { to: it.mail.to || "", subject: it.mail.subject || (it.cat === "message" ? "" : it.title), body: it.mail.body || "", via: ["wa", "snap"].includes(it.mail.via) ? it.mail.via : typeof it.mail.via === "string" && /^[\p{L}][\p{L} ]{2,20}$/u.test(it.mail.via) && !/^(sms|texto|mail|e-?mail)$/i.test(it.mail.via) ? it.mail.via : "sms" } : null,
     rec: REC[it.rec] ? it.rec : null,
     rb: it.cat === "memo" ? (["depense", "info", "idee"].includes(it.rb) ? it.rb : (it.amount ? "depense" : "info")) : undefined,
@@ -533,7 +538,7 @@ function applyUpdates(ups){
     const it = S.items.find(i => i.id === u.id); if (!it) continue;
     const snap = JSON.parse(JSON.stringify(it)), idx = S.items.indexOf(it);
     if (u.delete) { S.items.splice(idx, 1); calDel(it); res.undo.push(() => { S.items.splice(idx, 0, snap); calSync(snap); }); res.n++; continue; }
-    ["title", "note", "ch", "due", "time"].forEach(k => { if (u[k] !== undefined) it[k] = u[k]; });
+    ["title", "note", "ch", "due", "time"].forEach(k => { if (u[k] !== undefined) it[k] = k === "due" ? normDue(u[k]) : k === "time" ? normTime(u[k]) : enTexte(u[k]); });
     if (u.noteAjout) it.note = ((it.note ? it.note + " · " : "") + String(u.noteAjout)).slice(-600);   // un message complète la note, il ne l'écrase pas
     if ([1, 2, 3].includes(+u.u)) it.u = +u.u;
     it.notified = false;
