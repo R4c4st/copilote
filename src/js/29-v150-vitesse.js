@@ -444,7 +444,7 @@ async function maisonScene(nom){
   }
   if (nom === "jour") {
     dortPose(false, "bonjour"); partiPose(false);
-    try { if (cx && typeof haBonjour === "function" && haEtat().bonjour && haEtat().bonjour.on) await haBonjour(); } catch (e) {}
+    try { if (cx && typeof haBonjour === "function" && haBonjourCfg().on) await haBonjour(); } catch (e) {}   // lot 1 : le bon réglage
     return { dit: "Bonjour, monsieur." };
   }
   return { dit: "" };
@@ -468,8 +468,9 @@ function sceneDe(text){
   for (const p of SCENES_MOTS.slice().sort((a, b) => b.length - a.length)) ote(p, "");
   return !s.trim() && vu.size === 1 ? [...vu][0] : null;
 }
-{ const f = capture; capture = function(text){
-    const sc = sceneDe(text);
+{ const f = capture; capture = function(text, src, kind, ctx){
+    // lot 1 : seulement ce qu'il dit ou tape lui-même (une ligne de mail « Bonne nuit » ne déclenche plus rien)
+    const sc = (!src || src === "voix" || src === "texte") && !kind && !(ctx && (ctx.fond || ctx.muet || ctx.ligneMail || ctx.reprise)) ? sceneDe(text) : null;
     if (sc) { maisonScene(sc).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
     return f.apply(this, arguments);
   }; }
@@ -514,6 +515,7 @@ function sceneDe(text){
   }
   /* le noir : parti (person ≠ home), ou endormi (bonne nuit, ou Ne pas déranger le soir) ; réveillé par le réveil, le téléphone allumé le matin, « bonjour » */
   function decide(){
+    if (!document.body.classList.contains("maison")) { if (noir) { noir = false; applique(); } return; }   // lot 1 : l'écran noir, seulement sur l'écran maison
     const now = new Date(), h = now.getHours(), D = LS.get(DORT_LS, null) || { v: false, at: 0 };
     const pers = Object.values(E).filter(x => x.entity_id.startsWith("person.") && x.state !== "unknown");
     const P = LS.get(PARTI_LS, null), rentre = P && pers.some(x => x.state === "home" && Date.parse(x.last_changed || 0) > P.at + 60e3);
@@ -541,6 +543,7 @@ function sceneDe(text){
     tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : vous êtes sorti, monsieur. Il vous attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
   }
   function applique(){
+    if (!document.body.classList.contains("maison")) { const v0 = document.getElementById("mnNoir"); if (v0) v0.remove(); window.__cvPause = false; return; }
     let v = document.getElementById("mnNoir");
     if (!v) { v = document.createElement("div"); v.id = "mnNoir"; v.style.cssText = "position:fixed;inset:0;background:#000;z-index:9998;opacity:0;pointer-events:none;transition:opacity 1.6s"; document.body.appendChild(v);
       v.addEventListener("pointerdown", () => { vu = Date.now(); applique(); setTimeout(applique, 60500); }); }

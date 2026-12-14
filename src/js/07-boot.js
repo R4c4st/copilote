@@ -65,7 +65,7 @@ function autoSpace(){
   else if (a.we) { if (SPACE !== "pro") switchSpace("pro"); a.we = false; }
   a.day = t; LS.set("tempo_autosp", a);
 }
-paintSpace(); applyVisual(); render(); paintMailBtn(); paintPush();
+paintSpace(); applyVisual(); try { render(); } catch (e) { console.error(e); } paintMailBtn(); paintPush();   // lot 1 : une tâche abîmée n'empêche plus le démarrage
 gHandleRedirect();
 autoSpace();
 handleImport();

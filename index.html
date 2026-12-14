@@ -1055,7 +1055,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 187;
+window.NESTOR_BUILD = 188;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1171,14 +1171,14 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const today = () => ymd(new Date());
 const addDays = (n, base) => { const d = base ? new Date(base) : new Date(); d.setDate(d.getDate() + n); return d; };
-const esc = s => (s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = s => (s ? String(s) : "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const richText = s => esc(s || "").replace(/[\uE001-\uE00F]\s?/g, ch => (ICO[ch[0]] ? icoSvg(ch[0]) : ""));
 const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 187;
+const TEMPO_BUILD = 188;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -1553,11 +1553,16 @@ ICI C'EST UNE LIGNE D'UN MAIL qu'il s'est envoyé à lui-même pour te confier q
   return aiNorm(obj, kind);
 }
 /* le JSON de tri (Haiku, ou l'outil noter de Nestor) → éléments propres */
+/* lot 1 (14/12) · ce que l'IA renvoie est remis au bon format : une heure « 9:30 » ou « 14h » bloquait tous les rappels,
+   un titre ou une note qui n'est pas du texte empêchait l'appli de démarrer */
+function normDue(d){ const m = String(d || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (!m) return null; const s = m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0"); return isNaN(new Date(s + "T12:00")) ? null : s; }
+function normTime(t){ const m = String(t || "").trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?$/); if (!m) return null; const h = +m[1], mi = +(m[2] || 0); return h < 24 && mi < 60 ? String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0") : null; }
+function enTexte(v){ return v == null ? "" : typeof v === "string" ? v : Array.isArray(v) ? v.map(enTexte).join(" ") : typeof v === "object" ? "" : String(v); }
 function aiNorm(obj, kind){
   obj = obj || {};
   const items = (obj.items || []).map(it => { const sp = CFG.jvEsp !== false && (it.sp === "pro" || it.sp === "perso") ? it.sp : SPACE, CX = sp === "perso" ? CATS_PERSO : CATS_PRO; return ({
-    sp, title: it.title || "", cat: CX[it.cat] ? it.cat : "remarque", ch: it.ch || "",
-    u: [1, 2, 3].includes(+it.u) ? +it.u : 1, due: it.due || null, time: it.time || null, note: it.note || "", ai: true, pour: typeof it.pour === "string" && it.pour.trim() ? it.pour.trim().slice(0, 40) : undefined,
+    sp, title: enTexte(it.title), cat: CX[it.cat] ? it.cat : "remarque", ch: enTexte(it.ch),
+    u: [1, 2, 3].includes(+it.u) ? +it.u : 1, due: normDue(it.due), time: normTime(it.time), note: enTexte(it.note), ai: true, pour: typeof it.pour === "string" && it.pour.trim() ? it.pour.trim().slice(0, 40) : undefined,
     mail: it.mail && (it.mail.body || (kind === "phone" && it.cat === "message" && it.mail.to)) ? { to: it.mail.to || "", subject: it.mail.subject || (it.cat === "message" ? "" : it.title), body: it.mail.body || "", via: ["wa", "snap"].includes(it.mail.via) ? it.mail.via : typeof it.mail.via === "string" && /^[\p{L}][\p{L} ]{2,20}$/u.test(it.mail.via) && !/^(sms|texto|mail|e-?mail)$/i.test(it.mail.via) ? it.mail.via : "sms" } : null,
     rec: REC[it.rec] ? it.rec : null,
     rb: it.cat === "memo" ? (["depense", "info", "idee"].includes(it.rb) ? it.rb : (it.amount ? "depense" : "info")) : undefined,
@@ -1605,7 +1610,7 @@ function applyUpdates(ups){
     const it = S.items.find(i => i.id === u.id); if (!it) continue;
     const snap = JSON.parse(JSON.stringify(it)), idx = S.items.indexOf(it);
     if (u.delete) { S.items.splice(idx, 1); calDel(it); res.undo.push(() => { S.items.splice(idx, 0, snap); calSync(snap); }); res.n++; continue; }
-    ["title", "note", "ch", "due", "time"].forEach(k => { if (u[k] !== undefined) it[k] = u[k]; });
+    ["title", "note", "ch", "due", "time"].forEach(k => { if (u[k] !== undefined) it[k] = k === "due" ? normDue(u[k]) : k === "time" ? normTime(u[k]) : enTexte(u[k]); });
     if (u.noteAjout) it.note = ((it.note ? it.note + " · " : "") + String(u.noteAjout)).slice(-600);   // un message complète la note, il ne l'écrase pas
     if ([1, 2, 3].includes(+u.u)) it.u = +u.u;
     it.notified = false;
@@ -2346,7 +2351,7 @@ async function gLogin(){
 async function gFinish(p){
   const st = p.get("state") || "";
   if (p.get("error")) { toast("connexion Google annulée"); return true; }
-  if (st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommencez"); return true; }
+  if (!st || st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommencez"); return true; }   // lot 1 : pas de connexion sans « state »
   try {
     const r = await gFn({ action: "exchange", code: p.get("code"), redirect_uri: gRedirect() });
     if (!r.j.refresh_token) { toast("Google n'a pas donné l'accès (" + (r.j.error || "?") + "), recommencez"); return true; }
@@ -4397,12 +4402,12 @@ var pushT = null;
 function schedulePushSync(){ if (!NATIVE) return; clearTimeout(pushT); pushT = setTimeout(() => syncReminders(), 2500); }
 async function syncReminders(){
   if (!NATIVE) return;
-  const list = [], now = Date.now(), dt = (d, t) => new Date(`${d}T${t}:00`);
+  const list = [], now = Date.now(), dt = (d, t) => new Date(`${normDue(d) || d}T${normTime(t) || t}:00`);   // lot 1 : « 9:30 » ou « 14h » déjà enregistrés passent aussi
   for (const sp of ["pro", "perso"]) {
     for (const i of spaceState(sp).items || []) {
       if (i.done || !i.due || !i.time || isMemo(i) || isList(i)) continue;
       if (sp === "pro" && reposCalme(i, i.due, i.time)) continue;   // lot 83 : le pro souple attend la reprise
-      const at = dt(i.due, i.time);
+      const at = dt(i.due, i.time); if (isNaN(at)) continue;   // lot 1 : une date mal formée ne bloque plus les autres rappels
       const tag = (sp === "perso" ? "Perso · " : "") + (i.ch ? i.ch : CATS_PRO[i.cat] || "");
       if (i.cat === "rdv") {
         const pre = i.book ? 60 : 30;
@@ -4861,7 +4866,7 @@ function autoSpace(){
   else if (a.we) { if (SPACE !== "pro") switchSpace("pro"); a.we = false; }
   a.day = t; LS.set("tempo_autosp", a);
 }
-paintSpace(); applyVisual(); render(); paintMailBtn(); paintPush();
+paintSpace(); applyVisual(); try { render(); } catch (e) { console.error(e); } paintMailBtn(); paintPush();   // lot 1 : une tâche abîmée n'empêche plus le démarrage
 gHandleRedirect();
 autoSpace();
 handleImport();
@@ -8156,12 +8161,13 @@ var JV_EVOL_TOOLS = [{ name: "noter_evolution", description: "Quand il te demand
     exemple: { type: "string", description: "Facultatif : sa demande telle qu'il l'a formulée, sans détail personnel." } },
     required: ["demande"] } }];
 const JV_EVOL_LS = "copilote_evolutions";
+const JV_EVOL_PART = new Set();   // lot 1 : une demande en cours d'envoi ne repart pas
 function jvEvolEnvoie(){
   if (!MEM.tok) return;
   const L = LS.get(JV_EVOL_LS, []) || [];
-  L.filter(e => !e.env).slice(0, 5).forEach(e => wFn({ action: "evolution", demande: e.d, contexte: e.ex || "" }, 10000).then(r => {
+  L.filter(e => !e.env && !JV_EVOL_PART.has(e.at)).slice(0, 5).forEach(e => (JV_EVOL_PART.add(e.at), wFn({ action: "evolution", demande: e.d, contexte: e.ex || "" }, 10000).then(r => {
     if (r && r.ok) { const L2 = LS.get(JV_EVOL_LS, []) || [], m = L2.find(y => y.at === e.at && y.d === e.d); if (m) { m.env = true; LS.set(JV_EVOL_LS, L2); } }
-  }).catch(() => {}));
+  }).catch(() => {}).finally(() => JV_EVOL_PART.delete(e.at))));
 }
 function jvEvolution(x){
   const d = String((x && x.demande) || "").trim().slice(0, 600); if (d.length < 5) return;
@@ -9135,6 +9141,7 @@ const jvBriefFait = () => LS.get("copilote_brief", "") === ymd(new Date());
 async function jvBrief(){
   if (JV.busy) return;
   LS.set("copilote_brief", ymd(new Date()));
+  const nB = JV.view.length;   // lot 1 : en cas d'échec (pas de réseau…), le brief se refera plus tard
   const we = [0, 6].includes(new Date().getDay());
   let sante = ""; try { sante = await jvSantePrep(); } catch (e) {}
   // v179 : le brief se joue sur la constellation (halo), à voix haute même sans écouteurs ; muet seulement en discret ou voix coupée
@@ -9147,6 +9154,7 @@ async function jvBrief(){
     try { idle(); } catch (e) {}
     B.fin(JV.view.slice(n0));
   }
+  if (JV.view.slice(nB).some(v => v && v.r === "e")) LS.set("copilote_brief", "");
   if (sante) { JV.view.push({ r: "a", t: sante.replace(/^Santé · /, "**Santé** · "), loc: 1 }); cvPaint(); }
 }
 
@@ -11231,7 +11239,7 @@ document.addEventListener("click", e => { REP.tap = !!(e.target && e.target.clos
 /* la bulle → « copilote://reponse?c=… » (raccourci de conversation) */
 { const f = appUrl; appUrl = function(url){ let u = null; try { u = new URL(url); } catch (e) {} const what = u ? (u.host || u.pathname.replace(/^\/+/, "")).toLowerCase() : ""; if (what === "reponse") { const id = (u.searchParams.get("c") || "").replace(/[^A-Za-z0-9_]/g, ""); if (id) repOuvreId(id); return; } return f.apply(this, arguments); }; }
 /* les conversations se relisent d'elles-mêmes (au plus toutes les 20 s, quand l'écran se redessine) */
-{ const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { f.call(this); } catch (e) {} } }); } return r; }; }
+{ const f = render; render = function(){ const r = f.apply(this, arguments); if (repOn() && !REP.en && Date.now() - REP.at > 20000) { REP.at = Date.now(); repConvs().then(() => { const sig = REP.convs.map(c => c.id + (c.peut ? 1 : 0) + c.maj).join(","); if (sig !== REP.sig) { REP.sig = sig; try { render(); } catch (e) {} } }); } return r; }; }
 { const f = onVisible; onVisible = function(){ const r = f.apply(this, arguments); REP.at = 0; repFile(); setTimeout(repTheme, 3200); return r; }; }
 { const f = nuitApplique; nuitApplique = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 3200); return r; }; }
 { const f = switchSpace; switchSpace = function(){ const r = f.apply(this, arguments); setTimeout(repTheme, 700); return r; }; }
@@ -12043,7 +12051,7 @@ async function veilAjoute(x){
 function veilApply(x){
   x = x || {};
   if (x.action === "arreter") {
-    const k = busKey(x.quoi || ""), v = veilEnCours().find(z => k && (busKey(z.quoi).includes(k) || k.includes(busKey(z.quoi)))) || (veilEnCours().length === 1 ? veilEnCours()[0] : null);
+    const k = busKey(x.quoi || ""), v = veilEnCours().find(z => k && (busKey(z.quoi).includes(k) || k.includes(busKey(z.quoi)))) || (!k && veilEnCours().length === 1 ? veilEnCours()[0] : null);   // lot 1 : un nom qui ne correspond à rien n'annule rien
     if (v) veilEtat(v.id, "annule");
     return;
   }
@@ -19081,7 +19089,7 @@ async function maisonScene(nom){
   }
   if (nom === "jour") {
     dortPose(false, "bonjour"); partiPose(false);
-    try { if (cx && typeof haBonjour === "function" && haEtat().bonjour && haEtat().bonjour.on) await haBonjour(); } catch (e) {}
+    try { if (cx && typeof haBonjour === "function" && haBonjourCfg().on) await haBonjour(); } catch (e) {}   // lot 1 : le bon réglage
     return { dit: "Bonjour, monsieur." };
   }
   return { dit: "" };
@@ -19105,8 +19113,9 @@ function sceneDe(text){
   for (const p of SCENES_MOTS.slice().sort((a, b) => b.length - a.length)) ote(p, "");
   return !s.trim() && vu.size === 1 ? [...vu][0] : null;
 }
-{ const f = capture; capture = function(text){
-    const sc = sceneDe(text);
+{ const f = capture; capture = function(text, src, kind, ctx){
+    // lot 1 : seulement ce qu'il dit ou tape lui-même (une ligne de mail « Bonne nuit » ne déclenche plus rien)
+    const sc = (!src || src === "voix" || src === "texte") && !kind && !(ctx && (ctx.fond || ctx.muet || ctx.ligneMail || ctx.reprise)) ? sceneDe(text) : null;
     if (sc) { maisonScene(sc).then(r => { try { if (r.dit) { toast(r.dit); if (shouldSpeak() || document.body.classList.contains("maison")) speak(r.dit); } } catch (e) {} }).catch(() => {}); try { idle(); } catch (e) {} return; }
     return f.apply(this, arguments);
   }; }
@@ -19151,6 +19160,7 @@ function sceneDe(text){
   }
   /* le noir : parti (person ≠ home), ou endormi (bonne nuit, ou Ne pas déranger le soir) ; réveillé par le réveil, le téléphone allumé le matin, « bonjour » */
   function decide(){
+    if (!document.body.classList.contains("maison")) { if (noir) { noir = false; applique(); } return; }   // lot 1 : l'écran noir, seulement sur l'écran maison
     const now = new Date(), h = now.getHours(), D = LS.get(DORT_LS, null) || { v: false, at: 0 };
     const pers = Object.values(E).filter(x => x.entity_id.startsWith("person.") && x.state !== "unknown");
     const P = LS.get(PARTI_LS, null), rentre = P && pers.some(x => x.state === "home" && Date.parse(x.last_changed || 0) > P.at + 60e3);
@@ -19178,6 +19188,7 @@ function sceneDe(text){
     tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : vous êtes sorti, monsieur. Il vous attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
   }
   function applique(){
+    if (!document.body.classList.contains("maison")) { const v0 = document.getElementById("mnNoir"); if (v0) v0.remove(); window.__cvPause = false; return; }
     let v = document.getElementById("mnNoir");
     if (!v) { v = document.createElement("div"); v.id = "mnNoir"; v.style.cssText = "position:fixed;inset:0;background:#000;z-index:9998;opacity:0;pointer-events:none;transition:opacity 1.6s"; document.body.appendChild(v);
       v.addEventListener("pointerdown", () => { vu = Date.now(); applique(); setTimeout(applique, 60500); }); }

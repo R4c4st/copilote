@@ -151,7 +151,7 @@ async function veilAjoute(x){
 function veilApply(x){
   x = x || {};
   if (x.action === "arreter") {
-    const k = busKey(x.quoi || ""), v = veilEnCours().find(z => k && (busKey(z.quoi).includes(k) || k.includes(busKey(z.quoi)))) || (veilEnCours().length === 1 ? veilEnCours()[0] : null);
+    const k = busKey(x.quoi || ""), v = veilEnCours().find(z => k && (busKey(z.quoi).includes(k) || k.includes(busKey(z.quoi)))) || (!k && veilEnCours().length === 1 ? veilEnCours()[0] : null);   // lot 1 : un nom qui ne correspond à rien n'annule rien
     if (v) veilEtat(v.id, "annule");
     return;
   }

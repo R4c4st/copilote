@@ -351,12 +351,12 @@ var pushT = null;
 function schedulePushSync(){ if (!NATIVE) return; clearTimeout(pushT); pushT = setTimeout(() => syncReminders(), 2500); }
 async function syncReminders(){
   if (!NATIVE) return;
-  const list = [], now = Date.now(), dt = (d, t) => new Date(`${d}T${t}:00`);
+  const list = [], now = Date.now(), dt = (d, t) => new Date(`${normDue(d) || d}T${normTime(t) || t}:00`);   // lot 1 : « 9:30 » ou « 14h » déjà enregistrés passent aussi
   for (const sp of ["pro", "perso"]) {
     for (const i of spaceState(sp).items || []) {
       if (i.done || !i.due || !i.time || isMemo(i) || isList(i)) continue;
       if (sp === "pro" && reposCalme(i, i.due, i.time)) continue;   // lot 83 : le pro souple attend la reprise
-      const at = dt(i.due, i.time);
+      const at = dt(i.due, i.time); if (isNaN(at)) continue;   // lot 1 : une date mal formée ne bloque plus les autres rappels
       const tag = (sp === "perso" ? "Perso · " : "") + (i.ch ? i.ch : CATS_PRO[i.cat] || "");
       if (i.cat === "rdv") {
         const pre = i.book ? 60 : 30;

@@ -441,6 +441,7 @@ const jvBriefFait = () => LS.get("copilote_brief", "") === ymd(new Date());
 async function jvBrief(){
   if (JV.busy) return;
   LS.set("copilote_brief", ymd(new Date()));
+  const nB = JV.view.length;   // lot 1 : en cas d'échec (pas de réseau…), le brief se refera plus tard
   const we = [0, 6].includes(new Date().getDay());
   let sante = ""; try { sante = await jvSantePrep(); } catch (e) {}
   // v179 : le brief se joue sur la constellation (halo), à voix haute même sans écouteurs ; muet seulement en discret ou voix coupée
@@ -453,6 +454,7 @@ async function jvBrief(){
     try { idle(); } catch (e) {}
     B.fin(JV.view.slice(n0));
   }
+  if (JV.view.slice(nB).some(v => v && v.r === "e")) LS.set("copilote_brief", "");
   if (sante) { JV.view.push({ r: "a", t: sante.replace(/^Santé · /, "**Santé** · "), loc: 1 }); cvPaint(); }
 }
 
