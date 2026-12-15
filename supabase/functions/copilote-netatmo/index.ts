@@ -9,7 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // Identifiant et secret de l'app Netatmo : secrets Supabase NETATMO_CLIENT_ID / NETATMO_CLIENT_SECRET. Jamais dans le code.
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 // adresses de retour permises : celles que l'appli envoie vraiment (PWA, ou retour natif)
-const REDIRECTS = ["https://r4c4st.github.io/copilote/", "copilote://gauth"];
+const REDIRECTS = ["https://r4c4st.github.io/copilote/", "https://r4c4st.github.io/copilote/index.html", "copilote://gauth"];
 const ORIGINS = ["https://r4c4st.github.io", "https://localhost", "http://localhost", "capacitor://localhost"];
 const API = "https://api.netatmo.com";
 const SCOPE = "read_thermostat write_thermostat";

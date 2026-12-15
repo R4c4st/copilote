@@ -10,7 +10,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const ORIGINS = ["https://r4c4st.github.io", "https://localhost", "http://localhost", "capacitor://localhost"];
 const MAX_TEXTE = 1200;                                        // caractères par phrase lue
-const PLAFOND = { hd: +(Deno.env.get("VOIX_PLAFOND_HD") ?? 800000), style: +(Deno.env.get("VOIX_PLAFOND_STYLE") ?? 120000) };   // par mois
+const PLAFOND = { hd: +(Deno.env.get("VOIX_PLAFOND_HD") ?? 800000), style: +(Deno.env.get("VOIX_PLAFOND_STYLE") ?? 120000), mistral: +(Deno.env.get("VOIX_PLAFOND_MISTRAL") ?? 800000) };   // par mois
 const MODELE_STYLE = Deno.env.get("VOIX_MODELE_STYLE") ?? "gemini-2.5-flash-tts";
 const TTS = "https://texttospeech.googleapis.com/v1";
 
@@ -88,21 +88,26 @@ async function google(path: string, init: RequestInit = {}) {
 
 /* ---------- compteur du mois (pour rester sous le plafond) ---------- */
 async function usage() {   // null si le compteur est illisible : le plafond ne saute pas
+  const r = await db.from("copilote_voix_usage").select("hd,style,mistral").eq("mois", mois()).maybeSingle();
+  if (!r.error) return { hd: r.data?.hd ?? 0, style: r.data?.style ?? 0, mistral: r.data?.mistral ?? 0 as number | null };
+  // colonne « mistral » pas encore créée (migration non appliquée) : on lit sans elle
   const { data, error } = await db.from("copilote_voix_usage").select("hd,style").eq("mois", mois()).maybeSingle();
   if (error) return null;
-  return { hd: data?.hd ?? 0, style: data?.style ?? 0 };
+  return { hd: data?.hd ?? 0, style: data?.style ?? 0, mistral: null as number | null };
 }
-async function compter(mode: "hd" | "style", n: number) {
+async function compter(mode: "hd" | "style" | "mistral", n: number) {
   try { const { error } = await db.rpc("copilote_voix_compte", { p_mois: mois(), p_mode: mode, p_n: n }); if (error) console.log("copilote-voix: compteur " + (error.code ?? "?")); } catch (_e) { console.log("copilote-voix: compteur injoignable"); }
 }
 
 /* plafond du mois : on compte d'abord (atomique côté base), puis on revérifie le total, pour que deux appels en même temps ne passent pas tous les deux */
-async function reserver(mode: "hd" | "style", n: number) {
+async function reserver(mode: "hd" | "style" | "mistral", n: number) {
   const u = await usage();
-  if (!u || u[mode] + n > PLAFOND[mode]) return { ok: false, u };
+  if (!u) return { ok: false, u };
+  if (u[mode] === null) { console.error("copilote-voix: compteur " + mode + " absent (migration non appliquée), non compté"); return { ok: true, u }; }
+  if ((u[mode] as number) + n > PLAFOND[mode]) return { ok: false, u };
   await compter(mode, n);
   const v = await usage();
-  return { ok: !!v && v[mode] <= PLAFOND[mode], u: v };
+  return { ok: !!v && (v[mode] as number) <= PLAFOND[mode], u: v };
 }
 
 Deno.serve(async (req: Request) => {
@@ -124,7 +129,7 @@ Deno.serve(async (req: Request) => {
     if ((await bloque("mem:fail:" + ip, 10))) return json({ error: "rate" }, 429);
     if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
 
-    if (b.action === "etat") return json({ ok: true, pret: !!sa(), mois: (await usage()) ?? { hd: 0, style: 0 }, plafond: PLAFOND });
+    if (b.action === "etat") return json({ ok: true, pret: !!sa(), mois: (await usage()) ?? { hd: 0, style: 0, mistral: 0 }, plafond: PLAFOND });
 
     // une phrase lue par Voxtral (Mistral) : format WAV, le plus rapide à démarrer ; MP3 en secours
     if (b.action === "mistral") {
@@ -133,8 +138,8 @@ Deno.serve(async (req: Request) => {
       const expr = Math.min(5, Math.max(1, Math.round((+b.expr || 3.5) * 10) / 10));
       const essai = (fmt: string) => fetch(MISTRAL_TTS, { method: "POST", headers: { Authorization: "Bearer " + b.cle, "content-type": "application/json" },
         body: JSON.stringify({ model: "voxtral-mini-tts-3-0", input: texte, voice_id: b.voix, response_format: fmt, expressiveness: expr }) });
-      // Mistral est compté comme les autres, dans le compteur « hd » (le seul qui existe en base pour une voix non « style »)
-      const res0 = await reserver("hd", texte.length);
+      // Mistral est compté comme les autres, dans son propre compteur « mistral »
+      const res0 = await reserver("mistral", texte.length);
       if (!res0.ok) return json({ error: "plafond", mois: res0.u, plafond: PLAFOND }, 402);
       let r = await essai("wav"), mime = "audio/wav";
       if (r.status === 400 || r.status === 422) { await r.text().catch(() => ""); console.log("copilote-voix: mistral wav " + r.status); /* jamais le texte dans les journaux */ r = await essai("mp3"); mime = "audio/mpeg"; }
@@ -148,7 +153,7 @@ Deno.serve(async (req: Request) => {
       let d = mime === "audio/wav" ? dureeWav(j.audio_data) : 0, relance = false;
       if (d > maxD) {
         const r2 = await essai(mime === "audio/wav" ? "wav" : "mp3"), j2 = r2.ok ? await r2.json().catch(() => ({})) : {};
-        if (j2.audio_data) { relance = true; await compter("hd", texte.length); const d2 = dureeWav(j2.audio_data); if (d2 && d2 < d) { j = j2; d = d2; } }
+        if (j2.audio_data) { relance = true; await compter("mistral", texte.length); const d2 = dureeWav(j2.audio_data); if (d2 && d2 < d) { j = j2; d = d2; } }
       }
       console.log(`copilote-voix: mistral ${parle} car → ${d.toFixed(1)} s (max ${maxD.toFixed(1)})${relance ? " · refaite" : ""}`);
       return json({ ok: true, audio: j.audio_data, mime, n: texte.length * (relance ? 2 : 1), d: Math.round(d * 10) / 10, long: d > maxD, relance });
