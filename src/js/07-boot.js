@@ -25,8 +25,8 @@ function handleImport(){
   const m = h.match(/^#(contacts|contacts-perso)=(.+)$/); if (!m) return false;
   let txt = ""; try { txt = decodeURIComponent(m[2]); } catch (e) { return false; }
   history.replaceState(null, "", location.pathname + location.search);
-  const n = importContacts(txt, m[1] === "contacts-perso" ? "perso" : "pro");
-  setTimeout(() => toast(`${n} contact${n > 1 ? "s" : ""} ${m[1] === "contacts-perso" ? "perso" : "pro"} ajouté${n > 1 ? "s" : ""}`), 400);
+  const sp = m[1] === "contacts-perso" ? "perso" : "pro";   // lot 2 (15/12) : un lien peut venir de n'importe où, rien ne change sans son oui
+  setTimeout(() => toast(`importer des contacts ${sp} depuis ce lien ?`, "oui", () => { const n = importContacts(txt, sp); toast(`${n} contact${n > 1 ? "s" : ""} ${sp} ajouté${n > 1 ? "s" : ""}`); }, 15000), 400);
   return true;
 }
 function handleShare(){
@@ -48,7 +48,7 @@ function handleShare(){
   }
   else if (p.get("focus")) { history.replaceState(null, "", location.pathname); const F = LS.get("tempo_focus", null); if (F) { startFocus(F.id, F.sp); } }
   else if (p.get("waze")) { history.replaceState(null, "", location.pathname); const q = p.get("waze"); setTimeout(() => jvWaze(q), 300); }
-  else if (p.get("chauffe")) { history.replaceState(null, "", location.pathname); const m = p.get("chauffe"); setTimeout(() => jvChauffeLien(m), 300); }
+  else if (p.get("chauffe")) { history.replaceState(null, "", location.pathname); const m = p.get("chauffe"); setTimeout(() => toast(m === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur votre planning ?", "oui", () => jvChauffeLien(m), 12000), 300); }   // lot 2 : confirmation
   else return false;
   return true;
 }

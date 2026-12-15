@@ -386,7 +386,7 @@ $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[dat
 { const f = cvContexte; cvContexte = async function(){
     let t = await f.apply(this, arguments);
     try {
-      const I = LEC.infos.filter(i => Date.now() - i.t < 24 * 3600e3).slice(-8);
+      const I = jvVerrouille() ? [] : LEC.infos.filter(i => Date.now() - i.t < 24 * 3600e3).slice(-8);   // lot 2 : rien des groupes, téléphone verrouillé
       if (I.length) t += `\nCe qui s'est dit dans ses groupes (24 h, pour info, rien à répondre) :\n` + I.map(i => `- ${i.nom} : ${i.x}`).join("\n");
       if (LEC.pile.length) t += `\n${LEC.pile.length} chose${LEC.pile.length > 1 ? "s" : ""} à vérifier dans la pile (il les trie d'un geste depuis l'accueil).`;
     } catch (e) {}

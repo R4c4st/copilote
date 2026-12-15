@@ -122,6 +122,11 @@ async function jvAssistFin(a){
   }
   JV_ASSIST = null;
 }
+/* lot 2 (15/12) · téléphone verrouillé (appui long) : ses messages et ses mails ne se lisent qu'une fois déverrouillé.
+   Agenda, tâches, météo, musique, maison restent libres (en voiture). */
+const jvVerrouille = () => !!(JV_ASSIST && JV_ASSIST.verrou);
+for (const k of ["derniers_messages", "mails", "lire_mail"]) { const f = JV_LOCAL[k]; if (f) JV_LOCAL[k] = async function(){ if (jvVerrouille()) return { info: "Téléphone verrouillé : ses messages et ses mails ne se lisent qu'une fois déverrouillé. Dis-le-lui en une phrase." }; return f.apply(this, arguments); }; }
+{ const f = jvEtatMessages; jvEtatMessages = async function(){ return jvVerrouille() ? ["(téléphone verrouillé : ses messages ne se lisent qu'une fois déverrouillé)"] : f.apply(this, arguments); }; }
 
 
 /* ======================================================================
