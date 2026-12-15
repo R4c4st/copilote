@@ -20,13 +20,6 @@ async function bloque(k: string, max: number) {   // trop d'échecs dans l'heure
   const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
   return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
 }
-/* 13/12/2026 · le verrou commun (60 échecs en une heure, venus de n'importe où) ne bloque plus que les adresses inconnues :
-   une adresse qui a donné le bon jeton ces deux derniers jours passe toujours. Le plafond par adresse (10 échecs) reste. */
-async function connue(ip: string) {
-  const { data: f } = await db.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle();
-  return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3;
-}
-function retenir(ip: string) { const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ } }
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
   return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -67,12 +60,11 @@ Deno.serve(async (req: Request) => {
     if (!c) return json({ error: "pas_init" }, 404);
     if (!okTok(b.jeton)) return json({ error: "bad_request" }, 400);
     // mêmes compteurs d'échecs que la mémoire : deviner la phrase ici ou là-bas, c'est le même plafond
-    if ((await bloque("mem:fail:" + ip, 10)) || ((await bloque("mem:fail:tous", 60)) && !(await connue(ip)))) return json({ error: "rate" }, 429);
+    if ((await bloque("mem:fail:" + ip, 10))) return json({ error: "rate" }, 429);
     if (!same(await sha(b.jeton), c.jeton_hash)) {
-      await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600);
+      await allow("mem:fail:" + ip, 10, 3600);
       return json({ error: "phrase" }, 403);
     }
-    retenir(ip);
 
     if (b.action === "cle") {
       const jwk = pubJwk(b.jwk);

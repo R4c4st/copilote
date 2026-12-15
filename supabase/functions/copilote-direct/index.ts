@@ -58,11 +58,9 @@ async function jetonOk(j: unknown, ip: string): Promise<string> {   // "" = d'ac
   if (j === undefined || j === null || j === "") return Date.now() < GRACE ? "" : "jeton";
   if (!okTokJ(j)) return "jeton";
   const d = await DBC(); if (!d) return "jeton";
-  const connue = async () => { const { data: f } = await d.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle(); return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3; };
-  if ((await tropJ(d, "mem:fail:" + ip, 10)) || ((await tropJ(d, "mem:fail:tous", 60)) && !(await connue()))) return "rate";
+  if (await tropJ(d, "mem:fail:" + ip, 10)) return "rate";
   const { data: c } = await d.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
-  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return "jeton"; }
-  const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ }
+  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return "jeton"; }
   return "";
 }
 const okKey = (k: unknown) => typeof k === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(k);
@@ -157,7 +155,7 @@ Deno.serve((req: Request) => {
       kh = await sha(m.key); cap = await capOf(kh); deja = await spent(kh);
       if (deja.usd + (MAX_SEC / 60) * USD_PER_MIN > cap) { dire({ t: "capped", month_usd: deja.usd, month_sec: deja.sec, cap_usd: cap }); return finir(); }
       try { up = await wsAvecEntete(`${RT_URL}?model=${encodeURIComponent(RT_MODEL)}`, { Authorization: "Bearer " + m.key }); }
-      catch (er) { const t = String((er as Error).message ?? er); return finir(/ 40[13]/.test(t) ? "key" : / 429/.test(t) ? "mistral_limit" : "mistral : " + t.slice(0, 120)); }
+      catch (er) { const t = String((er as Error).message ?? er); console.error("copilote-direct: connexion amont", t); return finir(/ 40[13]/.test(t) ? "key" : / 429/.test(t) ? "mistral_limit" : "service indisponible"); }
       const bias = (Array.isArray(m.bias) ? m.bias : []).map(String).map((s: string) => s.trim()).filter((s: string) => s && s.length < 120).slice(0, 80);
       const delai = [240, 320, 400, 480, 560, 640, 800].includes(+m.delay) ? +m.delay : 480;
       up.onmessage = (t: string) => {
@@ -168,9 +166,9 @@ Deno.serve((req: Request) => {
         else if (ty === "transcription.done") {
           compter().then(c => { dire({ t: "fin", ok: true, x: String(ev.text ?? "").trim(), sec: c ? c.sec : 0, cost_usd: c ? c.cost : 0, month_usd: deja.usd + (c ? c.cost : 0), month_sec: deja.sec + (c ? c.sec : 0), cap_usd: cap }); finir(); });
         }
-        else if (ty === "error") finir("mistral : " + String(ev.error?.message ?? ev.error?.code ?? "erreur").slice(0, 160));
+        else if (ty === "error") { console.error("copilote-direct: erreur amont", String(ev.error?.message ?? ev.error?.code ?? "").slice(0, 160)); finir("service indisponible"); }
       };
-      up.onclose = (why: string) => { if (!fini) finir("amont fermé : " + why); };
+      up.onclose = (why: string) => { if (!fini) { console.error("copilote-direct: amont fermé", why); finir("service indisponible"); } };
       up.send(JSON.stringify({ type: "session.update", session: { audio_format: { encoding: "pcm_s16le", sample_rate: 16000 }, language: "fr", target_streaming_delay_ms: delai, context_bias: bias, turn_detection: {} } }));
       pret = true; for (const x of file.splice(0)) up.send(x);
       dire({ t: "pret" });

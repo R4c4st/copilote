@@ -22,13 +22,6 @@ async function bloque(k: string, max: number) {   // trop d'échecs dans l'heure
   const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
   return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
 }
-/* 13/12/2026 · le verrou commun (60 échecs en une heure, venus de n'importe où) ne bloque plus que les adresses inconnues :
-   une adresse qui a donné le bon jeton ces deux derniers jours passe toujours. Le plafond par adresse (10 échecs) reste. */
-async function connue(ip: string) {
-  const { data: f } = await db.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle();
-  return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3;
-}
-function retenir(ip: string) { const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ } }
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
   return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -103,6 +96,15 @@ async function compter(mode: "hd" | "style", n: number) {
   try { const { error } = await db.rpc("copilote_voix_compte", { p_mois: mois(), p_mode: mode, p_n: n }); if (error) console.log("copilote-voix: compteur " + (error.code ?? "?")); } catch (_e) { console.log("copilote-voix: compteur injoignable"); }
 }
 
+/* plafond du mois : on compte d'abord (atomique côté base), puis on revérifie le total, pour que deux appels en même temps ne passent pas tous les deux */
+async function reserver(mode: "hd" | "style", n: number) {
+  const u = await usage();
+  if (!u || u[mode] + n > PLAFOND[mode]) return { ok: false, u };
+  await compter(mode, n);
+  const v = await usage();
+  return { ok: !!v && v[mode] <= PLAFOND[mode], u: v };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   const cors = { "Access-Control-Allow-Origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -119,9 +121,8 @@ Deno.serve(async (req: Request) => {
     const { data: c } = await db.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
     if (!c) return json({ error: "pas_init" }, 404);
     if (!okTok(b.jeton)) return json({ error: "bad_request" }, 400);
-    if ((await bloque("mem:fail:" + ip, 10)) || ((await bloque("mem:fail:tous", 60)) && !(await connue(ip)))) return json({ error: "rate" }, 429);
-    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
-    retenir(ip);
+    if ((await bloque("mem:fail:" + ip, 10))) return json({ error: "rate" }, 429);
+    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
 
     if (b.action === "etat") return json({ ok: true, pret: !!sa(), mois: (await usage()) ?? { hd: 0, style: 0 }, plafond: PLAFOND });
 
@@ -132,6 +133,9 @@ Deno.serve(async (req: Request) => {
       const expr = Math.min(5, Math.max(1, Math.round((+b.expr || 3.5) * 10) / 10));
       const essai = (fmt: string) => fetch(MISTRAL_TTS, { method: "POST", headers: { Authorization: "Bearer " + b.cle, "content-type": "application/json" },
         body: JSON.stringify({ model: "voxtral-mini-tts-3-0", input: texte, voice_id: b.voix, response_format: fmt, expressiveness: expr }) });
+      // Mistral est compté comme les autres, dans le compteur « hd » (le seul qui existe en base pour une voix non « style »)
+      const res0 = await reserver("hd", texte.length);
+      if (!res0.ok) return json({ error: "plafond", mois: res0.u, plafond: PLAFOND }, 402);
       let r = await essai("wav"), mime = "audio/wav";
       if (r.status === 400 || r.status === 422) { await r.text().catch(() => ""); console.log("copilote-voix: mistral wav " + r.status); /* jamais le texte dans les journaux */ r = await essai("mp3"); mime = "audio/mpeg"; }
       if (r.status === 401 || r.status === 403) return json({ error: "cle_mistral" }, 401);
@@ -144,7 +148,7 @@ Deno.serve(async (req: Request) => {
       let d = mime === "audio/wav" ? dureeWav(j.audio_data) : 0, relance = false;
       if (d > maxD) {
         const r2 = await essai(mime === "audio/wav" ? "wav" : "mp3"), j2 = r2.ok ? await r2.json().catch(() => ({})) : {};
-        if (j2.audio_data) { relance = true; const d2 = dureeWav(j2.audio_data); if (d2 && d2 < d) { j = j2; d = d2; } }
+        if (j2.audio_data) { relance = true; await compter("hd", texte.length); const d2 = dureeWav(j2.audio_data); if (d2 && d2 < d) { j = j2; d = d2; } }
       }
       console.log(`copilote-voix: mistral ${parle} car → ${d.toFixed(1)} s (max ${maxD.toFixed(1)})${relance ? " · refaite" : ""}`);
       return json({ ok: true, audio: j.audio_data, mime, n: texte.length * (relance ? 2 : 1), d: Math.round(d * 10) / 10, long: d > maxD, relance });
@@ -155,7 +159,7 @@ Deno.serve(async (req: Request) => {
     // les voix françaises Chirp 3 HD, avec leur genre
     if (b.action === "voix") {
       const r = await google("/voices?languageCode=fr-FR");
-      if (!r.ok) return json({ error: "google", status: r.status, detail: String(r.j?.error?.message ?? "").slice(0, 200) }, 502);
+      if (!r.ok) { console.error("copilote-voix: google voix", r.status, String(r.j?.error?.message ?? "").slice(0, 200)); return json({ error: "google", status: r.status, detail: "service indisponible" }, 502); }
       const voix = ((r.j.voices ?? []) as { name: string; ssmlGender: string }[])
         .filter(v => /^fr-FR-Chirp3-HD-/.test(v.name))
         .map(v => ({ nom: v.name, genre: v.ssmlGender === "MALE" ? "homme" : v.ssmlGender === "FEMALE" ? "femme" : "?" }))
@@ -168,8 +172,9 @@ Deno.serve(async (req: Request) => {
       const texte = String(b.texte ?? "").trim().slice(0, MAX_TEXTE);
       const mode = b.mode === "style" ? "style" : "hd";
       if (!texte || !okVoix(b.voix)) return json({ error: "bad_request" }, 400);
-      const u = await usage();
-      if (!u || u[mode] + texte.length > PLAFOND[mode]) return json({ error: "plafond", mois: u, plafond: PLAFOND }, 402);
+      const res = await reserver(mode, texte.length);
+      if (!res.ok) return json({ error: "plafond", mois: res.u, plafond: PLAFOND }, 402);
+      const u = res.u!;
       const court = (b.voix as string).replace(/^fr-FR-Chirp3-HD-/, "");
       const style = String(b.style ?? "").trim().slice(0, 600);
       const essai = async (enc: string) => google("/text:synthesize", { method: "POST", body: JSON.stringify(mode === "style"
@@ -177,13 +182,13 @@ Deno.serve(async (req: Request) => {
         : { input: { text: texte }, voice: { languageCode: "fr-FR", name: b.voix }, audioConfig: { audioEncoding: enc } }) });
       let r = await essai("MP3"), mime = "audio/mpeg";
       if (!r.ok && r.status === 400) { r = await essai("LINEAR16"); mime = "audio/wav"; }
-      if (!r.ok || !r.j.audioContent) return json({ error: "google", status: r.status, detail: String(r.j?.error?.message ?? "").slice(0, 200) }, 502);
-      await compter(mode, texte.length);
-      return json({ ok: true, audio: r.j.audioContent, mime, mois: { ...u, [mode]: u[mode] + texte.length } });
+      if (!r.ok || !r.j.audioContent) { console.error("copilote-voix: google dire", r.status, String(r.j?.error?.message ?? "").slice(0, 200)); return json({ error: "google", status: r.status, detail: "service indisponible" }, 502); }
+      return json({ ok: true, audio: r.j.audioContent, mime, mois: u });
     }
 
     return json({ error: "action" }, 400);
-  } catch (_e) {
+  } catch (e) {
+    console.error("copilote-voix: server", e);
     return json({ error: "server" }, 500);
   }
 });

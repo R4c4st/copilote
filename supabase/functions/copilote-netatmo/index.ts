@@ -8,6 +8,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // remise à la connexion (pour piloter, y compris depuis les alertes de lieu quand l'appli est fermée).
 // Identifiant et secret de l'app Netatmo : secrets Supabase NETATMO_CLIENT_ID / NETATMO_CLIENT_SECRET. Jamais dans le code.
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+// adresses de retour permises : celles que l'appli envoie vraiment (PWA, ou retour natif)
+const REDIRECTS = ["https://r4c4st.github.io/copilote/", "copilote://gauth"];
 const ORIGINS = ["https://r4c4st.github.io", "https://localhost", "http://localhost", "capacitor://localhost"];
 const API = "https://api.netatmo.com";
 const SCOPE = "read_thermostat write_thermostat";
@@ -17,13 +19,6 @@ const ipOf = (req: Request) => (req.headers.get("cf-connecting-ip") ?? (req.head
 async function allow(k: string, max: number, win: number) {
   try { const { data, error } = await db.rpc("tempo_hit", { p_k: k, p_max: max, p_win: win }); return error ? true : data !== false; } catch (_e) { return true; }
 }
-/* 13/12/2026 · le verrou commun (60 échecs en une heure, venus de n'importe où) ne bloque plus que les adresses inconnues :
-   une adresse qui a donné le bon jeton ces deux derniers jours passe toujours. Le plafond par adresse (10 échecs) reste. */
-async function connue(ip: string) {
-  const { data: f } = await db.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle();
-  return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3;
-}
-function retenir(ip: string) { const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ } }
 async function sha(s: string, sel = "copilote-memoire:") {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sel + s));
   return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -76,7 +71,8 @@ async function api(path: string, params: Record<string, string> = {}, post = fal
         : await fetch(API + "/api/" + path + (params && Object.keys(params).length ? "?" + q : ""), { headers: { Authorization: "Bearer " + t }, signal: AbortSignal.timeout(8000) });
       res = { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) as Record<string, unknown> };
     } catch (e) {
-      res = { ok: false, status: 0, j: { error: "reseau: " + String((e as Error)?.message ?? e).slice(0, 60) } };
+      console.error("copilote-netatmo: réseau", String((e as Error)?.message ?? e).slice(0, 60));
+      res = { ok: false, status: 0, j: { error: "reseau" } };
     }
     if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) break;
     if (essai === 0) await new Promise(r => setTimeout(r, 1000));
@@ -87,7 +83,8 @@ async function api(path: string, params: Record<string, string> = {}, post = fal
 }
 const errNet = (r: { status: number; j: Record<string, unknown> }) => {
   const e = r.j?.error as Record<string, unknown> | string | undefined;
-  return { error: "netatmo", status: r.status, detail: String(typeof e === "object" ? e?.message ?? "" : e ?? "").slice(0, 160) };
+  console.error("copilote-netatmo: refus", r.status, String(typeof e === "object" ? e?.message ?? "" : e ?? "").slice(0, 160));
+  return { error: "netatmo", status: r.status, detail: "service indisponible" };
 };
 
 /* la maison qui a le chauffage, en clair : pièces, températures, consignes, mode, plannings */
@@ -124,8 +121,6 @@ Deno.serve(async (req: Request) => {
     const b = await req.json();
     const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:" + ip).maybeSingle();
     if (f && f.n >= 10 && Date.parse(f.win_start) > Date.now() - 3600e3) return json({ error: "rate" }, 429);
-    const { data: g } = await db.from("tempo_rate").select("n,win_start").eq("k", "net:fail:tous").maybeSingle();
-    if (g && g.n >= 60 && Date.parse(g.win_start) > Date.now() - 3600e3 && !(await connue(ip))) return json({ error: "rate" }, 429);
     const row = await ligne();
 
     // qui parle : le jeton de la mémoire (connexion) ou la clé maison (pilotage)
@@ -135,23 +130,22 @@ Deno.serve(async (req: Request) => {
       viaJeton = !!c && same(await sha(b.jeton), c.jeton_hash);
     }
     if (!viaJeton && okTok(b.cle) && row?.cle_hash) viaCle = same(await sha(b.cle, "copilote-netatmo:"), row.cle_hash);
-    if (!viaJeton && !viaCle) { await allow("net:fail:" + ip, 10, 3600); await allow("net:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
-    retenir(ip);
+    if (!viaJeton && !viaCle) { await allow("net:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
 
     const pret = !!CID() && !!CSEC();
     if (b.action === "etat") return json({ ok: true, pret, connecte: !!row?.refresh });
     if (!pret) return json({ error: "config" }, 503);
 
     if (b.action === "lien") {
-      if (!viaJeton || typeof b.state !== "string" || !/^[A-Za-z0-9_-]{8,80}$/.test(b.state) || typeof b.redirect_uri !== "string") return json({ error: "bad_request" }, 400);
+      if (!viaJeton || typeof b.state !== "string" || !/^[A-Za-z0-9_-]{8,80}$/.test(b.state) || typeof b.redirect_uri !== "string" || !REDIRECTS.includes(b.redirect_uri)) return json({ error: "bad_request" }, 400);
       const u = new URL(API + "/oauth2/authorize");
       u.search = new URLSearchParams({ client_id: CID(), redirect_uri: b.redirect_uri, scope: SCOPE, state: b.state }).toString();
       return json({ ok: true, url: u.toString() });
     }
     if (b.action === "code") {
-      if (!viaJeton || typeof b.code !== "string" || b.code.length > 400 || typeof b.redirect_uri !== "string") return json({ error: "bad_request" }, 400);
+      if (!viaJeton || typeof b.code !== "string" || b.code.length > 400 || typeof b.redirect_uri !== "string" || !REDIRECTS.includes(b.redirect_uri)) return json({ error: "bad_request" }, 400);
       const t = await tokenPost({ grant_type: "authorization_code", client_id: CID(), client_secret: CSEC(), code: b.code, redirect_uri: b.redirect_uri, scope: SCOPE });
-      if (!t.j.access_token || !t.j.refresh_token) return json({ error: "netatmo", detail: String(t.j.error ?? "").slice(0, 80) }, 502);
+      if (!t.j.access_token || !t.j.refresh_token) { console.error("copilote-netatmo: jeton", String(t.j.error ?? "").slice(0, 80)); return json({ error: "netatmo", detail: "service indisponible" }, 502); }
       const cle = b64u(crypto.getRandomValues(new Uint8Array(32)));
       await jetonsDe(t.j, { cle_hash: await sha(cle, "copilote-netatmo:"), home_id: null });
       const m = await maison(null);
