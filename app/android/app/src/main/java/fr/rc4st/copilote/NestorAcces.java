@@ -79,7 +79,13 @@ public class NestorAcces extends AccessibilityService {
         return false;
     }
 
-    static boolean diagOn(Context c) { return prefs(c).getBoolean("diag", false); }
+    /** audit : le mode diagnostic s'arrête seul au bout de 30 min */
+    static boolean diagOn(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("diag", false)) return false;
+        if (System.currentTimeMillis() > p.getLong("diagFin", 0L)) { p.edit().putBoolean("diag", false).apply(); return false; }
+        return true;
+    }
 
     @Override
     protected void onServiceConnected() {

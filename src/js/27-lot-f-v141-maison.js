@@ -126,6 +126,10 @@ async function haVerifie(cx, voie){
   HA_IDOK = { url: cx.url, at: Date.now(), id };
   return { ok: true, id };
 }
+async function haChezSoi(){
+  if (!haHttp() || !(NV >= 3)) return true;
+  try { const pe = await tn("presEtat"), W = (presLoc().wifis || {})[pe && pe.wifi]; return !!(W && W.k === "maison"); } catch (e) { return false; }
+}
 async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
@@ -133,8 +137,11 @@ async function haReq(method, path, body, ms){
   const natif = !!haHttp(), t = ms || HA_TO;
   // v169 : les voies possibles, dans l'ordre : l'adresse de la maison (si ce n'est pas du http depuis une page https), puis celle du dehors
   const voies = [];
-  if (haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
-  if (cx.ext && cx.ext !== cx.url) voies.push({ base: cx.ext, ext: true });
+  // audit : dans l'appli, le jeton ne part vers l'adresse locale que si le Wi-Fi actuel est celui de la maison (navigateur : inchangé)
+  const chezSoi = await haChezSoi();
+  if (chezSoi && haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
+  if (cx.ext && (cx.ext !== cx.url || !chezSoi)) voies.push({ base: cx.ext, ext: true });
+  if (!voies.length && !chezSoi) return { ok: false, err: "hors_maison", dit: "Hors de chez vous, il faut l'adresse Nabu Casa (réglages › Connexions › Maison)." };
   if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoutez l'adresse du dehors (https) dans les réglages." };
   let der = null;
   for (let k = 0; k < voies.length; k++) {

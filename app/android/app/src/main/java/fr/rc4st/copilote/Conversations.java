@@ -94,7 +94,7 @@ final class Conversations {
         return "SMS";
     }
 
-    /** un des prénoms choisis pour Snapchat (« Léo », « Léo 🦊 », « Martin_c54 » ; la liste vide n'en laisse passer aucun) */
+    /** un des prénoms choisis pour Snapchat (« Léo », « Léo 🦊 », « paul_x12 » ; la liste vide n'en laisse passer aucun) */
     static boolean snapPermis(Context c, String nom) {
         String n = " " + norm(nom) + " ";
         for (String p : snapNoms(c).split("[,;\\n]")) {

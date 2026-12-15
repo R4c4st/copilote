@@ -81,7 +81,7 @@ import org.json.JSONObject;
     permissions = {
         @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "mic"),
         @Permission(strings = { Manifest.permission.READ_CONTACTS }, alias = "contacts"),
-        @Permission(strings = { Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS }, alias = "sms"),
+        @Permission(strings = { Manifest.permission.READ_SMS }, alias = "sms"),
         @Permission(strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, alias = "loc"),
         @Permission(strings = { Manifest.permission.BLUETOOTH_CONNECT }, alias = "bt"),
         @Permission(strings = { Manifest.permission.ACTIVITY_RECOGNITION }, alias = "mouv"),
@@ -102,7 +102,7 @@ import org.json.JSONObject;
 public class TempoNativePlugin extends Plugin {
 
     static final String PREFS = "tempo_native";
-    static final int NATIVE_BUILD = 50;
+    static final int NATIVE_BUILD = 51;
 
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -627,11 +627,11 @@ public class TempoNativePlugin extends Plugin {
         if (call.getData().has("on")) {
             boolean on = call.getBoolean("on", false);
             SharedPreferences.Editor ed = p.edit().putBoolean("diag", on);
-            if (on) ed.putString("diagL", "[]");
+            if (on) ed.putString("diagL", "[]").putLong("diagFin", System.currentTimeMillis() + 30L * 60000L);
             ed.apply();
         }
         JSObject r = new JSObject();
-        r.put("on", p.getBoolean("diag", false));
+        r.put("on", NestorAcces.diagOn(getContext()));
         try { r.put("lignes", new JSArray(p.getString("diagL", "[]"))); } catch (Exception e) { r.put("lignes", new JSArray()); }
         call.resolve(r);
     }
@@ -1780,11 +1780,18 @@ public class TempoNativePlugin extends Plugin {
     // signé par la clé de Nestor, chaque fichier vérifié sur son empreinte. Un échec laisse la version actuelle en place.
     private static final String WEB_BASE = "https://r4c4st.github.io/copilote/";
 
+    // audit : une seule mise à jour à la fois
+    private static final java.util.concurrent.atomic.AtomicBoolean MAJ_EN_COURS = new java.util.concurrent.atomic.AtomicBoolean(false);
+
     @PluginMethod
     public void updateWeb(PluginCall call) {
         final String version = call.getString("version", "").replaceAll("[^0-9]", "");
         if (version.isEmpty()) {
             call.reject("bad_request");
+            return;
+        }
+        if (!MAJ_EN_COURS.compareAndSet(false, true)) {
+            call.reject("update: déjà en cours");
             return;
         }
         new Thread(() -> {
@@ -1797,25 +1804,34 @@ public class TempoNativePlugin extends Plugin {
                 if (!SignatureWeb.signee(man, sig, cle)) throw new Exception("signature refusée");
                 JSONObject m = new JSONObject(new String(man, StandardCharsets.UTF_8));
                 if (!version.equals(String.valueOf(m.optLong("build")))) throw new Exception("manifeste d'une autre version");
+                // audit : pas de retour en arrière (build plus ancien que le dernier accepté) ni de page trop récente pour cet APK
+                long build = m.optLong("build");
+                if (build < prefs().getLong("web_build_max", 0L)) throw new Exception("version plus ancienne que la dernière acceptée");
+                if (m.optLong("minNative", 0L) > NATIVE_BUILD) throw new Exception("page trop récente pour cet APK");
                 JSONObject fichiers = m.getJSONObject("fichiers");
                 if (!fichiers.has("index.html")) throw new Exception("manifeste sans index.html");
                 File root = new File(getContext().getFilesDir(), "web");
                 File dir = new File(root, version);
-                dir.mkdirs();
+                // audit : tout est écrit dans un dossier temporaire, puis bascule d'un coup (une panne ne laisse pas une page tronquée)
+                File tmp = new File(root, ".tmp-" + version);
+                deleteRec(tmp);
+                tmp.mkdirs();
                 Iterator<String> noms = fichiers.keys();
                 while (noms.hasNext()) {
                     String f = noms.next();
                     if (!f.matches("[a-z0-9_-]+\\.html")) throw new Exception("nom refusé");
                     byte[] b = downloadBytes(WEB_BASE + f + q);
                     if (!SignatureWeb.empreinte(b).equals(fichiers.getString(f))) throw new Exception("empreinte de " + f);
-                    try (OutputStream o = new FileOutputStream(new File(dir, f))) { o.write(b); }
+                    try (OutputStream o = new FileOutputStream(new File(tmp, f))) { o.write(b); }
                 }
-                File index = new File(dir, "index.html");
+                File index = new File(tmp, "index.html");
                 if (!index.exists() || index.length() < 2000) throw new Exception("index.html incomplet");
+                deleteRec(dir);
+                if (!tmp.renameTo(dir)) throw new Exception("bascule impossible");
                 // ménage : on ne garde que cette version
                 File[] olds = root.listFiles();
                 if (olds != null) for (File o : olds) if (!o.getName().equals(version)) deleteRec(o);
-                prefs().edit().putBoolean("web_pending", true).putString("web_version", version).apply();
+                prefs().edit().putBoolean("web_pending", true).putString("web_version", version).putLong("web_build_max", build).apply();
                 getContext()
                     .getSharedPreferences(com.getcapacitor.plugin.WebView.WEBVIEW_PREFS_NAME, Activity.MODE_PRIVATE)
                     .edit()
@@ -1825,6 +1841,8 @@ public class TempoNativePlugin extends Plugin {
                 getBridge().setServerBasePath(dir.getAbsolutePath());
             } catch (Exception e) {
                 call.reject("update: " + e.getMessage());
+            } finally {
+                MAJ_EN_COURS.set(false);
             }
         }).start();
     }
