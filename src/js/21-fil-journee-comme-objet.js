@@ -276,7 +276,7 @@ function filChips(it){
   if (!m._fil) { m._fil = true; m.addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (!b || !cur) return; e.stopPropagation(); const k = b.dataset.n; if (cur[k]) delete cur[k]; else cur[k] = true; save(); filChips(cur); try { render(); } catch (er) {} if (k === "pilier" && cur.pilier) toast("pilier : protégé, il ne disparaîtra jamais en silence"); }, true); }
 }
 var JV_FIL_TOOLS = [{ name: "imprevu", description: "Un imprévu le retient maintenant (SAV urgent, appel qui dure, client, panne, enfant malade…) : Nestor bloque ce temps sur le fil du jour et décale tout seul ce qui est souple ; les rendez-vous et l'heure fixe restent. Donne l'heure de fin si elle est dite, sinon la durée (estimation raisonnable : 60 min).",
-  input_schema: { type: "object", properties: { minutes: { type: "integer", description: "durée en minutes" }, jusqu_a: { type: "string", description: "HH:MM s'il dit jusqu'à quelle heure" }, quoi: { type: "string", description: "court : « SAV Client Martin », « appel de Cédric »" } } } }];
+  input_schema: { type: "object", properties: { minutes: { type: "integer", description: "durée en minutes" }, jusqu_a: { type: "string", description: "HH:MM s'il dit jusqu'à quelle heure" }, quoi: { type: "string", description: "court : « SAV Client Martin », « appel de Luc »" } } } }];
 JV_LOCAL.imprevu = async x => {
   let fin = 0; const t = today();
   if (/^\d{1,2}:\d{2}$/.test(x.jusqu_a || "")) fin = filMs(t, x.jusqu_a.padStart(5, "0"));

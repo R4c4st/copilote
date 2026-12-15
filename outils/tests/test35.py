@@ -17,7 +17,7 @@ const lnm = new Proxy({}, { get: (t, k) => {
 const tnm = new Proxy({}, { get: (t, k) => k === 'then' ? undefined : k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : k === 'info' ? (async () => ({ native: 36 })) : (async () => ({})) });
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'LocalNotifications' ? lnm : k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Cédric, Matéo' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Luc, Noé' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 """
 async def main():
@@ -34,7 +34,7 @@ async def main():
         await pg.evaluate("""(() => { switchSpace('pro'); const d1 = ymd(addDays(1)), d2 = ymd(addDays(2)), n = Date.now(); LS.set('tempo_push', true);
           const it = (id, title, o) => Object.assign({ id, title, cat: 'tache', due: d1, time: '10:00', u: 2, done: false, created: n }, o);
           S.items = [ it('za', 'Tâche normale'), it('zb', 'Tâche urgente', { u: 3, time: '11:00' }), it('zc', 'Tâche plus tard', { u: 1, time: '12:00' }),
-            it('zd', 'Rendez-vous client', { cat: 'rdv', time: '14:00' }), it('ze', 'SAV Fromagerie', { cat: 'rdv', time: '09:00', pour: 'Cédric' }),
+            it('zd', 'Rendez-vous client', { cat: 'rdv', time: '14:00' }), it('ze', 'SAV Fromagerie', { cat: 'rdv', time: '09:00', pour: 'Luc' }),
             it('zf', 'À attribuer', { pour: '?', time: '15:00' }) ];
           for (let k = 0; k < 8; k++) S.items.push(it('zg' + k, 'Chargée ' + k, { due: d2, time: String(8 + k).padStart(2, '0') + ':30' }));
           save(); })()""")
@@ -65,7 +65,7 @@ async def main():
         # déléguer : la feuille d'édition
         await pg.evaluate("hide(); openEdit(S.items.find(i => i.id === 'zd'))"); await pg.wait_for_timeout(400)
         r["pour_chips"] = await pg.evaluate("[$('ePour').style.display !== 'none', [...$('ePour').children].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''))]")
-        await pg.evaluate("[...$('ePour').children].find(b => b.textContent === 'Matéo').click()"); await pg.wait_for_timeout(100)
+        await pg.evaluate("[...$('ePour').children].find(b => b.textContent === 'Noé').click()"); await pg.wait_for_timeout(100)
         r["pour_aide"] = await pg.evaluate("$('lPourH').textContent")
         await pg.evaluate("$('eSave').click()"); await pg.wait_for_timeout(500)
         r["pour_enregistre"] = await pg.evaluate("[S.items.find(i => i.id === 'zd').pour, (document.querySelector(\".it[data-id='zd'] .pourb\") || {}).textContent || itHTML(S.items.find(i => i.id === 'zd')).match(/pourb\">([^<]*)/)[1]]")

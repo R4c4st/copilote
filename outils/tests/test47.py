@@ -12,7 +12,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
   return async o => { __tn.push([k, o || null]); return k === 'info' || k === 'webReady' ? { native: 40 } : {}; };
 }});
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Luc' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 """
 async def essai(b, casse, build):

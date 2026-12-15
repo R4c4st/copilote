@@ -30,11 +30,9 @@ async function jetonOk(j: unknown, ip: string): Promise<string> {   // "" = d'ac
   if (j === undefined || j === null || j === "") return Date.now() < GRACE ? "" : "jeton";
   if (!okTokJ(j)) return "jeton";
   const d = await DBC(); if (!d) return "jeton";
-  const connue = async () => { const { data: f } = await d.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle(); return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3; };
-  if ((await tropJ(d, "mem:fail:" + ip, 10)) || ((await tropJ(d, "mem:fail:tous", 60)) && !(await connue()))) return "rate";
+  if (await tropJ(d, "mem:fail:" + ip, 10)) return "rate";
   const { data: c } = await d.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
-  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return "jeton"; }
-  const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ }
+  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return "jeton"; }
   return "";
 }
 const tooBig = (req: Request, max: number) => +(req.headers.get("content-length") ?? 0) > max;
@@ -67,8 +65,10 @@ Deno.serve(async (req: Request) => {
     } else return json({ error: "bad_action" }, 400);
     const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: p });
     const j = await r.json();
+    if (!r.ok) { console.error("tempo-google: google", r.status, String(j?.error ?? ""), String(j?.error_description ?? "").slice(0, 160)); return json({ error: typeof j?.error === "string" ? j.error.slice(0, 40) : "google" }, r.status); }
     return json(j, r.status);
-  } catch (_e) {
+  } catch (e) {
+    console.error("tempo-google: server", e);
     return json({ error: "server" }, 500);
   }
 });

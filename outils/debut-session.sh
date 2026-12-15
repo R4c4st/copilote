@@ -3,7 +3,7 @@
 # en arrière-plan (≈ 1 min, sans IA, sans token). Index dans graphify-out/ et .token-savior-cache.json (non versionnés).
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/..}" || exit 0
 D="$PWD"
-( for p in graphify:graphifyy ts:token-savior-recall; do
+( for p in graphify:graphifyy==0.9.130 ts:token-savior-recall==4.24.0; do
     command -v "${p%%:*}" >/dev/null 2>&1 || pip install -q --break-system-packages "${p#*:}" >/dev/null 2>&1 || pip install -q "${p#*:}" >/dev/null 2>&1
   done
   WORKSPACE_ROOTS="$D" ts --no-daemon use "$D" >/dev/null 2>&1

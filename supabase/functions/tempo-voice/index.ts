@@ -53,11 +53,9 @@ async function jetonOk(j: unknown, ip: string): Promise<string> {   // "" = d'ac
   if (j === undefined || j === null || j === "") return Date.now() < GRACE ? "" : "jeton";
   if (!okTokJ(j)) return "jeton";
   const d = await DBC(); if (!d) return "jeton";
-  const connue = async () => { const { data: f } = await d.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle(); return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3; };
-  if ((await tropJ(d, "mem:fail:" + ip, 10)) || ((await tropJ(d, "mem:fail:tous", 60)) && !(await connue()))) return "rate";
+  if (await tropJ(d, "mem:fail:" + ip, 10)) return "rate";
   const { data: c } = await d.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
-  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return "jeton"; }
-  const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ }
+  if (!c || !sameJ(await shaJ(j as string), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return "jeton"; }
   return "";
 }
 const tooBig = (req: Request, max: number) => +(req.headers.get("content-length") ?? 0) > max;
@@ -124,19 +122,19 @@ Deno.serve(async (req: Request) => {
       if (r.status === 429) {
         const d2 = (await r.text()).slice(0, 300);
         console.log("tempo-voice: mistral 429 (2) " + d2);
-        return json({ error: "mistral_limit", detail: d2 || d1 }, 429);
+        return json({ error: "mistral_limit", detail: "limite atteinte" }, 429);
       }
     }
     if (r.status === 400 || r.status === 422) {
       detail = (await r.text()).slice(0, 300);
       const looksFormat = /format|decod|codec|unsupported|invalid (audio|file)|could not (read|process)/i.test(detail);
       if (bias.length && !looksFormat) { r = await call(false); detail = ""; }
-      else return json({ error: "format", detail }, 415);
-      if (r.status === 400 || r.status === 422) return json({ error: "format", detail: (await r.text()).slice(0, 300) }, 415);
+      else { console.error("tempo-voice: format", detail); return json({ error: "format", detail: "audio refusé" }, 415); }
+      if (r.status === 400 || r.status === 422) { console.error("tempo-voice: format", (await r.text()).slice(0, 300)); return json({ error: "format", detail: "audio refusé" }, 415); }
     }
-    if (r.status === 401 || r.status === 403) { const d = (await r.text()).slice(0, 300); console.log("tempo-voice: mistral " + r.status + " " + d); return json({ error: "key", detail: d }, 401); }
-    if (r.status === 429) return json({ error: "mistral_limit", detail: (await r.text()).slice(0, 300) }, 429);
-    if (!r.ok) { const d = (await r.text()).slice(0, 300); console.log("tempo-voice: mistral " + r.status + " " + d); return json({ error: "mistral", status: r.status, detail: d }, 502); }
+    if (r.status === 401 || r.status === 403) { const d = (await r.text()).slice(0, 300); console.error("tempo-voice: mistral " + r.status + " " + d); return json({ error: "key", detail: "clé refusée" }, 401); }
+    if (r.status === 429) { console.error("tempo-voice: mistral 429", (await r.text()).slice(0, 300)); return json({ error: "mistral_limit", detail: "limite atteinte" }, 429); }
+    if (!r.ok) { const d = (await r.text()).slice(0, 300); console.error("tempo-voice: mistral " + r.status + " " + d); return json({ error: "mistral", status: r.status, detail: "service indisponible" }, 502); }
 
     const j = await r.json();
     const sec = Math.max(0, +(j?.usage?.prompt_audio_seconds ?? 0) || dur || 0);
@@ -144,6 +142,7 @@ Deno.serve(async (req: Request) => {
     await db.from("tempo_voice_usage").insert({ key_hash: kh, device, month: month(), seconds: sec, cost_usd: cost });
     return json({ ok: true, text: String(j?.text ?? "").trim(), sec, cost_usd: cost, month_usd: s.usd + cost, month_sec: s.sec + sec, cap_usd: cap });
   } catch (e) {
-    return json({ error: "server", detail: String((e as Error).message ?? e).slice(0, 200) }, 500);
+    console.error("tempo-voice: server", e);
+    return json({ error: "server", detail: "erreur serveur" }, 500);
   }
 });

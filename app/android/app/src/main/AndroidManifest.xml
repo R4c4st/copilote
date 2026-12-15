@@ -160,7 +160,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- lot 68 : le Hub lit l'historique des textos et y répond directement (rien ne part sans un geste) -->
+    <!-- lot 68 : le Hub lit l'historique des textos ; audit : pas de permission d'envoi, la réponse passe par la notification -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

@@ -21,13 +21,13 @@ const tnm = new Proxy({}, { get: (t, k) => {
 }});
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric', contacts: '' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Luc', contacts: '' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 localStorage.setItem('zap_space', '"pro"');
 localStorage.setItem('tempo_colis', JSON.stringify([{ id: 'k1', st: 'dispo', carrier: 'Mondial Relay', shop: 'Vinted', place: 'Tabac du Centre', code: '123456', firstAt: Date.now() - 864e5, lastAt: Date.now() - 864e5, until: J(4) }]));
 localStorage.setItem('copilote_sejours', JSON.stringify([{ id: 's1', lieu: 'Client Martin', ville: 'Meaux', du: J(-1), au: J(2), at: Date.now(), h: { nom: 'BnB du Parc', ville: 'Serris', du: J(-1), n: 3 } }]));
 """
-RES = {"resume": "Thomas valide le devis, monsieur.", "suite": "Vous pouvez le remercier.", "tache": {"titre": "Commander le matériel Martin", "date": "", "heure": ""}}
+RES = {"resume": "Thomas valide le devis, monsieur.", "suite": "Vous pouvez le remercier.", "tache": {"titre": "Commander le matériel Zeta", "date": "", "heure": ""}}
 PARSE = {"quoi": "le colis Amazon", "type": "colis", "qui": [], "mots": ["Amazon"], "jusqu_au": ""}
 async def main():
     async with async_playwright() as p:
@@ -60,12 +60,12 @@ async def main():
         r["bande_perso_rien"] = await pg.evaluate("$('sejB') ? $('sejB').hidden : 'absente'")
         # 3. les veilles
         r["outil"] = await pg.evaluate("jvOutils().some(t => t.name === 'veiller')")
-        await pg.evaluate("veilApply({ quoi: 'le mail de Thomas pour le devis', type: 'mail', qui: ['Thomas Martin'], mots: ['devis'], jusqu_au: jvAjoute(today(), 1) })"); await pg.wait_for_timeout(800)
+        await pg.evaluate("veilApply({ quoi: 'le mail de Thomas pour le devis', type: 'mail', qui: ['Paul Martin'], mots: ['devis'], jusqu_au: jvAjoute(today(), 1) })"); await pg.wait_for_timeout(800)
         r["ajoute"] = await pg.evaluate("__tn.filter(x => x[0] === 'veilleAjoute').map(x => [x[1].quoi, x[1].type, x[1].qui, x[1].mots, x[1].jusqu > Date.now(), x[1].sp])")
         r["bande_veille"] = await pg.evaluate("$('veilB') && !$('veilB').hidden ? $('veilB').textContent : null")
         r["contexte"] = await pg.evaluate("cvContexte().then(c => (c.match(/Ses veilles[\\s\\S]*/) || [''])[0].slice(0, 160))")
         # elle arrive (le téléphone l'a vue) : bande dorée, toast, feuille avec résumé et suite
-        await pg.evaluate("""(() => { const v = window.__V[0]; v.etat = 'arrive'; v.arrive = { t: Date.now(), app: 'Gmail', pkg: 'com.google.android.gm', titre: 'Thomas Martin', texte: 'Re: Devis Martin — c\\'est validé, on lance.', cle: 'k', h: 'abc' }; window.__veilCb && window.__veilCb({}); })()""")
+        await pg.evaluate("""(() => { const v = window.__V[0]; v.etat = 'arrive'; v.arrive = { t: Date.now(), app: 'Gmail', pkg: 'com.google.android.gm', titre: 'Paul Martin', texte: 'Re: Devis Zeta — c\\'est validé, on lance.', cle: 'k', h: 'abc' }; window.__veilCb && window.__veilCb({}); })()""")
         await pg.wait_for_timeout(800)
         r["bande_arrive"] = await pg.evaluate("[$('veilB').classList.contains('ar'), $('veilB').textContent]")
         await pg.evaluate("$('veilB').click()"); await pg.wait_for_timeout(1200)
@@ -73,7 +73,7 @@ async def main():
         r["vu"] = await pg.evaluate("__tn.some(x => x[0] === 'veilleVu')")
         if os.environ.get("SHOTS"): await pg.screenshot(path="/tmp/veil71_arrivee.png")
         await pg.evaluate("$('veilAct').querySelector('[data-k=tache]').click()"); await pg.wait_for_timeout(300)
-        r["tache"] = await pg.evaluate("S.items.some(i => i.title === 'Commander le matériel Martin')")
+        r["tache"] = await pg.evaluate("S.items.some(i => i.title === 'Commander le matériel Zeta')")
         await pg.evaluate("$('veilAct').querySelector('[data-k=pasca]').click()"); await pg.wait_for_timeout(500)
         r["pas_ca"] = await pg.evaluate("[__tn.filter(x => x[0] === 'veilleEtat').map(x => x[1].etat), $('veilB').classList.contains('ar')]")
         # toujours rien : la relance préparée

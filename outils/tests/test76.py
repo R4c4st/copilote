@@ -7,7 +7,7 @@ def at(d, hm): return datetime.datetime.fromisoformat(d + "T" + hm + ":00+01:00"
 HA = "http://192.168.1.50:8123"
 TOKEN = "eyFAUXjetonHA0123456789abcdefghijklmnopqrstuvwxyzABCDEF.faux.jeton"
 INIT = """
-window.__tn = []; window.__haReq = []; window.__haCleartext = false; window.__nat = 46;
+window.__tn = []; window.__haReq = []; window.__haCleartext = false; window.__nat = 46; window.__wifi = 'WifiMaisonTest';
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 const capHttp = { request: async o => {   // le CapacitorHttp de l'appli, simulé : la vraie requête part par fetch vers le faux Home Assistant
   window.__haReq.push({ url: o.url, method: o.method, auth: !!(o.headers && o.headers.Authorization), dr: o.disableRedirects === true });
@@ -15,9 +15,10 @@ const capHttp = { request: async o => {   // le CapacitorHttp de l'appli, simul�
   const r = await fetch(o.url, { method: o.method, headers: o.headers, body: o.data === undefined ? undefined : JSON.stringify(o.data) });
   const tx = await r.text(); let d = tx; try { d = JSON.parse(tx); } catch (e) {}
   return { status: r.status, data: d, headers: {} }; } };
-if (!window.__pwa) window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'CapacitorHttp' ? capHttp : k === 'TempoNative' ? new Proxy({}, { get: (a, m) => m === 'then' ? undefined : (m === 'addListener' ? () => Promise.resolve({ remove(){} }) : async o => { __tn.push(m); return m === 'info' ? { native: window.__nat } : { ok: true }; }) }) : gen() }) };
+if (!window.__pwa) window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'CapacitorHttp' ? capHttp : k === 'TempoNative' ? new Proxy({}, { get: (a, m) => m === 'then' ? undefined : (m === 'addListener' ? () => Promise.resolve({ remove(){} }) : async o => { __tn.push(m); return m === 'info' ? { native: window.__nat } : m === 'presEtat' ? { wifi: window.__wifi } : { ok: true }; }) }) : gen() }) };
 window.__bat = { charging: false, addEventListener(){} };
 Object.defineProperty(navigator, 'getBattery', { value: async () => window.__bat, configurable: true });
+if (!localStorage.getItem('copilote_pres')) localStorage.setItem('copilote_pres', JSON.stringify({ wifis: { WifiMaisonTest: { k: 'maison', nom: 'maison' } } }));
 if (!localStorage.getItem('zap_cfg')) {
 localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, ciel: false, jour: false }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
@@ -145,6 +146,10 @@ async def main():
         r["appli_a_jour"] = await ev("$('haLim') ? $('haLim').textContent : ''")
         await ev("window.__nat = 46"); await ev("haPaint()"); await pg.wait_for_timeout(300)
         r["appli_46"] = await ev("!$('haLim')")
+        # règle de sécurité : hors du Wi-Fi maison (appli native), aucune requête ne part vers l'adresse locale
+        await ev("window.__wifi = 'WifiAutreTest'; window.__haReq.length = 0")
+        r["hors_maison"] = await ev("haReq('GET', '/api/').then(x => [x.ok, x.err, __haReq.length])")
+        await ev("window.__wifi = 'WifiMaisonTest'")
         r["cleartext_autre_ip"] = await ev("[haErrTransport(new Error('Cleartext HTTP traffic to 192.168.1.60 not permitted'), 'natif', 1000, 'http://192.168.1.60:8123').dit.slice(0, 60), haErrTransport(new Error('Cleartext HTTP traffic to 192.168.1.50 not permitted'), 'natif', 1000, 'http://192.168.1.50:8123').dit.slice(0, 60)]")
         # 2. liste blanche : lire les entités, choisir, nommer, ranger par pièce
         await ev("haPaint()"); await pg.wait_for_timeout(300)

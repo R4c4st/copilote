@@ -13,7 +13,8 @@ h1{font-weight:300;font-size:28px}h2{font-weight:400;font-size:17px;margin-top:2
 <h1>Nestor (ex-Jarvis) · Règles de confidentialité</h1>
 <p>Jarvis est une application personnelle d'organisation (Rc4st), utilisée par son auteur.</p>
 <h2>Données stockées</h2>
-<p>Les tâches, notes, contacts et réglages sont enregistrés uniquement sur l'appareil de l'utilisateur. Aucune base de données ne les conserve en ligne. Les clés d'API de l'utilisateur restent elles aussi sur l'appareil.</p>
+<p>Les tâches, notes, contacts et réglages sont d'abord enregistrés sur l'appareil de l'utilisateur, ainsi que ses clés d'API.</p>
+<p>Deux choses sont aussi conservées en ligne, chez Supabase (base hébergée), toujours chiffrées dans le téléphone avant l'envoi : la mémoire de Nestor (souvenirs et réglages synchronisés entre le téléphone et l'écran maison) et une boîte de dépôt où un assistant extérieur peut déposer des synthèses. La phrase secrète et la clé de déchiffrement ne quittent jamais l'appareil ; le serveur ne voit que du texte chiffré et n'en garde qu'une empreinte du jeton d'accès. Il garde aussi des compteurs techniques (limites d'usage par adresse) et, si le chauffage est connecté, les jetons d'accès Netatmo.</p>
 <h2>Google (Agenda et Gmail)</h2>
 <p>Avec l'accord de l'utilisateur, Jarvis crée, modifie et supprime dans son Google Agenda les seuls événements issus de ses propres tâches. Si l'utilisateur l'active, Jarvis lit en lecture seule les seuls e-mails de colis et de réservations (par expéditeur et objet) pour en extraire un code de retrait ou un rendez-vous ; il n'envoie, ne déplace et ne supprime jamais aucun e-mail. Aucune donnée Google n'est partagée avec des tiers. L'accès peut être retiré à tout moment depuis Jarvis ou depuis myaccount.google.com/permissions.</p>
 <h2>Microsoft (Outlook)</h2>

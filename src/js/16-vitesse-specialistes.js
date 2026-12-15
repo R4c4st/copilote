@@ -666,7 +666,7 @@ function lnTrie(list){
   // lot 61 : un seul rappel pour avoir le retour du technicien, 2 h après l'intervention (17 h s'il n'y a pas d'heure)
   for (const [, o] of idx) {
     const i = o.it; if (i.done || !i.pour || i.pour === "?" || !i.due || isMemo(i) || isList(i)) continue;
-    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + (lnEstSuivi(i) ? 0 : 2 * 3600e3) : new Date(`${i.due}T17:00:00`).getTime();   // lot 66 : « appeler Cédric », « compte rendu » : à l'heure dite
+    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + (lnEstSuivi(i) ? 0 : 2 * 3600e3) : new Date(`${i.due}T17:00:00`).getTime();   // lot 66 : « appeler Luc », « compte rendu » : à l'heure dite
     const at = i.suiviA ? (Date.parse(i.suiviA) || base) : base;
     if (!(at > now)) continue;
     out.push({ at: new Date(at).toISOString(), title: `Retour de ${i.pour} · ${i.title}`, body: "Un appel pour savoir si tout s'est bien passé.", url: `./?task=${i.id}&sp=${o.sp}`, tag: i.id + "-suivi", it: i.id, sp: o.sp, canal: "n_normal", act: "suivi" });
