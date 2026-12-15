@@ -56,7 +56,7 @@ public class MainActivity extends BridgeActivity {
     private boolean recepteurPose = false;
 
     @Override
-    protected void onStart() {
+    public void onStart() {
         super.onStart();
         try {
             if (!recepteurPose) {
@@ -67,7 +67,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onStop() {
+    public void onStop() {
         if (recepteurPose) {
             try { unregisterReceiver(deverrouille); } catch (Exception ignored) {}
             recepteurPose = false;
