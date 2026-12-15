@@ -106,7 +106,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 188;
+const TEMPO_BUILD = 189;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -657,7 +657,7 @@ async function capture(text, src, kind, ctx){
   const fond = kind === "phone" || !!(ctx && (ctx.reprise || ctx.fond));
   if (CFG.key) {
     if (!fond) { ringState("think"); hint(kind === "mail" ? "je lis vos mails…" : "je range…"); }
-    try { const r = await aiParseSur(text, kind, ctx); parsed = r.items; U = applyUpdates(kind === "phone" || kind === "mail" ? (r.updates || []).map(u => ({ id: u.id, noteAjout: u.note, due: u.due, time: u.time, u: u.u })) : r.updates); viaAI = true; } catch (e) { parsed = null; aiErr = e; }   // un message peut préciser une tâche, jamais la cocher ni la supprimer
+    try { const r = await aiParseSur(text, kind, ctx); parsed = r.items; U = applyUpdates(kind === "phone" || kind === "mail" || src === "partage" ? (r.updates || []).map(u => ({ id: u.id, noteAjout: u.note, due: u.due, time: u.time, u: u.u })) : r.updates); viaAI = true; } catch (e) { parsed = null; aiErr = e; }   // un message peut préciser une tâche, jamais la cocher ni la supprimer
   }
   /* Claude n'a pas répondu : une longue dictée n'est pas découpée phrase par phrase (elle reste entière, Nestor la range dès qu'il répond) */
   if (!viaAI && CFG.key && !kind) {

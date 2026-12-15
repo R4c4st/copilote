@@ -568,6 +568,10 @@ var JV_REP_TOOLS = [{ name: "repondre_message", description: "Répondre à quelq
     a: { type: "string", description: "La personne (ou le groupe), comme il la nomme." },
     texte: { type: "string", description: "Le message, au plus près de ses mots, à la première personne : « dis-lui que j'arrive à 19 h » → « J'arrive à 19 h ». Tutoiement comme il le fait avec elle, aucun émoji ni formule qu'il n'a pas dits." },
     envoyer: { type: "boolean", description: "true seulement après son accord sur le texte relu." } }, required: ["a"] } }];
+/* lot 2 (15/12) · « J'envoie ? » : le message ne part qu'après un vrai oui de sa part, dit ou tapé dans un tour suivant
+   (l'IA ne peut plus préparer puis envoyer dans la même réponse ; un lien copilote://aide ne compte pas comme un oui) */
+{ const f = cvSend; cvSend = function(text){ REP.tour = (REP.tour || 0) + 1; REP.tourT = String(text || ""); return f.apply(this, arguments); }; }
+const repOui = t => /^\s*(oui|ouais|ok|okay|d'accord|vas[- ]?y|envoie|envoies|c'est bon|parfait|go|yes|valide|confirme|exactement)\b/i.test(t) && !/\b(non|pas|attends?|change|modifie|plut[ôo]t|corrige)\b/i.test(t);
 JV_LOCAL.repondre_message = async x => {
   x = x || {};
   if (!NATIVE || (await repNv()) < 36) return { info: "Il faut la nouvelle version de l'appli Android (0.9.14) pour répondre d'ici." };
@@ -578,8 +582,9 @@ JV_LOCAL.repondre_message = async x => {
   if (!t) { repOuvre(c, null); return { ouvert: true, a: c.nom, app: c.app, consigne: "La conversation est ouverte à l'écran : il peut écrire ou dicter." }; }
   if (!c.peut) return { info: `La notification de ${c.nom} n'est plus affichée (déjà lue dans ${c.app}) : je ne peux plus répondre d'ici. Propose-lui d'ouvrir ${c.app}.`, a: c.nom };
   const b = REP.brouillon;
-  if (!x.envoyer || !b || b.id !== c.id || Date.now() - b.t > 10 * 60e3 || repN(b.texte) !== repN(t)) {
-    REP.brouillon = { id: c.id, texte: t, t: Date.now() };
+  if (x.envoyer && typeof JV_ASSIST !== "undefined" && JV_ASSIST && JV_ASSIST.verrou) return { info: "Le téléphone est verrouillé : qu'il le déverrouille, puis redise « envoie ».", brouillon: t, a: c.nom };
+  if (!x.envoyer || !b || b.id !== c.id || Date.now() - b.t > 10 * 60e3 || repN(b.texte) !== repN(t) || !(REP.tour > b.tour) || !repOui(REP.tourT)) {
+    REP.brouillon = { id: c.id, texte: t, t: Date.now(), tour: REP.tour || 0 };
     return { brouillon: t, a: c.nom, app: c.app, consigne: x.envoyer ? "Ce texte ne lui a pas encore été relu : lis-le-lui et demande « J'envoie ? » avant d'envoyer." : "Lis-lui ce texte mot pour mot et demande « J'envoie ? ». N'envoie qu'après un oui clair." };
   }
   const r = await tn("repondre", { id: c.id, texte: t });

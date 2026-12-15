@@ -691,7 +691,7 @@ function cielBande(){
 { const f = cvContexte; cvContexte = async function(){
     let c = ""; try { c = await f.apply(this, arguments); } catch (e) { c = ""; }
     try {
-      if (promOn()) { const L = promOuv().slice(-12); if (L.length) c += "\nSa parole (promesses relevées dans ses conversations) :\n" + L.map(p => `- ${p.sens === "lui" ? "il a promis à " + p.qui : p.qui + " lui a promis"} : ${p.quoi}${p.date ? " · " + promQuand(p) : ""}${promRetard(p) ? " · en retard" : ""}`).join("\n"); }
+      if (promOn() && !jvVerrouille()) { const L = promOuv().slice(-12); if (L.length) c += "\nSa parole (promesses relevées dans ses conversations) :\n" + L.map(p => `- ${p.sens === "lui" ? "il a promis à " + p.qui : p.qui + " lui a promis"} : ${p.quoi}${p.date ? " · " + promQuand(p) : ""}${promRetard(p) ? " · en retard" : ""}`).join("\n"); }
       const z = cielEtoiles().filter(s => s.fiche && s.etat === "s'endort" && s.since >= 7).slice(0, 3);
       if (z.length) c += `\nProches dont il n'a pas eu de nouvelles depuis longtemps (n'en parle que s'il aborde le sujet) : ${z.map(s => `${s.full} (${s.since} jours)`).join(", ")}`;
     } catch (e) {}
