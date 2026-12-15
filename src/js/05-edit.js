@@ -244,7 +244,7 @@ function paintMemos(){
     return `<div class="it${i.done ? " done" : ""}" data-id="${i.id}">${i.rb === "depense" ? `<button class="dot" data-a="done" aria-label="remboursé"></button>` : `<span class="dot" style="opacity:.5"></span>`}
       <div class="tx" data-a="edit"><div class="tt">${esc(i.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${i.rb === "depense" ? `<div style="font-size:17px;font-weight:300;white-space:nowrap">${eur(i.amount)}</div>` : ""}</div>`;
-  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dites « j'ai payé 45 € d'essence pour Martin »." : mRb === "info" ? "aucune info. dites « note que… »." : "aucune idée. dites « idée : … »."}</p>`;
+  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dites « j'ai payé 45 € d'essence pour Ville Lambda »." : mRb === "info" ? "aucune info. dites « note que… »." : "aucune idée. dites « idée : … »."}</p>`;
 }
 function noteDeFrais(){
   const open = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).sort((a, b) => (a.due || "").localeCompare(b.due || ""));

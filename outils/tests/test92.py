@@ -11,7 +11,7 @@ CAS = {"deux_points": ("Nestor, mets un réveil demain matin à 6:06.", [[6, 6]]
        "et_quart": ("Mets un réveil à sept heures et quart.", [[7, 15]]),
        "du_soir": ("Mets un réveil à 6 heures du soir.", [[18, 0]]),
        "sans_heure": ("Nestor, mets un réveil demain matin.", []),
-       "achat": ("Acheter un réveil pour Martin.", [])}
+       "achat": ("Acheter un réveil pour Lola.", [])}
 r = {"errors": []}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])

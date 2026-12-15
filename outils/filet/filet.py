@@ -5,7 +5,7 @@ Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assist
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
                               python3 outils/filet/filet.py --panne    → casse exprès le rangement des dictées : le filet DOIT virer au rouge
 Résultat détaillé : outils/filet/resultat.json (temps de chaque scénario en millisecondes)."""
-import functools, http.server, json, os, re, socketserver, sys, threading, time
+import functools, http.server, json, os, re, socketserver, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -195,27 +195,27 @@ def s12(pg):
     return ok_a and ok_b, "chemin direct : compteur %d → %d, ligne %s · toucher : compteur %d → %d, raison %s" % (
         n[0], n[1], "datée" if ok_a else "ABSENTE", n2, n3, "gardée" if ok_b else "PERDUE")
 
-@scenario("13. fiches : « ma mère » = « maman », « Martin » = « l'EPSM » (sans réseau)")
+@scenario("13. fiches : « ma mère » = « maman », « Parc » = « la Clinique » (sans réseau)")
 def s13(pg):
     r = pg.evaluate("""() => {
       MEM.items.set('fiche-mere', { id: 'fiche-mere', t: 'Hélène Martin, sa mère', d: 'perso', q: '2026-12-01', pe: { nom: 'Hélène Martin', lien: 'mère' } });
       MEM.items.set('fiche-soeur', { id: 'fiche-soeur', t: 'Claire, sa sœur', d: 'perso', q: '2026-12-01', pe: { nom: 'Claire Martin', lien: 'sœur' } });
-      MEM.items.set('souv-epsm', { id: 'souv-epsm', t: "Baie de brassage de l'Martin : 3 switchs à reprendre au 1er étage", d: 'pro', q: '2026-12-02' });
-      const st = spaceState('pro'); st.items.unshift({ id: 'tache-Martin', title: 'Reprendre la baie de brassage', ch: 'Martin', sp: 'pro', done: false, u: 2, created: Date.now() }); putSpace('pro', st);
+      MEM.items.set('souv-clinique', { id: 'souv-clinique', t: "Baie de brassage de l'Clinique du Parc : 3 switchs à reprendre au 1er étage", d: 'pro', q: '2026-12-02' });
+      const st = spaceState('pro'); st.items.unshift({ id: 'tache-parc', title: 'Reprendre la baie de brassage', ch: 'Clinique du Parc', sp: 'pro', done: false, u: 2, created: Date.now() }); putSpace('pro', st);
       FI_CACHE = null;
       const id = t => (fichesDans(t)[0] || { f: {} }).f.id || null;
       return { mere: id('il faut que je rappelle ma mère'), maman: id('rappeler maman ce soir'), soeur: id('ma sœur vient dimanche'),
-        Martin: id('où en est Martin ?'), epsm: id("le rapport pour l'EPSM"), grandmere: id('ma grand-mère'),
-        souv: memSearch('où en est Martin ?', 5).map(i => i.id), ctx: cvSouvenirs('où en est Martin ?', 7000).slice(0, 600) }; }""")
-    sur = pg.evaluate("""async () => { const r = await fiSurnomAjoute({ fiche: 'Martin', surnom: "l'hôpital" }); return [r.ok === true, (fichesDans("je passe à l'hôpital demain")[0] || { f: {} }).f.id || null]; }""")
+        parc: id('où en est Parc ?'), clinique: id("le rapport pour la Clinique"), grandmere: id('ma grand-mère'),
+        souv: memSearch('où en est Parc ?', 5).map(i => i.id), ctx: cvSouvenirs('où en est Parc ?', 7000).slice(0, 600) }; }""")
+    sur = pg.evaluate("""async () => { const r = await fiSurnomAjoute({ fiche: 'Parc', surnom: "l'hôpital" }); return [r.ok === true, (fichesDans("je passe à l'hôpital demain")[0] || { f: {} }).f.id || null]; }""")
     r["surnom"] = sur
-    ui = pg.evaluate("""() => { fiOuvre('ch:Martin'); const t = document.getElementById('fiche').textContent; hide();
+    ui = pg.evaluate("""() => { fiOuvre('ch:clinique du parc'); const t = document.getElementById('fiche').textContent; hide();
       return [/Reprendre la baie de brassage/.test(t), /hôpital/.test(t), !!document.getElementById('mFiches')]; }""")
     r["ui"] = ui
-    ok = all(ui) and sur[0] and sur[1] == "ch:Martin" and r["mere"] == "fiche-mere" == r["maman"] and r["soeur"] == "fiche-soeur" and r["Martin"] == r["epsm"] == "ch:Martin" \
-        and r["grandmere"] is None and "souv-epsm" in r["souv"] and "Reprendre la baie de brassage" in r["ctx"]
-    return ok, "ma mère→%s · maman→%s · Martin→%s · l'EPSM→%s · grand-mère→%s · souvenir trouvé : %s · contexte : %s" % (
-        r["mere"], r["maman"], r["Martin"], r["epsm"], r["grandmere"], "oui" if "souv-epsm" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s · écran fiche : %s" % (r["surnom"][1], "ok" if all(r["ui"]) else r["ui"])
+    ok = all(ui) and sur[0] and sur[1] == "ch:clinique du parc" and r["mere"] == "fiche-mere" == r["maman"] and r["soeur"] == "fiche-soeur" and r["parc"] == r["clinique"] == "ch:clinique du parc" \
+        and r["grandmere"] is None and "souv-clinique" in r["souv"] and "Reprendre la baie de brassage" in r["ctx"]
+    return ok, "ma mère→%s · maman→%s · Parc→%s · la Clinique→%s · grand-mère→%s · souvenir trouvé : %s · contexte : %s" % (
+        r["mere"], r["maman"], r["parc"], r["clinique"], r["grandmere"], "oui" if "souv-clinique" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s · écran fiche : %s" % (r["surnom"][1], "ok" if all(r["ui"]) else r["ui"])
 
 @scenario("8. texto de colis rangé une seule fois")
 def s7(pg):
@@ -277,6 +277,9 @@ with sync_playwright() as p:
 srv.shutdown()
 
 vert = all(r["ok"] for r in res) and not erreurs_page
+mi = subprocess.run([sys.executable, os.path.join(RACINE, "outils", "mots_interdits.py")], capture_output=True, text=True)
+print(mi.stdout.strip()[-1500:])
+if mi.returncode != 0: vert = False
 sortie = {"vert": vert, "panne_volontaire": PANNE, "scenarios": res, "erreurs_page": erreurs_page, "appels_claude": appels_claude[:30]}
 with open(os.path.join(os.path.dirname(__file__), "resultat-panne.json" if PANNE else "resultat.json"), "w") as f: json.dump(sortie, f, ensure_ascii=False, indent=1)
 for r in res: print(("✔" if r["ok"] else "✘"), r["scenario"].ljust(46), str(r["ms"]).rjust(6), "ms ·", r["detail"])

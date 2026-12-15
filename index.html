@@ -3692,7 +3692,7 @@ function paintMemos(){
     return `<div class="it${i.done ? " done" : ""}" data-id="${i.id}">${i.rb === "depense" ? `<button class="dot" data-a="done" aria-label="remboursé"></button>` : `<span class="dot" style="opacity:.5"></span>`}
       <div class="tx" data-a="edit"><div class="tt">${esc(i.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${i.rb === "depense" ? `<div style="font-size:17px;font-weight:300;white-space:nowrap">${eur(i.amount)}</div>` : ""}</div>`;
-  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dites « j'ai payé 45 € d'essence pour Martin »." : mRb === "info" ? "aucune info. dites « note que… »." : "aucune idée. dites « idée : … »."}</p>`;
+  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dites « j'ai payé 45 € d'essence pour Ville Lambda »." : mRb === "info" ? "aucune info. dites « note que… »." : "aucune idée. dites « idée : … »."}</p>`;
 }
 function noteDeFrais(){
   const open = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).sort((a, b) => (a.due || "").localeCompare(b.due || ""));
@@ -11353,7 +11353,7 @@ function lnTrie(list){
   // lot 61 : un seul rappel pour avoir le retour du technicien, 2 h après l'intervention (17 h s'il n'y a pas d'heure)
   for (const [, o] of idx) {
     const i = o.it; if (i.done || !i.pour || i.pour === "?" || !i.due || isMemo(i) || isList(i)) continue;
-    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + (lnEstSuivi(i) ? 0 : 2 * 3600e3) : new Date(`${i.due}T17:00:00`).getTime();   // lot 66 : « appeler Cédric », « compte rendu » : à l'heure dite
+    const base = i.time ? new Date(`${i.due}T${i.time}:00`).getTime() + (lnEstSuivi(i) ? 0 : 2 * 3600e3) : new Date(`${i.due}T17:00:00`).getTime();   // lot 66 : « appeler Luc », « compte rendu » : à l'heure dite
     const at = i.suiviA ? (Date.parse(i.suiviA) || base) : base;
     if (!(at > now)) continue;
     out.push({ at: new Date(at).toISOString(), title: `Retour de ${i.pour} · ${i.title}`, body: "Un appel pour savoir si tout s'est bien passé.", url: `./?task=${i.id}&sp=${o.sp}`, tag: i.id + "-suivi", it: i.id, sp: o.sp, canal: "n_normal", act: "suivi" });
@@ -12100,7 +12100,7 @@ async function veilFeuille(){
   };
   sh.innerHTML = `<div class="lab">Mes veilles</div>
     ${nv < 39 && NATIVE ? `<p class="small">Le téléphone ne peut guetter qu'avec l'appli 0.9.17 : installez-la quand Nestor la propose.</p>` : ""}
-    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dites à Nestor ce que vous attendez : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de l'EPSM avant jeudi ».</p>`}
+    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dites à Nestor ce que vous attendez : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de la Clinique avant jeudi ».</p>`}
     <textarea id="veilIn" rows="2" placeholder="J'attends…" style="margin-top:12px"></textarea>
     <div class="lnRepB" style="margin-top:10px"><button id="veilGo">guetter</button>${nv >= 39 ? `<button id="veilEssai" class="cote">essayer la notification</button>` : ""}${nv >= 39 && !VEIL.plein ? `<button id="veilPlein" class="cote">autoriser le plein écran</button>` : ""}</div>
     <p class="small" style="margin-top:12px">Quand c'est arrivé : un son à part, même en silencieux, en grand sur l'écran verrouillé, et Nestor le dit en voiture. À l'échéance, s'il n'y a rien : une relance à préparer.</p>`;
@@ -12246,9 +12246,9 @@ Réponds seulement par le texte de la relance.`;
 var JV_VEIL_TOOLS = [{ name: "veiller", description: "Une veille : il attend quelque chose d'important (un mail, un message, un appel, un colis, une réponse, une livraison…) et veut être prévenu d'une façon à part dès que ça arrive. Le téléphone guette ses notifications. Aussi pour arrêter une veille. Ajouté tout de suite, il peut annuler.",
   input_schema: { type: "object", properties: {
     action: { type: "string", enum: ["ajouter", "arreter"], description: "ajouter par défaut" },
-    quoi: { type: "string", description: "ce qu'il attend, court, comme on le dirait : « le mail de Thomas pour le devis », « le colis Amazon », « l'appel de l'EPSM »" },
+    quoi: { type: "string", description: "ce qu'il attend, court, comme on le dirait : « le mail de Thomas pour le devis », « le colis Amazon », « l'appel de la Clinique »" },
     type: { type: "string", enum: ["mail", "message", "appel", "colis", "autre"], description: "message = texto, WhatsApp, Snapchat…" },
-    qui: { type: "array", items: { type: "string" }, description: "de qui : le nom tel qu'il s'affichera dans la notification (« Thomas Martin », « EPSM »), ou un numéro ; vide pour un colis" },
+    qui: { type: "array", items: { type: "string" }, description: "de qui : le nom tel qu'il s'affichera dans la notification (« Paul Martin », « Clinique »), ou un numéro ; vide pour un colis" },
     mots: { type: "array", items: { type: "string" }, description: "1 à 4 mots distinctifs seulement s'il les donne (sujet, marchand, transporteur, n° de commande) ; vide pour un mail ou un message d'une personne sans sujet précis" },
     jusqu_au: { type: "string", description: "échéance seulement si elle est dite : AAAA-MM-JJ ou AAAA-MM-JJ HH:MM" } }, required: ["quoi"] } }];
 try { if (!JV_AGENTS.secretaire.outils.includes("veiller")) JV_AGENTS.secretaire.outils.push("veiller"); } catch (e) {}
@@ -13868,7 +13868,7 @@ function filChips(it){
   if (!m._fil) { m._fil = true; m.addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (!b || !cur) return; e.stopPropagation(); const k = b.dataset.n; if (cur[k]) delete cur[k]; else cur[k] = true; save(); filChips(cur); try { render(); } catch (er) {} if (k === "pilier" && cur.pilier) toast("pilier : protégé, il ne disparaîtra jamais en silence"); }, true); }
 }
 var JV_FIL_TOOLS = [{ name: "imprevu", description: "Un imprévu le retient maintenant (SAV urgent, appel qui dure, client, panne, enfant malade…) : Nestor bloque ce temps sur le fil du jour et décale tout seul ce qui est souple ; les rendez-vous et l'heure fixe restent. Donne l'heure de fin si elle est dite, sinon la durée (estimation raisonnable : 60 min).",
-  input_schema: { type: "object", properties: { minutes: { type: "integer", description: "durée en minutes" }, jusqu_a: { type: "string", description: "HH:MM s'il dit jusqu'à quelle heure" }, quoi: { type: "string", description: "court : « SAV Client Martin », « appel de Cédric »" } } } }];
+  input_schema: { type: "object", properties: { minutes: { type: "integer", description: "durée en minutes" }, jusqu_a: { type: "string", description: "HH:MM s'il dit jusqu'à quelle heure" }, quoi: { type: "string", description: "court : « SAV Client Martin », « appel de Luc »" } } } }];
 JV_LOCAL.imprevu = async x => {
   let fin = 0; const t = today();
   if (/^\d{1,2}:\d{2}$/.test(x.jusqu_a || "")) fin = filMs(t, x.jusqu_a.padStart(5, "0"));
@@ -20258,9 +20258,9 @@ function jvRapportJournal(dep, L){
 /* ---------- lot 4 de l'audit (13/12/2026) · des fiches reliées ----------
    Une fiche = un identifiant stable, un nom, des surnoms. Elles naissent de ce qui existe déjà, sans rien convertir :
    - personne : ses proches (souvenir avec pe : nom, surnom, alias, lien) ; « ma mère » et « maman » mènent à la même fiche ;
-   - chantier : chaque nom de chantier de ses tâches (ch) ; « Martin » et « l'EPSM » mènent à « Martin » ;
+   - chantier : chaque nom de chantier de ses tâches (ch) ; « Parc » et « la Clinique » mènent à « Clinique du Parc » ;
    - lieu : ses lieux habituels (souvenirs avec g).
-   Les surnoms qu'il ajoute (« Martin, c'est aussi l'hôpital ») sont rangés chiffrés (MEM.mo, k « fiches »).
+   Les surnoms qu'il ajoute (« Parc, c'est aussi l'hôpital ») sont rangés chiffrés (MEM.mo, k « fiches »).
    Tout se reconnaît sur le téléphone, sans réseau : la recherche des souvenirs et le contexte de Nestor s'en servent,
    et les souvenirs déjà là sont reliés d'un coup (le lien se calcule, rien n'est réécrit). */
 MO_K.add("fiches");
@@ -20339,7 +20339,7 @@ function fiContexte(q){
 { const f = memSearch; memSearch = function(q, k){ let x = ""; try { x = fichesDans(q).slice(0, 4).map(o => [o.f.nom, ...o.f.alias].join(" ")).join(" "); } catch (e) {} return f.call(this, x ? q + " " + x : q, k); }; }
 { const f = cvSouvenirs; cvSouvenirs = function(q, max){ let c = ""; try { c = fiContexte(q + " " + JV.view.filter(v => v.r === "u").slice(-1).map(v => v.t).join(" ")); } catch (e) {} const s = f.apply(this, arguments); return c ? c + "\n\n" + s : s; }; }
 
-/* un surnom de plus pour une fiche, à la voix (« Martin, c'est aussi l'hôpital ») */
+/* un surnom de plus pour une fiche, à la voix (« Parc, c'est aussi l'hôpital ») */
 async function fiSurnomAjoute(x){
   const cible = fichesDans((x && x.fiche) || "")[0], s = String((x && x.surnom) || "").trim().slice(0, 40);
   if (!cible) return { erreur: "je ne reconnais pas cette fiche", fiches_connues: fiches().slice(0, 40).map(f => f.ty + " : " + f.nom) };
@@ -20355,7 +20355,7 @@ async function fiSurnomsEcrit(id, L){
   if (L.length) m[id] = L.slice(-20); else delete m[id];
   await moEcrit(o ? o.id : uuid4(), { k: "fiches", v: 1, m }); FI_CACHE = FI_INDEX = null;
 }
-JV_PROCHE_TOOLS.push({ name: "fiche_surnom", description: "Ajoute un surnom à une fiche (personne, chantier, lieu) quand il dit comment il l'appelle aussi : « Martin, c'est l'EPSM », « l'hôpital, c'est le chantier de Martin ». Les fiches citées dans sa phrase sont listées au début des souvenirs.",
+JV_PROCHE_TOOLS.push({ name: "fiche_surnom", description: "Ajoute un surnom à une fiche (personne, chantier, lieu) quand il dit comment il l'appelle aussi : « Parc, c'est la Clinique », « l'hôpital, c'est le chantier de Parc ». Les fiches citées dans sa phrase sont listées au début des souvenirs.",
   input_schema: { type: "object", properties: { fiche: { type: "string", description: "Le nom ou un surnom déjà connu de la fiche." }, surnom: { type: "string", description: "Le nouveau mot qu'il emploie." } }, required: ["fiche", "surnom"] } });
 JV_LOCAL.fiche_surnom = fiSurnomAjoute;
 
@@ -20409,7 +20409,7 @@ function fiLienCh(){
 }
 { const m = $("mHist"); if (m && !$("mFiches")) { const b = document.createElement("button"); b.id = "mFiches"; b.textContent = "fiches"; m.after(b); b.onclick = () => { hide(); setTimeout(fiListe, 60); }; } }
 /* ---------- lot 98 (14/12/2026) · le planning chantiers, dit à Nestor ----------
-   « Cette semaine, mon planning : lundi Martin, mardi Martin puis Martin, mercredi bureau, jeudi off. »
+   « Cette semaine, mon planning : lundi Client Alpha, mardi Client Bravo puis Client Echo, mercredi bureau, jeudi off. »
    Un chantier = un rendez-vous pro (cat rdv, champ pl) : le jour, l'agenda Google, les briefs, l'heure de départ et la fiche
    à l'arrivée suivent d'eux-mêmes. Une journée pleine (6 h et plus) : les tâches pro souples déjà prévues ce jour-là partent
    au prochain jour libre (annulable). Au-delà de 2 h de route depuis la maison : un déplacement (bande, briefs, météo) ;
@@ -20620,7 +20620,7 @@ function plContexte(){
   return c;
 }; }
 function jvSysPlan(){
-  return "\n\nSon planning pro (chantiers)\n- S'il dit son planning de travail (« cette semaine mon planning : lundi Martin, mardi deux chantiers… », « aujourd'hui j'ai trois chantiers : … », « demain je suis chez Martin », « je suis chez Martin du mardi au jeudi »), appelle noter_planning, pas noter ni noter_deplacement : un jour par date (AAAA-MM-JJ). « cette semaine » = la semaine en cours ; un jour nommé = le prochain, aujourd'hui compris ; « du mardi au jeudi » = un jour pour chaque date.\n- journee : « chantiers » s'il y a un ou des chantiers (dans l'ordre dit, avec moment matin ou apres_midi, heure, contact sur place, objet et adresse seulement s'il les donne) ; « bureau » ; « off » pour un repos. L'appli range seule : journée pleine, tâches décalées, trajet, déplacement au-delà de 2 h de route. N'appelle pas noter_deplacement pour ça : seulement pour un hôtel ou une ville qu'il donne.\n- Redire un jour remplace son planning ; « mercredi c'est annulé » = action annuler avec ce jour.\n- Plusieurs chantiers annoncés sans leurs noms : ne note rien, demande lesquels en une phrase.\n- Un chantier « adresse inconnue » dans <contexte> : après avoir noté, demande en une phrase où c'est ; sa réponse → proposer_lieu (type travail, espace pro, nom = le chantier).\n- Une phrase suffit pour répondre, ou rien : l'appli confirme d'elle-même.";
+  return "\n\nSon planning pro (chantiers)\n- S'il dit son planning de travail (« cette semaine mon planning : lundi Client Alpha, mardi deux chantiers… », « aujourd'hui j'ai trois chantiers : … », « demain je suis chez Client Bravo », « je suis chez Client Alpha du mardi au jeudi »), appelle noter_planning, pas noter ni noter_deplacement : un jour par date (AAAA-MM-JJ). « cette semaine » = la semaine en cours ; un jour nommé = le prochain, aujourd'hui compris ; « du mardi au jeudi » = un jour pour chaque date.\n- journee : « chantiers » s'il y a un ou des chantiers (dans l'ordre dit, avec moment matin ou apres_midi, heure, contact sur place, objet et adresse seulement s'il les donne) ; « bureau » ; « off » pour un repos. L'appli range seule : journée pleine, tâches décalées, trajet, déplacement au-delà de 2 h de route. N'appelle pas noter_deplacement pour ça : seulement pour un hôtel ou une ville qu'il donne.\n- Redire un jour remplace son planning ; « mercredi c'est annulé » = action annuler avec ce jour.\n- Plusieurs chantiers annoncés sans leurs noms : ne note rien, demande lesquels en une phrase.\n- Un chantier « adresse inconnue » dans <contexte> : après avoir noté, demande en une phrase où c'est ; sa réponse → proposer_lieu (type travail, espace pro, nom = le chantier).\n- Une phrase suffit pour répondre, ou rien : l'appli confirme d'elle-même.";
 }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysPlan(); }; }
 var JV_PLAN_TOOLS = [{ name: "noter_planning", description: "Note son planning pro jour par jour : les chantiers et rendez-vous de travail de chaque journée, le bureau, ou un jour off. Chaque chantier devient un rendez-vous pro (agenda, briefs, heure de départ) ; une journée pleine décale ses tâches pro souples ; au-delà de 2 h de route, l'appli note le déplacement. Redire un jour remplace son planning. Ajouté tout de suite, il peut annuler.",
@@ -20630,7 +20630,7 @@ var JV_PLAN_TOOLS = [{ name: "noter_planning", description: "Note son planning p
       date: { type: "string", description: "AAAA-MM-JJ" },
       journee: { type: "string", enum: ["chantiers", "bureau", "off"] },
       chantiers: { type: "array", items: { type: "object", properties: {
-        nom: { type: "string", description: "le client ou le chantier, tel qu'il le dit (« Martin »)" },
+        nom: { type: "string", description: "le client ou le chantier, tel qu'il le dit (« Client Alpha »)" },
         moment: { type: "string", enum: ["matin", "apres_midi", "journee"], description: "seulement s'il le dit" },
         heure: { type: "string", description: "HH:MM, seulement s'il la donne" },
         fin: { type: "string", description: "HH:MM, seulement s'il la donne" },

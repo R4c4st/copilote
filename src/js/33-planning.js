@@ -1,5 +1,5 @@
 /* ---------- lot 98 (14/12/2026) · le planning chantiers, dit à Nestor ----------
-   « Cette semaine, mon planning : lundi Martin, mardi Martin puis Martin, mercredi bureau, jeudi off. »
+   « Cette semaine, mon planning : lundi Client Alpha, mardi Client Bravo puis Client Echo, mercredi bureau, jeudi off. »
    Un chantier = un rendez-vous pro (cat rdv, champ pl) : le jour, l'agenda Google, les briefs, l'heure de départ et la fiche
    à l'arrivée suivent d'eux-mêmes. Une journée pleine (6 h et plus) : les tâches pro souples déjà prévues ce jour-là partent
    au prochain jour libre (annulable). Au-delà de 2 h de route depuis la maison : un déplacement (bande, briefs, météo) ;
@@ -210,7 +210,7 @@ function plContexte(){
   return c;
 }; }
 function jvSysPlan(){
-  return "\n\nSon planning pro (chantiers)\n- S'il dit son planning de travail (« cette semaine mon planning : lundi Martin, mardi deux chantiers… », « aujourd'hui j'ai trois chantiers : … », « demain je suis chez Martin », « je suis chez Martin du mardi au jeudi »), appelle noter_planning, pas noter ni noter_deplacement : un jour par date (AAAA-MM-JJ). « cette semaine » = la semaine en cours ; un jour nommé = le prochain, aujourd'hui compris ; « du mardi au jeudi » = un jour pour chaque date.\n- journee : « chantiers » s'il y a un ou des chantiers (dans l'ordre dit, avec moment matin ou apres_midi, heure, contact sur place, objet et adresse seulement s'il les donne) ; « bureau » ; « off » pour un repos. L'appli range seule : journée pleine, tâches décalées, trajet, déplacement au-delà de 2 h de route. N'appelle pas noter_deplacement pour ça : seulement pour un hôtel ou une ville qu'il donne.\n- Redire un jour remplace son planning ; « mercredi c'est annulé » = action annuler avec ce jour.\n- Plusieurs chantiers annoncés sans leurs noms : ne note rien, demande lesquels en une phrase.\n- Un chantier « adresse inconnue » dans <contexte> : après avoir noté, demande en une phrase où c'est ; sa réponse → proposer_lieu (type travail, espace pro, nom = le chantier).\n- Une phrase suffit pour répondre, ou rien : l'appli confirme d'elle-même.";
+  return "\n\nSon planning pro (chantiers)\n- S'il dit son planning de travail (« cette semaine mon planning : lundi Client Alpha, mardi deux chantiers… », « aujourd'hui j'ai trois chantiers : … », « demain je suis chez Client Bravo », « je suis chez Client Alpha du mardi au jeudi »), appelle noter_planning, pas noter ni noter_deplacement : un jour par date (AAAA-MM-JJ). « cette semaine » = la semaine en cours ; un jour nommé = le prochain, aujourd'hui compris ; « du mardi au jeudi » = un jour pour chaque date.\n- journee : « chantiers » s'il y a un ou des chantiers (dans l'ordre dit, avec moment matin ou apres_midi, heure, contact sur place, objet et adresse seulement s'il les donne) ; « bureau » ; « off » pour un repos. L'appli range seule : journée pleine, tâches décalées, trajet, déplacement au-delà de 2 h de route. N'appelle pas noter_deplacement pour ça : seulement pour un hôtel ou une ville qu'il donne.\n- Redire un jour remplace son planning ; « mercredi c'est annulé » = action annuler avec ce jour.\n- Plusieurs chantiers annoncés sans leurs noms : ne note rien, demande lesquels en une phrase.\n- Un chantier « adresse inconnue » dans <contexte> : après avoir noté, demande en une phrase où c'est ; sa réponse → proposer_lieu (type travail, espace pro, nom = le chantier).\n- Une phrase suffit pour répondre, ou rien : l'appli confirme d'elle-même.";
 }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysPlan(); }; }
 var JV_PLAN_TOOLS = [{ name: "noter_planning", description: "Note son planning pro jour par jour : les chantiers et rendez-vous de travail de chaque journée, le bureau, ou un jour off. Chaque chantier devient un rendez-vous pro (agenda, briefs, heure de départ) ; une journée pleine décale ses tâches pro souples ; au-delà de 2 h de route, l'appli note le déplacement. Redire un jour remplace son planning. Ajouté tout de suite, il peut annuler.",
@@ -220,7 +220,7 @@ var JV_PLAN_TOOLS = [{ name: "noter_planning", description: "Note son planning p
       date: { type: "string", description: "AAAA-MM-JJ" },
       journee: { type: "string", enum: ["chantiers", "bureau", "off"] },
       chantiers: { type: "array", items: { type: "object", properties: {
-        nom: { type: "string", description: "le client ou le chantier, tel qu'il le dit (« Martin »)" },
+        nom: { type: "string", description: "le client ou le chantier, tel qu'il le dit (« Client Alpha »)" },
         moment: { type: "string", enum: ["matin", "apres_midi", "journee"], description: "seulement s'il le dit" },
         heure: { type: "string", description: "HH:MM, seulement s'il la donne" },
         fin: { type: "string", description: "HH:MM, seulement s'il la donne" },

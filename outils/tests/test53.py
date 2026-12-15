@@ -61,7 +61,7 @@ async def main():
         rap = await pg.evaluate("jvRapportTech(7)")
         r["rapport"] = rap[rap.find("LOT 78"):] if "LOT 78" in rap else "absent"
         # 6. le soir (19 h 45, plus de route) : le double fil et le récit
-        await pg.evaluate("window.__vecu.enCours = {}; window.__vecu.l.push({ k: 'appel', s: new Date(today() + 'T16:00:00').getTime(), e: new Date(today() + 'T16:25:00').getTime(), t: 'Cédric' })")
+        await pg.evaluate("window.__vecu.enCours = {}; window.__vecu.l.push({ k: 'appel', s: new Date(today() + 'T16:00:00').getTime(), e: new Date(today() + 'T16:25:00').getTime(), t: 'Luc' })")
         await pg.clock.set_fixed_time(datetime.datetime.fromisoformat(T + "T19:45:00+01:00"))
         await pg.evaluate("(() => { const a = S.items.find(i => i.id === 'a'); markDone(a); a.doneAt = new Date(today() + 'T12:20:00').getTime(); const b2 = S.items.find(i => i.id === 'b'); b2.moment = null; delete b2.moment; b2.time = '15:00'; markDone(b2); b2.doneAt = new Date(today() + 'T16:50:00').getTime(); save(); })()")
         await pg.evaluate("filVecuMaj(true).then(() => render())"); await pg.wait_for_timeout(1200)

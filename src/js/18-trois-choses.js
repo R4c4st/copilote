@@ -190,7 +190,7 @@ async function veilFeuille(){
   };
   sh.innerHTML = `<div class="lab">Mes veilles</div>
     ${nv < 39 && NATIVE ? `<p class="small">Le téléphone ne peut guetter qu'avec l'appli 0.9.17 : installez-la quand Nestor la propose.</p>` : ""}
-    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dites à Nestor ce que vous attendez : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de l'EPSM avant jeudi ».</p>`}
+    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dites à Nestor ce que vous attendez : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de la Clinique avant jeudi ».</p>`}
     <textarea id="veilIn" rows="2" placeholder="J'attends…" style="margin-top:12px"></textarea>
     <div class="lnRepB" style="margin-top:10px"><button id="veilGo">guetter</button>${nv >= 39 ? `<button id="veilEssai" class="cote">essayer la notification</button>` : ""}${nv >= 39 && !VEIL.plein ? `<button id="veilPlein" class="cote">autoriser le plein écran</button>` : ""}</div>
     <p class="small" style="margin-top:12px">Quand c'est arrivé : un son à part, même en silencieux, en grand sur l'écran verrouillé, et Nestor le dit en voiture. À l'échéance, s'il n'y a rien : une relance à préparer.</p>`;
@@ -336,9 +336,9 @@ Réponds seulement par le texte de la relance.`;
 var JV_VEIL_TOOLS = [{ name: "veiller", description: "Une veille : il attend quelque chose d'important (un mail, un message, un appel, un colis, une réponse, une livraison…) et veut être prévenu d'une façon à part dès que ça arrive. Le téléphone guette ses notifications. Aussi pour arrêter une veille. Ajouté tout de suite, il peut annuler.",
   input_schema: { type: "object", properties: {
     action: { type: "string", enum: ["ajouter", "arreter"], description: "ajouter par défaut" },
-    quoi: { type: "string", description: "ce qu'il attend, court, comme on le dirait : « le mail de Thomas pour le devis », « le colis Amazon », « l'appel de l'EPSM »" },
+    quoi: { type: "string", description: "ce qu'il attend, court, comme on le dirait : « le mail de Thomas pour le devis », « le colis Amazon », « l'appel de la Clinique »" },
     type: { type: "string", enum: ["mail", "message", "appel", "colis", "autre"], description: "message = texto, WhatsApp, Snapchat…" },
-    qui: { type: "array", items: { type: "string" }, description: "de qui : le nom tel qu'il s'affichera dans la notification (« Thomas Martin », « EPSM »), ou un numéro ; vide pour un colis" },
+    qui: { type: "array", items: { type: "string" }, description: "de qui : le nom tel qu'il s'affichera dans la notification (« Paul Martin », « Clinique »), ou un numéro ; vide pour un colis" },
     mots: { type: "array", items: { type: "string" }, description: "1 à 4 mots distinctifs seulement s'il les donne (sujet, marchand, transporteur, n° de commande) ; vide pour un mail ou un message d'une personne sans sujet précis" },
     jusqu_au: { type: "string", description: "échéance seulement si elle est dite : AAAA-MM-JJ ou AAAA-MM-JJ HH:MM" } }, required: ["quoi"] } }];
 try { if (!JV_AGENTS.secretaire.outils.includes("veiller")) JV_AGENTS.secretaire.outils.push("veiller"); } catch (e) {}

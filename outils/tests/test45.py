@@ -16,7 +16,7 @@ const tnm = new Proxy({}, { get: (t, k) => {
 }});
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'TempoNative' ? tnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Luc' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 localStorage.setItem('zap_space', '"pro"');
 """
@@ -66,7 +66,7 @@ async def main():
         await pg.wait_for_timeout(1200)
         r["avertissement"] = await pg.evaluate("$('toast') ? $('toast').textContent : document.body.innerText.match(/existe déjà[^\\n]*/)?.[0]")
         # j'attends qu'il me relance
-        await pg.evaluate("""S.items.push({ id: 'j1', created: 4, done: false, title: 'Répondre à Hugo pour le Martin', cat: 'mail', u: 2, due: today(), time: '09:00' }); save(); render();""")
+        await pg.evaluate("""S.items.push({ id: 'j1', created: 4, done: false, title: 'Répondre à Hugo pour le Client Charlie', cat: 'mail', u: 2, due: today(), time: '09:00' }); save(); render();""")
         await pg.evaluate("veilApply({ quoi: 'la relance de Hugo', type: 'message', qui: ['Hugo'], tache: 'j1' })"); await pg.wait_for_timeout(1200)
         r["mise_de_cote"] = await pg.evaluate("(() => { const o = S.items.find(i => i.id === 'j1'); return [o.due, o.time, Object.keys(JSON.parse(localStorage.getItem('copilote_veil_taches') || '{}')).length]; })()")
         await pg.evaluate("""(() => { const v = window.__V[0]; v.etat = 'arrive'; v.arrive = { t: Date.now(), app: 'WhatsApp', titre: 'Hugo', texte: 'Tu as pu regarder ?', h: 'x' }; })()""")
