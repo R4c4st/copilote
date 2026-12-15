@@ -27,13 +27,6 @@ async function bloque(k: string, max: number) {   // trop d'échecs dans l'heure
   const { data: f } = await db.from("tempo_rate").select("n,win_start").eq("k", k).maybeSingle();
   return !!(f && f.n >= max && Date.parse(f.win_start) > Date.now() - 3600e3);
 }
-/* 13/12/2026 · le verrou commun (60 échecs en une heure, venus de n'importe où) ne bloque plus que les adresses inconnues :
-   une adresse qui a donné le bon jeton ces deux derniers jours passe toujours. Le plafond par adresse (10 échecs) reste. */
-async function connue(ip: string) {
-  const { data: f } = await db.from("tempo_rate").select("win_start").eq("k", "ok:" + ip).maybeSingle();
-  return !!f && Date.parse(f.win_start) > Date.now() - 2 * 86400e3;
-}
-function retenir(ip: string) { const p = allow("ok:" + ip, 1e9, 86400); try { (globalThis as any).EdgeRuntime?.waitUntil(p); } catch (_e) { /* */ } }
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("copilote-memoire:" + s));
   return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -67,7 +60,7 @@ async function une(q: string, o: { type: string; max: number; car: number; recen
     if (o.sites && o.sites.length) body.search_domain_filter = o.sites;
     const r = await fetch(API, { method: "POST", signal: ctl.signal, headers: { Authorization: "Bearer " + cle(), "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return { q, erreur: "perplexity " + r.status, detail: net(j?.error?.message ?? j?.detail ?? "", 160) };
+    if (!r.ok) { console.error("copilote-web: perplexity", r.status, net(j?.error?.message ?? j?.detail ?? "", 160)); return { q, erreur: "perplexity " + r.status }; }
     let res = Array.isArray(j.results) ? j.results : [];
     if (res.length && Array.isArray(res[0])) res = res.flat();     // au cas où plusieurs listes reviennent
     return { q, r: res.slice(0, o.max).map((x: Record<string, unknown>) => ({ titre: net(x.title, 160), site: site(String(x.url ?? "")), url: net(x.url, 300), date: net(x.date ?? x.last_updated ?? "", 10), extrait: net(x.snippet, o.car) })).filter((x: { url: string; extrait: string }) => x.url && x.extrait) };
@@ -89,8 +82,8 @@ async function repondre(q: string, o: { recence?: string; approfondi?: boolean; 
     const avecFiltres = Object.keys(filtres).length > 0;
     if (avecFiltres) body.tools = [{ type: "web_search", filters: filtres }];
     let r = await appel(body), j = await r.json().catch(() => ({}));
-    if (!r.ok && avecFiltres && r.status === 400) { delete body.tools; r = await appel(body); j = await r.json().catch(() => ({})); }
-    if (!r.ok) { console.log("agent : refus " + r.status); return { erreur: "perplexity " + r.status, detail: net(j?.error?.message ?? j?.detail ?? JSON.stringify(j), 160) }; }
+    if (!r.ok && avecFiltres && r.status === 400) { if (!(await plafondOk(kMois(), PLAFOND, 40 * 86400))) return { erreur: "plafond" }; delete body.tools; r = await appel(body); j = await r.json().catch(() => ({})); }
+    if (!r.ok) { console.error("copilote-web: agent refus", r.status, net(j?.error?.message ?? j?.detail ?? JSON.stringify(j), 160)); return { erreur: "perplexity " + r.status }; }
     let txt = typeof j.output_text === "string" ? j.output_text : "";
     const sources: Src[] = [];
     for (const it of Array.isArray(j.output) ? j.output : []) {
@@ -120,9 +113,8 @@ Deno.serve(async (req: Request) => {
     const { data: c } = await db.from("copilote_coffre").select("jeton_hash").eq("id", 1).maybeSingle();
     if (!c) return json({ error: "pas_init" }, 404);
     if (!okTok(b.jeton)) return json({ error: "bad_request" }, 400);
-    if ((await bloque("mem:fail:" + ip, 10)) || ((await bloque("mem:fail:tous", 60)) && !(await connue(ip)))) return json({ error: "rate" }, 429);
-    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); await allow("mem:fail:tous", 60, 3600); return json({ error: "jeton" }, 403); }
-    retenir(ip);
+    if ((await bloque("mem:fail:" + ip, 10))) return json({ error: "rate" }, 429);
+    if (!same(await sha(b.jeton), c.jeton_hash)) { await allow("mem:fail:" + ip, 10, 3600); return json({ error: "jeton" }, 403); }
 
     if (b.action === "etat") return json({ ok: true, pret: !!cle(), mois: await utilise(), plafond: PLAFOND });
 
@@ -139,7 +131,7 @@ Deno.serve(async (req: Request) => {
       const t0 = Date.now();
       const resultats = await Promise.all(ok.map(q => une(q, o)));
       const n = resultats.filter(r => !("erreur" in r)).length;
-      if (!n) return json({ error: "perplexity", detail: resultats.map(r => ("erreur" in r ? r.erreur + (r.detail ? " · " + r.detail : "") : "")).filter(Boolean)[0] ?? "" }, 502);
+      if (!n) return json({ error: "perplexity", detail: "service indisponible" }, 502);
       return json({ ok: true, type, n, ms: Date.now() - t0, resultats });
     }
 
@@ -151,7 +143,8 @@ Deno.serve(async (req: Request) => {
       const t0 = Date.now();
       const r = await repondre(q, { recence: RECENCE[String(b.recence ?? "")], approfondi: !!b.approfondi, sites: (Array.isArray(b.sites) ? b.sites : []).filter(okSite).slice(0, 10) });
       if ("erreur" in r && r.erreur === "perplexity 403") return json({ error: "credits", detail: "l'Agent API de Perplexity demande des crédits payants" }, 402);
-      if ("erreur" in r) return json({ error: "perplexity", detail: r.erreur + ("detail" in r && r.detail ? " · " + r.detail : "") }, 502);
+      if ("erreur" in r && r.erreur === "plafond") return json({ error: "plafond", mois: PLAFOND, plafond: PLAFOND }, 402);
+      if ("erreur" in r) return json({ error: "perplexity", detail: "service indisponible" }, 502);
       return json({ ok: true, ms: Date.now() - t0, reponse: r.reponse, sources: r.sources });
     }
 
@@ -169,7 +162,8 @@ Deno.serve(async (req: Request) => {
     }
 
     return json({ error: "action" }, 400);
-  } catch (_e) {
+  } catch (e) {
+    console.error("copilote-web: server", e);
     return json({ error: "server" }, 500);
   }
 });
