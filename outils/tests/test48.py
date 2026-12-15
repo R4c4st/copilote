@@ -6,9 +6,9 @@ from playwright.async_api import async_playwright
 INIT = """
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Cédric' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Luc' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
-localStorage.setItem('copilote_freq', JSON.stringify({ 'ju': { w: 'Ju 🌸', n: 12 }, 'seb boulot': { w: 'Seb Boulot', n: 8 }, 'tom': { w: 'Tom', n: 3 }, 'lea': { w: 'Lea', n: 2 } }));
+localStorage.setItem('copilote_freq', JSON.stringify({ 'ju': { w: 'Ju 🌸', n: 12 }, 'seb boulot': { w: 'Sim Boulot', n: 8 }, 'tom': { w: 'Tom', n: 3 }, 'lea': { w: 'Lea', n: 2 } }));
 """
 async def main():
     async with async_playwright() as p:
@@ -35,7 +35,7 @@ async def main():
           const ju = jvProcheTrouve('Ju 🌸'), mm = jvProcheTrouve('Marc Martin');
           o.alias = [ju && ju.pe.nom, ju && ju.pe.alias, mm && (mm.pe.alias || null)];
           // Nestor donne lui-même le nom affiché (champ aussi)
-          await jvProcheApply({ nom: 'Sébastien', lien: 'collègue', categorie: 'travail', aussi: 'Seb Boulot' });
+          await jvProcheApply({ nom: 'Simon', lien: 'collègue', categorie: 'travail', aussi: 'Sim Boulot' });
           o.apres_fiches = pistes();
           // une piste demandée deux fois sans réponse claire sort de la liste
           jvApresReponse("Tom vous écrit souvent. Qui est-ce ?"); JV_FC.cible = JV_FC.piste; JV_FC.piste = [];

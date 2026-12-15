@@ -13,7 +13,7 @@ const lnm = new Proxy({}, { get: (t, k) => {
 }});
 const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Promise.resolve({ remove(){} })) : (k === 'then' ? undefined : (async () => ({}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => k === 'LocalNotifications' ? lnm : gen() }) };
-localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Cédric, Matéo' }));
+localStorage.setItem('zap_cfg', JSON.stringify({ key: 'sk-test', cvFlux: false, vSay: '0', jvParle: false, team: 'Luc, Noé' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
 """
 async def main():
@@ -35,10 +35,10 @@ async def main():
         tri = [c for c in corps if "max_tokens" in c and c.get("max_tokens") == 160]
         r["tri_sans_reflexion"] = bool(tri) and tri[-1].get("thinking") == {"type": "disabled"} and tri[-1].get("output_config", {}).get("effort") == "low"
         await pg.evaluate("""(() => { switchSpace('pro'); const n = Date.now(), d = ymd(addDays(1));
-          S.items.push({ id: 'a1', title: 'Appeler Martin pour le compte rendu', cat: 'appel', due: d, time: '17:30', u: 2, pour: 'Cédric', done: false, created: n },
-                       { id: 'a2', title: 'Intervention SAV client', cat: 'rdv', due: d, time: '10:00', u: 2, pour: 'Matéo', done: false, created: n },
-                       { id: 'a3', title: 'Compte rendu du chantier', cat: 'tache', due: d, time: '15:00', u: 2, pour: 'Matéo', done: false, created: n },
-                       { id: 'a4', title: 'Appeler le fournisseur', cat: 'appel', due: d, time: '09:00', u: 2, pour: 'Cédric', done: false, created: n }); save(); })()""")
+          S.items.push({ id: 'a1', title: 'Appeler Luc Dupuis pour le compte rendu', cat: 'appel', due: d, time: '17:30', u: 2, pour: 'Luc', done: false, created: n },
+                       { id: 'a2', title: 'Intervention SAV client', cat: 'rdv', due: d, time: '10:00', u: 2, pour: 'Noé', done: false, created: n },
+                       { id: 'a3', title: 'Compte rendu du chantier', cat: 'tache', due: d, time: '15:00', u: 2, pour: 'Noé', done: false, created: n },
+                       { id: 'a4', title: 'Appeler le fournisseur', cat: 'appel', due: d, time: '09:00', u: 2, pour: 'Luc', done: false, created: n }); save(); })()""")
         corps.clear(); await pg.evaluate("S.brief = null; makeBrief()"); await pg.wait_for_timeout(600)
         ph = [c for c in corps if c.get("max_tokens") == 120]
         r["phrase_sans_reflexion"] = bool(ph) and ph[-1].get("thinking") == {"type": "disabled"}

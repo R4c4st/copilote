@@ -1,9 +1,9 @@
 /* ---------- lot 4 de l'audit (13/12/2026) · des fiches reliées ----------
    Une fiche = un identifiant stable, un nom, des surnoms. Elles naissent de ce qui existe déjà, sans rien convertir :
    - personne : ses proches (souvenir avec pe : nom, surnom, alias, lien) ; « ma mère » et « maman » mènent à la même fiche ;
-   - chantier : chaque nom de chantier de ses tâches (ch) ; « Martin » et « l'EPSM » mènent à « Martin » ;
+   - chantier : chaque nom de chantier de ses tâches (ch) ; « Parc » et « la Clinique » mènent à « Clinique du Parc » ;
    - lieu : ses lieux habituels (souvenirs avec g).
-   Les surnoms qu'il ajoute (« Martin, c'est aussi l'hôpital ») sont rangés chiffrés (MEM.mo, k « fiches »).
+   Les surnoms qu'il ajoute (« Parc, c'est aussi l'hôpital ») sont rangés chiffrés (MEM.mo, k « fiches »).
    Tout se reconnaît sur le téléphone, sans réseau : la recherche des souvenirs et le contexte de Nestor s'en servent,
    et les souvenirs déjà là sont reliés d'un coup (le lien se calcule, rien n'est réécrit). */
 MO_K.add("fiches");
@@ -82,7 +82,7 @@ function fiContexte(q){
 { const f = memSearch; memSearch = function(q, k){ let x = ""; try { x = fichesDans(q).slice(0, 4).map(o => [o.f.nom, ...o.f.alias].join(" ")).join(" "); } catch (e) {} return f.call(this, x ? q + " " + x : q, k); }; }
 { const f = cvSouvenirs; cvSouvenirs = function(q, max){ let c = ""; try { c = fiContexte(q + " " + JV.view.filter(v => v.r === "u").slice(-1).map(v => v.t).join(" ")); } catch (e) {} const s = f.apply(this, arguments); return c ? c + "\n\n" + s : s; }; }
 
-/* un surnom de plus pour une fiche, à la voix (« Martin, c'est aussi l'hôpital ») */
+/* un surnom de plus pour une fiche, à la voix (« Parc, c'est aussi l'hôpital ») */
 async function fiSurnomAjoute(x){
   const cible = fichesDans((x && x.fiche) || "")[0], s = String((x && x.surnom) || "").trim().slice(0, 40);
   if (!cible) return { erreur: "je ne reconnais pas cette fiche", fiches_connues: fiches().slice(0, 40).map(f => f.ty + " : " + f.nom) };
@@ -98,7 +98,7 @@ async function fiSurnomsEcrit(id, L){
   if (L.length) m[id] = L.slice(-20); else delete m[id];
   await moEcrit(o ? o.id : uuid4(), { k: "fiches", v: 1, m }); FI_CACHE = FI_INDEX = null;
 }
-JV_PROCHE_TOOLS.push({ name: "fiche_surnom", description: "Ajoute un surnom à une fiche (personne, chantier, lieu) quand il dit comment il l'appelle aussi : « Martin, c'est l'EPSM », « l'hôpital, c'est le chantier de Martin ». Les fiches citées dans sa phrase sont listées au début des souvenirs.",
+JV_PROCHE_TOOLS.push({ name: "fiche_surnom", description: "Ajoute un surnom à une fiche (personne, chantier, lieu) quand il dit comment il l'appelle aussi : « Parc, c'est la Clinique », « l'hôpital, c'est le chantier de Parc ». Les fiches citées dans sa phrase sont listées au début des souvenirs.",
   input_schema: { type: "object", properties: { fiche: { type: "string", description: "Le nom ou un surnom déjà connu de la fiche." }, surnom: { type: "string", description: "Le nouveau mot qu'il emploie." } }, required: ["fiche", "surnom"] } });
 JV_LOCAL.fiche_surnom = fiSurnomAjoute;
 
