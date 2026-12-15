@@ -17336,6 +17336,10 @@ async function haVerifie(cx, voie){
   HA_IDOK = { url: cx.url, at: Date.now(), id };
   return { ok: true, id };
 }
+async function haChezSoi(){
+  if (!haHttp() || !(NV >= 3)) return true;
+  try { const pe = await tn("presEtat"), W = (presLoc().wifis || {})[pe && pe.wifi]; return !!(W && W.k === "maison"); } catch (e) { return false; }
+}
 async function haReq(method, path, body, ms){
   const cx = await haCxLit();
   if (!cx) return { ok: false, err: "non_configure", dit: "Home Assistant n'est pas relié : réglages › Connexions › Maison." };
@@ -17343,8 +17347,11 @@ async function haReq(method, path, body, ms){
   const natif = !!haHttp(), t = ms || HA_TO;
   // v169 : les voies possibles, dans l'ordre : l'adresse de la maison (si ce n'est pas du http depuis une page https), puis celle du dehors
   const voies = [];
-  if (haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
-  if (cx.ext && cx.ext !== cx.url) voies.push({ base: cx.ext, ext: true });
+  // audit : dans l'appli, le jeton ne part vers l'adresse locale que si le Wi-Fi actuel est celui de la maison (navigateur : inchangé)
+  const chezSoi = await haChezSoi();
+  if (chezSoi && haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
+  if (cx.ext && (cx.ext !== cx.url || !chezSoi)) voies.push({ base: cx.ext, ext: true });
+  if (!voies.length && !chezSoi) return { ok: false, err: "hors_maison", dit: "Hors de chez vous, il faut l'adresse Nabu Casa (réglages › Connexions › Maison)." };
   if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoutez l'adresse du dehors (https) dans les réglages." };
   let der = null;
   for (let k = 0; k < voies.length; k++) {
@@ -19030,10 +19037,11 @@ const DORT_LS = "copilote_dort";
 const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas votre maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
 /* v171 · quelques commandes par le WebSocket de Home Assistant (lectures permises sans droits administrateur) ;
    une commande peut être une fonction des résultats précédents (null = on s'arrête) */
-function haWs(cmds, ms){
+async function haWs(cmds, ms){
+  const chez = await haChezSoi();
   return new Promise(res => {
     const cx = HA_CX; if (!cx || !cx.tok) return res(null);
-    const base = haVoie(location.protocol, cx.url, !!haHttp()) === "mixte" || HA_VOIE === "dehors" ? cx.ext : cx.url;
+    const base = haVoie(location.protocol, cx.url, !!haHttp()) === "mixte" || HA_VOIE === "dehors" || !chez ? cx.ext : cx.url;
     if (!base) return res(null);
     let ws = null, k = 0; const R = [];
     const fin = v => { clearTimeout(to); try { ws && ws.close(); } catch (e) {} res(v); };

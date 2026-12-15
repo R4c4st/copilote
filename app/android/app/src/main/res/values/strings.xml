@@ -13,6 +13,6 @@
     <string name="hub_nom">Messages</string>
     <string name="acces_nom">Nestor : vos réponses</string>
     <string name="acces_resume">Sait que vous avez répondu (texte, vocal, photo) dans WhatsApp, Messages et Snapchat</string>
-    <string name="acces_desc">Nestor note ce que vous envoyez dans WhatsApp, Messages et Snapchat : le texte au moment où vous touchez « envoyer », ou qu\'un vocal, une photo ou un snap est parti. Il sait ainsi que vous avez répondu et ne vous le rappelle plus. Il ne lit rien d\'autre, dans aucune autre appli, et rien ne quitte votre téléphone.</string>
+    <string name="acces_desc">Nestor note ce que vous envoyez dans WhatsApp, Messages et Snapchat : le texte au moment où vous touchez « envoyer », ou qu\'un vocal, une photo ou un snap est parti. Il sait ainsi que vous avez répondu et ne vous le rappelle plus. Il ne lit rien d\'autre, dans aucune autre appli, Attention : les 6 derniers messages que vous envoyez sont transmis à Claude pour préparer les relances ; le reste reste sur le téléphone.</string>
     <string name="fond_desc">Le fond animé de Nestor : la boucle choisie dans ses réglages, en pause quand l\'écran d\'accueil n\'est pas visible</string>
 </resources>

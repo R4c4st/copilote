@@ -375,10 +375,11 @@ const DORT_LS = "copilote_dort";
 const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas votre maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
 /* v171 · quelques commandes par le WebSocket de Home Assistant (lectures permises sans droits administrateur) ;
    une commande peut être une fonction des résultats précédents (null = on s'arrête) */
-function haWs(cmds, ms){
+async function haWs(cmds, ms){
+  const chez = await haChezSoi();
   return new Promise(res => {
     const cx = HA_CX; if (!cx || !cx.tok) return res(null);
-    const base = haVoie(location.protocol, cx.url, !!haHttp()) === "mixte" || HA_VOIE === "dehors" ? cx.ext : cx.url;
+    const base = haVoie(location.protocol, cx.url, !!haHttp()) === "mixte" || HA_VOIE === "dehors" || !chez ? cx.ext : cx.url;
     if (!base) return res(null);
     let ws = null, k = 0; const R = [];
     const fin = v => { clearTimeout(to); try { ws && ws.close(); } catch (e) {} res(v); };
