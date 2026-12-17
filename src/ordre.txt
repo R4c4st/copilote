@@ -36,4 +36,5 @@ js/32-fiches.js
 js/33-planning.js
 js/34-suivi-equipe.js
 js/35-doublons.js
+js/36-localisation.js
 page/fin.html
