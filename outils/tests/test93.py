@@ -20,7 +20,9 @@ with sync_playwright() as p:
       MEM.items.set('la', { id: 'la', t: 'Client Alpha', g: { nom: 'Client Alpha', type: 'travail', lat: 49.6, lon: 6.1, label: 'Client Alpha, Zone X' } });
       MEM.items.set('lb', { id: 'lb', t: 'Client Bravo', g: { nom: 'Client Bravo', type: 'travail', lat: 48.7, lon: 6.2, label: 'Client Bravo' } });
       // trois jours ouvrés à venir
-      const J = []; for (let k = 1; J.length < 4 && k < 12; k++) { const d = jvAjoute(today(), k), w = new Date(d + 'T12:00').getDay(); if (w && w < 6) J.push(d); }
+      const ouv = d => { const w = new Date(d + 'T12:00').getDay(); return w > 0 && w < 6; };
+      let k0 = 1; while (!(ouv(jvAjoute(today(), k0)) && ouv(jvAjoute(today(), k0 + 1)))) k0++;   // d1 et d2 se suivent (sinon deux déplacements le jeudi)
+      const J = []; for (let k = k0; J.length < 4 && k < k0 + 12; k++) { const d = jvAjoute(today(), k); if (ouv(d)) J.push(d); }
       const [d1, d2, d3, d4] = J;
       const st = spaceState('pro'); st.items = (st.items || []).concat([
         { id: 't1', title: 'Relancer le devis Client Charlie', cat: 'appel', ch: 'Client Charlie', u: 2, due: d1, time: null, done: false, created: 1 },

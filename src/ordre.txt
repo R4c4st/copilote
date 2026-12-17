@@ -34,4 +34,7 @@ js/30-v179-ecran-de.js
 js/31-journal-unique.js
 js/32-fiches.js
 js/33-planning.js
+js/34-suivi-equipe.js
+js/35-doublons.js
+js/36-localisation.js
 page/fin.html

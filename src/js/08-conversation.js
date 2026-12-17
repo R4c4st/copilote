@@ -252,7 +252,7 @@ async function cvContexte(){
   try {
     const td = ymd(now), tm = ymd(addDays(1)), out = [];
     for (const sp of (pro ? ["pro", "perso"] : ["perso"])) for (const i of (spaceState(sp).items || [])) {
-      if (i.done || isMemo(i) || (i.due !== td && i.due !== tm)) continue;
+      if (i.done || isMemo(i) || estConfie(i) || (i.due !== td && i.due !== tm)) continue;
       out.push(`${i.due === td ? "aujourd'hui" : "demain"}${i.time ? " " + i.time : ""} · ${sp} · ${i.title}${i.place ? " (" + i.place + ")" : ""}${i.convNom && !i.convG ? " · avec " + i.convNom : ""}${i.fil ? " · fil « " + jvFilNom(i.fil) + " »" : ""}${i.note ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 90) : ""}`);   // lot 96 : la note, qui, le fil
     }
     if (out.length) L.push("Ses tâches datées :\n" + out.slice(0, 25).join("\n"));
@@ -275,10 +275,10 @@ async function cvContexte(){
   try {   // lot 24 : un seul Nestor, il voit sa liste (avec les id) pour cocher ou corriger sans doublon
     if (jvUniqueOn()) {
       const ligne = i => `- id=${i.id} : ${i.title}${i.ch ? " [" + i.ch + "]" : ""}${i.due ? " (" + i.due + (i.time ? " " + i.time : "") + ")" : ""}${i.fil ? " [fil « " + jvFilNom(i.fil) + " »]" : ""}${i.note && (i.fil || jvProcheDate(i.due)) ? " — " + String(i.note).replace(/\s+/g, " ").slice(0, 70) : ""}`;
-      const sp2 = SPACE === "pro" ? "perso" : "pro", autre = typeof jourVue === "function" && jourVue() ? (spaceState(sp2).items || []).filter(i => !i.done && !isMemo(i)).slice(0, 25) : [];   // v187 : en vue « jour », les deux listes
-      const open = S.items.filter(i => !i.done && !isMemo(i)).slice(0, 30).map(i => ligne(i) + (autre.length ? ` [${SPACE}]` : "")).concat(autre.map(i => ligne(i) + ` [${sp2}]`));
+      const sp2 = SPACE === "pro" ? "perso" : "pro", autre = typeof jourVue === "function" && jourVue() ? (spaceState(sp2).items || []).filter(i => !i.done && !isMemo(i) && !estConfie(i)).slice(0, 25) : [];   // v187 : en vue « jour », les deux listes
+      const open = S.items.filter(i => !i.done && !isMemo(i) && !estConfie(i)).slice(0, 30).map(i => ligne(i) + (autre.length ? ` [${SPACE}]` : "")).concat(autre.map(i => ligne(i) + ` [${sp2}]`));
       if (open.length) L.push(`Sa liste ouverte (${autre.length ? "pro et perso" : "espace " + SPACE}), avec les id pour noter.updates :\n` + open.join("\n"));
-      const last = lastItems(); if (last.length) L.push("Ce qu'il vient de noter (il y a moins de 3 min) :\n" + last.map(ligne).join("\n"));
+      const last = lastItems().filter(i => !estConfie(i)); if (last.length) L.push("Ce qu'il vient de noter (il y a moins de 3 min) :\n" + last.map(ligne).join("\n"));
     }
   } catch (e) {}
   return L.join("\n");
