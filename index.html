@@ -5770,7 +5770,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvBetaMatchOn() || jvBetaCineOn() ? "\n\nBêta (essais qu'il peut couper)\n- Quand il demande son brief, et seulement là, termine par les blocs bêta présents dans <contexte> (Cote & Match, Ciné du week-end) : francs, courts, sans les délayer.\n- S'il annonce son pari Cote & Match, note-le avec cote_match_choix, puis propose en une ligne le message prêt à envoyer au groupe : c'est lui qui l'envoie." : "")
   + "\n\nCorriger plutôt qu'ajouter\n- S'il corrige une date, une heure ou un titre (« je me suis trompé », « non, c'est jeudi », « décale à 19h »), qu'il annule quelque chose, ou s'il y a un doublon : utilise modifier_tache sur l'élément qui existe déjà (cherche-le avec taches si besoin). Ne crée jamais un second rendez-vous ou un second rappel à côté de l'ancien.\n- Ça vaut aussi pour ce que tu viens d'ajouter dans cette conversation.\n- Si son rappel de bus a été retiré, propose le bus pour la nouvelle date."
   + (jvWebOn() ? "\n\nLe web (recherche_web)\n- Pour une information du monde extérieur qui peut changer ou que tu ne connais pas avec certitude (horaires, prix, actualité, résultats, doc technique, démarche, renseignement), cherche avec recherche_web au lieu de répondre de mémoire. Pas pour ce qui est dans ses souvenirs, ses tâches ou tes autres outils (bus, météo, trajet, agenda).\n- Une recherche suffit le plus souvent, deux au plus. approfondi seulement pour une question pointue ou technique.\n- Avant recherche_web, écris une seule phrase d'attente, toujours exactement la même : « Très bien, monsieur, je regarde. » Ensuite, va droit au fait : la réponse d'abord, avec le chiffre, l'horaire ou le nom exact, en une à trois phrases. Ne répète pas la phrase d'attente, ne dis ni « d'après mes recherches » ni « selon Perplexity », pas d'hésitation inutile.\n- recherche_web te renvoie le plus souvent une réponse déjà rédigée par Perplexity (reponse), sinon des extraits. Réponds uniquement d'après ce qu'il renvoie. S'il ne répond pas vraiment, dis-le en une phrase. Pour un horaire, un prix ou une règle, signale si la source date.\n- La requête part sur Internet : jamais le nom de ses proches, son adresse ni un détail personnel. Seulement l'objet de la recherche (le commerce, le produit, la ville).\n- Pas de lien ni de source, sauf s'il les demande : ils sont alors dans <contexte>." : "")
-  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- Chauffage ou température (« mets le chauffage à 20 », « règle la température de la maison », « monte / baisse le chauffage ») : toujours chauffage_regler ou chauffage_mode (Netatmo), qu'il soit chez lui ou loin ; Home Assistant n'a rien à voir avec ça. Sans pièce : piece « maison ». Sans durée, le réglage revient au planning au bout de 2 h : dis-le. « Monte » ou « baisse » sans chiffre : regarde la consigne (chauffage) puis change-la d'un degré.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
+  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : regarde d'abord l'état (chauffage) ; s'il est en absent ou hors-gel, remets le planning (chauffage_mode) et dis-le ; s'il est déjà au planning, dis « le chauffage est déjà en route ». Ne le dis qu'après la réponse de l'outil. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- Chauffage ou température (« mets le chauffage à 20 », « règle la température de la maison », « monte / baisse le chauffage ») : toujours chauffage_regler ou chauffage_mode (Netatmo), qu'il soit chez lui ou loin ; Home Assistant n'a rien à voir avec ça. Sans pièce : piece « maison ». Sans durée, le réglage revient au planning au bout de 2 h : dis-le. « Monte » ou « baisse » sans chiffre : regarde la consigne (chauffage) puis change-la d'un degré.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
@@ -6540,6 +6540,14 @@ async function jvNetMode(mode, opt){
   if (r.ok) { JV_NET.mt = 0; jvNetSave(); try { if (NATIVE) tn("setChauffe", { etat: mode }); } catch (e) {} }
   return r;
 }
+const jvNetRaison = r => r.error === "reseau" ? "pas de réseau" : (r.error === "deconnecte" || r.error === "jeton") ? "connexion Netatmo à refaire" : String(r.detail || "Netatmo n'a pas répondu").slice(0, 80);
+/* retour à la maison : remet le planning, et ne le dit qu'une fois Netatmo confirmé (17/12/2026) */
+async function jvChauffeRetour(){
+  const m = await jvNetMaison(true);
+  if (m && m.mode === "schedule") return { ok: true, deja: true, dit: "le chauffage est déjà en route" };
+  const r = await jvNetMode("schedule");
+  return r.ok ? { ok: true, dit: "chauffage remis sur le planning" } : { ok: false, dit: "le chauffage n'a pas pu repasser en marche : " + jvNetRaison(r) };
+}
 const jvNetPasLa = () => ({ erreur: "Netatmo n'est pas connecté : onglet mémoire de Nestor, section Chauffage" });
 async function toolChauffage(){
   if (!jvNetOn()) return jvNetPasLa();
@@ -6566,7 +6574,7 @@ async function toolChauffageMode(x){
   if (!jvNetOn()) return jvNetPasLa();
   const mode = JV_NET_MODES[x.mode]; if (!mode) return { erreur: "mode : planning, absent ou hors_gel" };
   const r = await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
-  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: r.detail || r.error || "échec" };
+  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: jvNetRaison(r) };
 }
 async function toolChauffagePlanning(x){
   if (!jvNetOn()) return jvNetPasLa();
@@ -6610,7 +6618,7 @@ function jvChauffeFences(){
 async function jvChauffeLien(m){
   const mode = m === "absent" ? "away" : "schedule";
   const r = await jvNetMode(mode);
-  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "Netatmo n'a pas répondu, réessayez", "", null, 5000);
+  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
 }
 function jvAddTask(p){
   const sp = p.sp === "pro" ? "pro" : "perso";
@@ -19097,10 +19105,10 @@ async function maisonScene(nom){
   }
   if (nom === "rentre") {
     dortPose(false, "retour"); partiPose(false);
-    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.fait ? fait : rate).push("chauffage"); } } catch (e) {}
+    let chauf = ""; try { if (jvNetOn()) { const r = await jvChauffeRetour(); chauf = r.dit; if (!r.ok) rate.push(r.dit); } } catch (e) { rate.push("le chauffage n'a pas pu repasser en marche"); }
     let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
     if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
-    return { dit: "Bon retour, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+    return { dit: "Bon retour, monsieur." + (chauf && !rate.length ? " " + chauf[0].toUpperCase() + chauf.slice(1) + "." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "nuit") {
     if (cx) await toutEteindre();

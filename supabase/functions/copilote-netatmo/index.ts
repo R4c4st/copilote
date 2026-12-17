@@ -184,7 +184,15 @@ Deno.serve(async (req: Request) => {
       const p: Record<string, string> = { home_id: homeId, mode: b.mode };
       if (b.mode !== "schedule") { const e = b.jusqua ? String(Math.floor(Date.parse(b.jusqua) / 1000)) : fin(b.minutes); if (e && +e > Date.now() / 1000) p.endtime = e; }
       const r = await api("setthermmode", p, true);
-      return r.ok ? json({ ok: true }) : json(errNet(r), 502);
+      if (!r.ok) return json(errNet(r), 502);
+      // 17/12/2026 : on relit le mode chez Netatmo avant de dire « fait » (un 200 ne prouvait pas que la maison avait changé)
+      let actuel: string | null = null;
+      for (let essai = 0; essai < 2 && actuel !== b.mode; essai++) {
+        await new Promise(res => setTimeout(res, essai ? 2500 : 1200));
+        const m = await maison(homeId); actuel = "err" in m ? null : (m.mode as string | null);
+      }
+      if (actuel && actuel !== b.mode) { console.error("copilote-netatmo: mode non appliqué", b.mode, actuel); return json({ error: "netatmo", detail: "Netatmo est resté en " + ({ schedule: "planning", away: "absent", hg: "hors-gel" }[actuel] ?? actuel) }, 502); }
+      return json({ ok: true, mode: actuel ?? b.mode, confirme: actuel === b.mode });
     }
     if (b.action === "planning") {
       if (!okId(b.planning)) return json({ error: "bad_request" }, 400);

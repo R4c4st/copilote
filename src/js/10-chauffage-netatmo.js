@@ -43,6 +43,14 @@ async function jvNetMode(mode, opt){
   if (r.ok) { JV_NET.mt = 0; jvNetSave(); try { if (NATIVE) tn("setChauffe", { etat: mode }); } catch (e) {} }
   return r;
 }
+const jvNetRaison = r => r.error === "reseau" ? "pas de réseau" : (r.error === "deconnecte" || r.error === "jeton") ? "connexion Netatmo à refaire" : String(r.detail || "Netatmo n'a pas répondu").slice(0, 80);
+/* retour à la maison : remet le planning, et ne le dit qu'une fois Netatmo confirmé (17/12/2026) */
+async function jvChauffeRetour(){
+  const m = await jvNetMaison(true);
+  if (m && m.mode === "schedule") return { ok: true, deja: true, dit: "le chauffage est déjà en route" };
+  const r = await jvNetMode("schedule");
+  return r.ok ? { ok: true, dit: "chauffage remis sur le planning" } : { ok: false, dit: "le chauffage n'a pas pu repasser en marche : " + jvNetRaison(r) };
+}
 const jvNetPasLa = () => ({ erreur: "Netatmo n'est pas connecté : onglet mémoire de Nestor, section Chauffage" });
 async function toolChauffage(){
   if (!jvNetOn()) return jvNetPasLa();
@@ -69,7 +77,7 @@ async function toolChauffageMode(x){
   if (!jvNetOn()) return jvNetPasLa();
   const mode = JV_NET_MODES[x.mode]; if (!mode) return { erreur: "mode : planning, absent ou hors_gel" };
   const r = await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
-  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: r.detail || r.error || "échec" };
+  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: jvNetRaison(r) };
 }
 async function toolChauffagePlanning(x){
   if (!jvNetOn()) return jvNetPasLa();
@@ -113,7 +121,7 @@ function jvChauffeFences(){
 async function jvChauffeLien(m){
   const mode = m === "absent" ? "away" : "schedule";
   const r = await jvNetMode(mode);
-  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "Netatmo n'a pas répondu, réessayez", "", null, 5000);
+  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
 }
 function jvAddTask(p){
   const sp = p.sp === "pro" ? "pro" : "perso";
