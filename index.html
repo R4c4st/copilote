@@ -20844,12 +20844,15 @@ const dblBtn = (k, txt, id) => `<button data-dbl="${k}" data-i="${esc(id)}" styl
 
 /* ======================= A. COLIS ======================= */
 const dblColOuvert = c => c.st === "dispo" || c.st === "route";
-const dblColNu = p => !p.code && !p.ref && !p.place && !p.art;   // un simple statut : ni code, ni numéro, ni lieu, ni article
+/* « a changé », « expédié »… n'est pas un lieu */
+const dblLieuVrai = pl => { const t = String(pl || "").trim(); return t.length >= 5 && !/chang[ée]|mis\s+(?:à|a)\s+jour|statut|exp[ée]di|en\s+route|en\s+cours|livr[ée]/i.test(t); };
+{ const f = colisPlace; colisPlace = function(){ const r = f.apply(this, arguments); return dblLieuVrai(r) ? r : ""; }; }
+const dblColNu = p => !p.code && !p.ref && !dblLieuVrai(p.place) && !p.art;   // un simple statut : ni code, ni numéro, ni lieu, ni article
 const dblArtOk = (a, b) => !(a.art && b.art && norm(a.art) !== norm(b.art));
 /* « 24/7 ELEPHANT BLEU LAXOU LUDRES » et « LOCKER 24/7 ELEPHANT BLEU LAXOU, AVENUE DU BON CURE… » : trois mots utiles en commun suffisent */
 { const f = colisPlaceSame; colisPlaceSame = function(a, b){
+    if (!dblLieuVrai(a) || !dblLieuVrai(b)) return false;
     if (f(a, b)) return true;
-    if (!a || !b) return false;
     const A = colisPlaceTok(a), B = colisPlaceTok(b); let n = 0; A.forEach(w => { if (B.has(w)) n++; });
     return n >= 3 && n / Math.min(A.size, B.size) >= .75;
   }; }
@@ -20877,7 +20880,7 @@ function dblColMeme(a, b){
   if (a.code && b.code && a.code !== b.code) return false;
   if (a.ref && b.ref && a.ref !== b.ref) return false;
   if (!dblArtOk(a, b)) return false;
-  if (a.place && b.place) { if (colisPlaceSame(a.place, b.place)) return true; return false; }
+  if (dblLieuVrai(a.place) && dblLieuVrai(b.place)) { if (colisPlaceSame(a.place, b.place)) return true; return false; }
   return !!(a.shop && a.shop === b.shop && a.carrier && a.carrier === b.carrier && Math.abs(a.firstAt - b.firstAt) < 10 * 864e5);
 }
 { const f = colisMerge; colisMerge = function(list, p, src, at){
@@ -20901,6 +20904,7 @@ function dblColMeme(a, b){
   }; }
 /* e. les fiches déjà là : mêmes règles, automatiquement */
 { const f = colisDedupe; colisDedupe = function(list){
+    for (const c of list) if (c.place && !dblLieuVrai(c.place)) c.place = "";
     const out = f(list);
     const ouverts = () => out.filter(dblColOuvert).sort((a, b) => a.firstAt - b.firstAt);
     const fond = (a, b) => { dblColFond(a, b); out.splice(out.indexOf(b), 1); };
