@@ -108,6 +108,59 @@ async function maison(homeId?: string | null) {
   return { id: String(h.id), nom: String(h.name ?? ""), mode: (sh.therm_mode ?? h.therm_mode ?? null), pieces, plannings };
 }
 
+/* 17/12/2026 · chauffe temporaire au retour : si la plage en cours du planning est basse (ou une consigne < 18 °C), consigne de confort
+   jusqu'à la prochaine plage confort (6 h au plus ; sinon 22 h). Rien de la maison en dur : tout vient du planning actif. */
+async function confort(homeId: string, tempDef: number) {
+  const hd = await api("homesdata");
+  if (!hd.ok) return { err: errNet(hd) };
+  const homes = ((hd.j.body as Record<string, unknown>)?.homes as Record<string, unknown>[]) ?? [];
+  const h = homes.find(x => x.id === homeId);
+  if (!h) return { err: { error: "aucune_maison" } };
+  const tz = String(h.timezone ?? "Europe/Paris");
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const jour = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday);
+  const heure = (+parts.hour % 24) * 60 + +parts.minute, nowW = jour * 1440 + heure;
+  if (heure >= 22 * 60 || heure < 6 * 60) return { rien: "nuit" };
+  const sched = ((h.schedules as Record<string, unknown>[]) ?? []).find(x => x.selected && (!x.type || x.type === "therm"));
+  const zones = ((sched?.zones as Record<string, unknown>[]) ?? []), tt = (((sched?.timetable as Record<string, unknown>[]) ?? [])).map(t => ({ z: t.zone_id, o: +(t.m_offset as number) })).sort((a, b) => a.o - b.o);
+  if (!sched || !tt.length) return { err: { error: "netatmo", detail: "planning illisible" } };
+  const zone = (id: unknown) => zones.find(z => z.id === id);
+  const typeDe = (id: unknown) => +((zone(id)?.type as number) ?? -1);
+  let cur = tt[tt.length - 1]; for (const t of tt) if (t.o <= nowW) cur = t;
+  if (typeDe(cur.z) === 0) return { rien: "confort" };
+  const m = await maison(homeId); if ("err" in m) return { err: m.err };
+  const basse = typeDe(cur.z) >= 2 || m.pieces.some(p => typeof p.consigne === "number" && p.consigne < 18);
+  if (!basse) return { rien: "confort" };
+  // prochaine plage confort : dans la semaine qui suit
+  let finMin = 22 * 60 - heure, prochaine = false;
+  for (const t of [...tt, ...tt.map(x => ({ ...x, o: x.o + 10080 }))]) {
+    if (t.o > nowW && typeDe(t.z) === 0) { const d = t.o - nowW; if (d < 1440 - heure) { finMin = d; prochaine = true; } break; }
+  }
+  finMin = Math.min(finMin, 360);
+  if (finMin < 20) return { rien: "confort_proche" };
+  const fin = Math.floor(Date.now() / 1000) + finMin * 60;
+  const cz = zones.find(z => +(z.type as number) === 0);
+  const tCz = (id: string) => { const r = ((cz?.rooms as Record<string, unknown>[]) ?? []).find(x => String(x.id) === id); const t = +(r?.therm_setpoint_temperature as number); return t >= 7 && t <= 30 ? t : null; };
+  const faits: { id: string; t: number }[] = [];
+  for (const pc of m.pieces) {
+    const t = tCz(pc.id) ?? tempDef;
+    if (typeof pc.consigne === "number" && pc.consigne >= t) continue;
+    const r = await api("setroomthermpoint", { home_id: homeId, room_id: pc.id, mode: "manual", temp: String(t), endtime: String(fin) }, true);
+    if (!r.ok) return { err: errNet(r) };
+    faits.push({ id: pc.id, t });
+  }
+  if (!faits.length) return { rien: "confort" };
+  // relecture : Netatmo doit montrer le réglage manuel avant qu'on dise « je chauffe »
+  let bon = false;
+  for (let essai = 0; essai < 2 && !bon; essai++) {
+    await new Promise(res => setTimeout(res, essai ? 2500 : 1200));
+    const m2 = await maison(homeId);
+    bon = !("err" in m2) && faits.every(f => { const q = m2.pieces.find(p => p.id === f.id); return !!q && q.reglage === "manual"; });
+  }
+  if (!bon) return { err: { error: "netatmo", detail: "Netatmo n'a pas pris la consigne" } };
+  return { ok: true, temp: Math.max(...faits.map(f => f.t)), jusqua: new Date(fin * 1000).toISOString(), planning_ensuite: prochaine, tz };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   const cors = { "Access-Control-Allow-Origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -184,7 +237,19 @@ Deno.serve(async (req: Request) => {
       const p: Record<string, string> = { home_id: homeId, mode: b.mode };
       if (b.mode !== "schedule") { const e = b.jusqua ? String(Math.floor(Date.parse(b.jusqua) / 1000)) : fin(b.minutes); if (e && +e > Date.now() / 1000) p.endtime = e; }
       const r = await api("setthermmode", p, true);
-      return r.ok ? json({ ok: true }) : json(errNet(r), 502);
+      if (!r.ok) return json(errNet(r), 502);
+      // 17/12/2026 : on relit le mode chez Netatmo avant de dire « fait » (un 200 ne prouvait pas que la maison avait changé)
+      let actuel: string | null = null;
+      for (let essai = 0; essai < 2 && actuel !== b.mode; essai++) {
+        await new Promise(res => setTimeout(res, essai ? 2500 : 1200));
+        const m = await maison(homeId); actuel = "err" in m ? null : (m.mode as string | null);
+      }
+      if (actuel && actuel !== b.mode) { console.error("copilote-netatmo: mode non appliqué", b.mode, actuel); return json({ error: "netatmo", detail: "Netatmo est resté en " + ({ schedule: "planning", away: "absent", hg: "hors-gel" }[actuel] ?? actuel) }, 502); }
+      return json({ ok: true, mode: actuel ?? b.mode, confirme: actuel === b.mode });
+    }
+    if (b.action === "confort") {
+      const td = Math.round(+b.temp * 2) / 2, c = await confort(homeId, td >= 17 && td <= 24 ? td : 20);
+      return "err" in c ? json(c.err, 502) : json({ ok: true, ...c });
     }
     if (b.action === "planning") {
       if (!okId(b.planning)) return json({ error: "bad_request" }, 400);

@@ -908,6 +908,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <div class="lab">Chauffage</div>
     <p class="small" id="cvNetSt" style="margin-top:4px"></p>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvChauffeChk" style="width:auto"> selon ma présence : absent quand je pars, planning quand je rentre</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="cvConfortChk" style="width:auto"> au retour, si c'est froid : chauffe temporaire à <input type="number" id="cvConfortT" min="17" max="24" step="0.5" style="width:62px"> °C jusqu'à la prochaine plage confort</label>
     <div class="foot" style="margin-top:10px"><button id="cvNetOff" style="color:var(--mut);display:none">déconnecter</button><button class="ok" id="cvNetGo">connecter Netatmo</button></div>
     <div class="lab">Santé</div>
     <p class="small" id="cvSanteSt" style="margin-top:4px"></p>
@@ -927,7 +928,6 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <div class="foot" style="margin-top:8px"><div class="l"><button id="couBNVide" style="color:var(--mut)">vider la boîte noire</button></div></div>
     <div class="lab">Le rapport technique</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="couRapChk" style="width:auto"> le préparer chaque dimanche soir</label>
-    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="couExtChk" style="width:auto"> y joindre les extraits des ratés (ce que j'ai dit, ce qu'il a répondu)</label>
     <p class="small" style="margin-top:6px">Un fichier .txt, sans texte de dictée ni donnée de santé : à envoyer à Claude pour une séance de réglages.</p>
     <p class="small" id="couRapAtt" style="margin-top:6px;display:none">Le rapport de la semaine vous attend.</p>
     <div class="foot" style="margin-top:10px"><div class="l"><button id="couRapGo" style="color:var(--fg)">envoyer le rapport de la semaine</button></div></div>
@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 192;
+window.NESTOR_BUILD = 193;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 192;
+const TEMPO_BUILD = 193;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -4056,6 +4056,7 @@ let LISTEN_OPTS = {}, nsT = null;
 const listenHint = o => o.cr ? "compte rendu · je t'écoute" : o.follow ? "une correction ? sinon je me tais" : "je t'écoute";
 function startListen(opts){
   try { if (typeof jvChauffeHaiku === "function") jvChauffeHaiku(); } catch (e) {}   // lot 37 : Haiku se prépare pendant qu'il parle
+  try { if (typeof jvChauffeDictee === "function") jvChauffeDictee(); } catch (e) {}   // lot vitesse : le majordome aussi
   opts = opts || {};
   if ($("ring").classList.contains("think") || !micAwake()) return;
   opts._gen = ++MIC_GEN;
@@ -5573,13 +5574,14 @@ const CV_TOOLS = [
       faites: { type: "boolean", description: "true pour inclure celles déjà faites." } } } },
   { name: "modifier_tache", description: "Corrige un élément DÉJÀ dans sa liste (tâche, rappel, rendez-vous, et son agenda) : le déplacer, le renommer ou le supprimer. À utiliser dès qu'il corrige une date ou une heure (« je me suis trompé, c'est jeudi 10 », « décale à 19h »), qu'il annule, ou qu'il y a un doublon : on modifie l'existant, on n'en crée jamais un second. Trouve l'élément par son id (outil taches) ou par des mots de son titre (+ date_actuelle pour départager). Le rappel de bus lié est retiré quand le rendez-vous bouge. Fait tout de suite, annulable.",
     input_schema: { type: "object", properties: {
-      action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une" },
+      action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner", "rattacher", "noter"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une, sans rien perdre (titres, notes, liens). rattacher : range la tâche dans un chantier (chantier). noter : ajoute un complément à la note de la tâche (note : plan de prévention, lien, précision)" },
       id: { type: "string", description: "L'id donné par l'outil taches (le plus sûr)." },
       ids: { type: "array", items: { type: "string" }, description: "fusionner : les id des doublons (deux ou plus) ; sinon recherche + date_actuelle les trouve tous" },
       recherche: { type: "string", description: "Sinon, des mots de son titre, ex. « marché de Noël Paul »." },
       date_actuelle: { type: "string", description: "AAAA-MM-JJ : sa date actuelle, pour départager deux exemplaires." },
       nouvelle_date: { type: "string", description: "AAAA-MM-JJ" }, nouvelle_heure: { type: "string", description: "HH:MM" },
-      nouveau_titre: { type: "string" } },
+      nouveau_titre: { type: "string" },
+      chantier: { type: "string", description: "rattacher : le nom du chantier (pro) ou du thème (perso) ; vide pour détacher." }, note: { type: "string", description: "noter : le texte à ajouter à la note." } },
       required: ["action"] } },
   { name: "proposer_vtc", description: "Seulement s'il te demande explicitement un Uber ou un Bolt : propose d'ouvrir l'appli vers une destination. Il commande lui-même.",
     input_schema: { type: "object", properties: {
@@ -5770,7 +5772,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvBetaMatchOn() || jvBetaCineOn() ? "\n\nBêta (essais qu'il peut couper)\n- Quand il demande son brief, et seulement là, termine par les blocs bêta présents dans <contexte> (Cote & Match, Ciné du week-end) : francs, courts, sans les délayer.\n- S'il annonce son pari Cote & Match, note-le avec cote_match_choix, puis propose en une ligne le message prêt à envoyer au groupe : c'est lui qui l'envoie." : "")
   + "\n\nCorriger plutôt qu'ajouter\n- S'il corrige une date, une heure ou un titre (« je me suis trompé », « non, c'est jeudi », « décale à 19h »), qu'il annule quelque chose, ou s'il y a un doublon : utilise modifier_tache sur l'élément qui existe déjà (cherche-le avec taches si besoin). Ne crée jamais un second rendez-vous ou un second rappel à côté de l'ancien.\n- Ça vaut aussi pour ce que tu viens d'ajouter dans cette conversation.\n- Si son rappel de bus a été retiré, propose le bus pour la nouvelle date."
   + (jvWebOn() ? "\n\nLe web (recherche_web)\n- Pour une information du monde extérieur qui peut changer ou que tu ne connais pas avec certitude (horaires, prix, actualité, résultats, doc technique, démarche, renseignement), cherche avec recherche_web au lieu de répondre de mémoire. Pas pour ce qui est dans ses souvenirs, ses tâches ou tes autres outils (bus, météo, trajet, agenda).\n- Une recherche suffit le plus souvent, deux au plus. approfondi seulement pour une question pointue ou technique.\n- Avant recherche_web, écris une seule phrase d'attente, toujours exactement la même : « Très bien, monsieur, je regarde. » Ensuite, va droit au fait : la réponse d'abord, avec le chiffre, l'horaire ou le nom exact, en une à trois phrases. Ne répète pas la phrase d'attente, ne dis ni « d'après mes recherches » ni « selon Perplexity », pas d'hésitation inutile.\n- recherche_web te renvoie le plus souvent une réponse déjà rédigée par Perplexity (reponse), sinon des extraits. Réponds uniquement d'après ce qu'il renvoie. S'il ne répond pas vraiment, dis-le en une phrase. Pour un horaire, un prix ou une règle, signale si la source date.\n- La requête part sur Internet : jamais le nom de ses proches, son adresse ni un détail personnel. Seulement l'objet de la recherche (le commerce, le produit, la ville).\n- Pas de lien ni de source, sauf s'il les demande : ils sont alors dans <contexte>." : "")
-  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : remets le planning. Il te l'a délégué.\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- Chauffage ou température (« mets le chauffage à 20 », « règle la température de la maison », « monte / baisse le chauffage ») : toujours chauffage_regler ou chauffage_mode (Netatmo), qu'il soit chez lui ou loin ; Home Assistant n'a rien à voir avec ça. Sans pièce : piece « maison ». Sans durée, le réglage revient au planning au bout de 2 h : dis-le. « Monte » ou « baisse » sans chiffre : regarde la consigne (chauffage) puis change-la d'un degré.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
+  + (jvNetOn() ? "\n\nLe chauffage (Netatmo)\n- Quand il demande l'état ou un réglage du chauffage, utilise les outils chauffage_* et agis directement : il te l'a délégué. Confirme en une phrase (pièce, température, jusqu'à quand).\n- Quand il te dit qu'il part ou qu'il est parti de chez lui (« je pars », « je suis parti », « je m'en vais », « je pars au boulot ») : mets la maison en absent (chauffage_mode), sans rien demander. Quand il dit qu'il rentre ou qu'il est rentré : regarde d'abord l'état (chauffage) ; s'il est en absent ou hors-gel, remets le planning (chauffage_mode, retour: true : il lance aussi la chauffe temporaire si la maison est froide) et répète sa phrase ; s'il est déjà au planning, dis « le chauffage est déjà en route ». Ne le dis qu'après la réponse de l'outil. Il te l'a délégué. « Pas besoin de chauffer », « remets le planning » : chauffage_mode planning sans retour (ça coupe la chauffe temporaire).\n- S'il annonce une absence de plus d'une journée (« je pars en week-end jusqu'à dimanche ») : mets la maison en absent jusqu'à son retour, et dis-le.\n- Chauffage ou température (« mets le chauffage à 20 », « règle la température de la maison », « monte / baisse le chauffage ») : toujours chauffage_regler ou chauffage_mode (Netatmo), qu'il soit chez lui ou loin ; Home Assistant n'a rien à voir avec ça. Sans pièce : piece « maison ». Sans durée, le réglage revient au planning au bout de 2 h : dis-le. « Monte » ou « baisse » sans chiffre : regarde la consigne (chauffage) puis change-la d'un degré.\n- En dehors de ça, ne touche jamais au chauffage de ta propre initiative.\n- Si Netatmo ne répond pas, dis-le en une phrase et propose de réessayer : ne fais pas d'hypothèse sur ce qu'il voulait.\n- Quand il s'éloigne de la maison, l'appli passe toute seule en absent, et revient au planning quand il rentre : tu n'as rien à faire pour ça." : "")
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
@@ -5896,7 +5898,7 @@ function jvDecoupe(voix){
 /* la voix phrase par phrase : chaque phrase est demandée tout de suite, et jouée à son tour */
 const JV_VQ = { gen: 0, file: [], joue: false, ok: null, t0: 0, nq: 0, muet: false };
 function jvVoixDebut(){
-  JV_VQ.gen++; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
+  JV_VQ.gen++; JV_VQ.chr = null; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
   JV_VJ = { m: 0, t: 0, c: 0, r: 0, w: "" };
   try { if (JV_AUDIO) { JV_AUDIO.pause(); JV_AUDIO = null; } } catch (e) {}
 }
@@ -5961,6 +5963,7 @@ async function jvVoixAudio(t){
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
+  if (!JV_VQ.chr) JV_VQ.chr = JV_CHRONO;   // la réponse dont c'est la voix, même si une autre commence avant le premier son
   const g = JV_VQ.gen; let tm = jvVoixMistral() ? jvPourVoixEmo(brut) : t;
   if (jvVoixMistral()) {   // chaque morceau est lu à part : il reprend l'émotion en cours (sinon le ton de fond), pour une voix continue
     if (!/^\s*\[emotion=/i.test(tm)) tm = (JV_VQ.emo || JV_EMO_FOND) + " " + tm;
@@ -5969,16 +5972,22 @@ function jvVoixPhrase(t){
   JV_VQ.file.push({ t, i: JV_VQ.nq++, src: jvVoixEnLigne() && MEM.tok && navigator.onLine !== false ? jvVoixAudio(tm).catch(() => null) : null });
   if (!JV_VQ.joue) { JV_VQ.joue = true; jvVoixSuite(g); }
 }
+/* le premier son (null : pas de voix, téléphone discret ou voix coupée) est noté sur la réponse qui parle, même si une autre a pris le chrono entre-temps */
+function jvVoixMesure(t){
+  const c = JV_VQ.chr || JV_CHRONO; if (!c) return;
+  const cur = JV_CHRONO; JV_CHRONO = c;
+  try { jvChrono(t == null ? { mu: 1 } : { voix: t }); } finally { JV_CHRONO = cur; }
+}
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
-  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
   if (g !== JV_VQ.gen) return;
   if (src && !JV_VQ.chaud) { JV_VQ.chaud = true; await jvChauffe(); if (g !== JV_VQ.gen) return; }
   try { jvBulleDit(it.i); } catch (e) {}   // la bulle fonce la phrase qui se dit
-  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvChrono({ voix: JV_VQ.t0 }); }
+  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvVoixMesure(JV_VQ.t0); }
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
@@ -6005,7 +6014,7 @@ function jvChrono(x){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
     ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, br: c.br == null ? null : c.br, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
-    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
+    mu: c.mu ? 1 : 0, pw: c.pw ? 1 : 0, cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));
@@ -6434,7 +6443,7 @@ const jvQuandT = i => i.due ? jvJourTxt(i.due) + (i.time ? " à " + i.time.repla
 async function toolModifierTache(x){
   const act = x.action;
   if (act === "fusionner") return jvFusionTool(x);   // lot 73
-  if (!["deplacer", "supprimer", "renommer"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer ou fusionner" };
+  if (!["deplacer", "supprimer", "renommer", "rattacher", "noter"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer, rattacher, noter ou fusionner" };
   const L = jvTrouveTache(x);
   if (!L.length) return { erreur: "introuvable", conseil: "cherche-la avec l'outil taches (il donne l'id)" };
   if (L.length > 1) return { plusieurs: L.slice(0, 8).map(({ i, sp }) => `id=${i.id} · ${jvQuandT(i)} · ${sp} · ${i.title}`), conseil: "rappelle modifier_tache avec l'id du bon élément" };
@@ -6442,12 +6451,16 @@ async function toolModifierTache(x){
   const nd = /^\d{4}-\d{2}-\d{2}$/.test(x.nouvelle_date || "") ? x.nouvelle_date : "", nh = /^\d{1,2}:\d{2}$/.test(x.nouvelle_heure || "") ? x.nouvelle_heure.padStart(5, "0") : "";
   if (act === "deplacer" && !nd && !nh) return { erreur: "il manque nouvelle_date (AAAA-MM-JJ) ou nouvelle_heure (HH:MM)" };
   if (act === "renommer" && !String(x.nouveau_titre || "").trim()) return { erreur: "il manque nouveau_titre" };
-  const avant = JSON.parse(JSON.stringify(it)), bus = act === "renommer" ? [] : jvBusLie(sp, it), retires = [];
+  if (act === "rattacher" && x.chantier == null) return { erreur: "il manque chantier" };
+  if (act === "noter" && !String(x.note || "").trim()) return { erreur: "il manque note" };
+  const avant = JSON.parse(JSON.stringify(it)), bus = ["renommer", "rattacher", "noter"].includes(act) ? [] : jvBusLie(sp, it), retires = [];
   let st = spaceState(sp);
   if (act === "supprimer") { st.items = st.items.filter(o => o.id !== it.id); retires.push(avant); try { await calDel(it); } catch (e) {} }
   else {
     const o = st.items.find(o => o.id === it.id);
     if (act === "deplacer") { if (nd) o.due = nd; if (nh) o.time = nh; o.notified = false; }
+    else if (act === "rattacher") { const c = String(x.chantier || "").trim().slice(0, 80); if (c) o.ch = c; else delete o.ch; }
+    else if (act === "noter") { const n = String(x.note).trim(); o.note = [String(o.note || "").trim(), n].filter(Boolean).join(" · ").slice(0, 900); }
     else o.title = String(x.nouveau_titre).trim().slice(0, 140);
   }
   for (const b of bus) { st.items = st.items.filter(o => o.id !== b.id); retires.push(JSON.parse(JSON.stringify(b))); jvBusOublie(b); try { await calDel(b); } catch (e) {} }
@@ -6456,10 +6469,10 @@ async function toolModifierTache(x){
   try { render(); } catch (e) {}
   schedulePushSync(); if (bus.length) jvGeoSync();
   const apres = (spaceState(sp).items || []).find(o => o.id === it.id);
-  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : `${avant.title} → ${apres.title}`;
+  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : act === "rattacher" ? `${avant.title} → chantier « ${apres.ch || "aucun"} »` : act === "noter" ? `${avant.title} : note complétée` : `${avant.title} → ${apres.title}`;
   JV.view.push({ r: "p", k: "modif", act, st: "ok", auto: true, sp, tid: it.id, t, avant, retires, bus: bus.map(b => b.title) });
-  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : "renommé"} : « ${t} »`);
-  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
+  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : act === "rattacher" ? "rattaché" : act === "noter" ? "complété" : "renommé"} : « ${t} »`);
+  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : act === "rattacher" ? "rattaché : " : act === "noter" ? "complété : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
     ...(bus.length ? { rappel_bus_retire: bus.map(b => b.title).join(", "), conseil: act === "deplacer" ? "propose le bus pour la nouvelle date (horaires_bus puis proposer_rappel)" : "" } : {}) };
 }
 /* annuler une correction : tout revient comme avant */
@@ -6540,6 +6553,35 @@ async function jvNetMode(mode, opt){
   if (r.ok) { JV_NET.mt = 0; jvNetSave(); try { if (NATIVE) tn("setChauffe", { etat: mode }); } catch (e) {} }
   return r;
 }
+const jvNetRaison = r => r.error === "reseau" ? "pas de réseau" : (r.error === "deconnecte" || r.error === "jeton") ? "connexion Netatmo à refaire" : String(r.detail || "Netatmo n'a pas répondu").slice(0, 80);
+const jvConfortHeure = iso => { const d = new Date(iso), m = d.getMinutes(); return d.getHours() + " h" + (m ? " " + String(m).padStart(2, "0") : ""); };
+/* chauffe temporaire au retour (17/12/2026) : si le planning est bas, consigne de confort jusqu'à la prochaine plage confort */
+async function jvChauffeConfort(){
+  if (CFG.jvConfort === false) return "";
+  const r = await nFn({ action: "confort", temp: +CFG.jvConfortT || 20 });
+  if (r.ok && r.jusqua) { JV_NET.mt = 0; jvNetSave(); return "Je chauffe à " + r.temp + " °C jusqu'à " + jvConfortHeure(r.jusqua) + ", puis le planning reprend."; }
+  if (r.ok) return "";
+  return "La chauffe temporaire n'a pas pu démarrer : " + jvNetRaison(r) + ".";
+}
+/* retour à la maison : remet le planning, puis la chauffe temporaire ; ne le dit qu'une fois Netatmo confirmé */
+async function jvChauffeRetour(){
+  const m = await jvNetMaison(true);
+  let dit = "le chauffage est déjà en route";
+  if (!(m && m.mode === "schedule")) {
+    const r = await jvNetMode("schedule");
+    if (!r.ok) return { ok: false, dit: "le chauffage n'a pas pu repasser en marche : " + jvNetRaison(r) };
+    dit = "chauffage remis sur le planning";
+  }
+  const c = await jvChauffeConfort();
+  return { ok: true, dit: dit + (c ? ". " + c : ""), fin: true };
+}
+/* « pas besoin de chauffer » / « remets le planning » : planning, et fin des consignes temporaires */
+async function jvChauffeAnnule(){
+  const r = await jvNetMode("schedule"); if (!r.ok) return r;
+  const m = await jvNetMaison(true);
+  for (const p of ((m && m.pieces) || [])) if (p.reglage === "manual") await nFn({ action: "regler", piece: p.id, retour: true });
+  JV_NET.mt = 0; jvNetSave(); return r;
+}
 const jvNetPasLa = () => ({ erreur: "Netatmo n'est pas connecté : onglet mémoire de Nestor, section Chauffage" });
 async function toolChauffage(){
   if (!jvNetOn()) return jvNetPasLa();
@@ -6565,8 +6607,9 @@ async function toolChauffageRegler(x){
 async function toolChauffageMode(x){
   if (!jvNetOn()) return jvNetPasLa();
   const mode = JV_NET_MODES[x.mode]; if (!mode) return { erreur: "mode : planning, absent ou hors_gel" };
-  const r = await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
-  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: r.detail || r.error || "échec" };
+  if (mode === "schedule" && x.retour) { const r = await jvChauffeRetour(); return r.ok ? { fait: r.dit } : { erreur: r.dit }; }
+  const r = mode === "schedule" ? await jvChauffeAnnule() : await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
+  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: jvNetRaison(r) };
 }
 async function toolChauffagePlanning(x){
   if (!jvNetOn()) return jvNetPasLa();
@@ -6583,7 +6626,7 @@ const JV_NET_TOOLS = [
   { name: "chauffage_regler", description: "Règle la température d'une pièce (piece = son nom, ou « maison » pour toutes), pour une durée facultative ; ou la remet sur son planning (retour_planning). Agis directement quand il le demande.",
     input_schema: { type: "object", properties: { piece: { type: "string" }, temperature: { type: "number", description: "7 à 30 °C" }, duree_minutes: { type: "integer" }, retour_planning: { type: "boolean" } } } },
   { name: "chauffage_mode", description: "Mode de toute la maison : planning (normal), absent ou hors_gel, avec une fin facultative : jusqua (AAAA-MM-JJTHH:MM, heure de Paris) ou duree_minutes. Ex. week-end : absent jusqu'à son retour.",
-    input_schema: { type: "object", properties: { mode: { type: "string", enum: ["planning", "absent", "hors_gel"] }, jusqua: { type: "string" }, duree_minutes: { type: "integer" } }, required: ["mode"] } },
+    input_schema: { type: "object", properties: { mode: { type: "string", enum: ["planning", "absent", "hors_gel"] }, jusqua: { type: "string" }, duree_minutes: { type: "integer" }, retour: { type: "boolean", description: "vrai seulement quand il annonce qu'il rentre : planning + chauffe temporaire si la maison est froide" } }, required: ["mode"] } },
   { name: "chauffage_planning", description: "Active un de ses plannings Netatmo, par son nom.",
     input_schema: { type: "object", properties: { nom: { type: "string" } }, required: ["nom"] } }
 ];
@@ -6600,17 +6643,18 @@ const jvChauffeAuto = () => jvNetOn() && CFG.jvChauffe !== false && !!jvMaisonLi
 function jvChauffeFences(){
   const h = jvMaisonLieu(); if (!h || !jvNetOn()) return [];
   const hook = mode => ({ url: JV_NFN, key: G_KEY, body: { action: "mode", mode, cle: JV_NET.cle } });
+  const apres = CFG.jvConfort === false ? undefined : { url: JV_NFN, key: G_KEY, body: { action: "confort", cle: JV_NET.cle, temp: +CFG.jvConfortT || 20 } };   // après le planning : chauffe temporaire si c'est froid
   return [
     { id: "chauffe-part", lat: h.g.lat, lon: h.g.lon, r: 500, exit: true, hook: hook("away"), title: "Chauffage en mode absent", body: "Vous vous éloignez de la maison. Touchez ici pour remettre votre planning.", url: "./?chauffe=planning" },
-    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), title: "Chauffage relancé", body: "Vous rentrez : la maison se remet à chauffer selon votre planning.", url: "./" },
-    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), title: "Chauffage relancé", body: "Vous voilà : la maison reprend son planning.", url: "./" }
+    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous rentrez : la maison se remet à chauffer selon votre planning.", url: "./" },
+    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous voilà : la maison reprend son planning.", url: "./" }
   ];
 }
 /* la notification « touche pour annuler » */
 async function jvChauffeLien(m){
   const mode = m === "absent" ? "away" : "schedule";
   const r = await jvNetMode(mode);
-  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "Netatmo n'a pas répondu, réessayez", "", null, 5000);
+  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
 }
 function jvAddTask(p){
   const sp = p.sp === "pro" ? "pro" : "perso";
@@ -7648,7 +7692,7 @@ function jvSanteCourt(d){
 function jvBriefNotif(d, quand){
   try {
     const tod = ymd(new Date()), jour = quand === "soir" ? jvAjoute(d, 1) : d, L = [], items = [];
-    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i) && !(sp === "pro" && reposCalme(i, jour, i.time))) items.push(i);
+    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i) && !estConfie(i) && !(sp === "pro" && reposCalme(i, jour, i.time))) items.push(i);
     const timed = items.filter(i => i.due === jour && i.time).sort((a, b) => a.time.localeCompare(b.time));
     timed.slice(0, 6).forEach(i => {
       const al = (i.cat === "rdv" || i.jvFor) ? jvMeteoAlerte(jour, i.time) : "";
@@ -9606,6 +9650,9 @@ $("cvNetOff").onclick = async () => {
   delete b.dataset.sure; b.textContent = "déconnecter"; b.style.color = "";
   await nFn({ action: "deconnecter" }); JV_NET = {}; jvNetSave(); jvGeoSync(); paintNet(); toast("Netatmo déconnecté");
 };
+$("cvConfortChk").checked = CFG.jvConfort !== false; $("cvConfortT").value = CFG.jvConfortT || 20;
+$("cvConfortChk").onchange = () => { CFG.jvConfort = $("cvConfortChk").checked; saveCfg(); jvGeoSync(); }
+$("cvConfortT").onchange = () => { const v = Math.min(24, Math.max(17, +$("cvConfortT").value || 20)); CFG.jvConfortT = v; $("cvConfortT").value = v; saveCfg(); jvGeoSync(); }
 $("cvChauffeChk").onchange = () => { CFG.jvChauffe = $("cvChauffeChk").checked; saveCfg(); jvGeoSync(); paintNet(); };
 /* correctif doublons : une seule fois, on nettoie
    1) les jumeaux : la même ligne réinsérée plusieurs fois (même identifiant) par le « annuler » invisible → on garde la première
@@ -10239,7 +10286,7 @@ function jvLenteur(e, c){
 }
 const jvQuant = (a, q) => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.round(q * (b.length - 1)))] : null; };
 const jvS = v => v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ",");
-const jvVoixPure = e => e && e.voix != null && e.premier != null ? Math.max(0, Math.round((e.voix - e.premier) * 10) / 10) : null;
+const jvVoixPure = e => { const b = e ? (e.premier != null ? e.premier : e.total) : null; return e && e.voix != null && b != null ? Math.max(0, Math.round((e.voix - b) * 10) / 10) : null; };
 
 /* ---------- la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le téléphone) ---------- */
 function jvBN(k, etape, detail, extra){
@@ -10347,13 +10394,13 @@ function jvCompte(L, f){ const o = {}; L.forEach(e => { const k = f(e) || "?"; o
 const jvPct = (n, t) => t ? Math.round(n * 100 / t) + " %" : "—";
 async function jvRapportTech(jours){
   jours = jours || 7;
-  const now = Date.now(), dep = now - jours * 864e5, ext = CFG.jvRapportExtraits === true;
+  const now = Date.now(), dep = now - jours * 864e5, ext = false;   // 17/12 : jamais le texte de ses messages ni de ses phrases : des comptes, horaires, applis, longueurs
   const C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep), B = (LS.get(JV_BN_LS, null) || []).filter(e => e.at >= dep);
   let inf = null; try { if (NATIVE) inf = await tn("info"); } catch (e) {}
   const L = [], d0 = new Date(dep), j = x => x.toLocaleDateString("fr-FR");
   L.push("NESTOR · RAPPORT TECHNIQUE", `Du ${j(d0)} au ${j(new Date())} (${jours} jours) · généré le ${jvDt34(now)}`,
     `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""}`,
-    "Mesures prises sur le téléphone. " + (ext ? "EXTRAITS INCLUS : ses phrases et les réponses des ratés figurent ci-dessous." : "Sans texte de dictée ni donnée de santé."), "");
+    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune donnée de santé.", "");
   // 1. volume
   const agK = e => e.ag || "avant le lot 34", parAg = jvCompte(C, agK), usdAg = {}; C.forEach(e => { usdAg[agK(e)] = (usdAg[agK(e)] || 0) + (e.usd || 0); });
   const pq = jvCompte(C.filter(e => e.ag !== "entretien"), e => e.pq || "avant le lot 34");
@@ -10429,7 +10476,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 REG_P.coulisses = "Coulisses";
 function jvCoulissesPeins(){
   if (!$("couChrono")) return;
-  $("couAigChk").checked = CFG.jvAiguille !== false; $("couRapChk").checked = CFG.jvRapport !== false; $("couExtChk").checked = CFG.jvRapportExtraits === true;
+  $("couAigChk").checked = CFG.jvAiguille !== false; $("couRapChk").checked = CFG.jvRapport !== false;
   const now = Date.now(), C = (LS.get(JV_CHR_LS, null) || []).filter(e => now - (e.at || e.id) < 7 * 864e5), B = (LS.get(JV_BN_LS, null) || []).filter(e => now - e.at < 7 * 864e5);
   // spécialistes
   const R = C.filter(e => e.pq), pa = jvCompte(R, e => e.ag), loc = R.filter(e => e.pq === "local" || e.pq === "suite").length, pm = R.filter(e => e.pq === "petit modèle").length;
@@ -10462,7 +10509,6 @@ function jvCoulissesPeins(){
   return r; }; }
 $("couAigChk").onchange = () => { CFG.jvAiguille = $("couAigChk").checked; saveCfg(); jvCoulissesPeins(); };
 $("couRapChk").onchange = () => { CFG.jvRapport = $("couRapChk").checked; saveCfg(); };
-$("couExtChk").onchange = () => { CFG.jvRapportExtraits = $("couExtChk").checked; saveCfg(); };
 $("couRapGo").onclick = () => jvRapportEnvoi(7);
 $("couBNVide").onclick = () => { const b = $("couBNVide"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; return; } delete b.dataset.sure; b.textContent = "vider la boîte noire"; LS.set(JV_BN_LS, []); jvCoulissesPeins(); };
 
@@ -10522,7 +10568,7 @@ const jvVeilCle = t => jvNorm34(t).split(" ").filter(w => w.length > 2 && !/^(?:
 async function jvVeilleurSignaux(){
   const now = new Date(), auj = ymd(now), wd = now.getDay(), S = [], j7 = Date.now() - 7 * 864e5, j14 = Date.now() - 14 * 864e5;
   const items = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i)).map(i => Object.assign({ sp }, i)));
-  const ouv = items.filter(i => !i.done);
+  const ouv = items.filter(i => !i.done && !estConfie(i));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
   // tâches repoussées, en retard
   ouv.filter(i => (i.ppN || 0) >= 2).sort((a, b) => (b.ppN || 0) - (a.ppN || 0)).slice(0, 3)
     .forEach(i => S.push({ k: "report", p: 1 + Math.min(5, i.ppN), t: `« ${i.title} » (${i.sp}) repoussée ${i.ppN} fois${i.due ? ", prévue le " + i.due : ""}` }));
@@ -10537,7 +10583,7 @@ async function jvVeilleurSignaux(){
   const a = faits.filter(i => i.doneAt >= j7).length, b = faits.filter(i => i.doneAt >= j14 && i.doneAt < j7).length;
   if (b >= 6 && a < b * .5) S.push({ k: "rythme", p: 3, t: `rythme en baisse : ${a} tâches faites ces 7 derniers jours, contre ${b} la semaine d'avant` });
   else if (a >= 8 && a > b * 1.5) S.push({ k: "rythme", p: 1, t: `belle semaine : ${a} tâches faites, contre ${b} la semaine d'avant` });
-  const duJour = ouv.filter(i => i.due === auj);
+  const duJour = ouv.filter(i => i.due === auj);   // (hors confiées)
   // l'agenda d'aujourd'hui et de demain
   let ev = [];
   try { if (typeof gOn === "function" && gOn()) { const r = await jvAuPlus(toolAgenda({ du: auj, au: jvAjoute(auj, 1) }), 8000); ev = (r && r.evenements) || []; } } catch (e) {}
@@ -10588,6 +10634,7 @@ async function jvVeilleurNuit(force){
   const av = {}; v.hist.slice(-30).forEach(h => { if (h.avis && h.k) { av[h.k] = av[h.k] || { bien: 0, cote: 0 }; av[h.k][h.avis]++; } });
   const avis = Object.entries(av).map(([k, x]) => `${k} : bien vu ${x.bien}, à côté ${x.cote}`).join(" · ");
   const user = `Aujourd'hui : ${now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\nSignaux de la nuit (du plus fort au plus faible) :\n${S.map((s, i) => `${i + 1}. [${s.k}] ${s.t}`).join("\n")}`
+    + jvCtxPartage()
     + `\n\nSes avis sur tes pressentiments (30 jours) : ${avis || "aucun encore"}` + (recents ? `\nTes pressentiments récents (ne les répète pas) :\n${recents}` : "");
   let txt = "";
   try {
@@ -10702,18 +10749,13 @@ async function jvChauffeHaiku(){
     if (CFG.jvAiguille === false || !CFG.key || navigator.onLine === false || JV_CACHE_R < 1 || JV.busy || jvFcOn()) return false;
     if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
     JV_CHAUD_H = Date.now();
-    const S = new Set(JV_OUTILS_HAIKU), tools = jvOutils().filter(t => S.has(t.name));   // exactement le préfixe d'un spécialiste : outils, puis consignes
-    const body = { model: JV_HAIKU, max_tokens: 1, output_config: { effort: "low" }, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };   // lot 53 : même effort que les vraies réponses, la mémoire reste valable
-    const t0 = Date.now();
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({})), u = j.usage || {};
-    const L = LS.get("copilote_chauffe", null) || [];
-    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0 });
-    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
-    if (r.ok) { try { cvCount(u, "préchauffe", CV_PRIX_HAIKU); } catch (e) {} }
-    else jvBN("erreur", "préchauffe", "Haiku " + r.status, { ag: "aiguilleur" });
-    return r.ok;
+    const vus = new Set(); let ok = false;   // le préfixe est celui de chaque spécialiste (outils de sa route, maison comprise) : un seul envoi par préfixe distinct
+    for (const k of ["secretaire", "intendant", "documentaliste"]) {
+      const c = jvPdCorps(k); if (!c) continue;
+      const sig = JSON.stringify(c.tools).length + ":" + c.tools.map(t => t.name).join(","); if (vus.has(sig)) continue; vus.add(sig);
+      if (await jvPdEnvoie(k, false)) ok = true;
+    }
+    return ok;
   } catch (e) { return false; }
 }
 /* la mémoire des consignes, réponse par réponse */
@@ -10759,7 +10801,7 @@ $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg
 { const f = jvRapportTech; jvRapportTech = async function(jours){
   const t = await f.apply(this, arguments);
   try {
-    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep);
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && !x.pd);
     const L = ["- mémoire des consignes (cache) :"];
     const ags = [...new Set(C.map(e => e.ag || ""))];
     if (!ags.length) L.push("  aucune mesure encore (arrive avec le lot 37)");
@@ -12306,11 +12348,10 @@ async function jvFusionne(sp, ids){
   for (const o of L) {
     if (o === garde) continue;
     const notes = [garde.note, o.note].map(z => String(z || "").trim()).filter(Boolean);
-    const Mg = jvMotsT(garde.title + " " + notes.join(" "));
-    if (o.title && [...jvMotsT(o.title)].some(w => !Mg.has(w))) notes.push(o.title);   // son titre seulement s'il apporte un mot de plus
-    garde.note = [...new Set(notes)].join(" · ").slice(0, 600);
+    if (o.title && busKey(o.title) !== busKey(garde.title)) notes.push(o.title);   // rien ne se perd : le titre de chaque doublon reste en note
+    garde.note = [...new Set(notes.flatMap(z => z.split(" · ")))].filter(z => busKey(z) !== busKey(garde.title)).join(" · ").slice(0, 900);
     if (!garde.due && o.due) { garde.due = o.due; if (!garde.time && o.time) garde.time = o.time; }
-    ["place", "ch"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
+    ["place", "ch", "conv", "convNom", "convApp", "mail", "lien", "url", "tel", "placeLat", "placeLng"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
     if (!garde.time && o.time && o.due === garde.due) garde.time = o.time;
     if (+o.u > +(garde.u || 0)) garde.u = o.u;
     retires.push(JSON.parse(JSON.stringify(o)));
@@ -12806,7 +12847,7 @@ $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[dat
       if (NATIVE && (NV || 0) >= 41) {
         const a = (await tn("accesEtat")) || {}, d = (await tn("accesDiag")) || {};
         L.push(`accessibilité : ${a.actif ? "active" : "inactive"} · ${a.n || 0} envoi(s) relevé(s) · dernier ${a.dernier ? new Date(a.dernier).toLocaleString("fr-FR") : "jamais"} · relevé de réglage ${d.on ? "en cours" : "coupé"}`);
-        ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · « " + String(o.x).slice(0, 40) + " »" : ""} · ${o.via}`));
+        ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · " + String(o.x).length + " car." : ""} · ${o.via}`));
         ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${o.s}`));
       }
       t += "\n" + L.join("\n");
@@ -15362,7 +15403,7 @@ function jvDerniere(q, r, pq){
   }; }
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
-    try { const L = (LS.get("jv_dernieres", []) || []).slice(-15), ext = CFG.jvRapportExtraits === true; t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES" + (ext ? "" : " (extraits désactivés)")].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""}` + (ext ? `\n      lui : « ${e.q} »\n      Nestor : « ${e.r} »` : ""))).join("\n"); } catch (e) {}
+    try { const L = (LS.get("jv_dernieres", []) || []).slice(-15); t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES (comptes seulement, sans texte)"].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""} · ${String(e.q || "").length} car. dits · ${String(e.r || "").length} car. répondus`)).join("\n"); } catch (e) {}
     return t;
   }; }
 
@@ -19097,10 +19138,10 @@ async function maisonScene(nom){
   }
   if (nom === "rentre") {
     dortPose(false, "retour"); partiPose(false);
-    try { if (jvNetOn()) { const r = await toolChauffageMode({ mode: "planning" }); (r && r.fait ? fait : rate).push("chauffage"); } } catch (e) {}
+    let chauf = ""; try { if (jvNetOn()) { const r = await jvChauffeRetour(); chauf = r.dit; if (!r.ok) rate.push(r.dit); } } catch (e) { rate.push("le chauffage n'a pas pu repasser en marche"); }
     let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
     if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
-    return { dit: "Bon retour, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+    return { dit: "Bon retour, monsieur." + (chauf && !rate.length ? " " + chauf[0].toUpperCase() + chauf.slice(1) + "." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "nuit") {
     if (cx) await toutEteindre();
@@ -20204,6 +20245,7 @@ function jrnType(a, b){
 }
 function jrnEcrit(sp, st){
   try {
+    if (JREEL && st === S && sp === SPACE) st = JREEL;   // vue « jour » : on compare la vraie liste, pas la liste mêlée des deux espaces
     if (recepteur() || !st || !Array.isArray(st.items)) return;
     const av = JRN_VU[sp] || new Map(((LS.get(SKEY(sp), null) || {}).items || []).filter(i => i && i.id).map(i => [i.id, jrnProj(i)]));
     const src = JRN_SRC && Date.now() - JRN_SRC.at < 20000 ? JRN_SRC : null, so = src ? src.s : "appli", r = src ? src.r : "";
@@ -20217,6 +20259,7 @@ function jrnEcrit(sp, st){
       else if (!b.f && (a.d !== b.d || a.h !== b.h)) {
         const ty = jrnType(a, b);
         if (ty === "reporte" && b.p === a.p) { it.ppN = a.p + 1; b.p = it.ppN; }   // le compteur monte sur tous les chemins
+        if (ty === "reporte" && b.p >= 3 && b.p - (+it.ppAsk || 0) >= 3 && !it.fixe && !estConfie(it)) { it.ppAsk = b.p; setTimeout(() => { try { ppTroisFois(it.id, sp); } catch (e) {} }, 1500); }   // lot rapport 17/12 : une seule question au 3e report, pas avant 3 de plus
         note(ty, it, { av: jrnQuand(a), ap: jrnQuand(b), n: ty === "reporte" ? b.p : 0, raison: ty === "reporte" ? r : "" });
       }
       nv.set(it.id, b);
@@ -20227,6 +20270,27 @@ function jrnEcrit(sp, st){
   } catch (e) {}
 }
 { const set = LS.set; LS.set = function(k, v){ if (k === SKEY("pro")) jrnEcrit("pro", v); else if (k === SKEY("perso")) jrnEcrit("perso", v); return set.call(LS, k, v); }; }
+
+/* purge unique : les fausses paires « créée puis supprimée » (même tâche, même espace, source appli) nées de la vue mêlée du jour */
+const JRN_PURGE = "copilote_jrn_purge1";
+function jrnFausse(E){
+  const c = new Map();
+  for (const e of E) if (e && e.id && e.so === "appli" && (e.ty === "cree" || e.ty === "supprime")) { const k = e.id + "|" + (e.sp || ""), o = c.get(k) || {}; o[e.ty] = 1; c.set(k, o); }
+  return e => { if (!e || !e.id || e.so !== "appli" || (e.ty !== "cree" && e.ty !== "supprime")) return false; const o = c.get(e.id + "|" + (e.sp || "")); return !!(o && o.cree && o.supprime); };
+}
+async function jrnPurge(){
+  if (LS.get(JRN_PURGE, false) || !MEM.key || recepteur()) return false;
+  const ids = [], att = LS.get(JRN_ATT, []) || [], tous = [...att, ...[...MEM.jrn.values()].flatMap(o => o.e || [])], fausse = jrnFausse(tous), rows = [];
+  LS.set(JRN_ATT, att.filter(e => !fausse(e)));
+  for (const o of MEM.jrn.values()) {
+    if (!(o.e || []).some(fausse)) continue;
+    o.e = o.e.filter(e => !fausse(e));
+    const c = Object.assign({}, o); delete c.id; rows.push(await memSeal(o.id, c)); ids.push(o.id);
+  }
+  if (rows.length) { await rowsPut(rows); await memQ(q => { ids.forEach(id => { if (!q.w.includes(id)) q.w.push(id); }); }); memSync(); }
+  LS.set(JRN_PURGE, true); return true;
+}
+{ const t = setInterval(() => { try { if (MEM.key && MEM.jrn.size) { clearInterval(t); jrnPurge().catch(() => {}); } } catch (e) {} }, 6000); }
 
 /* d'où vient le changement : les chemins connus le disent le temps de leur passage (s'ils n'ont rien changé, l'étiquette d'avant revient) */
 function jrnAvec(s, f){
@@ -20663,14 +20727,15 @@ const suivQuand = i => (i.due ? (i.due === today() ? "aujourd'hui" : i.due.slice
 const suivNom = n => { const s = String(n || "").trim(), t = team().find(x => norm(x) === norm(s) || norm(x).split(" ")[0] === norm(s).split(" ")[0]); return t || (s.charAt(0).toUpperCase() + s.slice(1)); };
 function suivEtat(i){ return i.done ? `fait par ${i.faitPar || i.pour || "?"} le ${suivJJMM(i.faitAt || i.doneAt)}` : i.fin ? `confié · fin prévue ${i.fin.replace(":", "h")}` : "confié"; }
 
-/* 1 · contexte IA : un bloc à part, jamais dans son planning */
+/* 1 · contexte IA : un bloc à part, jamais dans son planning (le brief, le veilleur et la conversation lisent le même) */
+function suivBloc(){
+  const L = suivTout().filter(o => estConfie(o.i)).slice(0, 25).map(({ i }) => `- → ${i.pour} · ${i.title}${i.place ? " · " + i.place : ""} · ${suivQuand(i)} · ${suivEtat(i)} (id=${i.id})`);
+  if (!L.length) return "";
+  return "Confié (il suit, il n'y va pas) :\n" + L.join("\n") + "\nCes tâches sont faites par ses techniciens, pas par lui : ne calcule jamais de trajet, ne signale jamais de conflit de lieu ou d'horaire pour elles, ne lui propose jamais d'y aller. Il les suit : pour confier, clôturer (« c'est bon, X l'a fait »), reprendre ou faire le point, utilise l'outil suivi_equipe.";
+}
 { const f = cvContexte; cvContexte = async function(){
     const r = await f.apply(this, arguments);
-    try {
-      const L = suivTout().filter(o => estConfie(o.i)).slice(0, 25).map(({ i }) => `- → ${i.pour} · ${i.title}${i.place ? " · " + i.place : ""} · ${suivQuand(i)} · ${suivEtat(i)} (id=${i.id})`);
-      if (!L.length) return r;
-      return r + "\nConfié (il suit, il n'y va pas) :\n" + L.join("\n") + "\nCes tâches sont faites par ses techniciens, pas par lui : ne calcule jamais de trajet, ne signale jamais de conflit de lieu ou d'horaire pour elles, ne lui propose jamais d'y aller. Il les suit : pour confier, clôturer (« c'est bon, X l'a fait »), reprendre ou faire le point, utilise l'outil suivi_equipe.";
-    } catch (e) { return r; }
+    try { const b = suivBloc(); return b ? r + "\n" + b : r; } catch (e) { return r; }
   }; }
 
 /* 2 · affichage : hors de ses créneaux, une section « Confié · N » */
@@ -21359,6 +21424,122 @@ function locContexte(){
   return c;
 }; }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + "\n\nOù il dort, quand il rentre\n- Avec noter_deplacement, ajoute l'heure ou le moment du retour (retour_heure, retour_moment) et dort_sur_place s'il dort sur place. S'il dit où il est sans dire jusqu'à quand, demande-le avant de noter.\n- Dans noter : deplacement vrai seulement s'il doit se rendre quelque part ; jusqua (HH:MM) s'il dit jusqu'à quand il y reste ; journee vrai pour « toute la journée »."; }; }
+
+/* le même contexte pour le veilleur, le brief et la conversation : tâches confiées (il n'y va pas), où il est, déplacement */
+function jvCtxPartage(){
+  let c = ""; try { const b = suivBloc(); if (b) c += "\n\n" + b; } catch (e) {}
+  try { const l = locContexte(); if (l) c += "\n\n" + l; } catch (e) {}
+  return c;
+}
+/* ---------- lot « rapport du 17/12 » ----------
+   1 · (dans 31) le journal compare la vraie liste, jamais la vue mêlée du jour ; purge unique des fausses paires.
+   2 · une phrase = un seul traitement : la même dictée (normalisée) dans les 60 s n'est traitée qu'une fois, sauf « répète » / « encore ».
+   5 · au 3e report ou glissement d'une même tâche : une seule question (fixer ferme, confier, abandonner). */
+const DEDUP = { m: new Map(), dans: 0 }, DEDUP_REPETE = /\b(repete|repetes|repetez|encore|de nouveau|une autre fois|a nouveau)\b/;
+function dedupVu(text){
+  const k = norm(text).replace(/\s+/g, " ").trim(), n = Date.now();
+  if (k.length < 16 || DEDUP_REPETE.test(k)) return false;   // « oui », « non », « ok » : jamais un doublon
+  for (const [x, t] of DEDUP.m) if (n - t > 60e3) DEDUP.m.delete(x);
+  if (DEDUP.m.has(k)) return true;
+  DEDUP.m.set(k, n); return false;
+}
+{ const f = capture; capture = async function(text, src, kind, ctx){
+    const dicte = !kind && (src === "voix" || src === "texte") && !(ctx && ctx.cr);
+    if (dicte && dedupVu(String(text || ""))) { try { idle(); } catch (e) {} return true; }
+    DEDUP.dans++; try { return await f.apply(this, arguments); } finally { DEDUP.dans--; }
+  }; }
+{ const f = cvSend; cvSend = function(text, opt){
+    if (opt && opt.voix && !DEDUP.dans && dedupVu(String(text || ""))) return Promise.resolve(true);   // le même texte dicté vient d'être traité (autre circuit)
+    return f.apply(this, arguments);
+  }; }
+
+/* reports en boucle */
+function ppTroisFois(id, sp){
+  const it = (spaceState(sp).items || []).find(o => o.id === id); if (!it || it.done || it.fixe || estConfie(it)) return;
+  if (document.querySelector(".sheet.show") || document.getElementById("ppBoucle")) { setTimeout(() => { try { ppTroisFois(id, sp); } catch (e) {} }, 8000); return; }
+  const d = document.createElement("div"); d.id = "ppBoucle";
+  d.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:99;background:var(--card,#222);color:var(--tx,#fff);border-radius:14px;padding:14px;box-shadow:0 6px 24px #0008";
+  d.innerHTML = `<div style="margin-bottom:10px">« ${esc(String(it.title || "").slice(0, 70))} » : reportée ${+it.ppN || 3} fois. La fixer ferme (jour + heure), la confier, ou l'abandonner ?</div><div class="sl"><button data-a="fixe">Fixer ferme</button><button data-a="confier">Confier</button><button data-a="stop">Abandonner</button><button data-a="plus">Plus tard</button></div>`;
+  document.body.appendChild(d);
+  d.onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return; d.remove();
+    const a = b.dataset.a, st = spaceState(sp), o = (st.items || []).find(z => z.id === id); if (!o) return;
+    if (a === "fixe") {
+      o.fixe = true; if (!o.due) o.due = today(); putSpace(sp, st); try { render(); } catch (e) {}
+      if (!o.time) { toast("Ferme : choisissez l'heure, monsieur."); try { openEdit(o); } catch (e) {} } else toast(`« ${o.title} » : fixée ${jvJourTxt(o.due)} à ${o.time.replace(":", "h")}, elle ne glisse plus.`);
+    } else if (a === "confier") toast("Dites-moi à qui la confier, monsieur : « confie-la à … ».", "", null, 5000);
+    else if (a === "stop") { try { await toolModifierTache({ action: "supprimer", id }); toast("Abandonnée."); } catch (e) {} }
+  };
+}
+/* ======================================================================
+   lot vitesse · la mémoire des consignes se réveille pendant qu'il parle
+   Les consignes + outils restent 1 h chez Claude (cache), mais froides au premier appel après une longue pause : la réflexion coûte alors
+   ~3 s de plus. Dès le début d'une dictée, une mini-requête (1 jeton) relit exactement le même préfixe que le vrai appel : outils puis consignes.
+   Par défaut : le majordome (Sonnet). Seulement si le dernier contact de cet agent avec le cache date de plus de 50 min (1 h de validité),
+   une seule à la fois. Coût : poste « préchauffe » du rapport. Réglage : CFG.jvPreDict = false pour la couper.
+   ====================================================================== */
+const JV_PD_LS = "copilote_chauffe_ag", JV_PD_PAUSE = 50 * 60000;
+var JV_PD_ENCOURS = false, JV_PD_DER = null;
+const jvPdTouche = k => (LS.get(JV_PD_LS, null) || {})[k] || 0;
+function jvPdNote(k, t){ try { const m = LS.get(JV_PD_LS, null) || {}; m[k] = t; LS.set(JV_PD_LS, m); } catch (e) {} }
+/* le préfixe du vrai appel, octet pour octet : mêmes outils (jvOutilsRoute de l'agent), mêmes consignes (jvSys), mêmes réglages */
+function jvPdCorps(k){
+  const R0 = JV_ROUTE;
+  try {
+    JV_ROUTE = k === "majordome" ? null : jvAgent(k, "chauffe");
+    const R = jvRouteAutre(), niv = R ? JV_CACHE_R : JV_CACHE;
+    if (niv < 1) return null;
+    const body = { model: R ? R.model : CV_MODEL, max_tokens: 1, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools: jvOutilsRoute(), messages: [{ role: "user", content: "." }], output_config: { effort: "low" } };
+    return body;
+  } finally { JV_ROUTE = R0; }
+}
+async function jvPdEnvoie(k, pd){
+  const body = jvPdCorps(k); if (!body) return null;
+  const t0 = Date.now(), av = jvPdTouche(k); jvPdNote(k, t0);
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})), u = j.usage || {};
+    const L = LS.get("copilote_chauffe", null) || [];
+    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0, ag: k, pd: pd ? 1 : 0 });
+    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
+    if (r.ok) { try { cvCount(u, "préchauffe", body.model === JV_HAIKU ? CV_PRIX_HAIKU : undefined); } catch (e) {} }
+    else { jvPdNote(k, av); jvBN("erreur", "préchauffe", (body.model === JV_HAIKU ? "Haiku " : "Sonnet ") + r.status, { ag: "aiguilleur" }); }
+    return r.ok;
+  } catch (e) { jvPdNote(k, av); return false; }
+}
+/* début de dictée : le majordome (Sonnet) se prépare */
+async function jvChauffeDictee(){
+  try {
+    if (CFG.jvPreDict === false || !CFG.key || navigator.onLine === false || JV_PD_ENCOURS || JV.busy || jvFcOn()) return false;
+    if (Date.now() - jvPdTouche("majordome") < JV_PD_PAUSE || cvMonth().usd >= cvCap()) return false;
+    JV_PD_ENCOURS = true; JV_PD_DER = { k: "majordome", at: Date.now() };
+    return await jvPdEnvoie("majordome", true);
+  } catch (e) { return false; } finally { JV_PD_ENCOURS = false; }
+}
+/* un vrai appel touche aussi le cache : on s'en souvient, et le chrono note si une préchauffe de dictée venait de partir */
+{ const f = jvCacheNote; jvCacheNote = function(u, step){
+    f.apply(this, arguments);
+    try {
+      const k = (JV_CHRONO && JV_CHRONO.ag) || "majordome";
+      if (u && ((u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)) > 0) jvPdNote(k, Date.now());
+      if (step === 0 && JV_CHRONO) JV_CHRONO.pw = JV_PD_DER && JV_PD_DER.k === k && Date.now() - JV_PD_DER.at < 120000 ? 1 : 0;
+    } catch (e) {}
+  }; }
+
+/* le rapport : préchauffes pendant la dictée, chaud au 1er appel avec / sans préchauffe, réponses sans voix */
+{ const f = jvRapportTech; jvRapportTech = async function(jours){
+  const t = await f.apply(this, arguments);
+  try {
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && x.pd);
+    const L = [`- préchauffes pendant la dictée : ${P.length}${P.length ? ` (réussies ${P.filter(x => x.ok).length}, déjà chaudes ${P.filter(x => x.cr > 0).length}, durée médiane ${jvS(jvQuant(P.map(x => x.ms / 1000), .5))} s)` : ""}`];
+    const F = C.filter(e => e.c1 != null && (e.ag || "majordome") === "majordome"), av = F.filter(e => e.pw === 1), sans = F.filter(e => e.pw !== 1);
+    if (F.length) L.push(`  majordome chaud au 1er appel : avec préchauffe de dictée ${av.filter(e => e.c1 === 1).length}/${av.length} · sans ${sans.filter(e => e.c1 === 1).length}/${sans.length}`);
+    const V = C.filter(e => e.voix != null), M = C.filter(e => e.mu === 1);
+    L.push(`- voix : ${V.length} réponse${V.length > 1 ? "s" : ""} mesurée${V.length > 1 ? "s" : ""} · ${M.length} sans voix (téléphone en discret ou silencieux, ou voix coupée) · sur ${C.length}`);
+    return t.replace("\n\n3. BOÎTE NOIRE", "\n" + L.join("\n") + "\n\n3. BOÎTE NOIRE");
+  } catch (e) { return t; }
+}; }
 </script>
 </body>
 </html>

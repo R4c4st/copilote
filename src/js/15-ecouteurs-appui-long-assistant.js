@@ -262,7 +262,7 @@ function jvLenteur(e, c){
 }
 const jvQuant = (a, q) => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.round(q * (b.length - 1)))] : null; };
 const jvS = v => v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ",");
-const jvVoixPure = e => e && e.voix != null && e.premier != null ? Math.max(0, Math.round((e.voix - e.premier) * 10) / 10) : null;
+const jvVoixPure = e => { const b = e ? (e.premier != null ? e.premier : e.total) : null; return e && e.voix != null && b != null ? Math.max(0, Math.round((e.voix - b) * 10) / 10) : null; };
 
 /* ---------- la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le téléphone) ---------- */
 function jvBN(k, etape, detail, extra){
@@ -370,13 +370,13 @@ function jvCompte(L, f){ const o = {}; L.forEach(e => { const k = f(e) || "?"; o
 const jvPct = (n, t) => t ? Math.round(n * 100 / t) + " %" : "—";
 async function jvRapportTech(jours){
   jours = jours || 7;
-  const now = Date.now(), dep = now - jours * 864e5, ext = CFG.jvRapportExtraits === true;
+  const now = Date.now(), dep = now - jours * 864e5, ext = false;   // 17/12 : jamais le texte de ses messages ni de ses phrases : des comptes, horaires, applis, longueurs
   const C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep), B = (LS.get(JV_BN_LS, null) || []).filter(e => e.at >= dep);
   let inf = null; try { if (NATIVE) inf = await tn("info"); } catch (e) {}
   const L = [], d0 = new Date(dep), j = x => x.toLocaleDateString("fr-FR");
   L.push("NESTOR · RAPPORT TECHNIQUE", `Du ${j(d0)} au ${j(new Date())} (${jours} jours) · généré le ${jvDt34(now)}`,
     `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""}`,
-    "Mesures prises sur le téléphone. " + (ext ? "EXTRAITS INCLUS : ses phrases et les réponses des ratés figurent ci-dessous." : "Sans texte de dictée ni donnée de santé."), "");
+    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune donnée de santé.", "");
   // 1. volume
   const agK = e => e.ag || "avant le lot 34", parAg = jvCompte(C, agK), usdAg = {}; C.forEach(e => { usdAg[agK(e)] = (usdAg[agK(e)] || 0) + (e.usd || 0); });
   const pq = jvCompte(C.filter(e => e.ag !== "entretien"), e => e.pq || "avant le lot 34");
@@ -452,7 +452,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 REG_P.coulisses = "Coulisses";
 function jvCoulissesPeins(){
   if (!$("couChrono")) return;
-  $("couAigChk").checked = CFG.jvAiguille !== false; $("couRapChk").checked = CFG.jvRapport !== false; $("couExtChk").checked = CFG.jvRapportExtraits === true;
+  $("couAigChk").checked = CFG.jvAiguille !== false; $("couRapChk").checked = CFG.jvRapport !== false;
   const now = Date.now(), C = (LS.get(JV_CHR_LS, null) || []).filter(e => now - (e.at || e.id) < 7 * 864e5), B = (LS.get(JV_BN_LS, null) || []).filter(e => now - e.at < 7 * 864e5);
   // spécialistes
   const R = C.filter(e => e.pq), pa = jvCompte(R, e => e.ag), loc = R.filter(e => e.pq === "local" || e.pq === "suite").length, pm = R.filter(e => e.pq === "petit modèle").length;
@@ -485,7 +485,6 @@ function jvCoulissesPeins(){
   return r; }; }
 $("couAigChk").onchange = () => { CFG.jvAiguille = $("couAigChk").checked; saveCfg(); jvCoulissesPeins(); };
 $("couRapChk").onchange = () => { CFG.jvRapport = $("couRapChk").checked; saveCfg(); };
-$("couExtChk").onchange = () => { CFG.jvRapportExtraits = $("couExtChk").checked; saveCfg(); };
 $("couRapGo").onclick = () => jvRapportEnvoi(7);
 $("couBNVide").onclick = () => { const b = $("couBNVide"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; return; } delete b.dataset.sure; b.textContent = "vider la boîte noire"; LS.set(JV_BN_LS, []); jvCoulissesPeins(); };
 
@@ -545,7 +544,7 @@ const jvVeilCle = t => jvNorm34(t).split(" ").filter(w => w.length > 2 && !/^(?:
 async function jvVeilleurSignaux(){
   const now = new Date(), auj = ymd(now), wd = now.getDay(), S = [], j7 = Date.now() - 7 * 864e5, j14 = Date.now() - 14 * 864e5;
   const items = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i)).map(i => Object.assign({ sp }, i)));
-  const ouv = items.filter(i => !i.done);
+  const ouv = items.filter(i => !i.done && !estConfie(i));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
   // tâches repoussées, en retard
   ouv.filter(i => (i.ppN || 0) >= 2).sort((a, b) => (b.ppN || 0) - (a.ppN || 0)).slice(0, 3)
     .forEach(i => S.push({ k: "report", p: 1 + Math.min(5, i.ppN), t: `« ${i.title} » (${i.sp}) repoussée ${i.ppN} fois${i.due ? ", prévue le " + i.due : ""}` }));
@@ -560,7 +559,7 @@ async function jvVeilleurSignaux(){
   const a = faits.filter(i => i.doneAt >= j7).length, b = faits.filter(i => i.doneAt >= j14 && i.doneAt < j7).length;
   if (b >= 6 && a < b * .5) S.push({ k: "rythme", p: 3, t: `rythme en baisse : ${a} tâches faites ces 7 derniers jours, contre ${b} la semaine d'avant` });
   else if (a >= 8 && a > b * 1.5) S.push({ k: "rythme", p: 1, t: `belle semaine : ${a} tâches faites, contre ${b} la semaine d'avant` });
-  const duJour = ouv.filter(i => i.due === auj);
+  const duJour = ouv.filter(i => i.due === auj);   // (hors confiées)
   // l'agenda d'aujourd'hui et de demain
   let ev = [];
   try { if (typeof gOn === "function" && gOn()) { const r = await jvAuPlus(toolAgenda({ du: auj, au: jvAjoute(auj, 1) }), 8000); ev = (r && r.evenements) || []; } } catch (e) {}
@@ -611,6 +610,7 @@ async function jvVeilleurNuit(force){
   const av = {}; v.hist.slice(-30).forEach(h => { if (h.avis && h.k) { av[h.k] = av[h.k] || { bien: 0, cote: 0 }; av[h.k][h.avis]++; } });
   const avis = Object.entries(av).map(([k, x]) => `${k} : bien vu ${x.bien}, à côté ${x.cote}`).join(" · ");
   const user = `Aujourd'hui : ${now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\nSignaux de la nuit (du plus fort au plus faible) :\n${S.map((s, i) => `${i + 1}. [${s.k}] ${s.t}`).join("\n")}`
+    + jvCtxPartage()
     + `\n\nSes avis sur tes pressentiments (30 jours) : ${avis || "aucun encore"}` + (recents ? `\nTes pressentiments récents (ne les répète pas) :\n${recents}` : "");
   let txt = "";
   try {

@@ -96,7 +96,7 @@ function jvDecoupe(voix){
 /* la voix phrase par phrase : chaque phrase est demandée tout de suite, et jouée à son tour */
 const JV_VQ = { gen: 0, file: [], joue: false, ok: null, t0: 0, nq: 0, muet: false };
 function jvVoixDebut(){
-  JV_VQ.gen++; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
+  JV_VQ.gen++; JV_VQ.chr = null; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
   JV_VJ = { m: 0, t: 0, c: 0, r: 0, w: "" };
   try { if (JV_AUDIO) { JV_AUDIO.pause(); JV_AUDIO = null; } } catch (e) {}
 }
@@ -161,6 +161,7 @@ async function jvVoixAudio(t){
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
+  if (!JV_VQ.chr) JV_VQ.chr = JV_CHRONO;   // la réponse dont c'est la voix, même si une autre commence avant le premier son
   const g = JV_VQ.gen; let tm = jvVoixMistral() ? jvPourVoixEmo(brut) : t;
   if (jvVoixMistral()) {   // chaque morceau est lu à part : il reprend l'émotion en cours (sinon le ton de fond), pour une voix continue
     if (!/^\s*\[emotion=/i.test(tm)) tm = (JV_VQ.emo || JV_EMO_FOND) + " " + tm;
@@ -169,16 +170,22 @@ function jvVoixPhrase(t){
   JV_VQ.file.push({ t, i: JV_VQ.nq++, src: jvVoixEnLigne() && MEM.tok && navigator.onLine !== false ? jvVoixAudio(tm).catch(() => null) : null });
   if (!JV_VQ.joue) { JV_VQ.joue = true; jvVoixSuite(g); }
 }
+/* le premier son (null : pas de voix, téléphone discret ou voix coupée) est noté sur la réponse qui parle, même si une autre a pris le chrono entre-temps */
+function jvVoixMesure(t){
+  const c = JV_VQ.chr || JV_CHRONO; if (!c) return;
+  const cur = JV_CHRONO; JV_CHRONO = c;
+  try { jvChrono(t == null ? { mu: 1 } : { voix: t }); } finally { JV_CHRONO = cur; }
+}
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
-  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
   if (g !== JV_VQ.gen) return;
   if (src && !JV_VQ.chaud) { JV_VQ.chaud = true; await jvChauffe(); if (g !== JV_VQ.gen) return; }
   try { jvBulleDit(it.i); } catch (e) {}   // la bulle fonce la phrase qui se dit
-  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvChrono({ voix: JV_VQ.t0 }); }
+  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvVoixMesure(JV_VQ.t0); }
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
@@ -205,7 +212,7 @@ function jvChrono(x){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
     ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, br: c.br == null ? null : c.br, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
-    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
+    mu: c.mu ? 1 : 0, pw: c.pw ? 1 : 0, cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));
@@ -634,7 +641,7 @@ const jvQuandT = i => i.due ? jvJourTxt(i.due) + (i.time ? " à " + i.time.repla
 async function toolModifierTache(x){
   const act = x.action;
   if (act === "fusionner") return jvFusionTool(x);   // lot 73
-  if (!["deplacer", "supprimer", "renommer"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer ou fusionner" };
+  if (!["deplacer", "supprimer", "renommer", "rattacher", "noter"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer, rattacher, noter ou fusionner" };
   const L = jvTrouveTache(x);
   if (!L.length) return { erreur: "introuvable", conseil: "cherche-la avec l'outil taches (il donne l'id)" };
   if (L.length > 1) return { plusieurs: L.slice(0, 8).map(({ i, sp }) => `id=${i.id} · ${jvQuandT(i)} · ${sp} · ${i.title}`), conseil: "rappelle modifier_tache avec l'id du bon élément" };
@@ -642,12 +649,16 @@ async function toolModifierTache(x){
   const nd = /^\d{4}-\d{2}-\d{2}$/.test(x.nouvelle_date || "") ? x.nouvelle_date : "", nh = /^\d{1,2}:\d{2}$/.test(x.nouvelle_heure || "") ? x.nouvelle_heure.padStart(5, "0") : "";
   if (act === "deplacer" && !nd && !nh) return { erreur: "il manque nouvelle_date (AAAA-MM-JJ) ou nouvelle_heure (HH:MM)" };
   if (act === "renommer" && !String(x.nouveau_titre || "").trim()) return { erreur: "il manque nouveau_titre" };
-  const avant = JSON.parse(JSON.stringify(it)), bus = act === "renommer" ? [] : jvBusLie(sp, it), retires = [];
+  if (act === "rattacher" && x.chantier == null) return { erreur: "il manque chantier" };
+  if (act === "noter" && !String(x.note || "").trim()) return { erreur: "il manque note" };
+  const avant = JSON.parse(JSON.stringify(it)), bus = ["renommer", "rattacher", "noter"].includes(act) ? [] : jvBusLie(sp, it), retires = [];
   let st = spaceState(sp);
   if (act === "supprimer") { st.items = st.items.filter(o => o.id !== it.id); retires.push(avant); try { await calDel(it); } catch (e) {} }
   else {
     const o = st.items.find(o => o.id === it.id);
     if (act === "deplacer") { if (nd) o.due = nd; if (nh) o.time = nh; o.notified = false; }
+    else if (act === "rattacher") { const c = String(x.chantier || "").trim().slice(0, 80); if (c) o.ch = c; else delete o.ch; }
+    else if (act === "noter") { const n = String(x.note).trim(); o.note = [String(o.note || "").trim(), n].filter(Boolean).join(" · ").slice(0, 900); }
     else o.title = String(x.nouveau_titre).trim().slice(0, 140);
   }
   for (const b of bus) { st.items = st.items.filter(o => o.id !== b.id); retires.push(JSON.parse(JSON.stringify(b))); jvBusOublie(b); try { await calDel(b); } catch (e) {} }
@@ -656,10 +667,10 @@ async function toolModifierTache(x){
   try { render(); } catch (e) {}
   schedulePushSync(); if (bus.length) jvGeoSync();
   const apres = (spaceState(sp).items || []).find(o => o.id === it.id);
-  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : `${avant.title} → ${apres.title}`;
+  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : act === "rattacher" ? `${avant.title} → chantier « ${apres.ch || "aucun"} »` : act === "noter" ? `${avant.title} : note complétée` : `${avant.title} → ${apres.title}`;
   JV.view.push({ r: "p", k: "modif", act, st: "ok", auto: true, sp, tid: it.id, t, avant, retires, bus: bus.map(b => b.title) });
-  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : "renommé"} : « ${t} »`);
-  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
+  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : act === "rattacher" ? "rattaché" : act === "noter" ? "complété" : "renommé"} : « ${t} »`);
+  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : act === "rattacher" ? "rattaché : " : act === "noter" ? "complété : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
     ...(bus.length ? { rappel_bus_retire: bus.map(b => b.title).join(", "), conseil: act === "deplacer" ? "propose le bus pour la nouvelle date (horaires_bus puis proposer_rappel)" : "" } : {}) };
 }
 /* annuler une correction : tout revient comme avant */

@@ -424,7 +424,7 @@ function jvDerniere(q, r, pq){
   }; }
 { const f = jvRapportTech; jvRapportTech = async function(){
     let t = await f.apply(this, arguments);
-    try { const L = (LS.get("jv_dernieres", []) || []).slice(-15), ext = CFG.jvRapportExtraits === true; t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES" + (ext ? "" : " (extraits désactivés)")].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""}` + (ext ? `\n      lui : « ${e.q} »\n      Nestor : « ${e.r} »` : ""))).join("\n"); } catch (e) {}
+    try { const L = (LS.get("jv_dernieres", []) || []).slice(-15); t += "\n" + ["", "LOT 88 · DERNIÈRES RÉPONSES (comptes seulement, sans texte)"].concat(L.map(e => `  ${jvDt34(e.at)} · v${e.v}${e.pq ? " · sans vanne : " + e.pq : ""} · ${String(e.q || "").length} car. dits · ${String(e.r || "").length} car. répondus`)).join("\n"); } catch (e) {}
     return t;
   }; }
 

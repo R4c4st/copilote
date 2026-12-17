@@ -18,6 +18,7 @@ function jrnType(a, b){
 }
 function jrnEcrit(sp, st){
   try {
+    if (JREEL && st === S && sp === SPACE) st = JREEL;   // vue « jour » : on compare la vraie liste, pas la liste mêlée des deux espaces
     if (recepteur() || !st || !Array.isArray(st.items)) return;
     const av = JRN_VU[sp] || new Map(((LS.get(SKEY(sp), null) || {}).items || []).filter(i => i && i.id).map(i => [i.id, jrnProj(i)]));
     const src = JRN_SRC && Date.now() - JRN_SRC.at < 20000 ? JRN_SRC : null, so = src ? src.s : "appli", r = src ? src.r : "";
@@ -31,6 +32,7 @@ function jrnEcrit(sp, st){
       else if (!b.f && (a.d !== b.d || a.h !== b.h)) {
         const ty = jrnType(a, b);
         if (ty === "reporte" && b.p === a.p) { it.ppN = a.p + 1; b.p = it.ppN; }   // le compteur monte sur tous les chemins
+        if (ty === "reporte" && b.p >= 3 && b.p - (+it.ppAsk || 0) >= 3 && !it.fixe && !estConfie(it)) { it.ppAsk = b.p; setTimeout(() => { try { ppTroisFois(it.id, sp); } catch (e) {} }, 1500); }   // lot rapport 17/12 : une seule question au 3e report, pas avant 3 de plus
         note(ty, it, { av: jrnQuand(a), ap: jrnQuand(b), n: ty === "reporte" ? b.p : 0, raison: ty === "reporte" ? r : "" });
       }
       nv.set(it.id, b);
@@ -41,6 +43,27 @@ function jrnEcrit(sp, st){
   } catch (e) {}
 }
 { const set = LS.set; LS.set = function(k, v){ if (k === SKEY("pro")) jrnEcrit("pro", v); else if (k === SKEY("perso")) jrnEcrit("perso", v); return set.call(LS, k, v); }; }
+
+/* purge unique : les fausses paires « créée puis supprimée » (même tâche, même espace, source appli) nées de la vue mêlée du jour */
+const JRN_PURGE = "copilote_jrn_purge1";
+function jrnFausse(E){
+  const c = new Map();
+  for (const e of E) if (e && e.id && e.so === "appli" && (e.ty === "cree" || e.ty === "supprime")) { const k = e.id + "|" + (e.sp || ""), o = c.get(k) || {}; o[e.ty] = 1; c.set(k, o); }
+  return e => { if (!e || !e.id || e.so !== "appli" || (e.ty !== "cree" && e.ty !== "supprime")) return false; const o = c.get(e.id + "|" + (e.sp || "")); return !!(o && o.cree && o.supprime); };
+}
+async function jrnPurge(){
+  if (LS.get(JRN_PURGE, false) || !MEM.key || recepteur()) return false;
+  const ids = [], att = LS.get(JRN_ATT, []) || [], tous = [...att, ...[...MEM.jrn.values()].flatMap(o => o.e || [])], fausse = jrnFausse(tous), rows = [];
+  LS.set(JRN_ATT, att.filter(e => !fausse(e)));
+  for (const o of MEM.jrn.values()) {
+    if (!(o.e || []).some(fausse)) continue;
+    o.e = o.e.filter(e => !fausse(e));
+    const c = Object.assign({}, o); delete c.id; rows.push(await memSeal(o.id, c)); ids.push(o.id);
+  }
+  if (rows.length) { await rowsPut(rows); await memQ(q => { ids.forEach(id => { if (!q.w.includes(id)) q.w.push(id); }); }); memSync(); }
+  LS.set(JRN_PURGE, true); return true;
+}
+{ const t = setInterval(() => { try { if (MEM.key && MEM.jrn.size) { clearInterval(t); jrnPurge().catch(() => {}); } } catch (e) {} }, 6000); }
 
 /* d'où vient le changement : les chemins connus le disent le temps de leur passage (s'ils n'ont rien changé, l'étiquette d'avant revient) */
 function jrnAvec(s, f){

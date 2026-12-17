@@ -156,11 +156,50 @@ public class GeoReceiver extends BroadcastReceiver {
                 if (c != null) c.disconnect();
             }
             journal(p, id, (ok ? "envoyé " : "échec ") + mode + (pourquoi.isEmpty() ? "" : " (" + pourquoi + ")"));
-            if (ok) show(app, id, f.optString("title", "Nestor"), f.optString("body", ""), f.optString("url", "./"));
+            if (ok) {
+                // 17/12/2026 : au retour, chauffe temporaire si le planning est bas ; dite dans la notification seulement après confirmation de Netatmo
+                String suite = "";
+                JSONObject ap = f.optJSONObject("apres");
+                if ("schedule".equals(mode) && ap != null && ap.optJSONObject("body") != null) suite = confort(ap);
+                show(app, id, f.optString("title", "Nestor"), f.optString("body", "") + (suite.isEmpty() ? "" : " " + suite), f.optString("url", "./"));
+            }
             else {
                 p.edit().remove("chauffe_etat").apply();   // on retentera au prochain passage
                 show(app, id, "Chauffage : Netatmo n'a pas répondu", "away".equals(mode) ? "Tu t'es éloigné de la maison, mais le chauffage n'a pas pu passer en absent." : "Tu rentres, mais le chauffage n'a pas pu reprendre son planning.", "./");
             }
+        }
+    }
+
+    /** chauffe temporaire : un second ordre à la fonction ; renvoie la phrase à ajouter (vide si rien à dire) */
+    private static String confort(JSONObject ap) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(ap.optString("url")).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(7000);
+            c.setReadTimeout(25000);
+            c.setDoOutput(true);
+            c.setRequestProperty("content-type", "application/json");
+            c.setRequestProperty("Authorization", "Bearer " + ap.optString("key"));
+            c.setRequestProperty("apikey", ap.optString("key"));
+            try (OutputStream o = c.getOutputStream()) { o.write(ap.getJSONObject("body").toString().getBytes(StandardCharsets.UTF_8)); }
+            if (c.getResponseCode() != 200) return "La chauffe temporaire n'a pas pu démarrer.";
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1024]; int n;
+            try (java.io.InputStream in = c.getInputStream()) { while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); }
+            JSONObject r = new JSONObject(bo.toString("UTF-8"));
+            String fin = r.optString("jusqua", "");
+            if (!r.optBoolean("ok") || fin.isEmpty()) return "";
+            java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            java.util.Date d = iso.parse(fin.substring(0, 19));
+            java.util.Calendar cal = java.util.Calendar.getInstance(); cal.setTime(d);
+            int m = cal.get(java.util.Calendar.MINUTE);
+            return "Je chauffe à " + (int) r.optDouble("temp", 20) + " °C jusqu'à " + cal.get(java.util.Calendar.HOUR_OF_DAY) + " h" + (m > 0 ? String.format(java.util.Locale.FRANCE, " %02d", m) : "") + ".";
+        } catch (Exception e) {
+            return "La chauffe temporaire n'a pas pu démarrer.";
+        } finally {
+            if (c != null) c.disconnect();
         }
     }
 

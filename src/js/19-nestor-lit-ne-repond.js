@@ -404,7 +404,7 @@ $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[dat
       if (NATIVE && (NV || 0) >= 41) {
         const a = (await tn("accesEtat")) || {}, d = (await tn("accesDiag")) || {};
         L.push(`accessibilité : ${a.actif ? "active" : "inactive"} · ${a.n || 0} envoi(s) relevé(s) · dernier ${a.dernier ? new Date(a.dernier).toLocaleString("fr-FR") : "jamais"} · relevé de réglage ${d.on ? "en cours" : "coupé"}`);
-        ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · « " + String(o.x).slice(0, 40) + " »" : ""} · ${o.via}`));
+        ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · " + String(o.x).length + " car." : ""} · ${o.via}`));
         ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${o.s}`));
       }
       t += "\n" + L.join("\n");

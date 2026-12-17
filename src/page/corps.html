@@ -292,6 +292,7 @@
     <div class="lab">Chauffage</div>
     <p class="small" id="cvNetSt" style="margin-top:4px"></p>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="cvChauffeChk" style="width:auto"> selon ma présence : absent quand je pars, planning quand je rentre</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="cvConfortChk" style="width:auto"> au retour, si c'est froid : chauffe temporaire à <input type="number" id="cvConfortT" min="17" max="24" step="0.5" style="width:62px"> °C jusqu'à la prochaine plage confort</label>
     <div class="foot" style="margin-top:10px"><button id="cvNetOff" style="color:var(--mut);display:none">déconnecter</button><button class="ok" id="cvNetGo">connecter Netatmo</button></div>
     <div class="lab">Santé</div>
     <p class="small" id="cvSanteSt" style="margin-top:4px"></p>
@@ -311,7 +312,6 @@
     <div class="foot" style="margin-top:8px"><div class="l"><button id="couBNVide" style="color:var(--mut)">vider la boîte noire</button></div></div>
     <div class="lab">Le rapport technique</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="couRapChk" style="width:auto"> le préparer chaque dimanche soir</label>
-    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="couExtChk" style="width:auto"> y joindre les extraits des ratés (ce que j'ai dit, ce qu'il a répondu)</label>
     <p class="small" style="margin-top:6px">Un fichier .txt, sans texte de dictée ni donnée de santé : à envoyer à Claude pour une séance de réglages.</p>
     <p class="small" id="couRapAtt" style="margin-top:6px;display:none">Le rapport de la semaine vous attend.</p>
     <div class="foot" style="margin-top:10px"><div class="l"><button id="couRapGo" style="color:var(--fg)">envoyer le rapport de la semaine</button></div></div>
@@ -440,7 +440,7 @@
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 192;
+window.NESTOR_BUILD = 193;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
