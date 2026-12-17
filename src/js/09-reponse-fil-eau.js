@@ -96,7 +96,7 @@ function jvDecoupe(voix){
 /* la voix phrase par phrase : chaque phrase est demandée tout de suite, et jouée à son tour */
 const JV_VQ = { gen: 0, file: [], joue: false, ok: null, t0: 0, nq: 0, muet: false };
 function jvVoixDebut(){
-  JV_VQ.gen++; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
+  JV_VQ.gen++; JV_VQ.chr = null; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
   JV_VJ = { m: 0, t: 0, c: 0, r: 0, w: "" };
   try { if (JV_AUDIO) { JV_AUDIO.pause(); JV_AUDIO = null; } } catch (e) {}
 }
@@ -161,6 +161,7 @@ async function jvVoixAudio(t){
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
+  if (!JV_VQ.chr) JV_VQ.chr = JV_CHRONO;   // la réponse dont c'est la voix, même si une autre commence avant le premier son
   const g = JV_VQ.gen; let tm = jvVoixMistral() ? jvPourVoixEmo(brut) : t;
   if (jvVoixMistral()) {   // chaque morceau est lu à part : il reprend l'émotion en cours (sinon le ton de fond), pour une voix continue
     if (!/^\s*\[emotion=/i.test(tm)) tm = (JV_VQ.emo || JV_EMO_FOND) + " " + tm;
@@ -169,16 +170,22 @@ function jvVoixPhrase(t){
   JV_VQ.file.push({ t, i: JV_VQ.nq++, src: jvVoixEnLigne() && MEM.tok && navigator.onLine !== false ? jvVoixAudio(tm).catch(() => null) : null });
   if (!JV_VQ.joue) { JV_VQ.joue = true; jvVoixSuite(g); }
 }
+/* le premier son (null : pas de voix, téléphone discret ou voix coupée) est noté sur la réponse qui parle, même si une autre a pris le chrono entre-temps */
+function jvVoixMesure(t){
+  const c = JV_VQ.chr || JV_CHRONO; if (!c) return;
+  const cur = JV_CHRONO; JV_CHRONO = c;
+  try { jvChrono(t == null ? { mu: 1 } : { voix: t }); } finally { JV_CHRONO = cur; }
+}
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
-  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
   if (g !== JV_VQ.gen) return;
   if (src && !JV_VQ.chaud) { JV_VQ.chaud = true; await jvChauffe(); if (g !== JV_VQ.gen) return; }
   try { jvBulleDit(it.i); } catch (e) {}   // la bulle fonce la phrase qui se dit
-  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvChrono({ voix: JV_VQ.t0 }); }
+  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvVoixMesure(JV_VQ.t0); }
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
@@ -205,7 +212,7 @@ function jvChrono(x){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
     ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, br: c.br == null ? null : c.br, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
-    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
+    mu: c.mu ? 1 : 0, pw: c.pw ? 1 : 0, cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));

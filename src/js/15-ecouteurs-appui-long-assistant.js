@@ -262,7 +262,7 @@ function jvLenteur(e, c){
 }
 const jvQuant = (a, q) => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.round(q * (b.length - 1)))] : null; };
 const jvS = v => v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ",");
-const jvVoixPure = e => e && e.voix != null && e.premier != null ? Math.max(0, Math.round((e.voix - e.premier) * 10) / 10) : null;
+const jvVoixPure = e => { const b = e ? (e.premier != null ? e.premier : e.total) : null; return e && e.voix != null && b != null ? Math.max(0, Math.round((e.voix - b) * 10) / 10) : null; };
 
 /* ---------- la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le téléphone) ---------- */
 function jvBN(k, etape, detail, extra){

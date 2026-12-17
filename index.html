@@ -4055,6 +4055,7 @@ let LISTEN_OPTS = {}, nsT = null;
 const listenHint = o => o.cr ? "compte rendu · je t'écoute" : o.follow ? "une correction ? sinon je me tais" : "je t'écoute";
 function startListen(opts){
   try { if (typeof jvChauffeHaiku === "function") jvChauffeHaiku(); } catch (e) {}   // lot 37 : Haiku se prépare pendant qu'il parle
+  try { if (typeof jvChauffeDictee === "function") jvChauffeDictee(); } catch (e) {}   // lot vitesse : le majordome aussi
   opts = opts || {};
   if ($("ring").classList.contains("think") || !micAwake()) return;
   opts._gen = ++MIC_GEN;
@@ -5896,7 +5897,7 @@ function jvDecoupe(voix){
 /* la voix phrase par phrase : chaque phrase est demandée tout de suite, et jouée à son tour */
 const JV_VQ = { gen: 0, file: [], joue: false, ok: null, t0: 0, nq: 0, muet: false };
 function jvVoixDebut(){
-  JV_VQ.gen++; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
+  JV_VQ.gen++; JV_VQ.chr = null; JV_VQ.emo = ""; JV_VQ.file = []; JV_VQ.joue = false; JV_VQ.ok = null; JV_VQ.t0 = 0; JV_VQ.nq = 0; JV_VQ.muet = false; JV_VQ.chaud = false;
   JV_VJ = { m: 0, t: 0, c: 0, r: 0, w: "" };
   try { if (JV_AUDIO) { JV_AUDIO.pause(); JV_AUDIO = null; } } catch (e) {}
 }
@@ -5961,6 +5962,7 @@ async function jvVoixAudio(t){
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
+  if (!JV_VQ.chr) JV_VQ.chr = JV_CHRONO;   // la réponse dont c'est la voix, même si une autre commence avant le premier son
   const g = JV_VQ.gen; let tm = jvVoixMistral() ? jvPourVoixEmo(brut) : t;
   if (jvVoixMistral()) {   // chaque morceau est lu à part : il reprend l'émotion en cours (sinon le ton de fond), pour une voix continue
     if (!/^\s*\[emotion=/i.test(tm)) tm = (JV_VQ.emo || JV_EMO_FOND) + " " + tm;
@@ -5969,16 +5971,22 @@ function jvVoixPhrase(t){
   JV_VQ.file.push({ t, i: JV_VQ.nq++, src: jvVoixEnLigne() && MEM.tok && navigator.onLine !== false ? jvVoixAudio(tm).catch(() => null) : null });
   if (!JV_VQ.joue) { JV_VQ.joue = true; jvVoixSuite(g); }
 }
+/* le premier son (null : pas de voix, téléphone discret ou voix coupée) est noté sur la réponse qui parle, même si une autre a pris le chrono entre-temps */
+function jvVoixMesure(t){
+  const c = JV_VQ.chr || JV_CHRONO; if (!c) return;
+  const cur = JV_CHRONO; JV_CHRONO = c;
+  try { jvChrono(t == null ? { mu: 1 } : { voix: t }); } finally { JV_CHRONO = cur; }
+}
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
-  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
   if (g !== JV_VQ.gen) return;
   if (src && !JV_VQ.chaud) { JV_VQ.chaud = true; await jvChauffe(); if (g !== JV_VQ.gen) return; }
   try { jvBulleDit(it.i); } catch (e) {}   // la bulle fonce la phrase qui se dit
-  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvChrono({ voix: JV_VQ.t0 }); }
+  if (!JV_VQ.t0) { JV_VQ.t0 = jvNow(); jvVoixMesure(JV_VQ.t0); }
   if (src) {
     try {
       if (JV_AUDIO) JV_AUDIO.pause();
@@ -6005,7 +6013,7 @@ function jvChrono(x){
   const L = (LS.get(JV_CHR_LS, null) || []).filter(e => e.id !== c.id && now - (e.at || e.id || 0) < 35 * 864e5);
   const e = { id: c.id, at: c.at || c.id, premier: s(c.premier), total: s(c.fin), voix: s(c.voix), etapes: c.etapes || 1, ag: c.ag || "", pq: c.pq || "", mo: c.mo || "", src: c.src || "",
     ec: c.ec == null ? null : c.ec, av: c.av == null ? null : c.av, br: c.br == null ? null : c.br, dic: c.dic || "", tri: c.tri || 0, ou: c.ou ? Math.round(c.ou / 100) / 10 : 0, on: c.on ? [...new Set(c.on)].join(" ") : "", usd: c.usd || 0, ok: c.ok !== false,
-    cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
+    mu: c.mu ? 1 : 0, pw: c.pw ? 1 : 0, cr: c.cr || 0, cw: c.cw || 0, ci: c.ci || 0, c1: c.c1 == null ? null : c.c1, cn: c.cn == null ? null : c.cn, v: TEMPO_BUILD };   // lot 37 : la mémoire des consignes ; lot 47 : la version
   const d = e.voix != null ? e.voix : e.premier != null ? e.premier : e.total;   // une simple note, sans un mot : jusqu'à ce qu'elle soit rangée
   e.pe = d == null ? null : Math.round(((e.ec || 0) + (e.av || 0) + d) * 10) / 10;   // perçu : de la fin de sa phrase au premier son (ou au premier mot, ou à la note rangée)
   L.push(e); LS.set(JV_CHR_LS, L.slice(-900));
@@ -10243,7 +10251,7 @@ function jvLenteur(e, c){
 }
 const jvQuant = (a, q) => { const b = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.round(q * (b.length - 1)))] : null; };
 const jvS = v => v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ",");
-const jvVoixPure = e => e && e.voix != null && e.premier != null ? Math.max(0, Math.round((e.voix - e.premier) * 10) / 10) : null;
+const jvVoixPure = e => { const b = e ? (e.premier != null ? e.premier : e.total) : null; return e && e.voix != null && b != null ? Math.max(0, Math.round((e.voix - b) * 10) / 10) : null; };
 
 /* ---------- la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le téléphone) ---------- */
 function jvBN(k, etape, detail, extra){
@@ -10706,18 +10714,13 @@ async function jvChauffeHaiku(){
     if (CFG.jvAiguille === false || !CFG.key || navigator.onLine === false || JV_CACHE_R < 1 || JV.busy || jvFcOn()) return false;
     if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
     JV_CHAUD_H = Date.now();
-    const S = new Set(JV_OUTILS_HAIKU), tools = jvOutils().filter(t => S.has(t.name));   // exactement le préfixe d'un spécialiste : outils, puis consignes
-    const body = { model: JV_HAIKU, max_tokens: 1, output_config: { effort: "low" }, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };   // lot 53 : même effort que les vraies réponses, la mémoire reste valable
-    const t0 = Date.now();
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({})), u = j.usage || {};
-    const L = LS.get("copilote_chauffe", null) || [];
-    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0 });
-    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
-    if (r.ok) { try { cvCount(u, "préchauffe", CV_PRIX_HAIKU); } catch (e) {} }
-    else jvBN("erreur", "préchauffe", "Haiku " + r.status, { ag: "aiguilleur" });
-    return r.ok;
+    const vus = new Set(); let ok = false;   // le préfixe est celui de chaque spécialiste (outils de sa route, maison comprise) : un seul envoi par préfixe distinct
+    for (const k of ["secretaire", "intendant", "documentaliste"]) {
+      const c = jvPdCorps(k); if (!c) continue;
+      const sig = JSON.stringify(c.tools).length + ":" + c.tools.map(t => t.name).join(","); if (vus.has(sig)) continue; vus.add(sig);
+      if (await jvPdEnvoie(k, false)) ok = true;
+    }
+    return ok;
   } catch (e) { return false; }
 }
 /* la mémoire des consignes, réponse par réponse */
@@ -10763,7 +10766,7 @@ $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg
 { const f = jvRapportTech; jvRapportTech = async function(jours){
   const t = await f.apply(this, arguments);
   try {
-    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep);
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && !x.pd);
     const L = ["- mémoire des consignes (cache) :"];
     const ags = [...new Set(C.map(e => e.ag || ""))];
     if (!ags.length) L.push("  aucune mesure encore (arrive avec le lot 37)");
@@ -21433,6 +21436,75 @@ function ppTroisFois(id, sp){
     else if (a === "stop") { try { await toolModifierTache({ action: "supprimer", id }); toast("Abandonnée."); } catch (e) {} }
   };
 }
+/* ======================================================================
+   lot vitesse · la mémoire des consignes se réveille pendant qu'il parle
+   Les consignes + outils restent 1 h chez Claude (cache), mais froides au premier appel après une longue pause : la réflexion coûte alors
+   ~3 s de plus. Dès le début d'une dictée, une mini-requête (1 jeton) relit exactement le même préfixe que le vrai appel : outils puis consignes.
+   Par défaut : le majordome (Sonnet). Seulement si le dernier contact de cet agent avec le cache date de plus de 50 min (1 h de validité),
+   une seule à la fois. Coût : poste « préchauffe » du rapport. Réglage : CFG.jvPreDict = false pour la couper.
+   ====================================================================== */
+const JV_PD_LS = "copilote_chauffe_ag", JV_PD_PAUSE = 50 * 60000;
+var JV_PD_ENCOURS = false, JV_PD_DER = null;
+const jvPdTouche = k => (LS.get(JV_PD_LS, null) || {})[k] || 0;
+function jvPdNote(k, t){ try { const m = LS.get(JV_PD_LS, null) || {}; m[k] = t; LS.set(JV_PD_LS, m); } catch (e) {} }
+/* le préfixe du vrai appel, octet pour octet : mêmes outils (jvOutilsRoute de l'agent), mêmes consignes (jvSys), mêmes réglages */
+function jvPdCorps(k){
+  const R0 = JV_ROUTE;
+  try {
+    JV_ROUTE = k === "majordome" ? null : jvAgent(k, "chauffe");
+    const R = jvRouteAutre(), niv = R ? JV_CACHE_R : JV_CACHE;
+    if (niv < 1) return null;
+    const body = { model: R ? R.model : CV_MODEL, max_tokens: 1, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools: jvOutilsRoute(), messages: [{ role: "user", content: "." }], output_config: { effort: "low" } };
+    return body;
+  } finally { JV_ROUTE = R0; }
+}
+async function jvPdEnvoie(k, pd){
+  const body = jvPdCorps(k); if (!body) return null;
+  const t0 = Date.now(), av = jvPdTouche(k); jvPdNote(k, t0);
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})), u = j.usage || {};
+    const L = LS.get("copilote_chauffe", null) || [];
+    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0, ag: k, pd: pd ? 1 : 0 });
+    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
+    if (r.ok) { try { cvCount(u, "préchauffe", body.model === JV_HAIKU ? CV_PRIX_HAIKU : undefined); } catch (e) {} }
+    else { jvPdNote(k, av); jvBN("erreur", "préchauffe", (body.model === JV_HAIKU ? "Haiku " : "Sonnet ") + r.status, { ag: "aiguilleur" }); }
+    return r.ok;
+  } catch (e) { jvPdNote(k, av); return false; }
+}
+/* début de dictée : le majordome (Sonnet) se prépare */
+async function jvChauffeDictee(){
+  try {
+    if (CFG.jvPreDict === false || !CFG.key || navigator.onLine === false || JV_PD_ENCOURS || JV.busy || jvFcOn()) return false;
+    if (Date.now() - jvPdTouche("majordome") < JV_PD_PAUSE || cvMonth().usd >= cvCap()) return false;
+    JV_PD_ENCOURS = true; JV_PD_DER = { k: "majordome", at: Date.now() };
+    return await jvPdEnvoie("majordome", true);
+  } catch (e) { return false; } finally { JV_PD_ENCOURS = false; }
+}
+/* un vrai appel touche aussi le cache : on s'en souvient, et le chrono note si une préchauffe de dictée venait de partir */
+{ const f = jvCacheNote; jvCacheNote = function(u, step){
+    f.apply(this, arguments);
+    try {
+      const k = (JV_CHRONO && JV_CHRONO.ag) || "majordome";
+      if (u && ((u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)) > 0) jvPdNote(k, Date.now());
+      if (step === 0 && JV_CHRONO) JV_CHRONO.pw = JV_PD_DER && JV_PD_DER.k === k && Date.now() - JV_PD_DER.at < 120000 ? 1 : 0;
+    } catch (e) {}
+  }; }
+
+/* le rapport : préchauffes pendant la dictée, chaud au 1er appel avec / sans préchauffe, réponses sans voix */
+{ const f = jvRapportTech; jvRapportTech = async function(jours){
+  const t = await f.apply(this, arguments);
+  try {
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && x.pd);
+    const L = [`- préchauffes pendant la dictée : ${P.length}${P.length ? ` (réussies ${P.filter(x => x.ok).length}, déjà chaudes ${P.filter(x => x.cr > 0).length}, durée médiane ${jvS(jvQuant(P.map(x => x.ms / 1000), .5))} s)` : ""}`];
+    const F = C.filter(e => e.c1 != null && (e.ag || "majordome") === "majordome"), av = F.filter(e => e.pw === 1), sans = F.filter(e => e.pw !== 1);
+    if (F.length) L.push(`  majordome chaud au 1er appel : avec préchauffe de dictée ${av.filter(e => e.c1 === 1).length}/${av.length} · sans ${sans.filter(e => e.c1 === 1).length}/${sans.length}`);
+    const V = C.filter(e => e.voix != null), M = C.filter(e => e.mu === 1);
+    L.push(`- voix : ${V.length} réponse${V.length > 1 ? "s" : ""} mesurée${V.length > 1 ? "s" : ""} · ${M.length} sans voix (téléphone en discret ou silencieux, ou voix coupée) · sur ${C.length}`);
+    return t.replace("\n\n3. BOÎTE NOIRE", "\n" + L.join("\n") + "\n\n3. BOÎTE NOIRE");
+  } catch (e) { return t; }
+}; }
 </script>
 </body>
 </html>

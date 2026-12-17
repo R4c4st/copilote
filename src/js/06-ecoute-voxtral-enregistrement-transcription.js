@@ -3,6 +3,7 @@ let LISTEN_OPTS = {}, nsT = null;
 const listenHint = o => o.cr ? "compte rendu · je t'écoute" : o.follow ? "une correction ? sinon je me tais" : "je t'écoute";
 function startListen(opts){
   try { if (typeof jvChauffeHaiku === "function") jvChauffeHaiku(); } catch (e) {}   // lot 37 : Haiku se prépare pendant qu'il parle
+  try { if (typeof jvChauffeDictee === "function") jvChauffeDictee(); } catch (e) {}   // lot vitesse : le majordome aussi
   opts = opts || {};
   if ($("ring").classList.contains("think") || !micAwake()) return;
   opts._gen = ++MIC_GEN;

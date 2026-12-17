@@ -13,18 +13,13 @@ async function jvChauffeHaiku(){
     if (CFG.jvAiguille === false || !CFG.key || navigator.onLine === false || JV_CACHE_R < 1 || JV.busy || jvFcOn()) return false;
     if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
     JV_CHAUD_H = Date.now();
-    const S = new Set(JV_OUTILS_HAIKU), tools = jvOutils().filter(t => S.has(t.name));   // exactement le préfixe d'un spécialiste : outils, puis consignes
-    const body = { model: JV_HAIKU, max_tokens: 1, output_config: { effort: "low" }, system: [{ type: "text", text: jvSys(), cache_control: { type: "ephemeral", ttl: "1h" } }], tools, messages: [{ role: "user", content: "." }] };   // lot 53 : même effort que les vraies réponses, la mémoire reste valable
-    const t0 = Date.now();
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({})), u = j.usage || {};
-    const L = LS.get("copilote_chauffe", null) || [];
-    L.push({ at: t0, ok: r.ok ? 1 : 0, st: r.status, ms: Date.now() - t0, cw: u.cache_creation_input_tokens || 0, cr: u.cache_read_input_tokens || 0 });
-    LS.set("copilote_chauffe", L.filter(x => Date.now() - x.at < 35 * 864e5).slice(-300));
-    if (r.ok) { try { cvCount(u, "préchauffe", CV_PRIX_HAIKU); } catch (e) {} }
-    else jvBN("erreur", "préchauffe", "Haiku " + r.status, { ag: "aiguilleur" });
-    return r.ok;
+    const vus = new Set(); let ok = false;   // le préfixe est celui de chaque spécialiste (outils de sa route, maison comprise) : un seul envoi par préfixe distinct
+    for (const k of ["secretaire", "intendant", "documentaliste"]) {
+      const c = jvPdCorps(k); if (!c) continue;
+      const sig = JSON.stringify(c.tools).length + ":" + c.tools.map(t => t.name).join(","); if (vus.has(sig)) continue; vus.add(sig);
+      if (await jvPdEnvoie(k, false)) ok = true;
+    }
+    return ok;
   } catch (e) { return false; }
 }
 /* la mémoire des consignes, réponse par réponse */
@@ -70,7 +65,7 @@ $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg
 { const f = jvRapportTech; jvRapportTech = async function(jours){
   const t = await f.apply(this, arguments);
   try {
-    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep);
+    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && !x.pd);
     const L = ["- mémoire des consignes (cache) :"];
     const ags = [...new Set(C.map(e => e.ag || ""))];
     if (!ags.length) L.push("  aucune mesure encore (arrive avec le lot 37)");
