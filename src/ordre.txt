@@ -35,4 +35,5 @@ js/31-journal-unique.js
 js/32-fiches.js
 js/33-planning.js
 js/34-suivi-equipe.js
+js/35-doublons.js
 page/fin.html
