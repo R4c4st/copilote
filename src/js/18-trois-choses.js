@@ -394,11 +394,10 @@ async function jvFusionne(sp, ids){
   for (const o of L) {
     if (o === garde) continue;
     const notes = [garde.note, o.note].map(z => String(z || "").trim()).filter(Boolean);
-    const Mg = jvMotsT(garde.title + " " + notes.join(" "));
-    if (o.title && [...jvMotsT(o.title)].some(w => !Mg.has(w))) notes.push(o.title);   // son titre seulement s'il apporte un mot de plus
-    garde.note = [...new Set(notes)].join(" · ").slice(0, 600);
+    if (o.title && busKey(o.title) !== busKey(garde.title)) notes.push(o.title);   // rien ne se perd : le titre de chaque doublon reste en note
+    garde.note = [...new Set(notes.flatMap(z => z.split(" · ")))].filter(z => busKey(z) !== busKey(garde.title)).join(" · ").slice(0, 900);
     if (!garde.due && o.due) { garde.due = o.due; if (!garde.time && o.time) garde.time = o.time; }
-    ["place", "ch"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
+    ["place", "ch", "conv", "convNom", "convApp", "mail", "lien", "url", "tel", "placeLat", "placeLng"].forEach(k => { if (!garde[k] && o[k]) garde[k] = o[k]; });
     if (!garde.time && o.time && o.due === garde.due) garde.time = o.time;
     if (+o.u > +(garde.u || 0)) garde.u = o.u;
     retires.push(JSON.parse(JSON.stringify(o)));

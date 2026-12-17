@@ -9,14 +9,15 @@ const suivQuand = i => (i.due ? (i.due === today() ? "aujourd'hui" : i.due.slice
 const suivNom = n => { const s = String(n || "").trim(), t = team().find(x => norm(x) === norm(s) || norm(x).split(" ")[0] === norm(s).split(" ")[0]); return t || (s.charAt(0).toUpperCase() + s.slice(1)); };
 function suivEtat(i){ return i.done ? `fait par ${i.faitPar || i.pour || "?"} le ${suivJJMM(i.faitAt || i.doneAt)}` : i.fin ? `confié · fin prévue ${i.fin.replace(":", "h")}` : "confié"; }
 
-/* 1 · contexte IA : un bloc à part, jamais dans son planning */
+/* 1 · contexte IA : un bloc à part, jamais dans son planning (le brief, le veilleur et la conversation lisent le même) */
+function suivBloc(){
+  const L = suivTout().filter(o => estConfie(o.i)).slice(0, 25).map(({ i }) => `- → ${i.pour} · ${i.title}${i.place ? " · " + i.place : ""} · ${suivQuand(i)} · ${suivEtat(i)} (id=${i.id})`);
+  if (!L.length) return "";
+  return "Confié (il suit, il n'y va pas) :\n" + L.join("\n") + "\nCes tâches sont faites par ses techniciens, pas par lui : ne calcule jamais de trajet, ne signale jamais de conflit de lieu ou d'horaire pour elles, ne lui propose jamais d'y aller. Il les suit : pour confier, clôturer (« c'est bon, X l'a fait »), reprendre ou faire le point, utilise l'outil suivi_equipe.";
+}
 { const f = cvContexte; cvContexte = async function(){
     const r = await f.apply(this, arguments);
-    try {
-      const L = suivTout().filter(o => estConfie(o.i)).slice(0, 25).map(({ i }) => `- → ${i.pour} · ${i.title}${i.place ? " · " + i.place : ""} · ${suivQuand(i)} · ${suivEtat(i)} (id=${i.id})`);
-      if (!L.length) return r;
-      return r + "\nConfié (il suit, il n'y va pas) :\n" + L.join("\n") + "\nCes tâches sont faites par ses techniciens, pas par lui : ne calcule jamais de trajet, ne signale jamais de conflit de lieu ou d'horaire pour elles, ne lui propose jamais d'y aller. Il les suit : pour confier, clôturer (« c'est bon, X l'a fait »), reprendre ou faire le point, utilise l'outil suivi_equipe.";
-    } catch (e) { return r; }
+    try { const b = suivBloc(); return b ? r + "\n" + b : r; } catch (e) { return r; }
   }; }
 
 /* 2 · affichage : hors de ses créneaux, une section « Confié · N » */

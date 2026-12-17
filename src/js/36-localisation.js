@@ -210,3 +210,10 @@ function locContexte(){
   return c;
 }; }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + "\n\nOù il dort, quand il rentre\n- Avec noter_deplacement, ajoute l'heure ou le moment du retour (retour_heure, retour_moment) et dort_sur_place s'il dort sur place. S'il dit où il est sans dire jusqu'à quand, demande-le avant de noter.\n- Dans noter : deplacement vrai seulement s'il doit se rendre quelque part ; jusqua (HH:MM) s'il dit jusqu'à quand il y reste ; journee vrai pour « toute la journée »."; }; }
+
+/* le même contexte pour le veilleur, le brief et la conversation : tâches confiées (il n'y va pas), où il est, déplacement */
+function jvCtxPartage(){
+  let c = ""; try { const b = suivBloc(); if (b) c += "\n\n" + b; } catch (e) {}
+  try { const l = locContexte(); if (l) c += "\n\n" + l; } catch (e) {}
+  return c;
+}
