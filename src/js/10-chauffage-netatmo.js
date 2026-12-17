@@ -43,6 +43,35 @@ async function jvNetMode(mode, opt){
   if (r.ok) { JV_NET.mt = 0; jvNetSave(); try { if (NATIVE) tn("setChauffe", { etat: mode }); } catch (e) {} }
   return r;
 }
+const jvNetRaison = r => r.error === "reseau" ? "pas de réseau" : (r.error === "deconnecte" || r.error === "jeton") ? "connexion Netatmo à refaire" : String(r.detail || "Netatmo n'a pas répondu").slice(0, 80);
+const jvConfortHeure = iso => { const d = new Date(iso), m = d.getMinutes(); return d.getHours() + " h" + (m ? " " + String(m).padStart(2, "0") : ""); };
+/* chauffe temporaire au retour (17/12/2026) : si le planning est bas, consigne de confort jusqu'à la prochaine plage confort */
+async function jvChauffeConfort(){
+  if (CFG.jvConfort === false) return "";
+  const r = await nFn({ action: "confort", temp: +CFG.jvConfortT || 20 });
+  if (r.ok && r.jusqua) { JV_NET.mt = 0; jvNetSave(); return "Je chauffe à " + r.temp + " °C jusqu'à " + jvConfortHeure(r.jusqua) + ", puis le planning reprend."; }
+  if (r.ok) return "";
+  return "La chauffe temporaire n'a pas pu démarrer : " + jvNetRaison(r) + ".";
+}
+/* retour à la maison : remet le planning, puis la chauffe temporaire ; ne le dit qu'une fois Netatmo confirmé */
+async function jvChauffeRetour(){
+  const m = await jvNetMaison(true);
+  let dit = "le chauffage est déjà en route";
+  if (!(m && m.mode === "schedule")) {
+    const r = await jvNetMode("schedule");
+    if (!r.ok) return { ok: false, dit: "le chauffage n'a pas pu repasser en marche : " + jvNetRaison(r) };
+    dit = "chauffage remis sur le planning";
+  }
+  const c = await jvChauffeConfort();
+  return { ok: true, dit: dit + (c ? ". " + c : ""), fin: true };
+}
+/* « pas besoin de chauffer » / « remets le planning » : planning, et fin des consignes temporaires */
+async function jvChauffeAnnule(){
+  const r = await jvNetMode("schedule"); if (!r.ok) return r;
+  const m = await jvNetMaison(true);
+  for (const p of ((m && m.pieces) || [])) if (p.reglage === "manual") await nFn({ action: "regler", piece: p.id, retour: true });
+  JV_NET.mt = 0; jvNetSave(); return r;
+}
 const jvNetPasLa = () => ({ erreur: "Netatmo n'est pas connecté : onglet mémoire de Nestor, section Chauffage" });
 async function toolChauffage(){
   if (!jvNetOn()) return jvNetPasLa();
@@ -68,8 +97,9 @@ async function toolChauffageRegler(x){
 async function toolChauffageMode(x){
   if (!jvNetOn()) return jvNetPasLa();
   const mode = JV_NET_MODES[x.mode]; if (!mode) return { erreur: "mode : planning, absent ou hors_gel" };
-  const r = await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
-  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: r.detail || r.error || "échec" };
+  if (mode === "schedule" && x.retour) { const r = await jvChauffeRetour(); return r.ok ? { fait: r.dit } : { erreur: r.dit }; }
+  const r = mode === "schedule" ? await jvChauffeAnnule() : await jvNetMode(mode, { jusqua: x.jusqua, minutes: x.duree_minutes });
+  return r.ok ? { fait: "chauffage en " + JV_NET_DIT[mode] + (mode !== "schedule" && x.jusqua ? " jusqu'à " + x.jusqua : "") } : { erreur: jvNetRaison(r) };
 }
 async function toolChauffagePlanning(x){
   if (!jvNetOn()) return jvNetPasLa();
@@ -86,7 +116,7 @@ const JV_NET_TOOLS = [
   { name: "chauffage_regler", description: "Règle la température d'une pièce (piece = son nom, ou « maison » pour toutes), pour une durée facultative ; ou la remet sur son planning (retour_planning). Agis directement quand il le demande.",
     input_schema: { type: "object", properties: { piece: { type: "string" }, temperature: { type: "number", description: "7 à 30 °C" }, duree_minutes: { type: "integer" }, retour_planning: { type: "boolean" } } } },
   { name: "chauffage_mode", description: "Mode de toute la maison : planning (normal), absent ou hors_gel, avec une fin facultative : jusqua (AAAA-MM-JJTHH:MM, heure de Paris) ou duree_minutes. Ex. week-end : absent jusqu'à son retour.",
-    input_schema: { type: "object", properties: { mode: { type: "string", enum: ["planning", "absent", "hors_gel"] }, jusqua: { type: "string" }, duree_minutes: { type: "integer" } }, required: ["mode"] } },
+    input_schema: { type: "object", properties: { mode: { type: "string", enum: ["planning", "absent", "hors_gel"] }, jusqua: { type: "string" }, duree_minutes: { type: "integer" }, retour: { type: "boolean", description: "vrai seulement quand il annonce qu'il rentre : planning + chauffe temporaire si la maison est froide" } }, required: ["mode"] } },
   { name: "chauffage_planning", description: "Active un de ses plannings Netatmo, par son nom.",
     input_schema: { type: "object", properties: { nom: { type: "string" } }, required: ["nom"] } }
 ];
@@ -103,17 +133,18 @@ const jvChauffeAuto = () => jvNetOn() && CFG.jvChauffe !== false && !!jvMaisonLi
 function jvChauffeFences(){
   const h = jvMaisonLieu(); if (!h || !jvNetOn()) return [];
   const hook = mode => ({ url: JV_NFN, key: G_KEY, body: { action: "mode", mode, cle: JV_NET.cle } });
+  const apres = CFG.jvConfort === false ? undefined : { url: JV_NFN, key: G_KEY, body: { action: "confort", cle: JV_NET.cle, temp: +CFG.jvConfortT || 20 } };   // après le planning : chauffe temporaire si c'est froid
   return [
     { id: "chauffe-part", lat: h.g.lat, lon: h.g.lon, r: 500, exit: true, hook: hook("away"), title: "Chauffage en mode absent", body: "Vous vous éloignez de la maison. Touchez ici pour remettre votre planning.", url: "./?chauffe=planning" },
-    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), title: "Chauffage relancé", body: "Vous rentrez : la maison se remet à chauffer selon votre planning.", url: "./" },
-    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), title: "Chauffage relancé", body: "Vous voilà : la maison reprend son planning.", url: "./" }
+    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous rentrez : la maison se remet à chauffer selon votre planning.", url: "./" },
+    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous voilà : la maison reprend son planning.", url: "./" }
   ];
 }
 /* la notification « touche pour annuler » */
 async function jvChauffeLien(m){
   const mode = m === "absent" ? "away" : "schedule";
   const r = await jvNetMode(mode);
-  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "Netatmo n'a pas répondu, réessayez", "", null, 5000);
+  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
 }
 function jvAddTask(p){
   const sp = p.sp === "pro" ? "pro" : "perso";

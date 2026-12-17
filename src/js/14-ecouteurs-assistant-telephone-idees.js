@@ -291,6 +291,9 @@ $("cvNetOff").onclick = async () => {
   delete b.dataset.sure; b.textContent = "déconnecter"; b.style.color = "";
   await nFn({ action: "deconnecter" }); JV_NET = {}; jvNetSave(); jvGeoSync(); paintNet(); toast("Netatmo déconnecté");
 };
+$("cvConfortChk").checked = CFG.jvConfort !== false; $("cvConfortT").value = CFG.jvConfortT || 20;
+$("cvConfortChk").onchange = () => { CFG.jvConfort = $("cvConfortChk").checked; saveCfg(); jvGeoSync(); }
+$("cvConfortT").onchange = () => { const v = Math.min(24, Math.max(17, +$("cvConfortT").value || 20)); CFG.jvConfortT = v; $("cvConfortT").value = v; saveCfg(); jvGeoSync(); }
 $("cvChauffeChk").onchange = () => { CFG.jvChauffe = $("cvChauffeChk").checked; saveCfg(); jvGeoSync(); paintNet(); };
 /* correctif doublons : une seule fois, on nettoie
    1) les jumeaux : la même ligne réinsérée plusieurs fois (même identifiant) par le « annuler » invisible → on garde la première
