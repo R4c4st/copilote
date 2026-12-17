@@ -32,7 +32,7 @@ with sync_playwright() as p:
       const T = JV_LOCAL.suivi_equipe;
       out.confier = (await T({ action: 'confier', tache: 'caméras Toul', a_qui: 'marc', fin: '16:30' })).a === 'Marc Essai' && d.pour === 'Marc Essai' && d.fin === '16:30';
       const amb = await T({ action: 'fait_par', tache: 'Dieuze Toul' }); out.introuvable = !!amb.erreur;
-      const pt = await T({ action: 'point', qui: 'paul' }); out.point = pt.total_en_cours === 1 && !!pt.confie_en_cours.Paul;
+      const pt = await T({ action: 'point', qui: 'paul' }); out.point = pt.total_en_cours === 1 && !!pt.confie_en_cours['Paul Test'];
       out.vue_ouvre = document.getElementById('suiv').classList.contains('show');
       out.reprendre = (await T({ action: 'reprendre', tache: 'Toul' })).ok === 'reprise' && !d.pour;
       // 6 relances
