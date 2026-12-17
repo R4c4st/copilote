@@ -34,4 +34,5 @@ js/30-v179-ecran-de.js
 js/31-journal-unique.js
 js/32-fiches.js
 js/33-planning.js
+js/34-suivi-equipe.js
 page/fin.html
