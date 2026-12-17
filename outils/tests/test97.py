@@ -60,12 +60,30 @@ with sync_playwright() as p:
       o.probable_fusion = spaceState(SPACE).items.length === 1;
       // existant : proposition, aucune fusion automatique
       st = spaceState(SPACE); st.items = [it('e1', { title: 'Dentiste Martin', time: '10:00' }), it('e2', { title: 'Rdv dentiste Martin', time: '10:30', created: now - 2 * H }), it('e3', { title: 'Acheter piles', cat: 'tache' })]; putSpace(SPACE, st);
-      LS.set('copilote_dbl_ver', 0); const P2 = dblDemarre(true);
+      const P2 = dblRescan();
       o.scan_trouve = P2.length === 1 && spaceState(SPACE).items.length === 3;
-      dblOuvre(P2); document.querySelector('#dblFeuille [data-dbl="non"]').click();
-      o.scan_garde = dblScan().length === 0 && spaceState(SPACE).items.length === 3;
-      LS.set(DBL_NON, []); dblOuvre(); document.querySelector('#dblFeuille [data-dbl="fus"]').click();
+      o.scan_section = !document.getElementById('dblSec').hidden && /Doublons probables · 1/.test(document.getElementById('dblSec').textContent);
+      document.querySelector('#dblSec [data-dbl="non"]').click();
+      o.scan_garde = dblScan().length === 0 && spaceState(SPACE).items.length === 3 && document.getElementById('dblSec').hidden;
+      LS.set(DBL_NON, []); dblRescan(); document.querySelector('#dblSec [data-dbl="fus"]').click();
       o.scan_fusion = spaceState(SPACE).items.length === 2 && !spaceState(SPACE).items.some(i => i.id === 'e2');
+      // cas réel du resto : à la capture (sûr), par un autre chemin d'ajout (hook), et déjà enregistrés (section)
+      const T = today(), at = (id, x) => Object.assign({ id, title: '', cat: 'rdv', u: 1, due: T, time: null, done: false, created: now - 5 * H, note: '' }, x);
+      const RA = at('ra', { title: 'Restaurant avec Delphine et Fabrice', time: '20:00', note: 'Covoiturage avec Delphine' }), RR = at('rr', { title: 'Répondre à « Les inconnus du ciné »', cat: 'tache', created: now - 2 * H });
+      st = spaceState(SPACE); st.items = [RA, RR]; putSpace(SPACE, st);
+      captureFin('z', 'texte', 'phone', null, [{ title: 'Resto UGC avec les Inconnus du ciné (Delphine, Fabrice)', cat: 'tache', due: T, time: null, note: '', u: 1, sp: SPACE }], U, true, true);
+      await new Promise(r => setTimeout(r, 400));
+      o.resto_capture = spaceState(SPACE).items.length === 2 && spaceState(SPACE).items.some(i => i.id === 'ra' && /UGC/.test(i.note + i.title));
+      st = spaceState(SPACE); st.items = [at('ra2', { title: 'Restaurant avec Delphine et Fabrice', time: '20:00' }), at('rr2', { title: 'Répondre à « Les inconnus du ciné »', cat: 'tache' })]; putSpace(SPACE, st);
+      await new Promise(r => setTimeout(r, 500));
+      st = spaceState(SPACE); st.items.unshift(at('rb2', { title: 'Resto UGC avec les Inconnus du ciné (Delphine, Fabrice)', cat: 'tache', created: now })); putSpace(SPACE, st);   // autre chemin que captureFin
+      await new Promise(r => setTimeout(r, 2100));
+      o.resto_hook = spaceState(SPACE).items.length === 2 && !spaceState(SPACE).items.some(i => i.id === 'rb2') && /fusionné/.test($('tTxt').textContent);
+      st = spaceState(SPACE); st.items = [at('ra3', { title: 'Restaurant avec Delphine et Fabrice', time: '20:00' }), at('rb3', { title: 'Resto UGC avec les Inconnus du ciné (Delphine, Fabrice)', cat: 'tache' }), at('rr3', { title: 'Répondre à « Les inconnus du ciné »', cat: 'tache' })];
+      DBL_CONNUS.add('ra3'); DBL_CONNUS.add('rb3'); DBL_CONNUS.add('rr3'); putSpace(SPACE, st);
+      const P3 = dblRescan(); const sec = document.getElementById('dblSec');
+      o.resto_section = P3.length === 1 && !sec.hidden && /Resto UGC/.test(sec.textContent) && !/Répondre/.test(sec.textContent) && spaceState(SPACE).items.length === 3;
+      LS.set(DBL_NON, []);
       // fusion manuelle (fiche d'édition) + outil IA + synchro (l'absorbée n'est plus dans l'état publié)
       st = spaceState(SPACE); st.items = [it('f1', { title: 'Appel garage' }), it('f2', { title: 'Truc voiture', created: now - H })]; putSpace(SPACE, st);
       openEdit(spaceState(SPACE).items[0]); document.getElementById('eFusion').click();

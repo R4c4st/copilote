@@ -2,7 +2,7 @@
    lot doublons · un colis = une fiche ; une chose = une entrée (fusion sûre, question si probable, ménage de l'existant)
    Tout est posé par-dessus les fonctions existantes (surcharge) : rien d'autre à modifier.
    ====================================================================== */
-const DBL_NON = "copilote_dbl_non", DBL_VER = "copilote_dbl_ver";
+const DBL_NON = "copilote_dbl_non";
 
 /* ---------- petite feuille de choix, commune ---------- */
 function dblFeuille(titre, html, onClick){
@@ -134,11 +134,12 @@ try { COLIS = colisTidy(COLIS); saveColis(); } catch (e) {}
 
 /* ======================= B. TÂCHES / RENDEZ-VOUS ======================= */
 const DBL_STOP = new Set("pour avec dans chez sur les des une aux est que qui pas par mais faire fait voir aller prevoir rappel rappeler tache rdv rendez vous mon mes son ses ton tes lundi mardi mercredi jeudi vendredi samedi dimanche matin midi soir apres demain aujourd repondre reponse envoyer message sms texto appeler appel mail notre votre leur cette ces plus tout tous avoir etre sera prendre mettre".split(" "));
-const dblMots = t => new Set(norm(t || "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w.length > 2 && !DBL_STOP.has(w)));
+const DBL_SYN = { resto: "restaurant", restau: "restaurant", anniv: "anniversaire", aprem: "", dej: "dejeuner", cine: "cinema", docteur: "medecin", dr: "medecin", tel: "telephone" };
+const dblMots = t => new Set(norm(t || "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).map(w => Object.prototype.hasOwnProperty.call(DBL_SYN, w) ? DBL_SYN[w] : w).filter(w => w.length > 2 && !DBL_STOP.has(w)));
 const dblPropres = t => new Set(String(t || "").split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ0-9]+$/g, "")).filter(w => /^[A-ZÀ-Ý]/.test(w) && w.length > 2).map(w => norm(w)));
 const dblMin = h => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : null; };
 const dblFil = it => { const m = /De\s*:\s*([^(—\n]+?)\s*(?:\(|—|\n|$)/.exec(it.raw || ""); return m ? norm(m[1]).trim() : ""; };
-const dblExclu = i => !i || i.done || isMemo(i) || i.cat === "courses" || i.rec || /^(?:Départ à|Pars pour)(?=\s)/.test(i.title || "") || !i.title;
+const dblExclu = i => !i || i.done || /^répondre à\s*[«"“]/i.test(i.title || "") || isMemo(i) || i.cat === "courses" || i.rec || /^(?:Départ à|Pars pour)(?=\s)/.test(i.title || "") || !i.title;
 /* 0 = rien, 1 = probable, 2 = sûr */
 function dblCmp(a, b){
   if (!a || !b || a.id === b.id || dblExclu(a) || dblExclu(b)) return 0;
@@ -190,7 +191,7 @@ function dblFusionne(sp, ida, idb){
 const dblQuand = i => { try { return jvQuandT(i); } catch (e) { return i.due || ""; } };
 /* a-b-c. à la capture : sûr → fusion avec « annuler » ; probable → on garde et on demande */
 { const f = captureFin; captureFin = function(text, src, kind, ctx, parsed, U, viaAI, fond, o){
-    const fus = [], ques = [];
+    const fus = [], ques = [], av = new Set(dblIds());
     try {
       if (Array.isArray(parsed) && parsed.length) {
         const garde = [];
@@ -224,7 +225,7 @@ const dblQuand = i => { try { return jvQuandT(i); } catch (e) { return i.due || 
         }
       }
     } catch (e) {}
-    return f.call(this, text, src, kind, ctx, parsed, U, viaAI, fond, o);
+    try { return f.call(this, text, src, kind, ctx, parsed, U, viaAI, fond, o); } finally { try { dblIds().forEach(id => { if (!av.has(id)) DBL_CONNUS.add(id); }); } catch (e) {} }
   }; }
 
 /* d. les doublons déjà enregistrés : une proposition, jamais une fusion toute seule */
@@ -240,24 +241,53 @@ function dblScan(){
   }
   return P.slice(0, 15);
 }
-function dblOuvre(P){
-  P = P || dblScan();
-  if (!P.length) { toast("aucun doublon probable"); return; }
-  const ligne = (p, k) => `<div data-row="${esc(p.key)}" style="padding:10px 0;border-top:1px solid rgba(128,128,128,.25)"><div>« ${esc(p.a.title)} » · ${esc(dblQuand(p.a))}</div><div>« ${esc(p.b.title)} » · ${esc(dblQuand(p.b))}</div>${dblBtn("fus", "Fusionner", k)}${dblBtn("non", "Garder les deux", k)}</div>`;
-  dblFeuille(P.length + " doublon" + (P.length > 1 ? "s" : "") + " probable" + (P.length > 1 ? "s" : ""), P.map(p => ligne(p, p.key)).join(""), (b, f) => {
-    const p = P.find(x => x.key === b.dataset.i), row = b.closest("[data-row]"); if (!p) return;
-    if (b.dataset.dbl === "non") { LS.set(DBL_NON, [...new Set([...LS.get(DBL_NON, []), p.key])].slice(-300)); row.innerHTML = "gardés tous les deux ✓"; return; }
-    const r = dblFusionne(p.sp, p.a.id, p.b.id); row.innerHTML = r ? "fusionné ✓" : "déjà fait";
-  });
+/* la section « Doublons probables · N » en tête de la journée, tant qu'il en reste */
+let DBL_P = [];
+function dblSection(){
+  try {
+    let d = document.getElementById("dblSec"); const p = $("point");
+    const P = DBL_P.filter(x => x.sp === SPACE);
+    if (!d) { if (!p) return; d = document.createElement("div"); d.id = "dblSec"; d.style.cssText = "margin:8px 14px;padding:10px 12px;border-radius:14px;border:1px solid rgba(128,128,128,.35)"; p.parentNode.insertBefore(d, p); d.onclick = dblClic; }
+    if (!P.length) { d.hidden = true; d.innerHTML = ""; return; }
+    d.hidden = false;
+    d.innerHTML = `<div style="font-weight:600;margin-bottom:4px">Doublons probables · ${P.length}</div>` + P.slice(0, 3).map(x => `<div data-row="${esc(x.key)}" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25)"><div>« ${esc(x.a.title)} » · ${esc(dblQuand(x.a))}</div><div>« ${esc(x.b.title)} » · ${esc(dblQuand(x.b))}</div>${dblBtn("fus", "Fusionner", x.key)}${dblBtn("non", "Garder les deux", x.key)}</div>`).join("") + (P.length > 3 ? `<div class="small">+ ${P.length - 3} autres</div>` : "");
+  } catch (e) {}
 }
-function dblDemarre(force){
-  if (!force && LS.get(DBL_VER, 0) === (window.NESTOR_BUILD || 1)) return [];
-  LS.set(DBL_VER, window.NESTOR_BUILD || 1);
-  let P = []; try { P = dblScan(); } catch (e) {}
-  if (P.length) toast(`${P.length} doublon${P.length > 1 ? "s" : ""} probable${P.length > 1 ? "s" : ""}`, "voir", () => dblOuvre(), 10000);
-  return P;
+function dblClic(e){
+  const b = e.target.closest("[data-dbl]"); if (!b) return;
+  const x = DBL_P.find(z => z.key === b.dataset.i); if (!x) return;
+  if (b.dataset.dbl === "non") LS.set(DBL_NON, [...new Set([...LS.get(DBL_NON, []), x.key])].slice(-300));
+  else { const r = dblFusionne(x.sp, x.a.id, x.b.id); if (r) toast("fusionné avec « " + r.keep.title + " »", "annuler", () => { r.undo(); dblRescan(); }, 8000); }
+  dblRescan();
 }
-setTimeout(() => { try { dblDemarre(); } catch (e) {} }, 7000);
+function dblRescan(){ try { DBL_P = dblScan(); } catch (e) { DBL_P = []; } dblSection(); return DBL_P; }
+{ const f = render; render = function(){ const r = f.apply(this, arguments); dblSection(); return r; }; }
+const dblDemarre = dblRescan;   // à chaque démarrage et à chaque ajout
+setTimeout(dblRescan, 3000);
+
+/* tous les chemins d'ajout (Nestor, lecteur WhatsApp, mails, SMS…) passent par schedulePushSync : on y repère les entrées nouvelles */
+const DBL_CONNUS = new Set(), dblIds = () => { const L = []; for (const sp of ["pro", "perso"]) (spaceState(sp).items || []).forEach(i => L.push(i.id)); return L; };
+dblIds().forEach(id => DBL_CONNUS.add(id));
+let dblT = 0;
+function dblApres(){
+  const fus = [], ques = [], recep = recepteur();
+  for (const sp of ["pro", "perso"]) {
+    const st = spaceState(sp), neufs = (st.items || []).filter(i => !DBL_CONNUS.has(i.id));
+    neufs.forEach(i => DBL_CONNUS.add(i.id));
+    if (recep) continue;
+    for (const n of neufs) {
+      if (dblExclu(n) || n.mail || n.cat === "message") continue;
+      let best = null, lvl = 0;
+      for (const it of spaceState(sp).items) { const l = dblCmp(it, n); if (l > lvl || (l === lvl && l && best && (it.created || 0) < (best.created || 0))) { best = it; lvl = l; } }
+      if (lvl === 2) { const r = dblFusionne(sp, best.id, n.id); if (r) fus.push(r); }
+      else if (lvl === 1) ques.push({ sp, a: best, n });
+    }
+  }
+  if (fus.length) setTimeout(() => toast(`fusionné avec « ${fus[0].keep.title} »` + (fus.length > 1 ? ` (+${fus.length - 1})` : ""), "annuler", () => { fus.forEach(r => r.undo()); dblRescan(); }, 9000), 1500);
+  else if (ques.length) { const q = ques[0]; setTimeout(() => toast(`C'est le même que « ${q.a.title}, ${dblQuand(q.a)} » ?`, "fusionner", () => { const r = dblFusionne(q.sp, q.a.id, q.n.id); if (r) toast("fusionné", "annuler", () => { r.undo(); dblRescan(); }, 7000); dblRescan(); }, 10000), 1500); }
+  dblRescan();
+}
+{ const f = schedulePushSync; schedulePushSync = function(){ try { clearTimeout(dblT); dblT = setTimeout(dblApres, 300); } catch (e) {} return f.apply(this, arguments); }; }
 
 /* e. fusion à la main, dans la fiche d'édition */
 try {
