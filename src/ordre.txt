@@ -37,4 +37,5 @@ js/33-planning.js
 js/34-suivi-equipe.js
 js/35-doublons.js
 js/36-localisation.js
+js/37-rapport-du-17-12.js
 page/fin.html

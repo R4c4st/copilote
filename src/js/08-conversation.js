@@ -160,13 +160,14 @@ const CV_TOOLS = [
       faites: { type: "boolean", description: "true pour inclure celles déjà faites." } } } },
   { name: "modifier_tache", description: "Corrige un élément DÉJÀ dans sa liste (tâche, rappel, rendez-vous, et son agenda) : le déplacer, le renommer ou le supprimer. À utiliser dès qu'il corrige une date ou une heure (« je me suis trompé, c'est jeudi 10 », « décale à 19h »), qu'il annule, ou qu'il y a un doublon : on modifie l'existant, on n'en crée jamais un second. Trouve l'élément par son id (outil taches) ou par des mots de son titre (+ date_actuelle pour départager). Le rappel de bus lié est retiré quand le rendez-vous bouge. Fait tout de suite, annulable.",
     input_schema: { type: "object", properties: {
-      action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une" },
+      action: { type: "string", enum: ["deplacer", "supprimer", "renommer", "fusionner", "rattacher", "noter"], description: "fusionner : plusieurs entrées pour la même chose (doublons) n'en font plus qu'une, sans rien perdre (titres, notes, liens). rattacher : range la tâche dans un chantier (chantier). noter : ajoute un complément à la note de la tâche (note : plan de prévention, lien, précision)" },
       id: { type: "string", description: "L'id donné par l'outil taches (le plus sûr)." },
       ids: { type: "array", items: { type: "string" }, description: "fusionner : les id des doublons (deux ou plus) ; sinon recherche + date_actuelle les trouve tous" },
       recherche: { type: "string", description: "Sinon, des mots de son titre, ex. « marché de Noël Paul »." },
       date_actuelle: { type: "string", description: "AAAA-MM-JJ : sa date actuelle, pour départager deux exemplaires." },
       nouvelle_date: { type: "string", description: "AAAA-MM-JJ" }, nouvelle_heure: { type: "string", description: "HH:MM" },
-      nouveau_titre: { type: "string" } },
+      nouveau_titre: { type: "string" },
+      chantier: { type: "string", description: "rattacher : le nom du chantier (pro) ou du thème (perso) ; vide pour détacher." }, note: { type: "string", description: "noter : le texte à ajouter à la note." } },
       required: ["action"] } },
   { name: "proposer_vtc", description: "Seulement s'il te demande explicitement un Uber ou un Bolt : propose d'ouvrir l'appli vers une destination. Il commande lui-même.",
     input_schema: { type: "object", properties: {

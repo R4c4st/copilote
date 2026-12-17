@@ -410,7 +410,7 @@ function jvSanteCourt(d){
 function jvBriefNotif(d, quand){
   try {
     const tod = ymd(new Date()), jour = quand === "soir" ? jvAjoute(d, 1) : d, L = [], items = [];
-    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i) && !(sp === "pro" && reposCalme(i, jour, i.time))) items.push(i);
+    for (const sp of jvEspaces(jour)) for (const i of spaceState(sp).items || []) if (jvOuvert(i) && !estConfie(i) && !(sp === "pro" && reposCalme(i, jour, i.time))) items.push(i);
     const timed = items.filter(i => i.due === jour && i.time).sort((a, b) => a.time.localeCompare(b.time));
     timed.slice(0, 6).forEach(i => {
       const al = (i.cat === "rdv" || i.jvFor) ? jvMeteoAlerte(jour, i.time) : "";

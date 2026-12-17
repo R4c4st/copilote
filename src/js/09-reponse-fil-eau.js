@@ -634,7 +634,7 @@ const jvQuandT = i => i.due ? jvJourTxt(i.due) + (i.time ? " à " + i.time.repla
 async function toolModifierTache(x){
   const act = x.action;
   if (act === "fusionner") return jvFusionTool(x);   // lot 73
-  if (!["deplacer", "supprimer", "renommer"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer ou fusionner" };
+  if (!["deplacer", "supprimer", "renommer", "rattacher", "noter"].includes(act)) return { erreur: "action : deplacer, supprimer, renommer, rattacher, noter ou fusionner" };
   const L = jvTrouveTache(x);
   if (!L.length) return { erreur: "introuvable", conseil: "cherche-la avec l'outil taches (il donne l'id)" };
   if (L.length > 1) return { plusieurs: L.slice(0, 8).map(({ i, sp }) => `id=${i.id} · ${jvQuandT(i)} · ${sp} · ${i.title}`), conseil: "rappelle modifier_tache avec l'id du bon élément" };
@@ -642,12 +642,16 @@ async function toolModifierTache(x){
   const nd = /^\d{4}-\d{2}-\d{2}$/.test(x.nouvelle_date || "") ? x.nouvelle_date : "", nh = /^\d{1,2}:\d{2}$/.test(x.nouvelle_heure || "") ? x.nouvelle_heure.padStart(5, "0") : "";
   if (act === "deplacer" && !nd && !nh) return { erreur: "il manque nouvelle_date (AAAA-MM-JJ) ou nouvelle_heure (HH:MM)" };
   if (act === "renommer" && !String(x.nouveau_titre || "").trim()) return { erreur: "il manque nouveau_titre" };
-  const avant = JSON.parse(JSON.stringify(it)), bus = act === "renommer" ? [] : jvBusLie(sp, it), retires = [];
+  if (act === "rattacher" && x.chantier == null) return { erreur: "il manque chantier" };
+  if (act === "noter" && !String(x.note || "").trim()) return { erreur: "il manque note" };
+  const avant = JSON.parse(JSON.stringify(it)), bus = ["renommer", "rattacher", "noter"].includes(act) ? [] : jvBusLie(sp, it), retires = [];
   let st = spaceState(sp);
   if (act === "supprimer") { st.items = st.items.filter(o => o.id !== it.id); retires.push(avant); try { await calDel(it); } catch (e) {} }
   else {
     const o = st.items.find(o => o.id === it.id);
     if (act === "deplacer") { if (nd) o.due = nd; if (nh) o.time = nh; o.notified = false; }
+    else if (act === "rattacher") { const c = String(x.chantier || "").trim().slice(0, 80); if (c) o.ch = c; else delete o.ch; }
+    else if (act === "noter") { const n = String(x.note).trim(); o.note = [String(o.note || "").trim(), n].filter(Boolean).join(" · ").slice(0, 900); }
     else o.title = String(x.nouveau_titre).trim().slice(0, 140);
   }
   for (const b of bus) { st.items = st.items.filter(o => o.id !== b.id); retires.push(JSON.parse(JSON.stringify(b))); jvBusOublie(b); try { await calDel(b); } catch (e) {} }
@@ -656,10 +660,10 @@ async function toolModifierTache(x){
   try { render(); } catch (e) {}
   schedulePushSync(); if (bus.length) jvGeoSync();
   const apres = (spaceState(sp).items || []).find(o => o.id === it.id);
-  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : `${avant.title} → ${apres.title}`;
+  const t = act === "supprimer" ? `${avant.title} (${jvQuandT(avant)})` : act === "deplacer" ? `${avant.title} : ${jvQuandT(avant)} → ${jvQuandT(apres)}` : act === "rattacher" ? `${avant.title} → chantier « ${apres.ch || "aucun"} »` : act === "noter" ? `${avant.title} : note complétée` : `${avant.title} → ${apres.title}`;
   JV.view.push({ r: "p", k: "modif", act, st: "ok", auto: true, sp, tid: it.id, t, avant, retires, bus: bus.map(b => b.title) });
-  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : "renommé"} : « ${t} »`);
-  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
+  JV.notes.push(`${act === "supprimer" ? "supprimé" : act === "deplacer" ? "déplacé" : act === "rattacher" ? "rattaché" : act === "noter" ? "complété" : "renommé"} : « ${t} »`);
+  return { fait: (act === "supprimer" ? "supprimé : " : act === "deplacer" ? "déplacé : " : act === "rattacher" ? "rattaché : " : act === "noter" ? "complété : " : "renommé : ") + t + (act !== "supprimer" && apres && apres.cat === "rdv" ? " (agenda mis à jour)" : ""),
     ...(bus.length ? { rappel_bus_retire: bus.map(b => b.title).join(", "), conseil: act === "deplacer" ? "propose le bus pour la nouvelle date (horaires_bus puis proposer_rappel)" : "" } : {}) };
 }
 /* annuler une correction : tout revient comme avant */
