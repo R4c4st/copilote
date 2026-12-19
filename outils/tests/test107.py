@@ -72,7 +72,7 @@ with sync_playwright() as p:
         except AssertionError as e: resultats.append((nom, "échec", str(e)[:300]))
         except Exception as e: resultats.append((nom, "erreur", str(e).splitlines()[0][:300]))
     pg = nouvelle_page(b, errs)
-    def scene_appels(): return [a for a in appels if a.startswith("scene/turn_on")]
+    def scene_appels(): return [a for a in appels if a.startswith("hue/activate_scene")]
     def lsv(pg, cle):   # valeur du localStorage décodée (l'appli l'écrit en JSON)
         r = pg.evaluate("(c) => localStorage.getItem(c)", cle)
         return None if r is None else json.loads(r)
@@ -82,7 +82,7 @@ with sync_playwright() as p:
         assert noms == ["Cosy", "Détente", "Relax"], noms
         assert pg.locator(".mnPan", has_text="Sans pièce").count() == 0, "scène sans pièce affichée dans Lumières"
         assert pg.locator(".mnPan input[data-a=sceneDyn]").is_checked(), "interrupteur animée absent ou décoché"
-    def s2():   # toucher Détente : POST scene/turn_on avec dynamic true et speed 60 ; chip surlignée
+    def s2():   # toucher Détente : POST hue/activate_scene avec dynamic true et speed 60 ; chip surlignée
         del appels[:]
         clic(pg, ".mnPan button[data-a=scene][data-v='scene.sejour_detente']")
         t = scene_appels()

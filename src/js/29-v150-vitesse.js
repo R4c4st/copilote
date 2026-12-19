@@ -806,7 +806,7 @@ function sceneDe(text){
   const scenesHue = () => { const M = new Map(); for (const x of Object.values(E)) { if (!x || !String(x.entity_id).startsWith("scene.")) continue; const a = x.attributes || {}; if (!a.group_name || M.has(x.entity_id)) continue; M.set(x.entity_id, { e: x.entity_id, n: String(a.name || x.entity_id) }); } return [...M.values()].sort((p, q) => p.n.localeCompare(q.n, "fr")); };
   const sceneDyn = () => LS.get(SCN_DYN, true) !== false;
   const sceneVit = () => { const v = +LS.get(SCN_VIT, 60); return isNaN(v) ? 60 : Math.max(0, Math.min(100, v)); };
-  async function sceneLance(e){ return haServ("scene", "turn_on", { entity_id: e, dynamic: sceneDyn(), speed: sceneVit() }); }
+  async function sceneLance(e){ return haServ("hue", "activate_scene", { entity_id: e, dynamic: sceneDyn(), speed: sceneVit() }); }
   async function cinemaScene(e){ if (!LS.get(LUM_MODE, null)) LS.set(LUM_SNAP, lumSnap()); LS.set(LUM_MODE, { m: "cinema", at: Date.now(), auto: true }); LS.set(SCN_ACT, e); return sceneLance(e); }
   function sceneHtml(){
     const L = scenesHue(); if (!L.length) return "";
