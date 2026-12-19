@@ -173,7 +173,7 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   function place(){
     const r = document.documentElement.style, W = window.innerWidth, col = Math.round((W - 80 - 3 * 18) / 4);
     r.setProperty("--mnCol", col + "px");
-    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.round(Math.max(118, g ? g.offsetHeight : 128) * 1.33) + "px");
+    r.setProperty("--mnDeH", Math.round(Math.max(150, Math.min(190, window.innerHeight * .205))) + "px");   // v201 : une taille fixe (elle suivait la hauteur des cartes, qui change)
     if (D) tourne(face, true);
   }
   function monte(){
