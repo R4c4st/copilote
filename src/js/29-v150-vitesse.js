@@ -877,7 +877,7 @@ function sceneDe(text){
     s.textContent = `
 #mnLay .mnPan.np{background:rgba(0,0,0,.12)}
 #mnLay .mnPan.np .mnPanIn{width:min(560px,92vw);text-align:center;background:rgba(10,18,32,.28)}
-#mnLay .mnPan .npc{width:min(380px,70vw);aspect-ratio:1;margin:6px auto 16px;border-radius:20px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#mnLay .mnPan .npc{width:min(380px,70vw,30vh);aspect-ratio:1;margin:0 auto 12px;border-radius:20px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 #mnLay .mnPan .npc svg{width:64px;height:64px;fill:none;stroke:#2eb8c4;stroke-width:1.4}
 #mnLay .mnPan h3.npt{margin:0;font-size:24px}
 #mnLay .mnPan .nps{font-size:14px;color:var(--mut);margin:4px 0 14px}

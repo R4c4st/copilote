@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 195;
+window.NESTOR_BUILD = 196;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 195;
+const TEMPO_BUILD = 196;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -19582,7 +19582,7 @@ function sceneDe(text){
     s.textContent = `
 #mnLay .mnPan.np{background:rgba(0,0,0,.12)}
 #mnLay .mnPan.np .mnPanIn{width:min(560px,92vw);text-align:center;background:rgba(10,18,32,.28)}
-#mnLay .mnPan .npc{width:min(380px,70vw);aspect-ratio:1;margin:6px auto 16px;border-radius:20px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#mnLay .mnPan .npc{width:min(380px,70vw,30vh);aspect-ratio:1;margin:0 auto 12px;border-radius:20px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 #mnLay .mnPan .npc svg{width:64px;height:64px;fill:none;stroke:#2eb8c4;stroke-width:1.4}
 #mnLay .mnPan h3.npt{margin:0;font-size:24px}
 #mnLay .mnPan .nps{font-size:14px;color:var(--mut);margin:4px 0 14px}
