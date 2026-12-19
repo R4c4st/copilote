@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 202;
+window.NESTOR_BUILD = 203;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 202;
+const TEMPO_BUILD = 203;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18998,6 +18998,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   let enPause = false;
   function pause(p){ if (p === enPause || !cvA) return; enPause = p; if (p) cancelAnimationFrame(raf); else { dernier = 0; raf = requestAnimationFrame(image); } }
   window.__mnFond = { monte, demonte, charge, pause };
+  window.__mnCouleur = () => mc;   // 19/12/2026 : couleur dominante de la pochette (RVB), pour les lumières
 })();
 
 /* v177 · les icônes de l'écran maison, dessinées (pas de caractères : iOS en fait des émojis carrés) */
@@ -19012,7 +19013,8 @@ const MN_IC = (() => {
     accueil: t('<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M6 9v11h12V9"/>'),
     marche: t('<path d="M12 3.5v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/>'),
     moins: t('<path d="M6 12h12"/>'), plus: t('<path d="M12 6v12M6 12h12"/>'), fermer: t('<path d="M7 7l10 10M17 7 7 17"/>'),
-    haut: t('<path d="m6 15 6-6 6 6"/>'), bas: t('<path d="m6 9 6 6 6-6"/>'), gauche: t('<path d="m15 6-6 6 6 6"/>'), droite: t('<path d="m9 6 6 6-6 6"/>')
+    haut: t('<path d="m6 15 6-6 6 6"/>'), bas: t('<path d="m6 9 6 6 6-6"/>'), gauche: t('<path d="m15 6-6 6 6 6"/>'), droite: t('<path d="m9 6 6 6-6 6"/>'),
+    alea: t('<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>')
   };
 })();
 
@@ -19155,7 +19157,7 @@ async function maisonScene(nom){
   const fait = [], rate = [];
   const ok = (r, quoi) => { (r && r.ok ? fait : rate).push(quoi); };
   const toutEteindre = async () => {
-    for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", { entity_id: x.e }), x.n);
+    for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", haDom(x.e) === "light" ? { entity_id: x.e, transition: 120 } : { entity_id: x.e }), x.n);
     const tv = (window.__mnMaison && window.__mnMaison.tv && window.__mnMaison.tv()) || haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
     for (const x of haLecteurs()) { try { await haServ("media_player", "media_pause", { entity_id: x.e }); } catch (e) {} }
     try { await haServ("media_player", "media_pause", { entity_id: "all" }); } catch (e) {}   // 13/12/2026 : toute la musique en cours (Music Assistant, HomePod groupés), pas seulement les lecteurs de sa liste
@@ -19251,7 +19253,29 @@ function sceneDe(text){
     E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
     lu = Date.now(); window.__haErr = ""; rN = 0;
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
-    decide(); peint();
+    decide(); cinema(); pochette(); peint();
+  }
+  /* 19/12/2026 · cinéma auto : Apple TV en lecture (Netflix, Prime Video, Disney+, Apple TV) le soir → ambiance cinéma ; pause → salon à 25 % ; arrêt → lumières d'avant */
+  let cineVu = "", cineAuto = 0;   // cineAuto : heure du déclenchement auto (0 = inactif)
+  function cinema(){
+    const tv = tvx(), T = tv && st(tv.e), app = T && T.attributes ? String(T.attributes.app_name || "") : "";
+    const s = T ? T.state : "", prev = cineVu;
+    cineVu = s;
+    if (cineAuto && LS.get("copilote_lum_manuel", 0) > cineAuto) { cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); }   // un geste sur une lampe arrête le mode auto
+    if (s === "playing" && prev !== "playing" && /netflix|prime video|disney|apple tv|^tv$/i.test(app) && nuitAuto(new Date())) { cineAuto = Date.now(); ambiance("cinema", true).catch(() => {}); }
+    else if (cineAuto && s === "paused" && prev !== "paused") lumEnvoie(lumDe().filter(x => roleLum(x) === "salon" && allume(x.e)).map(x => ["turn_on", { entity_id: x.e, brightness_pct: 25, transition: 2 }])).catch(() => {});
+    else if (cineAuto && s !== "playing" && s !== "paused") { const S = LS.get(LUM_SNAP, null); cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); }
+  }
+  /* 19/12/2026 · les lampes allumées prennent la couleur de la pochette (interrupteur dans la fenêtre Lumières), après 3 s de stabilité */
+  const POCH_LS = "copilote_lum_pochette";
+  let pochApp = "", pochT = 0;
+  function pochette(){
+    const c = window.__mnCouleur && window.__mnCouleur();
+    if (!c || LS.get(POCH_LS, false) !== true) return;
+    const k = c.join(",");
+    if (k === pochApp) return;
+    clearTimeout(pochT);
+    pochT = setTimeout(() => { pochApp = k; const L = lumDe().filter(x => allume(x.e) && couleurOk(x.e)); if (L.length) lumEnvoie(L.map(x => ["turn_on", { entity_id: x.e, rgb_color: c, transition: 2 }])).catch(() => {}); }, 3000);
   }
   /* le noir : parti (person ≠ home), ou endormi (bonne nuit, ou Ne pas déranger le soir) ; réveillé par le réveil, le téléphone allumé le matin, « bonjour » */
   function decide(){
@@ -19384,10 +19408,10 @@ function sceneDe(text){
     else {
       if (!ec) { ec = document.createElement("div"); ec.className = "mnEnCours"; lay.append(ec);
         ec.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a); else if (e.target.closest(".pc")) ouvre("np"); }; }
-      const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state].join("|");
+      const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state, A.shuffle].join("|");
       if (ec.dataset.k !== cle) { ec.dataset.k = cle;
         ec.innerHTML = `<div class="pc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
-          <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>`; }
+          <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>`; }
     }
     if (pan === "mus" || pan === "np") { const k = joueur + "|" + (Jx && Jx.attributes ? Jx.attributes.media_title : "") + "|" + (Jx ? Jx.state : ""); if (k !== faK) { faK = k; faLit(); } }
     if (pan) peintPan();
@@ -19420,7 +19444,7 @@ function sceneDe(text){
     if (!REC.L.length) return `<p class="vide">Rien trouvé pour « ${S2e(REC.q)} ».</p>`;
     let o = "", lib = "";
     for (const x of REC.L) { if (x.lib !== lib) { lib = x.lib; o += `<i>${lib}</i>`; }
-      o += `<div class="rr"><button data-a="joue" data-v="${S2e(x.u)}" data-t="${x.t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}${x.s ? `<small>${S2e(x.s)}</small>` : ""}</span></button>${x.t === "artist" ? "" : `<button data-a="suite" data-v="${S2e(x.u)}" data-t="${x.t}" class="pl" aria-label="ajouter à la suite">+ suite</button>`}</div>`; }
+      o += `<div class="rr"><button data-a="joue" data-v="${S2e(x.u)}" data-t="${x.t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}${x.s ? `<small>${S2e(x.s)}</small>` : ""}</span></button>${x.t === "artist" ? "" : `<button data-a="suite" data-v="${S2e(x.u)}" data-t="${x.t}" class="pl" aria-label="ajouter à la suite">+ suite</button>`}${x.t === "album" || x.t === "playlist" ? `<button data-a="joueAlea" data-v="${S2e(x.u)}" data-t="${x.t}" class="pl" aria-label="lecture aléatoire">Aléatoire</button>` : ""}</div>`; }
     return o;
   }
   const faHtml = () => FA && FA.n ? `<p class="aide">À suivre : ${S2e(FA.n)}${FA.a ? " · " + S2e(FA.a) : ""}${FA.nb > 1 ? " (" + FA.nb + " titres dans la file)" : ""}</p>` : FA && FA.err ? `<p class="aide">File d'attente non disponible sur cette version.</p>` : "";
@@ -19431,7 +19455,7 @@ function sceneDe(text){
     return `<div class="npc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div>
       <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
       ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}
-      <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
+      <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>
       ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button></div>`;
   }
   function npTic(){
@@ -19460,22 +19484,57 @@ function sceneDe(text){
       });
       d.addEventListener("pointerdown", e => { panT = Date.now(); if (e.target.matches && e.target.matches("input[type=range]")) { glisse = Date.now(); baseVol = null; } });
       d.addEventListener("input", e => {
-        const el = e.target; if (el.id === "mnQ") { panT = Date.now(); return; } if (!el.matches("input[type=range]")) return;
+        const el = e.target; if (el.id === "mnQ") { panT = Date.now(); return; } if (!el.matches("input[type=range]") || el.dataset.a) return;
         panT = Date.now(); glisse = Date.now();
         if (el.dataset.e === "*" && !baseVol) baseVol = { v0: +el.defaultValue, m: Object.fromEntries(groupe().map(x => [x, volDe(x)])) };   // v172 : « ensemble » garde les écarts
         clearTimeout(pT); pT = setTimeout(() => agit("vol", el.value, el.dataset.e || joueur), 250);
       });
       d.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mnQ") { e.preventDefault(); cherche(e.target.value); e.target.blur(); } });
+      d.addEventListener("change", e => { const el = e.target; if (el.dataset && (el.dataset.a === "lum" || el.dataset.a === "couleur")) agit(el.dataset.a, el.value, el.dataset.v); if (el.dataset && el.dataset.a === "pochette") { LS.set(POCH_LS, el.checked); pochApp = ""; } });
       window.addEventListener("pointerup", () => { glisse = 0; });
     }
     d.classList.add("on"); d.classList.toggle("np", pan === "np");
     const In = d.querySelector(".mnPanIn"), ae = document.activeElement;
-    if ((ae && In.contains(ae) && (ae.type === "range" || ae.id === "mnQ")) || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
+    if ((ae && In.contains(ae) && (ae.type === "range" || ae.type === "color" || ae.id === "mnQ")) || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
     const md = In.querySelector(".md"), s1 = In.scrollTop, s2 = md ? md.scrollTop : 0;
     In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">' + MN_IC.fermer + '</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : pan === "np" ? panNp() : panMus());
     In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
   }
-  const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().filter(x => st(x.e)).map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
+  /* 19/12/2026 · lumières : curseurs, couleurs, ambiances, « bonne nuit » progressif */
+  const AMBIANCES = {
+    cinema: { nom: "Cinéma", salon: { pct: 8, k: 2200 }, tv: { pct: 20, rgb: [70, 60, 200] } },
+    travail: { nom: "Travail", salon: { pct: 100, k: 5000 }, tv: null },
+    lecture: { nom: "Lecture", salon: { pct: 70, k: 2700 }, tv: null },
+    repas: { nom: "Repas", salon: { pct: 80, k: 2700 }, tv: { pct: 50, k: 2700 } },
+    detente: { nom: "Détente", salon: { pct: 35, k: 2400 }, tv: { pct: 30, k: 2400 } },
+    soiree: { nom: "Soirée", salon: { pct: 45, rgb: [255, 110, 60] }, tv: { pct: 60, rgb: [200, 50, 160] } }
+  };
+  const LUM_MODE = "copilote_mode", LUM_SNAP = "copilote_lum_snap";
+  const marqueManuel = () => LS.set("copilote_lum_manuel", Date.now());
+  const roleLum = x => /\btv\b|t[ée]l[ée]|ruban|strip/i.test(x.n || "") ? "tv" : "salon";
+  const couleurOk = e => (((st(e) || {}).attributes || {}).supported_color_modes || []).some(m => ["hs", "xy", "rgb"].includes(m));
+  const pctDe = e => { const b = ((st(e) || {}).attributes || {}).brightness; return b != null ? Math.round(b / 255 * 100) : 100; };
+  const hexDe = e => { const c = ((st(e) || {}).attributes || {}).rgb_color; return Array.isArray(c) ? "#" + c.map(v => v.toString(16).padStart(2, "0")).join("") : "#ffffff"; };
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16));
+  const kelvinHeure = () => { const h = new Date().getHours(); return h >= 6 && h < 10 ? 4500 : h >= 10 && h < 17 ? 4000 : h >= 17 && h < 21 ? 3000 : 2400; };
+  const lumDe = () => haLampes().filter(x => haDom(x.e) === "light" && st(x.e));
+  async function lumEnvoie(L){ const rs = await Promise.all(L.map(([s, d]) => haServ("light", s, d))); return rs.find(x => !x || !x.ok) || rs[0] || null; }
+  function lumSnap(){ return lumDe().map(x => { const a = (st(x.e) || {}).attributes || {}; return { e: x.e, on: allume(x.e), pct: pctDe(x.e), k: a.color_temp_kelvin || null, rgb: a.rgb_color || null }; }); }
+  async function lumRestore(S){ if (!Array.isArray(S)) return null; return lumEnvoie(S.map(s => s.on ? ["turn_on", { entity_id: s.e, brightness_pct: s.pct, transition: 2, ...(s.k ? { color_temp_kelvin: s.k } : s.rgb ? { rgb_color: s.rgb } : {}) }] : ["turn_off", { entity_id: s.e, transition: 2 }])); }
+  async function ambiance(cle, auto){
+    const A = AMBIANCES[cle]; if (!A) return null;
+    const act = LS.get(LUM_MODE, null);
+    if (act && act.m === cle && !auto) { const S = LS.get(LUM_SNAP, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); return S ? lumRestore(S) : null; }
+    if (!act) LS.set(LUM_SNAP, lumSnap());
+    LS.set(LUM_MODE, { m: cle, at: Date.now(), auto: !!auto });
+    return lumEnvoie(lumDe().map(x => { const R = A[roleLum(x)]; if (!R) return ["turn_off", { entity_id: x.e, transition: 2 }]; const d = { entity_id: x.e, brightness_pct: R.pct, transition: 2 }; if (R.k) d.color_temp_kelvin = R.k; else d.rgb_color = R.rgb; return ["turn_on", d]; }));
+  }
+  const panLampes = () => {
+    const L = haLampes().filter(x => st(x.e)), lum = L.filter(x => haDom(x.e) === "light" && allume(x.e)), act = (LS.get(LUM_MODE, null) || {}).m;
+    const tuile = x => { const li = lum.some(y => y.e === x.e), c = li && couleurOk(x.e);
+      return `<div class="lc"><button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>${li ? `<input type="range" min="1" max="100" value="${pctDe(x.e)}" data-a="lum" data-v="${S2e(x.e)}" aria-label="luminosité ${S2e(x.n)}">` : ""}${c ? `<input type="color" value="${hexDe(x.e)}" data-a="couleur" data-v="${S2e(x.e)}" aria-label="couleur ${S2e(x.n)}">` : ""}</div>`; };
+    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="ambiance" data-v="${k}" class="${act === k ? "on" : ""}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div><div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
+  };
   function panTv(){
     const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
     const T = st(tv.e) || { state: "off", attributes: {} }, A = T.attributes || {}, on = allume(tv.e), rm = telecommande(tv);
@@ -19505,7 +19564,7 @@ function sceneDe(text){
     if (!BIB) return `<p class="vide">Je charge la bibliothèque…</p>`;
     if (BIB.err) return `<p class="vide">Bibliothèque illisible : ${S2e(BIB.pq || "erreur")}.</p>`;
     if (!BIB.p.length && !BIB.a.length) return `<p class="vide">Bibliothèque vide : reliez Apple Music dans Music Assistant (le jeton), puis rouvrez cette fenêtre.</p>`;
-    const grille = (L, t) => `<div class="bgr">${L.map(x => `<button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button>`).join("")}</div>`;
+    const grille = (L, t) => `<div class="bgr">${L.map(x => `<div class="bc"><button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button><button data-a="joueAlea" data-v="${S2e(x.u)}" data-t="${t}" class="pl" aria-label="lecture aléatoire">Aléatoire</button></div>`).join("")}</div>`;
     return (BIB.p.length ? `<i>Playlists</i>${grille(BIB.p, "playlist")}` : "") + (BIB.a.length ? `<i>Albums récents</i>${grille(BIB.a, "album")}` : "");
   }
   const volDe = e => Math.round((((st(e) || {}).attributes || {}).volume_level || 0) * 100);
@@ -19519,7 +19578,7 @@ function sceneDe(text){
     const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state);
     return `<h3>Musique</h3><div class="mz"><div class="mg">
         <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
-        <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
+        <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>
         ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
@@ -19537,7 +19596,12 @@ function sceneDe(text){
     if (tv && ["tvPause", "tvVol", "app", "cmd"].includes(a) && !allume(tv.e)) {   // v172 : elle dort → on la réveille d'abord
       await haServ("media_player", "turn_on", { entity_id: tv.e }); await new Promise(z => setTimeout(z, 1500)); if (E[tv.e]) E[tv.e].state = "on";
     }
-    if (a === "lampe") { if (haLampes().some(y => y.e === v)) r = await haServ(haDom(v), "toggle", { entity_id: v }); }
+    if (a === "lum") { marqueManuel(); r = await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
+    else if (a === "couleur") { marqueManuel(); const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
+    else if (a === "ambiance") { marqueManuel(); r = await ambiance(v); peintPan(); }
+    else if (a === "bonneNuit") { marqueManuel(); await maisonScene("nuit"); }
+    else if (a === "absent") { marqueManuel(); LS.set(LUM_MODE, { m: "absent", at: Date.now(), auto: false }); await maisonScene("pars"); peintPan(); }
+    else if (a === "lampe") { marqueManuel(); if (haLampes().some(y => y.e === v)) r = haDom(v) === "light" && !allume(v) ? await haServ("light", "turn_on", { entity_id: v, color_temp_kelvin: kelvinHeure() }) : await haServ(haDom(v), "toggle", { entity_id: v }); }
     else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
     else if (a === "tvPause" && tv) r = await haServ("media_player", "media_play_pause", { entity_id: tv.e });
     else if (a === "tvVol" && tv) r = await haServ("media_player", v === "plus" ? "volume_up" : "volume_down", { entity_id: tv.e });
@@ -19551,6 +19615,8 @@ function sceneDe(text){
     }
     else if (a === "suite" && joueur && /^(track|album|playlist)$/.test(t)) { r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "next" }); if (r && r.ok) toast("Ajouté à la suite"); setTimeout(faLit, 1500); }
     else if (a === "joue" && joueur && /^(playlist|album|track|artist)$/.test(t)) r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "replace" });
+    else if (a === "joueAlea" && joueur && /^(album|playlist)$/.test(t)) { r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "replace" }); await new Promise(z => setTimeout(z, 700)); const s = await haServ("media_player", "shuffle_set", { entity_id: joueur, shuffle: true }); if (r && r.ok) r = s; }
+    else if (joueur && a === "alea") { const S = st(joueur); r = await haServ("media_player", "shuffle_set", { entity_id: joueur, shuffle: !(S && S.attributes && S.attributes.shuffle === true) }); }
     else if (joueur && a === "pause") r = await haServ("media_player", "media_play_pause", { entity_id: joueur });
     else if (joueur && a === "suiv") r = await haServ("media_player", "media_next_track", { entity_id: joueur });
     else if (joueur && a === "prec") r = await haServ("media_player", "media_previous_track", { entity_id: joueur });
@@ -19614,6 +19680,13 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan .lp b{font-weight:400;font-size:18px}
 #mnLay .mnPan .lp em{font-style:normal;font-size:13px;color:var(--mut)}
 #mnLay .mnPan .lp.on em{color:#f2cd82}
+#mnLay .mnPan .lc{display:flex;flex-direction:column;gap:8px}
+#mnLay .mnPan .lc input[type=range],#mnLay .mnPan .lgl input[type=range]{margin:0 4px;accent-color:#d69e3a}
+#mnLay .mnPan .lc input[type=color],#mnLay .mnPan .lgl input[type=color]{width:40px;height:40px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
+#mnLay .mnPan input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#mnLay .mnPan input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.3);border-radius:50%}
+#mnLay .mnPan .lgl{display:flex;align-items:center;gap:12px;margin:14px 0 6px;font-size:14px;color:var(--mut)}
+#mnLay .mnPan .amb{margin-top:14px}
 #mnLay .mnPan .lt{display:flex;gap:16px;align-items:center}
 #mnLay .mnPan .ph{width:72px;height:72px;flex:none;border-radius:14px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
 #mnLay .mnPan .ph svg,#mnLay .mnPan .im svg{width:30px;height:30px;fill:none;stroke:#2eb8c4;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -19646,6 +19719,8 @@ body.maison #hint{opacity:0}
 #mnLay .mnEnCours .ctl{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:12px}
 #mnLay .mnEnCours .ctl button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:15px;font-family:inherit}
 #mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
+#mnLay .mnEnCours .ctl{gap:10px}
+#mnLay .mnEnCours .ctl button.on,#mnLay .mnPan .ctl button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
 body.maison.mnNp #mnLay .mnEnCours,body.maison.mnNp #mnLay .mnDe,body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
 #mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
@@ -19670,7 +19745,9 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
 #mnLay .mnPan .bgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:14px;margin-bottom:18px}
 #mnLay .mnPan .bgr button{display:flex;flex-direction:column;gap:6px;background:transparent;border:0;color:var(--fg);text-align:left;padding:0}
 #mnLay .mnPan .bgr .im{width:100%;aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
-#mnLay .mnPan .bgr .n{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`;
+#mnLay .mnPan .bgr .n{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#mnLay .mnPan .bgr .bc{display:flex;flex-direction:column;gap:6px}
+#mnLay .mnPan .bgr .bc .pl{align-self:flex-start;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);background:transparent;font-size:12px}`;
     document.head.appendChild(s);
   }
   setInterval(() => { if (pan && pan !== "np" && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
@@ -19680,7 +19757,7 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
   window.addEventListener("pageshow", () => { rN = 0; lit(); });
-  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
+  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
