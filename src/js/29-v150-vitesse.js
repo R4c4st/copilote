@@ -201,8 +201,6 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       PAL[0] = q(melange(PAL0[0], A, mix)); PAL[1] = q(melange(PAL0[1], melange(A, [255, 255, 255], .4), mix)); PAL[3] = q(melange(PAL0[3], melange(A, PAL0[3], .35), mix)); PAL[4] = q(melange(PAL0[4], melange(A, [255, 255, 255], .6), mix));
       if (LUEURS.size > 400) LUEURS.clear();
     }
-    const v = Math.round(hT * mix);   // le décor peint (le réseau) prend la teinte de la pochette, en douceur
-    if (cvD && v !== hV) { hV = v; cvD.style.filter = v ? `hue-rotate(${v}deg) saturate(${(1 + .3 * mix).toFixed(2)})` : ""; }
     const cible = on ? (micOn ? micNiveau() : .16 + .1 * Math.sin(t * 3.1)) : 0;
     lvl += (cible - lvl) * (cible > lvl ? .5 : .12); if (lvl < .003) lvl = 0;
   }
