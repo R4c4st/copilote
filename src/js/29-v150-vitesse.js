@@ -160,7 +160,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   }
   /* v195 · la musique colore la constellation (teintes de la pochette) et la fait battre (micro de l'appareil, sinon une respiration lente) */
   const PAL0 = PAL.map(c => c.slice());
-  let mcU = "", mc = null, mix = 0, lvl = 0, micA = null, micAn = null, micD = null, micS = null, micOn = false, micMax = .06;
+  let hT = 0, hV = 0, mcU = "", mc = null, mix = 0, lvl = 0, micA = null, micAn = null, micD = null, micS = null, micOn = false, micMax = .06;
   function musCouleur(u){
     if (u === mcU) return; mcU = u; mc = null; if (!u) return;
     const im = new Image(); im.crossOrigin = "anonymous";
@@ -170,6 +170,9 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx ? (mx - mn) / mx : 0, wt = sat * sat * mx / 255 + .01; r += d[i] * wt; v += d[i + 1] * wt; b += d[i + 2] * wt; w += wt; }
       const C = [r / w, v / w, b / w], m = Math.max(C[0], C[1], C[2]) || 1, f = Math.min(2.2, 215 / m);
       mc = C.map(x => Math.min(255, Math.round(x * f)));
+      const R = mc[0] / 255, G = mc[1] / 255, B = mc[2] / 255, mx = Math.max(R, G, B), dd = mx - Math.min(R, G, B);
+      let h = dd ? (mx === R ? ((G - B) / dd) % 6 : mx === G ? (B - R) / dd + 2 : (R - G) / dd + 4) * 60 : 185; if (h < 0) h += 360;
+      hT = ((h - 185 + 540) % 360) - 180;   // l'écart de teinte avec le bleu-vert du décor
     } catch (e) { mc = null; } };
     im.src = u;
   }
@@ -198,6 +201,8 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       PAL[0] = q(melange(PAL0[0], A, mix)); PAL[1] = q(melange(PAL0[1], melange(A, [255, 255, 255], .4), mix)); PAL[3] = q(melange(PAL0[3], melange(A, PAL0[3], .35), mix)); PAL[4] = q(melange(PAL0[4], melange(A, [255, 255, 255], .6), mix));
       if (LUEURS.size > 400) LUEURS.clear();
     }
+    const v = Math.round(hT * mix);   // le décor peint (le réseau) prend la teinte de la pochette, en douceur
+    if (cvD && v !== hV) { hV = v; cvD.style.filter = v ? `hue-rotate(${v}deg) saturate(${(1 + .3 * mix).toFixed(2)})` : ""; }
     const cible = on ? (micOn ? micNiveau() : .16 + .1 * Math.sin(t * 3.1)) : 0;
     lvl += (cible - lvl) * (cible > lvl ? .5 : .12); if (lvl < .003) lvl = 0;
   }
