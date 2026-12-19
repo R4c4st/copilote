@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 194;
+window.NESTOR_BUILD = 195;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 194;
+const TEMPO_BUILD = 195;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18863,6 +18863,50 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     g.fillStyle = nuit ? (h >= 22 || h < 6 ? "rgba(1,3,9,.62)" : "rgba(1,3,9,.5)") : h >= 18 ? "rgba(40,70,160,.07)" : h < 9 ? "rgba(255,214,170,.05)" : "rgba(0,0,0,0)"; g.fillRect(0, 0, LW, LH);
     document.body.classList.toggle("mnNoire", nuit);
   }
+  /* v195 · la musique colore la constellation (teintes de la pochette) et la fait battre (micro de l'appareil, sinon une respiration lente) */
+  const PAL0 = PAL.map(c => c.slice());
+  let mcU = "", mc = null, mix = 0, lvl = 0, micA = null, micAn = null, micD = null, micS = null, micOn = false, micMax = .06;
+  function musCouleur(u){
+    if (u === mcU) return; mcU = u; mc = null; if (!u) return;
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => { if (u !== mcU) return; try {
+      const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data;
+      let r = 0, v = 0, b = 0, w = 0;
+      for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx ? (mx - mn) / mx : 0, wt = sat * sat * mx / 255 + .01; r += d[i] * wt; v += d[i + 1] * wt; b += d[i + 2] * wt; w += wt; }
+      const C = [r / w, v / w, b / w], m = Math.max(C[0], C[1], C[2]) || 1, f = Math.min(2.2, 215 / m);
+      mc = C.map(x => Math.min(255, Math.round(x * f)));
+    } catch (e) { mc = null; } };
+    im.src = u;
+  }
+  async function micStart(){
+    if (micOn) return true;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const AC = window.AudioContext || window.webkitAudioContext; micA = new AC(); try { await micA.resume(); } catch (e) {}
+      micAn = micA.createAnalyser(); micAn.fftSize = 1024; micAn.smoothingTimeConstant = .55; micA.createMediaStreamSource(s).connect(micAn);
+      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; LS.set("copilote_rythme", 1); return true;
+    } catch (e) { return false; }
+  }
+  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; LS.set("copilote_rythme", 0); }
+  function micNiveau(){
+    if (micA && micA.state === "suspended") { try { micA.resume(); } catch (e) {} }
+    micAn.getByteFrequencyData(micD); let s = 0; for (let i = 1; i <= 6; i++) s += micD[i]; s /= 6 * 255;
+    micMax = Math.max(s, micMax * .997, .06); return Math.pow(Math.min(1, s / micMax), 2);
+  }
+  window.__mnRythme = { start: micStart, stop: micStop, on: () => micOn };
+  if (LS.get("copilote_rythme", 0)) { micStart().then(ok => { if (!ok) document.addEventListener("pointerdown", () => { if (LS.get("copilote_rythme", 0)) micStart(); }, { once: true }); }); }
+  function musMaj(t){
+    const M = window.__mnMus || {}, on = !!M.on;
+    musCouleur(on ? M.img || "" : "");
+    mix += ((on && mc ? 1 : 0) - mix) * .03; if (mix < .002) mix = 0;
+    if (mix > 0 || PAL[0][0] !== PAL0[0][0]) {
+      const q = c => c.map(x => Math.round(x / 8) * 8), A = mc || PAL0[0];
+      PAL[0] = q(melange(PAL0[0], A, mix)); PAL[1] = q(melange(PAL0[1], melange(A, [255, 255, 255], .4), mix)); PAL[3] = q(melange(PAL0[3], melange(A, PAL0[3], .35), mix)); PAL[4] = q(melange(PAL0[4], melange(A, [255, 255, 255], .6), mix));
+      if (LUEURS.size > 400) LUEURS.clear();
+    }
+    const cible = on ? (micOn ? micNiveau() : .16 + .1 * Math.sin(t * 3.1)) : 0;
+    lvl += (cible - lvl) * (cible > lvl ? .5 : .12); if (lvl < .003) lvl = 0;
+  }
   function image(ts){
     raf = requestAnimationFrame(image);
     if (document.hidden || !sc || !xa) return;
@@ -18872,6 +18916,8 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     const t = (performance.now() - t0) / 1000;
     xa.setTransform(1, 0, 0, 1, 0, 0); xa.clearRect(0, 0, cvA.width, cvA.height); pose(xa); xa.lineCap = "round";
     const style = sc.style, C0 = sc.coeur || { x: 840, y: 1100, r: 150 };
+    musMaj(t);
+    if (lvl > 0) lueur(C0.x, C0.y, C0.r * (5 + lvl * 6), PAL[1], .06 + .4 * lvl);
     const tw = sc.tw;
     if (tw && style !== "art-deco") for (let i = 0; i < tw.length; i++) { const p = tw[i], v = Math.pow(Math.max(0, Math.sin(t * .52 * twP[i][0] + twP[i][1])), 2); if (v > .02) point(p[0], p[1], p[2], PAL[p[3]], .75 * v, 0); }
     if (style === "voie-lactee") { const s = (t / 26) % 1, q = s * 1.3 - .15; lueur(-80 + 1240 * q, 2050 - 1670 * q, 460, PAL[1], .085 * Math.sin(Math.PI * s)); }
@@ -19196,7 +19242,7 @@ function sceneDe(text){
 
 /* ----- côté écran maison : lire la maison, décider du noir, peindre la carte Maison et la musique ----- */
 (function(){
-  let presentVu = null, E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null;
+  let presentVu = null, E = {}, lu = 0, MA = null, maAt = 0, noir = false, vu = 0, pT = 0, pan = "", panT = 0, joueur = "", BIB = null, bibAt = 0, choixApps = false, glisse = 0, baseVol = null, REC = null, FA = null, faK = "";
   const st = id => E[id] || null;
   let rT = 0, rN = 0;
   /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
@@ -19330,7 +19376,7 @@ function sceneDe(text){
   function peint(){
     const lay = document.getElementById("mnLay"), g = lay && lay.querySelector(".mnCards"); if (!g) return;
     const L = haLampes().filter(x => st(x.e)), tv = tvx(), P = enceintes();   // v177 : sans les appareils disparus
-    if (!joueur || !P.some(x => x.e === joueur)) { const j = P.find(x => st(x.e).state === "playing"); joueur = j ? j.e : P.length ? P[0].e : ""; }
+    if (!joueur || !P.some(x => x.e === joueur)) { const j = P.find(x => st(x.e).state === "playing"); const era = P.find(x => /era|sonos/i.test(x.n + " " + x.e)); joueur = j ? j.e : era ? era.e : P.length ? P[0].e : ""; }
     let t = g.querySelector(".mnTuiles");
     if (!L.length && !tv && !P.length) { if (t) t.remove(); g.style.gridTemplateColumns = ""; }
     else {
@@ -19346,20 +19392,70 @@ function sceneDe(text){
     const jouant = P.find(x => st(x.e).state === "playing");
     if (jouant && !["playing", "paused"].includes((st(joueur) || {}).state)) joueur = jouant.e;
     const Jx = st(joueur), vis = !!Jx && ["playing", "paused"].includes(Jx.state);
+    window.__mnMus = { on: !!Jx && Jx.state === "playing", img: Jx && Jx.attributes ? imUrl(Jx.attributes.entity_picture) : "" };
     let ec = lay.querySelector(".mnEnCours");
     if (!vis) { if (ec) ec.remove(); }
     else {
       if (!ec) { ec = document.createElement("div"); ec.className = "mnEnCours"; lay.append(ec);
-        ec.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a); else if (e.target.closest(".pc")) ouvre("mus"); }; }
+        ec.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a); else if (e.target.closest(".pc")) ouvre("np"); }; }
       const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state].join("|");
       if (ec.dataset.k !== cle) { ec.dataset.k = cle;
         ec.innerHTML = `<div class="pc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
           <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>`; }
     }
+    if (pan === "mus" || pan === "np") { const k = joueur + "|" + (Jx && Jx.attributes ? Jx.attributes.media_title : "") + "|" + (Jx ? Jx.state : ""); if (k !== faK) { faK = k; faLit(); } }
     if (pan) peintPan();
+  }
+  // v195 · la suite de la file d'attente (Music Assistant ne donne à Home Assistant que le titre suivant)
+  async function faLit(){
+    if (!joueur) return;
+    const r = await haReq("POST", "/api/services/music_assistant/get_queue?return_response", { entity_id: joueur }, 8000);
+    let q = r.ok && r.data && r.data.service_response; if (q && q[joueur]) q = q[joueur];
+    if (!q || typeof q !== "object") { FA = { err: true }; if (pan === "mus" || pan === "np") peintPan(); return; }
+    const nom = x => x ? String(x.name || (x.media_item && x.media_item.name) || "") : "", art = x => { const m = x && x.media_item; return m && Array.isArray(m.artists) && m.artists[0] ? String(m.artists[0].name || "") : ""; };
+    FA = { n: nom(q.next_item), a: art(q.next_item), nb: +q.items || 0, i: +q.current_index || 0 };
+    if (pan === "mus" || pan === "np") peintPan();
+  }
+  async function cherche(q){
+    q = String(q || "").trim().slice(0, 80); if (!q) { REC = null; peintPan(); return; }
+    if (!MA || !MA.c) { toast("Music Assistant n'est pas relié"); return; }
+    REC = { q, L: null }; peintPan();
+    const r = await haReq("POST", "/api/services/music_assistant/search?return_response", { config_entry_id: MA.c, name: q, media_type: ["track", "album", "artist", "playlist"], limit: 6 }, 12000);
+    const R = r.ok && r.data && r.data.service_response;
+    if (!R || typeof R !== "object") { REC = { q, L: [], err: r.ok ? "réponse inattendue" : haErrCourt(r) }; peintPan(); return; }
+    const L = [];
+    for (const [k, t, lib] of [["tracks", "track", "Titres"], ["albums", "album", "Albums"], ["artists", "artist", "Artistes"], ["playlists", "playlist", "Playlists"]])
+      for (const x of (Array.isArray(R[k]) ? R[k] : [])) if (x && x.uri && x.name) L.push({ u: String(x.uri), n: String(x.name), s: Array.isArray(x.artists) && x.artists[0] ? String(x.artists[0].name || "") : "", i: typeof x.image === "string" ? x.image : (x.image && (x.image.url || x.image.path)) || "", t, lib });
+    REC = { q, L }; peintPan();
+  }
+  function recHtml(){
+    if (!REC.L) return `<p class="vide">Je cherche « ${S2e(REC.q)} »…</p>`;
+    if (REC.err) return `<p class="vide">Recherche impossible : ${S2e(REC.err)}.</p>`;
+    if (!REC.L.length) return `<p class="vide">Rien trouvé pour « ${S2e(REC.q)} ».</p>`;
+    let o = "", lib = "";
+    for (const x of REC.L) { if (x.lib !== lib) { lib = x.lib; o += `<i>${lib}</i>`; }
+      o += `<div class="rr"><button data-a="joue" data-v="${S2e(x.u)}" data-t="${x.t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}${x.s ? `<small>${S2e(x.s)}</small>` : ""}</span></button>${x.t === "artist" ? "" : `<button data-a="suite" data-v="${S2e(x.u)}" data-t="${x.t}" class="pl" aria-label="ajouter à la suite">+ suite</button>`}</div>`; }
+    return o;
+  }
+  const faHtml = () => FA && FA.n ? `<p class="aide">À suivre : ${S2e(FA.n)}${FA.a ? " · " + S2e(FA.a) : ""}${FA.nb > 1 ? " (" + FA.nb + " titres dans la file)" : ""}</p>` : FA && FA.err ? `<p class="aide">File d'attente non disponible sur cette version.</p>` : "";
+  function npPos(A, etat){ const d = +A.media_duration || 0; let p = +A.media_position || 0; if (etat === "playing" && A.media_position_updated_at) p += Math.max(0, (Date.now() - Date.parse(A.media_position_updated_at)) / 1000); return { p: Math.min(p, d || p), d }; }
+  const mmss = x => Math.floor(x / 60) + ":" + String(Math.floor(x % 60)).padStart(2, "0");
+  function panNp(){
+    const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), q = npPos(A, J.state);
+    return `<div class="npc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div>
+      <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
+      ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}
+      <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
+      ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button><button data-a="ryt" class="${window.__mnRythme && window.__mnRythme.on() ? "on" : ""}">Rythme au micro</button></div>`;
+  }
+  function npTic(){
+    if (pan !== "np") return; const J = st(joueur), In = document.querySelector("#mnLay .mnPanIn"), f = In && In.querySelector(".npf"); if (!J || !f) return;
+    const q = npPos(J.attributes || {}, J.state); if (!q.d) return;
+    f.style.width = (100 * q.p / q.d).toFixed(1) + "%"; const a = In.querySelector(".npd .a"); if (a) a.textContent = mmss(q.p);
   }
   function ouvre(p){
     pan = p; panT = Date.now(); choixApps = false;
+    if (p === "mus" || p === "np") faLit();
     if (p === "mus") { if (!MA || !MA.c) maLit().then(() => { peint(); bibLit(); }).catch(() => {}); else bibLit(); }   // v171 : on réessaie à chaque ouverture
     peintPan();
   }
@@ -19377,18 +19473,19 @@ function sceneDe(text){
       });
       d.addEventListener("pointerdown", e => { panT = Date.now(); if (e.target.matches && e.target.matches("input[type=range]")) { glisse = Date.now(); baseVol = null; } });
       d.addEventListener("input", e => {
-        const el = e.target; if (!el.matches("input[type=range]")) return;
+        const el = e.target; if (el.id === "mnQ") { panT = Date.now(); return; } if (!el.matches("input[type=range]")) return;
         panT = Date.now(); glisse = Date.now();
         if (el.dataset.e === "*" && !baseVol) baseVol = { v0: +el.defaultValue, m: Object.fromEntries(groupe().map(x => [x, volDe(x)])) };   // v172 : « ensemble » garde les écarts
         clearTimeout(pT); pT = setTimeout(() => agit("vol", el.value, el.dataset.e || joueur), 250);
       });
+      d.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mnQ") { e.preventDefault(); cherche(e.target.value); e.target.blur(); } });
       window.addEventListener("pointerup", () => { glisse = 0; });
     }
-    d.classList.add("on");
+    d.classList.add("on"); d.classList.toggle("np", pan === "np");
     const In = d.querySelector(".mnPanIn"), ae = document.activeElement;
-    if ((ae && In.contains(ae) && ae.type === "range") || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
+    if ((ae && In.contains(ae) && (ae.type === "range" || ae.id === "mnQ")) || (glisse && Date.now() - glisse < 4000)) return;   // pas de nouveau dessin pendant qu'un curseur glisse
     const md = In.querySelector(".md"), s1 = In.scrollTop, s2 = md ? md.scrollTop : 0;
-    In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">' + MN_IC.fermer + '</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : panMus());
+    In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">' + MN_IC.fermer + '</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : pan === "np" ? panNp() : panMus());
     In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
   }
   const panLampes = () => `<h3>Lampes</h3><div class="lgr">${haLampes().filter(x => st(x.e)).map(x => `<button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>`).join("")}</div>`;
@@ -19439,11 +19536,15 @@ function sceneDe(text){
         ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
-        <p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>
-      </div><div class="md">${bibHtml()}</div></div>`;
+        ${faHtml()}<div class="mnChips"><button data-a="vers" data-v="np">Plein écran</button></div><p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>
+      </div><div class="md"><div class="rq"><input id="mnQ" type="search" enterkeyhint="search" placeholder="Chercher un titre, un artiste, un album" value="${S2e(REC ? REC.q : "")}" autocomplete="off"><button data-a="cherche">Chercher</button>${REC ? `<button data-a="rq0" aria-label="effacer">✕</button>` : ""}</div>${REC ? recHtml() : bibHtml()}</div></div>`;
   }
   async function agit(a, v, t){
     if (a === "ferme") { ferme(); return; }
+    if (a === "vers") { ouvre(v); return; }
+    if (a === "ryt") { const R = window.__mnRythme; if (R.on()) { R.stop(); toast("Rythme coupé"); } else toast(await R.start() ? "Micro actif : la constellation suit le rythme" : "Micro refusé : la constellation respire doucement"); peintPan(); return; }
+    if (a === "rq0") { REC = null; peintPan(); return; }
+    if (a === "cherche") { const el = document.getElementById("mnQ"); cherche(el ? el.value : ""); return; }
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
     if (a === "appT") { const L = (LS.get(APPS_LS, null) || []).filter(s => typeof s === "string"), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); LS.set(APPS_LS, L); peintPan(); return; }
     const tv = tvx(); let r = null;
@@ -19462,7 +19563,8 @@ function sceneDe(text){
       if (v === joueur) { if (G.length > 1) toast("c'est l'enceinte principale : retirez d'abord les autres"); return; }
       r = G.includes(v) ? await haServ("media_player", "unjoin", { entity_id: v }) : await haServ("media_player", "join", { entity_id: joueur, group_members: [v] });
     }
-    else if (a === "joue" && joueur && /^(playlist|album)$/.test(t)) r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "replace" });
+    else if (a === "suite" && joueur && /^(track|album|playlist)$/.test(t)) { r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "next" }); if (r && r.ok) toast("Ajouté à la suite"); setTimeout(faLit, 1500); }
+    else if (a === "joue" && joueur && /^(playlist|album|track|artist)$/.test(t)) r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "replace" });
     else if (joueur && a === "pause") r = await haServ("media_player", "media_play_pause", { entity_id: joueur });
     else if (joueur && a === "suiv") r = await haServ("media_player", "media_next_track", { entity_id: joueur });
     else if (joueur && a === "prec") r = await haServ("media_player", "media_previous_track", { entity_id: joueur });
@@ -19478,6 +19580,24 @@ function sceneDe(text){
     if (document.getElementById("mnHaCss")) return;
     const s = document.createElement("style"); s.id = "mnHaCss";
     s.textContent = `
+#mnLay .mnPan.np{background:rgba(0,0,0,.12)}
+#mnLay .mnPan.np .mnPanIn{width:min(560px,92vw);text-align:center;background:rgba(10,18,32,.28)}
+#mnLay .mnPan .npc{width:min(380px,70vw);aspect-ratio:1;margin:6px auto 16px;border-radius:20px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+#mnLay .mnPan .npc svg{width:64px;height:64px;fill:none;stroke:#2eb8c4;stroke-width:1.4}
+#mnLay .mnPan h3.npt{margin:0;font-size:24px}
+#mnLay .mnPan .nps{font-size:14px;color:var(--mut);margin:4px 0 14px}
+#mnLay .mnPan .npb{height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+#mnLay .mnPan .npf{height:100%;background:#2eb8c4}
+#mnLay .mnPan .npd{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px}
+#mnLay .mnPan.np .mnChips{justify-content:center}
+#mnLay .mnPan .rq{display:flex;gap:8px;margin-bottom:10px}
+#mnLay .mnPan .rq input{flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:var(--fg);font-size:15px;font-family:inherit}
+#mnLay .mnPan .rq button,#mnLay .mnPan .rr .pl{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);background:transparent;font-size:14px}
+#mnLay .mnPan .rr{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#mnLay .mnPan .rr>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:transparent;color:var(--fg);padding:4px}
+#mnLay .mnPan .rr .im{width:44px;height:44px;flex:none;border-radius:8px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
+#mnLay .mnPan .rr .n{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnPan .rr small{display:block;font-size:12px;color:var(--mut)}
 #mnLay .mnChips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 #mnLay .mnChips button,#mnLay .mnPan .apps button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:var(--mut);font-size:14px;background:transparent}
 #mnLay .mnChips button.on,#mnLay .mnPan .apps button.on{border-color:rgba(214,158,58,.85);color:#f2cd82;box-shadow:0 0 14px rgba(214,158,58,.25)}
@@ -19567,8 +19687,9 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
 #mnLay .mnPan .bgr .n{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`;
     document.head.appendChild(s);
   }
-  setInterval(() => { if (pan && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
+  setInterval(() => { if (pan && pan !== "np" && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
   setInterval(() => { if (!document.hidden) lit(); }, 20e3);
+  setInterval(npTic, 1000);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
