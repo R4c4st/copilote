@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 193;
+window.NESTOR_BUILD = 194;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 193;
+const TEMPO_BUILD = 194;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -17904,7 +17904,7 @@ async function haPaint(){
       <div class="foot" style="margin-top:10px"><button id="haChoixNo">fermer</button><button class="ok" id="haChoixOk">enregistrer la liste</button></div></div>` : "";
   box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que vous autorisez ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
     <p class="small" id="haSt" style="margin:4px 0">${st}</p>${lim ? `<p class="small" id="haLim" style="margin:4px 0;color:var(--u3)">${S2(lim)}</p>` : ""}
-    <input id="haUrl" placeholder="adresse locale : http://192.168.1.20:8123" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
+    <input id="haUrl" placeholder="adresse locale en https : https://nom.duckdns.org:8123 (sur l'iPad, une adresse http est bloquée)" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
     <input id="haExt" placeholder="adresse du dehors (https://….ui.nabu.casa), facultatif" value="${S2(cx && cx.ext ? cx.ext : "")}" autocomplete="off" inputmode="url">
     <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
@@ -19202,10 +19202,12 @@ function sceneDe(text){
   /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
   function haErrIpad(r, cx){
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "l'iPad n'a pas internet (Wi-Fi ?)";
-    if (!cx.ext) return "adresse du dehors (Nabu Casa) manquante : Réglages › Connexions › Maison";
+    const loc = /^https:/.test(cx.url || "");
+    if (!cx.ext && !loc) return "adresse https de la maison manquante (ou Nabu Casa) : Réglages › Connexions › Maison";
     if (r.err === "jeton") return "jeton refusé : à recréer dans Home Assistant";
     if (r.err === "delai") return "Nabu Casa trop lent (plus de 9 s), je réessaie";
     if (r.status === 502 || r.status === 503 || r.status === 504) return "Nabu Casa joint, mais la maison n'y est pas reliée (" + r.status + ") : Home Assistant › Paramètres › Home Assistant Cloud";
+    if (loc && r.err === "injoignable" && !cx.ext) return "adresse https de la maison injoignable : l'iPad est-il sur le Wi-Fi, l'IP de Home Assistant a-t-elle changé, le certificat est-il valide ? Je réessaie";
     if (r.err === "injoignable") return "Nabu Casa injoignable (certificat ou connexion de la maison au cloud), je réessaie";
     return haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
   }

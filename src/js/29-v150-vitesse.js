@@ -497,10 +497,12 @@ function sceneDe(text){
   /* v179 · ce qui coince vraiment, en clair (l'écran maison ne passe que par l'adresse du dehors, Nabu Casa) */
   function haErrIpad(r, cx){
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "l'iPad n'a pas internet (Wi-Fi ?)";
-    if (!cx.ext) return "adresse du dehors (Nabu Casa) manquante : Réglages › Connexions › Maison";
+    const loc = /^https:/.test(cx.url || "");
+    if (!cx.ext && !loc) return "adresse https de la maison manquante (ou Nabu Casa) : Réglages › Connexions › Maison";
     if (r.err === "jeton") return "jeton refusé : à recréer dans Home Assistant";
     if (r.err === "delai") return "Nabu Casa trop lent (plus de 9 s), je réessaie";
     if (r.status === 502 || r.status === 503 || r.status === 504) return "Nabu Casa joint, mais la maison n'y est pas reliée (" + r.status + ") : Home Assistant › Paramètres › Home Assistant Cloud";
+    if (loc && r.err === "injoignable" && !cx.ext) return "adresse https de la maison injoignable : l'iPad est-il sur le Wi-Fi, l'IP de Home Assistant a-t-elle changé, le certificat est-il valide ? Je réessaie";
     if (r.err === "injoignable") return "Nabu Casa injoignable (certificat ou connexion de la maison au cloud), je réessaie";
     return haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
   }

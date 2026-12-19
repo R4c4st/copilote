@@ -651,7 +651,7 @@ async function haPaint(){
       <div class="foot" style="margin-top:10px"><button id="haChoixNo">fermer</button><button class="ok" id="haChoixOk">enregistrer la liste</button></div></div>` : "";
   box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que vous autorisez ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
     <p class="small" id="haSt" style="margin:4px 0">${st}</p>${lim ? `<p class="small" id="haLim" style="margin:4px 0;color:var(--u3)">${S2(lim)}</p>` : ""}
-    <input id="haUrl" placeholder="adresse locale : http://192.168.1.20:8123" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
+    <input id="haUrl" placeholder="adresse locale en https : https://nom.duckdns.org:8123 (sur l'iPad, une adresse http est bloquée)" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
     <input id="haExt" placeholder="adresse du dehors (https://….ui.nabu.casa), facultatif" value="${S2(cx && cx.ext ? cx.ext : "")}" autocomplete="off" inputmode="url">
     <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
