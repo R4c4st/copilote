@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 208;
+window.NESTOR_BUILD = 209;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 208;
+const TEMPO_BUILD = 209;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -19513,10 +19513,17 @@ function sceneDe(text){
   const sceneVit = () => { const v = +LS.get(SCN_VIT, 60); return isNaN(v) ? 60 : Math.max(0, Math.min(100, v)); };
   async function sceneLance(e){ return haServ("hue", "activate_scene", { entity_id: e, dynamic: sceneDyn(), speed: sceneVit() }); }
   async function cinemaScene(e){ if (!LS.get(LUM_MODE, null)) LS.set(LUM_SNAP, lumSnap()); LS.set(LUM_MODE, { m: "cinema", at: Date.now(), auto: true }); LS.set(SCN_ACT, e); return sceneLance(e); }
+  let scnOuvert = false;   // liste des scènes Hue dépliée (mémoire de session seulement)
   function sceneHtml(){
     const L = scenesHue(); if (!L.length) return "";
     const act = LS.get(SCN_ACT, null), cine = LS.get(SCN_CINE, null);
-    return `<div class="mnChips scn">${L.map(x => `<button data-a="scene" data-v="${S2e(x.e)}" class="${act === x.e ? "on" : ""}">${S2e(x.n)}</button><button data-a="sceneCine" data-v="${S2e(x.e)}" class="${cine === x.e ? "on" : ""}" aria-label="scène cinéma ${S2e(x.n)}">★ cinéma</button>`).join("")}</div>`
+    const nomAct = (L.find(x => x.e === act) || {}).n;
+    const bouton = `<button data-a="sceneOuvre" class="${scnOuvert ? "on" : ""}">${nomAct ? "Scènes Hue · " + S2e(nomAct) : "Scènes Hue (" + L.length + ")"} ▾</button>`;
+    if (!scnOuvert) return `<div class="mnChips scn">${bouton}</div>`;
+    const chips = L.map(x => `<button data-a="scene" data-v="${S2e(x.e)}" class="${act === x.e ? "on" : ""}">${S2e(x.n)}</button>`
+      + (x.e === act ? `<button data-a="sceneCine" data-v="${S2e(x.e)}" class="${cine === x.e ? "on" : ""}" aria-label="scène cinéma ${S2e(x.n)}">${cine === x.e ? "★ scène cinéma ✓ (retirer)" : "★ choisir comme scène cinéma"}</button>` : "")).join("")
+      + (cine && cine !== act ? `<button data-a="sceneCine" data-v="${S2e(cine)}" class="on">★ scène cinéma ✓ (retirer)</button>` : "");
+    return `<div class="mnChips scn">${bouton}${chips}</div>`
       + `<div class="lgl"><span>Animée</span><input type="checkbox" data-a="sceneDyn" aria-label="scènes animées"${sceneDyn() ? " checked" : ""}></div>`
       + `<div class="lgl"><span>Vitesse</span><input type="range" min="0" max="100" value="${sceneVit()}" data-a="sceneVit" aria-label="vitesse des scènes"></div>`;
   }
@@ -19608,6 +19615,7 @@ function sceneDe(text){
     if (a === "ambEnr") { const sv = ambTout(); sv[v] = ambSnap(); LS.set(AMB_LS, sv); ambSave = false; toast("ambiance " + AMBIANCES[v].nom + " enregistrée"); peintPan(); return; }
     if (a === "ambDel") { const sv = ambTout(); delete sv[v]; LS.set(AMB_LS, sv); peintPan(); return; }
     if (a === "scene") { marqueManuel(); LS.set(SCN_ACT, v); const rs = await sceneLance(v); if (rs && !rs.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(rs)); peintPan(); return; }
+    if (a === "sceneOuvre") { scnOuvert = !scnOuvert; peintPan(); return; }
     if (a === "sceneCine") { LS.set(SCN_CINE, LS.get(SCN_CINE, null) === v ? null : v); peintPan(); return; }
     if (a === "sceneDyn" || a === "sceneVit") return;
     const tv = tvx(); let r = null;

@@ -76,19 +76,26 @@ with sync_playwright() as p:
     def lsv(pg, cle):   # valeur du localStorage décodée (l'appli l'écrit en JSON)
         r = pg.evaluate("(c) => localStorage.getItem(c)", cle)
         return None if r is None else json.loads(r)
-    def s1():   # rangée : 3 scènes avec group_name, triées par nom ; la scène sans pièce n'apparaît pas
+    def s1():   # liste repliée par défaut : un seul bouton « Scènes Hue (3) ▾ » ; dépliée : 3 scènes avec group_name triées par nom ; la scène sans pièce n'apparaît pas
         ouvre_lampes(pg)
+        assert pg.locator(".mnPan button[data-a=scene]").count() == 0, "liste visible alors que repliée"
+        assert pg.locator(".mnPan button[data-a=sceneOuvre]").inner_text().startswith("Scènes Hue (3)"), "bouton replié absent"
+        clic(pg, ".mnPan button[data-a=sceneOuvre]")
         noms = pg.locator(".mnPan button[data-a=scene]").all_inner_texts()
         assert noms == ["Cosy", "Détente", "Relax"], noms
         assert pg.locator(".mnPan", has_text="Sans pièce").count() == 0, "scène sans pièce affichée dans Lumières"
         assert pg.locator(".mnPan input[data-a=sceneDyn]").is_checked(), "interrupteur animée absent ou décoché"
-    def s2():   # toucher Détente : POST hue/activate_scene avec dynamic true et speed 60 ; chip surlignée
+        assert pg.locator(".mnPan button[data-a=sceneCine]").count() == 0, "★ cinéma affiché sans scène active"
+    def s2():   # toucher Détente : POST hue/activate_scene avec dynamic true et speed 60 ; chip surlignée ; ★ cinéma seulement sur elle ; le bouton replié affiche son nom
         del appels[:]
         clic(pg, ".mnPan button[data-a=scene][data-v='scene.sejour_detente']")
         t = scene_appels()
         assert t and '"entity_id":"scene.sejour_detente"' in t[0] and '"dynamic":true' in t[0] and '"speed":60' in t[0], appels
         assert lsv(pg, "copilote_scene_active") == "scene.sejour_detente", lsv(pg, "copilote_scene_active")
         assert pg.locator(".mnPan button[data-a=scene].on").count() == 1, "chip non surlignée"
+        assert pg.locator(".mnPan button[data-a=sceneCine]").count() == 1, "★ cinéma absent ou en double"
+        assert pg.locator(".mnPan button[data-a=sceneCine][data-v='scene.sejour_detente']").inner_text() == "★ choisir comme scène cinéma", "libellé ★ incorrect"
+        assert "Scènes Hue · Détente" in pg.locator(".mnPan button[data-a=sceneOuvre]").inner_text(), "nom de la scène absent du bouton replié"
     def s3():   # interrupteur animée OFF et vitesse 30 : dynamic false, speed 30
         pg.evaluate("(() => { const el = document.querySelector('.mnPan input[data-a=sceneDyn]'); el.checked = false; el.dispatchEvent(new Event('change', {bubbles: true})); })()")
         pg.evaluate("(() => { const el = document.querySelector('.mnPan input[data-a=sceneVit]'); el.value = 30; el.dispatchEvent(new Event('change', {bubbles: true})); })()")
@@ -101,6 +108,7 @@ with sync_playwright() as p:
         clic(pg, ".mnPan button[data-a=sceneCine][data-v='scene.sejour_cosy']")
         assert lsv(pg, "copilote_scene_cine") == "scene.sejour_cosy", lsv(pg, "copilote_scene_cine")
         assert pg.locator(".mnPan button[data-a=sceneCine].on").count() == 1, "★ cinéma non surlignée"
+        assert pg.locator(".mnPan button[data-a=sceneCine]").inner_text() == "★ scène cinéma ✓ (retirer)", "libellé ★ retiré incorrect"
     def s5():   # cinéma auto (Netflix en lecture, nuit) : la scène cinéma est lancée, pas l'ambiance Cinéma
         del appels[:]
         E["media_player.apple_tv"] = "playing"
