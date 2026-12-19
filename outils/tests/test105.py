@@ -6,6 +6,8 @@ from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 PORT = 8767
+# ambiance Cinéma enregistrée (sans elle, le cinéma auto ne fait rien)
+AMB_SEED = "localStorage.setItem('copilote_ambiances', '" + json.dumps({"cinema": {"light.lampe_salon": {"on": True, "bri": 20, "k": 2200}, "light.lampe_tv_gauche": {"on": True, "bri": 50, "rgb": [70, 60, 200]}}}) + "');"
 NUIT = datetime(2026, 12, 19, 23, 0, tzinfo=timezone.utc)   # nuit (en France comme ailleurs)
 def etat_de_depart():
     return {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
@@ -48,7 +50,7 @@ def nouvelle_page(b, est, errs):
     pg.clock.install(time=NUIT)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(EXT + "/**", ha_de(est)); pg.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"');"))
+    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); " + AMB_SEED))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2000)
     pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(800)
     return pg
@@ -57,7 +59,7 @@ def ouvre_lampes(pg):
 def lit(pg):
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(700)
 def appels_cinema(liste):
-    return [a for a in liste if a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness_pct":8' in a]
+    return [a for a in liste if a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     errs = []
@@ -70,8 +72,8 @@ with sync_playwright() as p:
         del appels[:]
         pg = nouvelle_page(b, E1, errs)
         t = [a for a in appels if a.startswith("light/turn_on")]
-        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness_pct":8' in a and '"color_temp_kelvin":2200' in a for a in t), appels
-        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
+        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a and '"color_temp_kelvin":2200' in a for a in t), appels
+        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"brightness":50' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
         assert not any("switch/" in a for a in appels), appels
         S1["pg"] = pg
     def s2():   # pause : salon à 25 % ; arrêt : les lumières d'avant reviennent

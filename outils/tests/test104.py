@@ -5,6 +5,10 @@ from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 PORT = 8766
+# ambiances enregistrées (format : nom → { entité : {on, bri, rgb|k} }), semées au démarrage
+AMBS = {"cinema": {"light.lampe_salon": {"on": True, "bri": 20, "k": 2200}, "light.lampe_tv_gauche": {"on": True, "bri": 50, "rgb": [70, 60, 200]}},
+        "travail": {"light.lampe_salon": {"on": True, "bri": 255, "k": 5000}, "light.lampe_tv_gauche": {"on": False}}}
+AMB_SEED = "localStorage.setItem('copilote_ambiances', '" + json.dumps(AMBS) + "');"
 E = {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
      "light.lampe_tv_gauche": "on", "light.lampe_salon": "on", "light.lampe_couloir": "off", "switch.prise_fictive": "on",
      "media_player.apple_tv": "playing", "remote.apple_tv": "on", "media_player.homepod_salon": "playing"}
@@ -44,7 +48,7 @@ def nouvelle_page(b, est, errs):
     pg = b.new_page(viewport={"width": 1112, "height": 834})
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(EXT + "/**", ha_de(est)); pg.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"');"))
+    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); " + AMB_SEED))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2000)
     pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(800)
     return pg
@@ -67,8 +71,8 @@ with sync_playwright() as p:
     def s2():   # cinéma : luminosité + couleur (salon) ou rgb (TV), jamais la prise
         del appels[:]; pg.click(".mnPan [data-a=ambiance][data-v=cinema]"); pg.wait_for_timeout(600)
         t = [a for a in appels if a.startswith("light/turn_on")]
-        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness_pct":8' in a and '"color_temp_kelvin":2200' in a for a in t), appels
-        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
+        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a and '"color_temp_kelvin":2200' in a for a in t), appels
+        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"brightness":50' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
         assert not any("switch/" in a for a in appels), appels
     def s3():   # travail : la lampe TV s'éteint
         del appels[:]; pg.click(".mnPan [data-a=ambiance][data-v=travail]"); pg.wait_for_timeout(600)
