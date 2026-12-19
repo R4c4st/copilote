@@ -76,15 +76,36 @@ with sync_playwright() as p:
         assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"brightness":50' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
         assert not any("switch/" in a for a in appels), appels
         S1["pg"] = pg
-    def s2():   # pause : salon à 25 % ; arrêt : les lumières d'avant reviennent
+    def s2():   # pause : retour à l'état de départ (lumRestore) ; ensuite l'arrêt ne refait rien
         pg = S1["pg"]; del appels[:]
         E1["media_player.apple_tv"] = "paused"; lit(pg)
-        assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness_pct":25' in a for a in appels), appels
-        del appels[:]
-        E1["media_player.apple_tv"] = "off"; lit(pg)
+        assert not any('"brightness_pct":25' in a for a in appels), appels
         assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness_pct":100' in a and '"rgb_color":[255,200,100]' in a for a in appels), appels
         assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_tv_gauche"' in a and '"brightness_pct":39' in a for a in appels), appels
+        del appels[:]
+        E1["media_player.apple_tv"] = "off"; lit(pg)
+        assert not any(a.startswith("light/") for a in appels), appels
         pg.close()
+    def s7():   # reprise après pause : le cinéma se réapplique (nouvel état de départ)
+        del appels[:]
+        E7 = etat_de_depart(); pg = nouvelle_page(b, E7, errs)
+        assert appels_cinema(appels), appels
+        E7["media_player.apple_tv"] = "paused"; lit(pg)
+        del appels[:]
+        E7["media_player.apple_tv"] = "playing"; lit(pg)
+        assert appels_cinema(appels), appels
+        pg.close()
+    def s8():   # pause d'une app Canal+ : rien ne se déclenche
+        del appels[:]
+        ATTR["media_player.apple_tv"]["app_name"] = "Canal+"
+        try:
+            E8 = etat_de_depart(); E8["media_player.apple_tv"] = "playing"
+            pg = nouvelle_page(b, E8, errs)
+            E8["media_player.apple_tv"] = "paused"; lit(pg)
+            assert not any(a.startswith("light/") for a in appels), appels
+            pg.close()
+        finally:
+            ATTR["media_player.apple_tv"]["app_name"] = "Netflix"
     def s3():   # Canal+ : rien ne se déclenche
         del appels[:]
         ATTR["media_player.apple_tv"]["app_name"] = "Canal+"
@@ -131,8 +152,9 @@ with sync_playwright() as p:
         pg.close()
     S1 = {}
     E1 = etat_de_depart()
-    for nom, fn in [("1 netflix le soir : cinéma auto", s1), ("2 pause, arrêt : restauration", s2), ("3 canal+ : pas de cinéma auto", s3),
-                    ("4 geste manuel arrête le mode auto", s4), ("5 bouton absent", s5), ("6 interrupteur pochette", s6)]:
+    for nom, fn in [("1 netflix le soir : cinéma auto", s1), ("2 pause : retour état de départ", s2), ("3 canal+ : pas de cinéma auto", s3),
+                    ("4 geste manuel arrête le mode auto", s4), ("5 bouton absent", s5), ("6 interrupteur pochette", s6),
+                    ("7 reprise : cinéma réappliqué", s7), ("8 pause canal+ : rien", s8)]:
         essai(nom, fn)
     for nom, r, msg in resultats: print(f"{nom} : {r}" + (f" — {msg}" if msg else ""))
     print("erreurs de page :", errs)

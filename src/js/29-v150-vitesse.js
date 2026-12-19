@@ -550,7 +550,7 @@ function sceneDe(text){
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
     decide(); cinema(); pochette(); peint();
   }
-  /* 19/12/2026 · cinéma auto : Apple TV en lecture (Netflix, Prime Video, Disney+, Apple TV) le soir → ambiance cinéma ; pause → salon à 25 % ; arrêt → lumières d'avant */
+  /* 19/12/2026 · cinéma auto : Apple TV en lecture (Netflix, Prime Video, Disney+, Apple TV) le soir → ambiance cinéma ; pause → lumières d'avant (sinon ambiance travail) ; reprise → cinéma de nouveau ; arrêt → lumières d'avant */
   let cineVu = "", cineAuto = 0;   // cineAuto : heure du déclenchement auto (0 = inactif)
   function cinema(){
     const tv = tvx(), T = tv && st(tv.e), app = T && T.attributes ? String(T.attributes.app_name || "") : "";
@@ -558,7 +558,7 @@ function sceneDe(text){
     cineVu = s;
     if (cineAuto && LS.get("copilote_lum_manuel", 0) > cineAuto) { cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); }   // un geste sur une lampe arrête le mode auto
     if (s === "playing" && prev !== "playing" && /netflix|prime video|disney|apple tv|^tv$/i.test(app) && nuitAuto(new Date()) && ambTout().cinema) { cineAuto = Date.now(); ambiance("cinema", true).catch(() => {}); }
-    else if (cineAuto && s === "paused" && prev !== "paused") lumEnvoie(lumDe().filter(x => roleLum(x) === "salon" && allume(x.e)).map(x => ["turn_on", { entity_id: x.e, brightness_pct: 25, transition: 2 }])).catch(() => {});
+    else if (cineAuto && s === "paused" && prev !== "paused") { const S = LS.get(LUM_SNAP, null), T = ambTout().travail; cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); else if (T) ambJoue(T).catch(() => {}); }
     else if (cineAuto && s !== "playing" && s !== "paused") { const S = LS.get(LUM_SNAP, null); cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); }
   }
   /* 19/12/2026 · les lampes allumées prennent la couleur de la pochette (interrupteur dans la fenêtre Lumières), après 3 s de stabilité */
