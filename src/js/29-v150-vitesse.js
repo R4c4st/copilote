@@ -160,7 +160,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   }
   /* v195 · la musique colore la constellation (teintes de la pochette) et la fait battre (micro de l'appareil, sinon une respiration lente) */
   const PAL0 = PAL.map(c => c.slice());
-  let hT = 0, hV = 0, mcU = "", mc = null, mix = 0, lvl = 0, micA = null, micAn = null, micD = null, micS = null, micOn = false, micMax = .06;
+  let hT = 0, hV = 0, mcU = "", mc = null, mix = 0, lvl = 0;
   function musCouleur(u){
     if (u === mcU) return; mcU = u; mc = null; if (!u) return;
     const im = new Image(); im.crossOrigin = "anonymous";
@@ -176,22 +176,6 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     } catch (e) { mc = null; } };
     im.src = u;
   }
-  async function micStart(){
-    if (micOn) return true;
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      const AC = window.AudioContext || window.webkitAudioContext; micA = new AC(); try { await micA.resume(); } catch (e) {}
-      micAn = micA.createAnalyser(); micAn.fftSize = 1024; micAn.smoothingTimeConstant = .55; micA.createMediaStreamSource(s).connect(micAn);
-      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; return true;
-    } catch (e) { return false; }
-  }
-  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; }
-  function micNiveau(){
-    if (micA && micA.state === "suspended") { try { micA.resume(); } catch (e) {} }
-    micAn.getByteFrequencyData(micD); let s = 0; for (let i = 1; i <= 6; i++) s += micD[i]; s /= 6 * 255;
-    micMax = Math.max(s, micMax * .997, .06); return Math.pow(Math.min(1, s / micMax), 2);
-  }
-  window.__mnRythme = { start: micStart, stop: micStop, on: () => micOn };
   function musMaj(t){
     const M = window.__mnMus || {}, on = !!M.on;
     musCouleur(on ? M.img || "" : "");
@@ -201,7 +185,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       PAL[0] = q(melange(PAL0[0], A, mix)); PAL[1] = q(melange(PAL0[1], melange(A, [255, 255, 255], .4), mix)); PAL[3] = q(melange(PAL0[3], melange(A, PAL0[3], .35), mix)); PAL[4] = q(melange(PAL0[4], melange(A, [255, 255, 255], .6), mix));
       if (LUEURS.size > 400) LUEURS.clear();
     }
-    const cible = on ? (micOn ? micNiveau() : .16 + .1 * Math.sin(t * 3.1)) : 0;
+    const cible = on ? .16 + .1 * Math.sin(t * 3.1) : 0;
     lvl += (cible - lvl) * (cible > lvl ? .5 : .12); if (lvl < .003) lvl = 0;
   }
   function image(ts){
@@ -743,7 +727,7 @@ function sceneDe(text){
       <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
       ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}
       <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
-      ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button><button data-a="ryt" class="${window.__mnRythme && window.__mnRythme.on() ? "on" : ""}">Rythme au micro</button></div>`;
+      ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button></div>`;
   }
   function npTic(){
     if (pan !== "np") return; const J = st(joueur), In = document.querySelector("#mnLay .mnPanIn"), f = In && In.querySelector(".npf"); if (!J || !f) return;
@@ -761,6 +745,7 @@ function sceneDe(text){
     const lay = document.getElementById("mnLay"); if (!lay) return;
     let d = lay.querySelector(".mnPan");
     document.body.classList.toggle("mnPanOn", !!pan);
+    document.body.classList.toggle("mnNp", pan === "np");
     if (!pan) { if (d) d.classList.remove("on"); return; }
     if (!d) {
       d = document.createElement("div"); d.className = "mnPan"; d.innerHTML = '<div class="mnPanIn"></div>'; lay.append(d);
@@ -839,7 +824,6 @@ function sceneDe(text){
   async function agit(a, v, t){
     if (a === "ferme") { ferme(); return; }
     if (a === "vers") { ouvre(v); return; }
-    if (a === "ryt") { const R = window.__mnRythme; if (R.on()) { R.stop(); toast("Rythme coupé"); } else toast(await R.start() ? "Micro actif : la constellation suit le rythme" : "Micro refusé : la constellation respire doucement"); peintPan(); return; }
     if (a === "rq0") { REC = null; peintPan(); return; }
     if (a === "cherche") { const el = document.getElementById("mnQ"); cherche(el ? el.value : ""); return; }
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
@@ -958,7 +942,7 @@ body.maison #hint{opacity:0}
 #mnLay .mnEnCours .ctl button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:15px;font-family:inherit}
 #mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
-body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
+body.maison.mnNp #mnLay .mnEnCours,body.maison.mnNp #mnLay .mnDe,body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
 #mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
 html:has(body.maison),body.maison{height:100%;min-height:0!important;overflow:hidden}
 body.maison{box-sizing:border-box}

@@ -36,17 +36,20 @@
 @keyframes mnDrop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(9px);opacity:0}}
 @keyframes mnPulse{0%,100%{opacity:.55}50%{opacity:.85}}
 #mnLay .mnHorloge .dr{animation:mnDrift 7s ease-in-out infinite}
-#mnLay .mnHorloge .dp{animation:mnDrop 1.1s linear infinite}
+@keyframes mnGl{0%{transform:translateY(0) scale(.3);opacity:0}12%{transform:translateY(0) scale(1);opacity:1}52%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(36px) scale(.75);opacity:0}}
+@keyframes mnTr{0%,52%{opacity:0}62%{opacity:.55}100%{opacity:0}}
+#mnLay .mnHorloge .gl{animation:mnGl var(--d) cubic-bezier(.4,0,.9,.7) infinite;animation-delay:var(--dl);transform-box:fill-box;transform-origin:center}
+#mnLay .mnHorloge .gl .tr{animation:mnTr var(--d) linear infinite;animation-delay:var(--dl)}
 #mnLay .mnHorloge .fl{animation:mnDrop 2.6s linear infinite}
 #mnLay .mnHorloge .pu{animation:mnPulse 5s ease-in-out infinite}
 #mnLay .mnDe{position:absolute;right:40px;bottom:calc(80px + var(--sab));width:var(--mnCol);height:calc(var(--mnDeH, 128px) + 16px);pointer-events:auto;overflow:hidden;perspective:700px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:opacity 1.2s}
-#mnLay .mnDeR{position:absolute;left:calc(var(--mnCol) * .1);top:0;width:calc(var(--mnCol) * .8);height:calc(100% - 16px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+#mnLay .mnDeR{position:absolute;left:calc(var(--mnCol) * .03);top:0;width:calc(var(--mnCol) * .94);height:calc(100% - 16px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
 #mnLay .mnDeF{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px;background:rgba(8,26,34,.72);border:1px solid rgba(150,220,230,.3);color:var(--fg);font:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:opacity .4s,border-color .4s;padding:0 8px}
 #mnLay .mnDeF.av{border-color:rgba(232,182,74,.75)}
-#mnLay .mnDeF svg{width:30px;height:30px;fill:none;stroke:#cfe9ee;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnDeF svg{width:38px;height:38px;fill:none;stroke:#cfe9ee;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #mnLay .mnDeF.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
-#mnLay .mnDeF b{font-weight:400;font-size:17px}
-#mnLay .mnDeF em{font-style:normal;font-size:13px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnDeF b{font-weight:400;font-size:20px}
+#mnLay .mnDeF em{font-style:normal;font-size:15px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mnLay .mnDeF.on em{color:#f2cd82}
 #mnLay .mnDePts{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:8px}
 #mnLay .mnDePts i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.28)}
@@ -66,7 +69,10 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   function horloge(lay){
     H = document.createElement("div"); H.className = "mnHorloge"; H.setAttribute("aria-hidden", "true");
     const s = svgEl("svg", { viewBox: "0 0 200 200", fill: "none" });
-    const pluie = Array.from({ length: 26 }, (_, i) => `<path class="dp" style="animation-delay:${((i * 37) % 100) / 100}s" d="M${32 + (i * 53) % 136} ${30 + (i * 71) % 130} l-3 9" stroke="rgba(158,240,248,.55)" stroke-width="1.2" stroke-linecap="round"/>`).join("");
+    const gouttes = Array.from({ length: 9 }, (_, i) => { const x = 40 + (i * 47) % 120, y = 40 + (i * 61) % 80, r = 2.6 + (i % 3) * .8, d = 5.5 + (i % 4) * 1.3;
+      return `<g class="gl" style="--d:${d}s;--dl:-${((i * 1.7) % d).toFixed(1)}s"><line class="tr" x1="${x}" y1="${y - 2}" x2="${x}" y2="${y - 17 - r * 2}" stroke="rgba(190,235,245,.45)" stroke-width="${(r * .55).toFixed(1)}" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${r}" fill="rgba(170,225,238,.16)" stroke="rgba(205,242,250,.6)" stroke-width=".6"/><ellipse cx="${x - r * .3}" cy="${y - r * .35}" rx="${r * .35}" ry="${r * .22}" fill="rgba(255,255,255,.75)"/></g>`; }).join("");
+    const fines = Array.from({ length: 34 }, (_, i) => `<circle cx="${28 + (i * 83) % 144}" cy="${28 + (i * 47) % 144}" r="${[.5, .7, .9][i % 3]}" fill="rgba(200,240,250,.38)"/>`).join("");
+    const pluie = fines + gouttes;
     const neige = Array.from({ length: 28 }, (_, i) => `<circle class="fl" style="animation-delay:${((i * 41) % 260) / 100}s" cx="${32 + (i * 59) % 136}" cy="${30 + (i * 67) % 130}" r="${[1.2, 1.6, 2][i % 3]}" fill="rgba(255,255,255,.8)"/>`).join("");
     const etoiles = Array.from({ length: 60 }, (_, i) => { const [x, y] = P(92, i * 6); return `<circle data-m="${i}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${i % 5 ? 1 : 1.7}"/>`; }).join("");
     s.innerHTML = `<defs><clipPath id="mnHq"><circle cx="100" cy="100" r="80"/></clipPath><radialGradient id="mnHs" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#e8b64a" stop-opacity=".55"/><stop offset="1" stop-color="#e8b64a" stop-opacity="0"/></radialGradient></defs>
@@ -167,7 +173,7 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   function place(){
     const r = document.documentElement.style, W = window.innerWidth, col = Math.round((W - 80 - 3 * 18) / 4);
     r.setProperty("--mnCol", col + "px");
-    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.max(118, g ? g.offsetHeight : 128) + "px");
+    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.round(Math.max(118, g ? g.offsetHeight : 128) * 1.33) + "px");
     if (D) tourne(face, true);
   }
   function monte(){

@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 199;
+window.NESTOR_BUILD = 200;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 199;
+const TEMPO_BUILD = 200;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18865,7 +18865,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   }
   /* v195 · la musique colore la constellation (teintes de la pochette) et la fait battre (micro de l'appareil, sinon une respiration lente) */
   const PAL0 = PAL.map(c => c.slice());
-  let hT = 0, hV = 0, mcU = "", mc = null, mix = 0, lvl = 0, micA = null, micAn = null, micD = null, micS = null, micOn = false, micMax = .06;
+  let hT = 0, hV = 0, mcU = "", mc = null, mix = 0, lvl = 0;
   function musCouleur(u){
     if (u === mcU) return; mcU = u; mc = null; if (!u) return;
     const im = new Image(); im.crossOrigin = "anonymous";
@@ -18881,22 +18881,6 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
     } catch (e) { mc = null; } };
     im.src = u;
   }
-  async function micStart(){
-    if (micOn) return true;
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      const AC = window.AudioContext || window.webkitAudioContext; micA = new AC(); try { await micA.resume(); } catch (e) {}
-      micAn = micA.createAnalyser(); micAn.fftSize = 1024; micAn.smoothingTimeConstant = .55; micA.createMediaStreamSource(s).connect(micAn);
-      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; return true;
-    } catch (e) { return false; }
-  }
-  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; }
-  function micNiveau(){
-    if (micA && micA.state === "suspended") { try { micA.resume(); } catch (e) {} }
-    micAn.getByteFrequencyData(micD); let s = 0; for (let i = 1; i <= 6; i++) s += micD[i]; s /= 6 * 255;
-    micMax = Math.max(s, micMax * .997, .06); return Math.pow(Math.min(1, s / micMax), 2);
-  }
-  window.__mnRythme = { start: micStart, stop: micStop, on: () => micOn };
   function musMaj(t){
     const M = window.__mnMus || {}, on = !!M.on;
     musCouleur(on ? M.img || "" : "");
@@ -18906,7 +18890,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       PAL[0] = q(melange(PAL0[0], A, mix)); PAL[1] = q(melange(PAL0[1], melange(A, [255, 255, 255], .4), mix)); PAL[3] = q(melange(PAL0[3], melange(A, PAL0[3], .35), mix)); PAL[4] = q(melange(PAL0[4], melange(A, [255, 255, 255], .6), mix));
       if (LUEURS.size > 400) LUEURS.clear();
     }
-    const cible = on ? (micOn ? micNiveau() : .16 + .1 * Math.sin(t * 3.1)) : 0;
+    const cible = on ? .16 + .1 * Math.sin(t * 3.1) : 0;
     lvl += (cible - lvl) * (cible > lvl ? .5 : .12); if (lvl < .003) lvl = 0;
   }
   function image(ts){
@@ -19448,7 +19432,7 @@ function sceneDe(text){
       <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
       ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}
       <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button></div>
-      ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button><button data-a="ryt" class="${window.__mnRythme && window.__mnRythme.on() ? "on" : ""}">Rythme au micro</button></div>`;
+      ${curseurs(P, G)}${faHtml()}<div class="mnChips"><button data-a="vers" data-v="mus">Bibliothèque et recherche</button></div>`;
   }
   function npTic(){
     if (pan !== "np") return; const J = st(joueur), In = document.querySelector("#mnLay .mnPanIn"), f = In && In.querySelector(".npf"); if (!J || !f) return;
@@ -19466,6 +19450,7 @@ function sceneDe(text){
     const lay = document.getElementById("mnLay"); if (!lay) return;
     let d = lay.querySelector(".mnPan");
     document.body.classList.toggle("mnPanOn", !!pan);
+    document.body.classList.toggle("mnNp", pan === "np");
     if (!pan) { if (d) d.classList.remove("on"); return; }
     if (!d) {
       d = document.createElement("div"); d.className = "mnPan"; d.innerHTML = '<div class="mnPanIn"></div>'; lay.append(d);
@@ -19544,7 +19529,6 @@ function sceneDe(text){
   async function agit(a, v, t){
     if (a === "ferme") { ferme(); return; }
     if (a === "vers") { ouvre(v); return; }
-    if (a === "ryt") { const R = window.__mnRythme; if (R.on()) { R.stop(); toast("Rythme coupé"); } else toast(await R.start() ? "Micro actif : la constellation suit le rythme" : "Micro refusé : la constellation respire doucement"); peintPan(); return; }
     if (a === "rq0") { REC = null; peintPan(); return; }
     if (a === "cherche") { const el = document.getElementById("mnQ"); cherche(el ? el.value : ""); return; }
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
@@ -19663,7 +19647,7 @@ body.maison #hint{opacity:0}
 #mnLay .mnEnCours .ctl button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.16);color:var(--fg);background:transparent;font-size:15px;font-family:inherit}
 #mnLay .mnEnCours .ctl .gros{width:56px;height:56px;background:rgba(46,184,196,.85);border:0;color:#021013;font-size:18px}
 body.maison.mnVeille:not(.mnReveil) #mnLay .mnEnCours{opacity:.35}
-body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
+body.maison.mnNp #mnLay .mnEnCours,body.maison.mnNp #mnLay .mnDe,body.maison.tiroir-ouvert #mnLay .mnEnCours,body.maison.tiroir-ouvert #mnLay .mnCards,body.maison.tiroir-ouvert #mnLay .mnNuit{opacity:0!important;pointer-events:none!important}
 #mnLay .mnEnCours,#mnLay .mnEnCours .pc{transition:opacity 1.2s,width .5s,height .5s}
 html:has(body.maison),body.maison{height:100%;min-height:0!important;overflow:hidden}
 body.maison{box-sizing:border-box}
@@ -20206,17 +20190,20 @@ function jvRapportDemarrage(dep, L){
 @keyframes mnDrop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(9px);opacity:0}}
 @keyframes mnPulse{0%,100%{opacity:.55}50%{opacity:.85}}
 #mnLay .mnHorloge .dr{animation:mnDrift 7s ease-in-out infinite}
-#mnLay .mnHorloge .dp{animation:mnDrop 1.1s linear infinite}
+@keyframes mnGl{0%{transform:translateY(0) scale(.3);opacity:0}12%{transform:translateY(0) scale(1);opacity:1}52%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(36px) scale(.75);opacity:0}}
+@keyframes mnTr{0%,52%{opacity:0}62%{opacity:.55}100%{opacity:0}}
+#mnLay .mnHorloge .gl{animation:mnGl var(--d) cubic-bezier(.4,0,.9,.7) infinite;animation-delay:var(--dl);transform-box:fill-box;transform-origin:center}
+#mnLay .mnHorloge .gl .tr{animation:mnTr var(--d) linear infinite;animation-delay:var(--dl)}
 #mnLay .mnHorloge .fl{animation:mnDrop 2.6s linear infinite}
 #mnLay .mnHorloge .pu{animation:mnPulse 5s ease-in-out infinite}
 #mnLay .mnDe{position:absolute;right:40px;bottom:calc(80px + var(--sab));width:var(--mnCol);height:calc(var(--mnDeH, 128px) + 16px);pointer-events:auto;overflow:hidden;perspective:700px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:opacity 1.2s}
-#mnLay .mnDeR{position:absolute;left:calc(var(--mnCol) * .1);top:0;width:calc(var(--mnCol) * .8);height:calc(100% - 16px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+#mnLay .mnDeR{position:absolute;left:calc(var(--mnCol) * .03);top:0;width:calc(var(--mnCol) * .94);height:calc(100% - 16px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
 #mnLay .mnDeF{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px;background:rgba(8,26,34,.72);border:1px solid rgba(150,220,230,.3);color:var(--fg);font:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:opacity .4s,border-color .4s;padding:0 8px}
 #mnLay .mnDeF.av{border-color:rgba(232,182,74,.75)}
-#mnLay .mnDeF svg{width:30px;height:30px;fill:none;stroke:#cfe9ee;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#mnLay .mnDeF svg{width:38px;height:38px;fill:none;stroke:#cfe9ee;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #mnLay .mnDeF.on svg{stroke:#f2cd82;filter:drop-shadow(0 0 8px rgba(214,158,58,.6))}
-#mnLay .mnDeF b{font-weight:400;font-size:17px}
-#mnLay .mnDeF em{font-style:normal;font-size:13px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnDeF b{font-weight:400;font-size:20px}
+#mnLay .mnDeF em{font-style:normal;font-size:15px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mnLay .mnDeF.on em{color:#f2cd82}
 #mnLay .mnDePts{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:8px}
 #mnLay .mnDePts i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.28)}
@@ -20236,7 +20223,10 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   function horloge(lay){
     H = document.createElement("div"); H.className = "mnHorloge"; H.setAttribute("aria-hidden", "true");
     const s = svgEl("svg", { viewBox: "0 0 200 200", fill: "none" });
-    const pluie = Array.from({ length: 26 }, (_, i) => `<path class="dp" style="animation-delay:${((i * 37) % 100) / 100}s" d="M${32 + (i * 53) % 136} ${30 + (i * 71) % 130} l-3 9" stroke="rgba(158,240,248,.55)" stroke-width="1.2" stroke-linecap="round"/>`).join("");
+    const gouttes = Array.from({ length: 9 }, (_, i) => { const x = 40 + (i * 47) % 120, y = 40 + (i * 61) % 80, r = 2.6 + (i % 3) * .8, d = 5.5 + (i % 4) * 1.3;
+      return `<g class="gl" style="--d:${d}s;--dl:-${((i * 1.7) % d).toFixed(1)}s"><line class="tr" x1="${x}" y1="${y - 2}" x2="${x}" y2="${y - 17 - r * 2}" stroke="rgba(190,235,245,.45)" stroke-width="${(r * .55).toFixed(1)}" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${r}" fill="rgba(170,225,238,.16)" stroke="rgba(205,242,250,.6)" stroke-width=".6"/><ellipse cx="${x - r * .3}" cy="${y - r * .35}" rx="${r * .35}" ry="${r * .22}" fill="rgba(255,255,255,.75)"/></g>`; }).join("");
+    const fines = Array.from({ length: 34 }, (_, i) => `<circle cx="${28 + (i * 83) % 144}" cy="${28 + (i * 47) % 144}" r="${[.5, .7, .9][i % 3]}" fill="rgba(200,240,250,.38)"/>`).join("");
+    const pluie = fines + gouttes;
     const neige = Array.from({ length: 28 }, (_, i) => `<circle class="fl" style="animation-delay:${((i * 41) % 260) / 100}s" cx="${32 + (i * 59) % 136}" cy="${30 + (i * 67) % 130}" r="${[1.2, 1.6, 2][i % 3]}" fill="rgba(255,255,255,.8)"/>`).join("");
     const etoiles = Array.from({ length: 60 }, (_, i) => { const [x, y] = P(92, i * 6); return `<circle data-m="${i}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${i % 5 ? 1 : 1.7}"/>`; }).join("");
     s.innerHTML = `<defs><clipPath id="mnHq"><circle cx="100" cy="100" r="80"/></clipPath><radialGradient id="mnHs" cx="50%" cy="30%" r="60%"><stop offset="0" stop-color="#e8b64a" stop-opacity=".55"/><stop offset="1" stop-color="#e8b64a" stop-opacity="0"/></radialGradient></defs>
@@ -20337,7 +20327,7 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   function place(){
     const r = document.documentElement.style, W = window.innerWidth, col = Math.round((W - 80 - 3 * 18) / 4);
     r.setProperty("--mnCol", col + "px");
-    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.max(118, g ? g.offsetHeight : 128) + "px");
+    const g = document.querySelector("#mnLay .mnCards > .mnCard"); r.setProperty("--mnDeH", Math.round(Math.max(118, g ? g.offsetHeight : 128) * 1.33) + "px");
     if (D) tourne(face, true);
   }
   function monte(){
