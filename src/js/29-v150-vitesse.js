@@ -179,17 +179,16 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const AC = window.AudioContext || window.webkitAudioContext; micA = new AC(); try { await micA.resume(); } catch (e) {}
       micAn = micA.createAnalyser(); micAn.fftSize = 1024; micAn.smoothingTimeConstant = .55; micA.createMediaStreamSource(s).connect(micAn);
-      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; LS.set("copilote_rythme", 1); return true;
+      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; return true;
     } catch (e) { return false; }
   }
-  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; LS.set("copilote_rythme", 0); }
+  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; }
   function micNiveau(){
     if (micA && micA.state === "suspended") { try { micA.resume(); } catch (e) {} }
     micAn.getByteFrequencyData(micD); let s = 0; for (let i = 1; i <= 6; i++) s += micD[i]; s /= 6 * 255;
     micMax = Math.max(s, micMax * .997, .06); return Math.pow(Math.min(1, s / micMax), 2);
   }
   window.__mnRythme = { start: micStart, stop: micStop, on: () => micOn };
-  if (LS.get("copilote_rythme", 0)) { micStart().then(ok => { if (!ok) document.addEventListener("pointerdown", () => { if (LS.get("copilote_rythme", 0)) micStart(); }, { once: true }); }); }
   function musMaj(t){
     const M = window.__mnMus || {}, on = !!M.on;
     musCouleur(on ? M.img || "" : "");

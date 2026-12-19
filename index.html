@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 196;
+window.NESTOR_BUILD = 197;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 196;
+const TEMPO_BUILD = 197;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -18884,17 +18884,16 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const AC = window.AudioContext || window.webkitAudioContext; micA = new AC(); try { await micA.resume(); } catch (e) {}
       micAn = micA.createAnalyser(); micAn.fftSize = 1024; micAn.smoothingTimeConstant = .55; micA.createMediaStreamSource(s).connect(micAn);
-      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; LS.set("copilote_rythme", 1); return true;
+      micD = new Uint8Array(micAn.frequencyBinCount); micS = s; micOn = true; return true;
     } catch (e) { return false; }
   }
-  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; LS.set("copilote_rythme", 0); }
+  function micStop(){ try { if (micS) micS.getTracks().forEach(t => t.stop()); if (micA) micA.close(); } catch (e) {} micS = micA = micAn = null; micOn = false; }
   function micNiveau(){
     if (micA && micA.state === "suspended") { try { micA.resume(); } catch (e) {} }
     micAn.getByteFrequencyData(micD); let s = 0; for (let i = 1; i <= 6; i++) s += micD[i]; s /= 6 * 255;
     micMax = Math.max(s, micMax * .997, .06); return Math.pow(Math.min(1, s / micMax), 2);
   }
   window.__mnRythme = { start: micStart, stop: micStop, on: () => micOn };
-  if (LS.get("copilote_rythme", 0)) { micStart().then(ok => { if (!ok) document.addEventListener("pointerdown", () => { if (LS.get("copilote_rythme", 0)) micStart(); }, { once: true }); }); }
   function musMaj(t){
     const M = window.__mnMus || {}, on = !!M.on;
     musCouleur(on ? M.img || "" : "");
