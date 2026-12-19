@@ -557,9 +557,9 @@ function sceneDe(text){
     const s = T ? T.state : "", prev = cineVu;
     cineVu = s;
     if (cineAuto && LS.get("copilote_lum_manuel", 0) > cineAuto) { cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); }   // un geste sur une lampe arrête le mode auto
-    if (s === "playing" && prev !== "playing" && /netflix|prime video|disney|apple tv|^tv$/i.test(app) && nuitAuto(new Date()) && ambTout().cinema) { cineAuto = Date.now(); ambiance("cinema", true).catch(() => {}); }
-    else if (cineAuto && s === "paused" && prev !== "paused") { const S = LS.get(LUM_SNAP, null), T = ambTout().travail; cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); else if (T) ambJoue(T).catch(() => {}); }
-    else if (cineAuto && s !== "playing" && s !== "paused") { const S = LS.get(LUM_SNAP, null); cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); }
+    if (s === "playing" && prev !== "playing" && /netflix|prime video|disney|apple tv|^tv$/i.test(app) && nuitAuto(new Date()) && (LS.get(SCN_CINE, null) || ambTout().cinema)) { cineAuto = Date.now(); if (LS.get(SCN_CINE, null)) cinemaScene(LS.get(SCN_CINE, null)).catch(() => {}); else ambiance("cinema", true).catch(() => {}); }
+    else if (cineAuto && s === "paused" && prev !== "paused") { const S = LS.get(LUM_SNAP, null), T = ambTout().travail; cineAuto = 0; LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); else if (T) ambJoue(T).catch(() => {}); }
+    else if (cineAuto && s !== "playing" && s !== "paused") { const S = LS.get(LUM_SNAP, null); cineAuto = 0; LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); }
   }
   /* 19/12/2026 · les lampes allumées prennent la couleur de la pochette (interrupteur dans la fenêtre Lumières), après 3 s de stabilité */
   const POCH_LS = "copilote_lum_pochette";
@@ -785,7 +785,7 @@ function sceneDe(text){
         clearTimeout(pT); pT = setTimeout(() => agit("vol", el.value, el.dataset.e || joueur), 250);
       });
       d.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mnQ") { e.preventDefault(); cherche(e.target.value); e.target.blur(); } });
-      d.addEventListener("change", e => { const el = e.target; if (el.dataset && (el.dataset.a === "lum" || el.dataset.a === "couleur")) agit(el.dataset.a, el.value, el.dataset.v); if (el.dataset && el.dataset.a === "pochette") { LS.set(POCH_LS, el.checked); pochApp = ""; } });
+      d.addEventListener("change", e => { const el = e.target; if (el.dataset && (el.dataset.a === "lum" || el.dataset.a === "couleur")) agit(el.dataset.a, el.value, el.dataset.v); if (el.dataset && el.dataset.a === "sceneDyn") LS.set(SCN_DYN, el.checked); if (el.dataset && el.dataset.a === "sceneVit") LS.set(SCN_VIT, +el.value);if (el.dataset && el.dataset.a === "pochette") { LS.set(POCH_LS, el.checked); pochApp = ""; } });
       window.addEventListener("pointerup", () => { glisse = 0; });
     }
     d.classList.add("on"); d.classList.toggle("np", pan === "np");
@@ -801,6 +801,20 @@ function sceneDe(text){
   let ambSave = false;   // mode « Enregistrer comme ambiance » ouvert dans la fenêtre Lumières
   const LUM_MODE = "copilote_mode", LUM_SNAP = "copilote_lum_snap";
   const marqueManuel = () => LS.set("copilote_lum_manuel", Date.now());
+  /* 19/12/2026 · scènes Hue (scene.* avec group_name) : rangée sous les ambiances ; scène cinéma choisie → lancée à la place de l'ambiance Cinéma */
+  const SCN_DYN = "copilote_scene_dyn", SCN_VIT = "copilote_scene_vit", SCN_ACT = "copilote_scene_active", SCN_CINE = "copilote_scene_cine";
+  const scenesHue = () => { const M = new Map(); for (const x of Object.values(E)) { if (!x || !String(x.entity_id).startsWith("scene.")) continue; const a = x.attributes || {}; if (!a.group_name || M.has(x.entity_id)) continue; M.set(x.entity_id, { e: x.entity_id, n: String(a.name || x.entity_id) }); } return [...M.values()].sort((p, q) => p.n.localeCompare(q.n, "fr")); };
+  const sceneDyn = () => LS.get(SCN_DYN, true) !== false;
+  const sceneVit = () => { const v = +LS.get(SCN_VIT, 60); return isNaN(v) ? 60 : Math.max(0, Math.min(100, v)); };
+  async function sceneLance(e){ return haServ("scene", "turn_on", { entity_id: e, dynamic: sceneDyn(), speed: sceneVit() }); }
+  async function cinemaScene(e){ if (!LS.get(LUM_MODE, null)) LS.set(LUM_SNAP, lumSnap()); LS.set(LUM_MODE, { m: "cinema", at: Date.now(), auto: true }); LS.set(SCN_ACT, e); return sceneLance(e); }
+  function sceneHtml(){
+    const L = scenesHue(); if (!L.length) return "";
+    const act = LS.get(SCN_ACT, null), cine = LS.get(SCN_CINE, null);
+    return `<div class="mnChips scn">${L.map(x => `<button data-a="scene" data-v="${S2e(x.e)}" class="${act === x.e ? "on" : ""}">${S2e(x.n)}</button><button data-a="sceneCine" data-v="${S2e(x.e)}" class="${cine === x.e ? "on" : ""}" aria-label="scène cinéma ${S2e(x.n)}">★ cinéma</button>`).join("")}</div>`
+      + `<div class="lgl"><span>Animée</span><input type="checkbox" data-a="sceneDyn" aria-label="scènes animées"${sceneDyn() ? " checked" : ""}></div>`
+      + `<div class="lgl"><span>Vitesse</span><input type="range" min="0" max="100" value="${sceneVit()}" data-a="sceneVit" aria-label="vitesse des scènes"></div>`;
+  }
   const roleLum = x => /\btv\b|t[ée]l[ée]|ruban|strip/i.test(x.n || "") ? "tv" : "salon";
   const couleurOk = e => (((st(e) || {}).attributes || {}).supported_color_modes || []).some(m => ["hs", "xy", "rgb"].includes(m));
   const pctDe = e => { const b = ((st(e) || {}).attributes || {}).brightness; return b != null ? Math.round(b / 255 * 100) : 100; };
@@ -826,7 +840,7 @@ function sceneDe(text){
     const L = haLampes().filter(x => st(x.e)), lum = L.filter(x => haDom(x.e) === "light" && allume(x.e)), act = (LS.get(LUM_MODE, null) || {}).m;
     const tuile = x => { const li = lum.some(y => y.e === x.e), c = li && couleurOk(x.e);
       return `<div class="lc"><button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>${li ? `<input type="range" min="1" max="100" value="${pctDe(x.e)}" data-a="lum" data-v="${S2e(x.e)}" aria-label="luminosité ${S2e(x.n)}">` : ""}${c ? `<input type="color" value="${hexDe(x.e)}" data-a="couleur" data-v="${S2e(x.e)}" aria-label="couleur ${S2e(x.n)}">` : ""}</div>`; };
-    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="${ambSave ? "ambEnr" : "ambiance"}" data-v="${k}" class="${act === k ? "on" : ""}${ambTout()[k] ? "" : " vide"}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div><div class="mnChips amb"><button data-a="ambSave" class="${ambSave ? "on" : ""}">${ambSave ? "Annuler" : "Enregistrer comme ambiance"}</button>${Object.keys(ambTout()).map(k => `<button data-a="ambDel" data-v="${k}" class="del">Effacer ${S2e((AMBIANCES[k] || {}).nom || k)}</button>`).join("")}</div>${ambSave ? `<p class="aide">Touche le nom sous lequel enregistrer l'état actuel des lampes (un nom déjà enregistré est remplacé).</p>` : ""}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
+    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="${ambSave ? "ambEnr" : "ambiance"}" data-v="${k}" class="${act === k ? "on" : ""}${ambTout()[k] ? "" : " vide"}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div>${sceneHtml()}<div class="mnChips amb"><button data-a="ambSave" class="${ambSave ? "on" : ""}">${ambSave ? "Annuler" : "Enregistrer comme ambiance"}</button>${Object.keys(ambTout()).map(k => `<button data-a="ambDel" data-v="${k}" class="del">Effacer ${S2e((AMBIANCES[k] || {}).nom || k)}</button>`).join("")}</div>${ambSave ? `<p class="aide">Touche le nom sous lequel enregistrer l'état actuel des lampes (un nom déjà enregistré est remplacé).</p>` : ""}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
   };
   function panTv(){
     const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
@@ -888,16 +902,19 @@ function sceneDe(text){
     if (a === "ambSave") { ambSave = !ambSave; peintPan(); return; }
     if (a === "ambEnr") { const sv = ambTout(); sv[v] = ambSnap(); LS.set(AMB_LS, sv); ambSave = false; toast("ambiance " + AMBIANCES[v].nom + " enregistrée"); peintPan(); return; }
     if (a === "ambDel") { const sv = ambTout(); delete sv[v]; LS.set(AMB_LS, sv); peintPan(); return; }
+    if (a === "scene") { marqueManuel(); LS.set(SCN_ACT, v); const rs = await sceneLance(v); if (rs && !rs.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(rs)); peintPan(); return; }
+    if (a === "sceneCine") { LS.set(SCN_CINE, LS.get(SCN_CINE, null) === v ? null : v); peintPan(); return; }
+    if (a === "sceneDyn" || a === "sceneVit") return;
     const tv = tvx(); let r = null;
     if (tv && ["tvPause", "tvVol", "app", "cmd"].includes(a) && !allume(tv.e)) {   // v172 : elle dort → on la réveille d'abord
       await haServ("media_player", "turn_on", { entity_id: tv.e }); await new Promise(z => setTimeout(z, 1500)); if (E[tv.e]) E[tv.e].state = "on";
     }
-    if (a === "lum") { marqueManuel(); r = await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
-    else if (a === "couleur") { marqueManuel(); const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
-    else if (a === "ambiance") { if (!ambTout()[v]) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); r = await ambiance(v); peintPan(); }
+    if (a === "lum") { marqueManuel(); LS.set(SCN_ACT, null); r =await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
+    else if (a === "couleur") { marqueManuel(); LS.set(SCN_ACT, null);const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
+    else if (a === "ambiance") { if (!ambTout()[v]) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); LS.set(SCN_ACT, null); r = await ambiance(v); peintPan(); }
     else if (a === "bonneNuit") { marqueManuel(); await maisonScene("nuit"); }
     else if (a === "absent") { marqueManuel(); LS.set(LUM_MODE, { m: "absent", at: Date.now(), auto: false }); await maisonScene("pars"); peintPan(); }
-    else if (a === "lampe") { marqueManuel(); if (haLampes().some(y => y.e === v)) r = haDom(v) === "light" && !allume(v) ? await haServ("light", "turn_on", { entity_id: v, color_temp_kelvin: kelvinHeure() }) : await haServ(haDom(v), "toggle", { entity_id: v }); }
+    else if (a === "lampe") { marqueManuel(); LS.set(SCN_ACT, null);if (haLampes().some(y => y.e === v)) r = haDom(v) === "light" && !allume(v) ? await haServ("light", "turn_on", { entity_id: v, color_temp_kelvin: kelvinHeure() }) : await haServ(haDom(v), "toggle", { entity_id: v }); }
     else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
     else if (a === "tvPause" && tv) r = await haServ("media_player", "media_play_pause", { entity_id: tv.e });
     else if (a === "tvVol" && tv) r = await haServ("media_player", v === "plus" ? "volume_up" : "volume_down", { entity_id: tv.e });
