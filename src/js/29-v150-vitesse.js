@@ -490,7 +490,7 @@ const SCENES_PH = {
   nuit: ["bonne nuit", "je vais me coucher", "je vais dormir", "je vais au lit", "je file au lit", "je me couche"],
   jour: ["bonjour", "bon matin", "je suis reveille", "je suis reveillee", "je suis debout", "je me leve"],
   pars: ["je pars", "je m'en vais", "j'y vais", "je sors", "je quitte la maison", "je sors de la maison", "je pars de la maison"],
-  rentre: ["je rentre", "je suis rentre", "je suis rentree", "me voila", "je suis de retour", "je suis la", "je suis a la maison", "je suis chez moi"]
+  rentre: ["je rentre", "je reviens", "je suis revenu", "je suis revenue", "je suis de retour a la maison", "je suis rentre", "je suis rentree", "me voila", "je suis de retour", "je suis la", "je suis a la maison", "je suis chez moi"]
 };
 const SCENES_MOTS = ["nestor", "s'il te plait", "s'il vous plait", "merci", "eteins tout", "tu peux tout eteindre", "tout eteindre", "eteins les lumieres", "eteins la lumiere",
   "a demain", "a plus tard", "a plus", "allez", "bon", "ok", "voila", "salut", "bisous"];
