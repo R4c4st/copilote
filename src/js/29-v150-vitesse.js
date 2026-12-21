@@ -468,8 +468,6 @@ async function maisonScene(nom){
   if (nom === "rentre") {
     dortPose(false, "retour"); partiPose(false);
     let chauf = ""; try { if (jvNetOn()) { const r = await jvChauffeRetour(); chauf = r.dit; if (!r.ok) rate.push(r.dit); } } catch (e) { rate.push("le chauffage n'a pas pu repasser en marche"); }
-    let nuit = false; try { nuit = nuitAuto(new Date()); } catch (e) {}
-    if (cx && nuit) { const L = haLampes(), x = L.find(y => /salon|s[ée]jour/i.test(y.n + " " + (y.p || ""))) || L[0]; if (x) ok(await haServ(haDom(x.e), "turn_on", { entity_id: x.e }), x.n); }
     return { dit: "Bon retour, monsieur." + (chauf && !rate.length ? " " + chauf[0].toUpperCase() + chauf.slice(1) + "." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "nuit") {
