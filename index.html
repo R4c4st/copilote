@@ -1056,7 +1056,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 210;
+window.NESTOR_BUILD = 211;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1179,7 +1179,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 210;
+const TEMPO_BUILD = 211;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
@@ -17456,7 +17456,7 @@ async function haLireEntites(){
     const e = haEid(s && s.entity_id), d = haDom(e), at = (s && s.attributes) || {};
     if (!e || !HA_PERM[d]) return null;
     if (d === "sensor" && !(at.device_class === "temperature" || /°c/i.test(String(at.unit_of_measurement || "")))) return null;
-    return { e, d, nom: haNomNet(at.friendly_name || e), etat: moCut(String(s.state || ""), 20) };
+    return { e, d, nom: haNomNet(at.friendly_name || e), etat: moCut(String(s.state || ""), 20), g: at.is_hue_group === true };
   }).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d) || a.nom.localeCompare(b.nom, "fr")).slice(0, 200);
   HA_LUES = L; return { ok: true, L };
 }
@@ -17894,6 +17894,8 @@ async function haPaint(){
   const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mettez l'appli à jour."
     : NATIVE && nat < HA_NATIF_MIN ? "Mettez l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
     : NATIVE && ipClair && ipClair !== HA_IP_CLAIR ? HA_CLEAR_IP.replace(" Rien n'a été fait.", "") : "";
+  const masq = lumMasque(), cochees = new Set(L.map(x => x.e));
+  const lumDet = (HA_LUES ? HA_LUES.filter(y => y.d === "light" && !y.g) : Object.values((window.__mnMaison && window.__mnMaison.E && window.__mnMaison.E()) || {}).filter(x => x && String(x.entity_id).startsWith("light.") && !(x.attributes && x.attributes.is_hue_group === true)).map(x => ({ e: x.entity_id, nom: haNomNet((x.attributes && x.attributes.friendly_name) || x.entity_id) }))).filter(y => !cochees.has(y.e));
   const tvs = L.filter(x => haDom(x.e) === "media_player" && x.a.includes("onoff")), lps = L.filter(x => x.a.includes("onoff") && haDom(x.e) !== "media_player");
   const parti = x => !!HA_EXISTE && !HA_EXISTE.has(x.e), partis = L.filter(parti);
   const ligne = x => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(x.n)}</span>${parti(x) ? ' <b style="color:#ff8c8c;font-weight:400">· n\'existe plus</b>' : ""}${x.p ? " · " + S2(x.p) : ""} · ${S2(x.a.map(a => HA_PERM_NOM[a]).join(", "))}${x.c ? " · toujours confirmer" : ""} <button data-har="${S2(x.e)}" style="margin-left:8px">retirer</button></p>`;
@@ -17911,6 +17913,7 @@ async function haPaint(){
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
     ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun pour l'instant.</p>`}${partis.length ? `<button id="haPartis" style="margin-top:6px">retirer ${partis.length > 1 ? "les " + partis.length + " appareils" : "l'appareil"} qui n'existe${partis.length > 1 ? "nt" : ""} plus</button>` : ""}
     ${cx ? `<div class="foot" style="margin-top:8px"><span></span><button id="haLire">choisir dans Home Assistant</button></div>` : ""}${choix}
+    <div class="sub" style="margin-top:14px">Lumières détectées</div>${lumDet.length ? lumDet.map(x => `<label class="small" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" class="haMq" value="${S2(x.e)}" style="width:auto"${masq.includes(x.e) ? " checked" : ""}> <span>${S2(x.nom)} · masquer</span></label>`).join("") : `<p class="small" style="margin:6px 0">Elles apparaissent ici après « choisir dans Home Assistant » (ou à l'ouverture de l'écran maison). Les groupes de pièces Hue sont ignorés.</p>`}
     <div class="sub" style="margin-top:14px">Réponse maison</div>
     <select id="haRep" style="margin-top:6px"><option value="silence">Silence (un éclat doré suffit)</option><option value="bref">Très bref (« Fait. », « OK. »…)</option><option value="normal">Phrase normale (« Oui, monsieur. »)</option></select>
     <p class="small" style="margin:4px 0">Quand tout a réussi. Un échec est toujours dit, avec le nom de l'appareil.</p>
@@ -17937,6 +17940,7 @@ async function haPaint(){
   const ob = $("haOff"); if (ob) ob.onclick = async () => { if (!ob.dataset.sur) { ob.dataset.sur = "1"; ob.textContent = "sûr ? touchez encore"; return; } await haCxOublie(); toast("connexion oubliée"); haPaint(); };
   const hp = $("haPartis"); if (hp) hp.onclick = async () => { if (!hp.dataset.sur) { hp.dataset.sur = "1"; hp.textContent = "sûr ? touchez encore"; return; } await haListeEcrit(haListe().filter(x => !HA_EXISTE || HA_EXISTE.has(x.e))); haPaint(); };
   box.querySelectorAll("[data-har]").forEach(b => b.onclick = async () => { if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ?"; return; } await haListeEcrit(haListe().filter(x => x.e !== b.dataset.har)); haPaint(); });
+  box.querySelectorAll(".haMq").forEach(c => c.onchange = () => { const m = lumMasque().filter(e => e !== c.value); if (c.checked) m.push(c.value); LS.set(LUM_MASQUE, m); });
   const lb = $("haLire"); if (lb) lb.onclick = async () => { lb.textContent = "je lis…"; const r = await haLireEntites(); if (!r.ok) toast(r.dit, "", null, 7000); haPaint(); };
   const cn = $("haChoixNo"); if (cn) cn.onclick = () => { HA_LUES = null; haPaint(); };
   const co = $("haChoixOk"); if (co) co.onclick = async () => {
@@ -19136,7 +19140,39 @@ async function haWs(cmds, ms){
   });
 }
 async function haServ(dom, srv, data){ return haReq("POST", "/api/services/" + dom + "/" + srv, data || {}, 8000); }
-const haLampes = () => haListe().filter(x => ["light", "switch", "input_boolean"].includes(haDom(x.e)) && x.a.includes("onoff"));
+/* 22/12/2026 · les lumières sont détectées toutes seules : la liste cochée + tous les light.* lus dans Home Assistant (sauf masqués et groupes de pièces Hue) */
+const LUM_MASQUE = "copilote_lum_masque";
+const lumMasque = () => { const m = LS.get(LUM_MASQUE, []); return Array.isArray(m) ? m : []; };
+function haLampesDe(S){
+  const L = haListe().filter(x => ["light", "switch", "input_boolean"].includes(haDom(x.e)) && x.a.includes("onoff")), vu = new Set(L.map(x => x.e)), mq = lumMasque();
+  for (const x of Object.values(S || {})) {
+    if (!x || !/^light\.[a-z0-9_]+$/.test(String(x.entity_id)) || vu.has(x.entity_id) || mq.includes(x.entity_id) || (x.attributes && x.attributes.is_hue_group === true)) continue;
+    const n = haNomNet((x.attributes && x.attributes.friendly_name) || x.entity_id); if (n.length < 2) continue;
+    vu.add(x.entity_id); L.push({ e: x.entity_id, n, a: ["onoff"], p: "" });
+  }
+  return L;
+}
+const haLampes = () => haLampesDe(window.__mnMaison && window.__mnMaison.E ? window.__mnMaison.E() : null);
+const SCN_JOURNAL = "copilote_scene_journal";
+/* 22/12/2026 · vérification en arrière-plan après « pars » / « nuit » : relit Home Assistant, réessaie sans transition ce qui reste allumé, note le résultat */
+async function lumVerifie(scene, T){
+  const pause = ms => new Promise(z => setTimeout(z, ms));
+  const allumees = async () => { const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) return null; const S = {}; for (const x of r.data) if (x && x.entity_id) S[x.entity_id] = x; return haLampesDe(S).filter(x => S[x.e] && S[x.e].state === "on"); };
+  const J = { at: Date.now(), scene, rate: [], reessaye: [] };
+  try {
+    await pause((T + 8) * 1000);
+    let L = await allumees();
+    if (L && L.length) {
+      J.reessaye = L.map(x => x.n);
+      for (const x of L) await haServ(haDom(x.e), "turn_off", { entity_id: x.e });
+      await pause(8000); L = await allumees();
+    }
+    J.rate = L ? L.map(x => x.n) : [];
+    LS.set(SCN_JOURNAL, J);
+    try { window.__mnMaison && window.__mnMaison.lit(); } catch (e) {}
+    if (J.rate.length) toast("Encore allumée : " + J.rate.join(", "));
+  } catch (e) {}
+}
 const haTele = () => haListe().find(x => haDom(x.e) === "media_player" && x.a.includes("onoff") && /t[ée]l[ée]|tv|apple ?tv/i.test(x.n + " " + x.e)) || null;
 const haLecteurs = () => haListe().filter(x => haDom(x.e) === "media_player" && (x.a.includes("lecture") || x.a.includes("volume")) && x !== haTele());
 function dortPose(v, pourquoi){
@@ -19157,10 +19193,13 @@ async function maisonScene(nom){
   const fait = [], rate = [];
   const ok = (r, quoi) => { (r && r.ok ? fait : rate).push(quoi); };
   const toutEteindre = async () => {
-    for (const x of haLampes()) ok(await haServ(haDom(x.e) === "input_boolean" ? "input_boolean" : haDom(x.e), "turn_off", haDom(x.e) === "light" ? { entity_id: x.e, transition: 120 } : { entity_id: x.e }), x.n);
+    const T = nom === "pars" ? 0 : 30;
+    ok(await haServ("light", "turn_off", { entity_id: "all", transition: T }), "les lumières");
+    for (const x of haLampes()) if (haDom(x.e) !== "light") ok(await haServ(haDom(x.e), "turn_off", { entity_id: x.e }), x.n);
     const tv = (window.__mnMaison && window.__mnMaison.tv && window.__mnMaison.tv()) || haTele(); if (tv) ok(await haServ("media_player", "turn_off", { entity_id: tv.e }), tv.n);
     for (const x of haLecteurs()) { try { await haServ("media_player", "media_pause", { entity_id: x.e }); } catch (e) {} }
     try { await haServ("media_player", "media_pause", { entity_id: "all" }); } catch (e) {}   // 13/12/2026 : toute la musique en cours (Music Assistant, HomePod groupés), pas seulement les lecteurs de sa liste
+    lumVerifie(nom, T).catch(() => {});
   };
   const cx = await haCxLit().catch(() => null);
   if (nom === "pars") {
@@ -19244,7 +19283,9 @@ function sceneDe(text){
     return haErrCourt(r) + (r.status ? " (" + r.status + ")" : "");
   }
   const trouve = re => Object.keys(E).find(k => re.test(k)) || "";
-  async function lit(){
+  let litOn = false;
+  async function lit(){ if (litOn) return; litOn = true; try { await litCore(); } finally { litOn = false; } }
+  async function litCore(){
     if (!document.body.classList.contains("maison")) return;
     const cx = await haCxLit().catch(() => null); if (!cx) return;
     const r = await haReq("GET", "/api/states", undefined, 9000); if (!r.ok || !Array.isArray(r.data)) { window.__haErr = haErrIpad(r, cx); clearTimeout(rT); rT = setTimeout(lit, Math.min(20e3, 4e3 * ++rN)); return; }   // v179 : la vraie cause, et on réessaie vite
@@ -19253,16 +19294,46 @@ function sceneDe(text){
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
     decide(); cinema(); pochette(); peint();
   }
-  /* 19/12/2026 · cinéma auto : Apple TV en lecture (Netflix, Prime Video, Disney+, Apple TV) le soir → ambiance cinéma ; pause → lumières d'avant (sinon ambiance travail) ; reprise → cinéma de nouveau ; arrêt → lumières d'avant */
-  let cineVu = "", cineAuto = 0;   // cineAuto : heure du déclenchement auto (0 = inactif)
+  /* 22/12/2026 · un seul état « cinéma » (copilote_cine), lancé à la main ou en auto, qui survit à un rechargement :
+     pause → lumières d'avant (sinon ambiance travail) ; reprise → cinéma de nouveau, sans nouveau snapshot ; arrêt → lumières d'avant, état effacé */
+  const CINE_LS = "copilote_cine", FILM_RE = /netflix|prime video|disney|apple tv|^tv$/i;
+  let cineVu = "";
+  async function cineDebut(auto){
+    const sc = LS.get(SCN_CINE, null), T = tvx(), s = T && st(T.e) ? st(T.e).state : "";
+    LS.set(CINE_LS, { at: Date.now(), auto: !!auto, etat: s === "paused" ? "pause" : "lecture", vu: s === "playing" || s === "paused" });
+    return sc ? cinemaScene(sc) : ambiance("cinema", true);
+  }
+  async function cineFin(restaure){
+    const S = LS.get(LUM_SNAP, null);
+    LS.set(CINE_LS, null); LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null);
+    return restaure && S ? lumRestore(S) : null;
+  }
   function cinema(){
-    const tv = tvx(), T = tv && st(tv.e), app = T && T.attributes ? String(T.attributes.app_name || "") : "";
-    const s = T ? T.state : "", prev = cineVu;
+    const tv = tvx(), T = tv && st(tv.e); if (!T) return;
+    const app = T.attributes ? String(T.attributes.app_name || "") : "", s = T.state, prev = cineVu, film = FILM_RE.test(app), C = LS.get(CINE_LS, null);
     cineVu = s;
-    if (cineAuto && LS.get("copilote_lum_manuel", 0) > cineAuto) { cineAuto = 0; LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); }   // un geste sur une lampe arrête le mode auto
-    if (s === "playing" && prev !== "playing" && /netflix|prime video|disney|apple tv|^tv$/i.test(app) && nuitAuto(new Date()) && (LS.get(SCN_CINE, null) || ambTout().cinema)) { cineAuto = Date.now(); if (LS.get(SCN_CINE, null)) cinemaScene(LS.get(SCN_CINE, null)).catch(() => {}); else ambiance("cinema", true).catch(() => {}); }
-    else if (cineAuto && s === "paused" && prev !== "paused") { const S = LS.get(LUM_SNAP, null), T = ambTout().travail; cineAuto = 0; LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); else if (T) ambJoue(T).catch(() => {}); }
-    else if (cineAuto && s !== "playing" && s !== "paused") { const S = LS.get(LUM_SNAP, null); cineAuto = 0; LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); if (S) lumRestore(S).catch(() => {}); }
+    if (C && LS.get("copilote_lum_manuel", 0) > C.at) { cineFin(false); return; }   // un geste sur une lampe suspend le cinéma jusqu'à la prochaine entrée en lecture
+    if (!C) {
+      if (s === "playing" && prev !== "playing" && film && nuitAuto(new Date()) && (LS.get(SCN_CINE, null) || ambTout().cinema)) cineDebut(true).catch(() => {});
+      return;
+    }
+    if (s === "playing" || s === "paused") C.vu = true;
+    if (C.vu && (s !== "playing" && s !== "paused" || (C.auto && s === "playing" && app && !film))) { cineFin(C.etat !== "pause").catch(() => {}); return; }
+    if (s === "paused" && C.etat !== "pause") {
+      C.etat = "pause"; LS.set(CINE_LS, C); LS.set(SCN_ACT, null);
+      const S = LS.get(LUM_SNAP, null), W = ambTout().travail;
+      if (S) lumRestore(S).catch(() => {}); else if (W) ambJoue(W).catch(() => {});
+    } else if (s === "playing" && C.etat === "pause") {
+      C.etat = "lecture"; LS.set(CINE_LS, C);
+      const sc = LS.get(SCN_CINE, null), A = ambTout().cinema;
+      if (sc) { LS.set(SCN_ACT, sc); sceneLance(sc).catch(() => {}); } else if (A) ambJoue(A).catch(() => {});
+    } else if (C.vu) LS.set(CINE_LS, C);
+  }
+  function lumLigne(){
+    const J = LS.get(SCN_JOURNAL, null), C = LS.get(CINE_LS, null); let o = "";
+    if (J && J.at) { const h = new Date(J.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); o += `<p class="aide">Dernière scène : ${S2e(J.scene === "nuit" ? "bonne nuit" : "je pars")} à ${h}, ${J.rate && J.rate.length ? "encore allumée : " + S2e(J.rate.join(", ")) + (J.reessaye && J.reessaye.length ? " (réessayé)" : "") : "toutes éteintes"}</p>`; }
+    if (C) o += `<p class="aide">Cinéma : ${C.etat === "pause" ? "en pause" : "en lecture"}${C.auto ? " (auto)" : ""}</p>`;
+    return o;
   }
   /* 19/12/2026 · les lampes allumées prennent la couleur de la pochette (interrupteur dans la fenêtre Lumières), après 3 s de stabilité */
   const POCH_LS = "copilote_lum_pochette";
@@ -19324,6 +19395,39 @@ function sceneDe(text){
     u = String(u || ""); if (!u) return "";
     if (u[0] === "/") { const cx = HA_CX || {}, base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url); return base ? base + u : ""; }
     return /^https?:\/\//.test(u) ? u : "";
+  }
+  /* 22/12/2026 · pochettes de musique : l'image est demandée à Home Assistant avec le jeton (proxy du lecteur), rendue en blob (même origine) ;
+     sinon l'adresse directe si elle est en https. Un seul blob gardé, clé = lecteur + titre + adresse ; window.__mnImgDiag dit pourquoi elle manque (jamais le jeton). */
+  const PIM = { k: "", u: "", ko: false };
+  window.__mnImgDiag = "";
+  function pochMus(e){
+    const x = e && st(e), A = (x && x.attributes) || {};
+    if (!A.entity_picture) { window.__mnImgDiag = "aucune image"; return ""; }
+    const k = [e, A.media_title || "", A.entity_picture].join("|");
+    if (PIM.k !== k) {
+      PIM.k = k; PIM.ko = false; if (PIM.u) { try { URL.revokeObjectURL(PIM.u); } catch (z) {} PIM.u = ""; }
+      pochCharge(e, k).catch(() => {});
+    }
+    if (PIM.u) return PIM.u;
+    if (PIM.ko) { const d = imUrl(A.entity_picture); return /^https:/.test(d) ? d : ""; }
+    return "";
+  }
+  async function pochCharge(e, k){
+    let u = "", diag = "échec";
+    try {
+      const cx = await haCxLit(); if (!cx) throw new Error("x");
+      const base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url);
+      if (location.protocol === "https:" && /^http:/i.test(base || "")) diag = "http bloquée";
+      else {
+        const r = await fetch(base + "/api/media_player_proxy/" + e, { headers: { Authorization: "Bearer " + cx.tok } });
+        if (r.status === 401 || r.status === 403) diag = "401";
+        else if (!r.ok) diag = "erreur " + r.status;
+        else { const b = await r.blob(); if (b.size && /^image\//.test(b.type)) { u = URL.createObjectURL(b); diag = "ok"; } else diag = "aucune image"; }
+      }
+    } catch (z) {}
+    if (PIM.k !== k) { if (u) URL.revokeObjectURL(u); return; }
+    PIM.u = u; PIM.ko = !u; window.__mnImgDiag = diag;
+    try { const ec = document.querySelector("#mnLay .mnEnCours"); if (ec) ec.dataset.k = ""; peint(); } catch (z) {}
   }
   const fond = u => u ? ` style="background-image:url('${S2e(u.replace(/['"()\\\s<>]/g, c => encodeURIComponent(c)))}')"` : "";
   // les enceintes : celles de Music Assistant (demandées à Home Assistant), sinon les lecteurs autorisés ; jamais la télé
@@ -19400,15 +19504,16 @@ function sceneDe(text){
     const jouant = P.find(x => st(x.e).state === "playing");
     if (jouant && !["playing", "paused"].includes((st(joueur) || {}).state)) joueur = jouant.e;
     const Jx = st(joueur), vis = !!Jx && ["playing", "paused"].includes(Jx.state);
-    window.__mnMus = { on: !!Jx && Jx.state === "playing", img: Jx && Jx.attributes ? imUrl(Jx.attributes.entity_picture) : "" };
+    const pim = Jx && Jx.attributes ? pochMus(joueur) : "";
+    window.__mnMus = { on: !!Jx && Jx.state === "playing", img: pim };
     let ec = lay.querySelector(".mnEnCours");
     if (!vis) { if (ec) ec.remove(); }
     else {
       if (!ec) { ec = document.createElement("div"); ec.className = "mnEnCours"; lay.append(ec);
         ec.onclick = e => { e.stopPropagation(); const b = e.target.closest("button[data-a]"); if (b) agit(b.dataset.a); else if (e.target.closest(".pc")) ouvre("np"); }; }
-      const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state, A.shuffle].join("|");
+      const A = Jx.attributes || {}, cle = [joueur, A.entity_picture, A.media_title, A.media_artist, Jx.state, A.shuffle, pim].join("|");
       if (ec.dataset.k !== cle) { ec.dataset.k = cle;
-        ec.innerHTML = `<div class="pc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
+        ec.innerHTML = `<div class="pc"${fond(pim)}>${A.entity_picture && pim ? "" : ICO.mus}</div><b>${S2e(A.media_title || "En lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span>
           <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${Jx.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>`; }
     }
     if (pan === "mus" || pan === "np") { const k = joueur + "|" + (Jx && Jx.attributes ? Jx.attributes.media_title : "") + "|" + (Jx ? Jx.state : ""); if (k !== faK) { faK = k; faLit(); } }
@@ -19450,7 +19555,8 @@ function sceneDe(text){
   const mmss = x => Math.floor(x / 60) + ":" + String(Math.floor(x % 60)).padStart(2, "0");
   function panNp(){
     const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), q = npPos(A, J.state);
-    return `<div class="npc"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div>
+    const pim = pochMus(joueur);
+    return `<div class="npc"${fond(pim)}>${pim ? "" : ICO.mus}</div>
       <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
       ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}
       <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>
@@ -19550,7 +19656,7 @@ function sceneDe(text){
     const L = haLampes().filter(x => st(x.e)), lum = L.filter(x => haDom(x.e) === "light" && allume(x.e)), act = (LS.get(LUM_MODE, null) || {}).m;
     const tuile = x => { const li = lum.some(y => y.e === x.e), c = li && couleurOk(x.e);
       return `<div class="lc"><button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>${li ? `<input type="range" min="1" max="100" value="${pctDe(x.e)}" data-a="lum" data-v="${S2e(x.e)}" aria-label="luminosité ${S2e(x.n)}">` : ""}${c ? `<input type="color" value="${hexDe(x.e)}" data-a="couleur" data-v="${S2e(x.e)}" aria-label="couleur ${S2e(x.n)}">` : ""}</div>`; };
-    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="${ambSave ? "ambEnr" : "ambiance"}" data-v="${k}" class="${act === k ? "on" : ""}${ambTout()[k] ? "" : " vide"}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div>${sceneHtml()}<div class="mnChips amb"><button data-a="ambSave" class="${ambSave ? "on" : ""}">${ambSave ? "Annuler" : "Enregistrer comme ambiance"}</button>${Object.keys(ambTout()).map(k => `<button data-a="ambDel" data-v="${k}" class="del">Effacer ${S2e((AMBIANCES[k] || {}).nom || k)}</button>`).join("")}</div>${ambSave ? `<p class="aide">Touche le nom sous lequel enregistrer l'état actuel des lampes (un nom déjà enregistré est remplacé).</p>` : ""}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
+    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="${ambSave ? "ambEnr" : "ambiance"}" data-v="${k}" class="${act === k ? "on" : ""}${ambTout()[k] ? "" : " vide"}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div>${lumLigne()}${sceneHtml()}<div class="mnChips amb"><button data-a="ambSave" class="${ambSave ? "on" : ""}">${ambSave ? "Annuler" : "Enregistrer comme ambiance"}</button>${Object.keys(ambTout()).map(k => `<button data-a="ambDel" data-v="${k}" class="del">Effacer ${S2e((AMBIANCES[k] || {}).nom || k)}</button>`).join("")}</div>${ambSave ? `<p class="aide">Touche le nom sous lequel enregistrer l'état actuel des lampes (un nom déjà enregistré est remplacé).</p>` : ""}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
   };
   function panTv(){
     const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
@@ -19592,14 +19698,14 @@ function sceneDe(text){
     return `<div class="vols"><label class="ens"><span>ensemble</span><input type="range" min="0" max="100" value="${moy}" data-e="*"></label>${V.map(x => `<label><span>${S2e(x.n)}</span><input type="range" min="0" max="100" value="${x.v}" data-e="${S2e(x.e)}"></label>`).join("")}</div>`;
   }
   function panMus(){
-    const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state);
+    const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), joue = ["playing", "paused"].includes(J.state), pim = pochMus(joueur);
     return `<h3>Musique</h3><div class="mz"><div class="mg">
-        <div class="lt"><div class="ph"${fond(imUrl(A.entity_picture))}>${A.entity_picture ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
+        <div class="lt"><div class="ph"${fond(pim)}>${pim ? "" : ICO.mus}</div><div><b>${S2e(A.media_title || "Rien en lecture")}</b><span>${S2e(A.media_artist || A.media_album_name || "")}</span></div></div>
         <div class="ctl"><button data-a="prec" aria-label="précédent">${MN_IC.prec}</button><button data-a="pause" class="gros" aria-label="lecture ou pause">${J.state === "playing" ? MN_IC.pause : MN_IC.lire}</button><button data-a="suiv" aria-label="suivant">${MN_IC.suiv}</button><button data-a="alea" aria-label="lecture aléatoire"${A.shuffle === true ? ' class="on"' : ""}>${MN_IC.alea}</button></div>
         ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
-        ${faHtml()}<div class="mnChips"><button data-a="vers" data-v="np">Plein écran</button></div><p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>
+        ${faHtml()}<div class="mnChips"><button data-a="vers" data-v="np">Plein écran</button></div><p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>${joue && !pim && window.__mnImgDiag ? `<p class="aide" style="font-size:11px;color:#888">image : ${S2e(window.__mnImgDiag)}</p>` : ""}
       </div><div class="md"><div class="rq"><input id="mnQ" type="search" enterkeyhint="search" placeholder="Chercher un titre, un artiste, un album" value="${S2e(REC ? REC.q : "")}" autocomplete="off"><button data-a="cherche">Chercher</button>${REC ? `<button data-a="rq0" aria-label="effacer">✕</button>` : ""}</div>${REC ? recHtml() : bibHtml()}</div></div>`;
   }
   async function agit(a, v, t){
@@ -19622,6 +19728,11 @@ function sceneDe(text){
     }
     if (a === "lum") { marqueManuel(); LS.set(SCN_ACT, null); r =await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
     else if (a === "couleur") { marqueManuel(); LS.set(SCN_ACT, null);const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
+    else if (a === "ambiance" && v === "cinema") {
+      if (LS.get(CINE_LS, null)) { marqueManuel(); r = await cineFin(true); }
+      else { if (!ambTout().cinema && !LS.get(SCN_CINE, null)) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); LS.set(SCN_ACT, null); r = await cineDebut(false); }
+      peintPan();
+    }
     else if (a === "ambiance") { if (!ambTout()[v]) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); LS.set(SCN_ACT, null); r = await ambiance(v); peintPan(); }
     else if (a === "bonneNuit") { marqueManuel(); await maisonScene("nuit"); }
     else if (a === "absent") { marqueManuel(); LS.set(LUM_MODE, { m: "absent", at: Date.now(), auto: false }); await maisonScene("pars"); peintPan(); }
@@ -19777,13 +19888,13 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
     document.head.appendChild(s);
   }
   setInterval(() => { if (pan && pan !== "np" && Date.now() - panT > 30e3) ferme(); }, 3000);   // la grande fenêtre se ferme seule après 30 s sans toucher
-  setInterval(() => { if (!document.hidden) lit(); }, 20e3);
+  setInterval(() => { const T = tvx(), s = T && st(T.e) ? st(T.e).state : ""; if (!document.hidden && (s === "playing" || s === "paused" || Date.now() - lu >= 19e3)) lit(); }, 5e3);   // 22/12/2026 : 5 s quand la télé est en lecture ou en pause, 20 s sinon
   setInterval(npTic, 1000);
   setInterval(() => { if (document.body.classList.contains("maison")) decide(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
   window.addEventListener("pageshow", () => { rN = 0; lit(); });
-  window.__mnMaison = { monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
+  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------

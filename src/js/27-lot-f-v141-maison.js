@@ -203,7 +203,7 @@ async function haLireEntites(){
     const e = haEid(s && s.entity_id), d = haDom(e), at = (s && s.attributes) || {};
     if (!e || !HA_PERM[d]) return null;
     if (d === "sensor" && !(at.device_class === "temperature" || /°c/i.test(String(at.unit_of_measurement || "")))) return null;
-    return { e, d, nom: haNomNet(at.friendly_name || e), etat: moCut(String(s.state || ""), 20) };
+    return { e, d, nom: haNomNet(at.friendly_name || e), etat: moCut(String(s.state || ""), 20), g: at.is_hue_group === true };
   }).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d) || a.nom.localeCompare(b.nom, "fr")).slice(0, 200);
   HA_LUES = L; return { ok: true, L };
 }
@@ -641,6 +641,8 @@ async function haPaint(){
   const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mettez l'appli à jour."
     : NATIVE && nat < HA_NATIF_MIN ? "Mettez l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
     : NATIVE && ipClair && ipClair !== HA_IP_CLAIR ? HA_CLEAR_IP.replace(" Rien n'a été fait.", "") : "";
+  const masq = lumMasque(), cochees = new Set(L.map(x => x.e));
+  const lumDet = (HA_LUES ? HA_LUES.filter(y => y.d === "light" && !y.g) : Object.values((window.__mnMaison && window.__mnMaison.E && window.__mnMaison.E()) || {}).filter(x => x && String(x.entity_id).startsWith("light.") && !(x.attributes && x.attributes.is_hue_group === true)).map(x => ({ e: x.entity_id, nom: haNomNet((x.attributes && x.attributes.friendly_name) || x.entity_id) }))).filter(y => !cochees.has(y.e));
   const tvs = L.filter(x => haDom(x.e) === "media_player" && x.a.includes("onoff")), lps = L.filter(x => x.a.includes("onoff") && haDom(x.e) !== "media_player");
   const parti = x => !!HA_EXISTE && !HA_EXISTE.has(x.e), partis = L.filter(parti);
   const ligne = x => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(x.n)}</span>${parti(x) ? ' <b style="color:#ff8c8c;font-weight:400">· n\'existe plus</b>' : ""}${x.p ? " · " + S2(x.p) : ""} · ${S2(x.a.map(a => HA_PERM_NOM[a]).join(", "))}${x.c ? " · toujours confirmer" : ""} <button data-har="${S2(x.e)}" style="margin-left:8px">retirer</button></p>`;
@@ -658,6 +660,7 @@ async function haPaint(){
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
     ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun pour l'instant.</p>`}${partis.length ? `<button id="haPartis" style="margin-top:6px">retirer ${partis.length > 1 ? "les " + partis.length + " appareils" : "l'appareil"} qui n'existe${partis.length > 1 ? "nt" : ""} plus</button>` : ""}
     ${cx ? `<div class="foot" style="margin-top:8px"><span></span><button id="haLire">choisir dans Home Assistant</button></div>` : ""}${choix}
+    <div class="sub" style="margin-top:14px">Lumières détectées</div>${lumDet.length ? lumDet.map(x => `<label class="small" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" class="haMq" value="${S2(x.e)}" style="width:auto"${masq.includes(x.e) ? " checked" : ""}> <span>${S2(x.nom)} · masquer</span></label>`).join("") : `<p class="small" style="margin:6px 0">Elles apparaissent ici après « choisir dans Home Assistant » (ou à l'ouverture de l'écran maison). Les groupes de pièces Hue sont ignorés.</p>`}
     <div class="sub" style="margin-top:14px">Réponse maison</div>
     <select id="haRep" style="margin-top:6px"><option value="silence">Silence (un éclat doré suffit)</option><option value="bref">Très bref (« Fait. », « OK. »…)</option><option value="normal">Phrase normale (« Oui, monsieur. »)</option></select>
     <p class="small" style="margin:4px 0">Quand tout a réussi. Un échec est toujours dit, avec le nom de l'appareil.</p>
@@ -684,6 +687,7 @@ async function haPaint(){
   const ob = $("haOff"); if (ob) ob.onclick = async () => { if (!ob.dataset.sur) { ob.dataset.sur = "1"; ob.textContent = "sûr ? touchez encore"; return; } await haCxOublie(); toast("connexion oubliée"); haPaint(); };
   const hp = $("haPartis"); if (hp) hp.onclick = async () => { if (!hp.dataset.sur) { hp.dataset.sur = "1"; hp.textContent = "sûr ? touchez encore"; return; } await haListeEcrit(haListe().filter(x => !HA_EXISTE || HA_EXISTE.has(x.e))); haPaint(); };
   box.querySelectorAll("[data-har]").forEach(b => b.onclick = async () => { if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ?"; return; } await haListeEcrit(haListe().filter(x => x.e !== b.dataset.har)); haPaint(); });
+  box.querySelectorAll(".haMq").forEach(c => c.onchange = () => { const m = lumMasque().filter(e => e !== c.value); if (c.checked) m.push(c.value); LS.set(LUM_MASQUE, m); });
   const lb = $("haLire"); if (lb) lb.onclick = async () => { lb.textContent = "je lis…"; const r = await haLireEntites(); if (!r.ok) toast(r.dit, "", null, 7000); haPaint(); };
   const cn = $("haChoixNo"); if (cn) cn.onclick = () => { HA_LUES = null; haPaint(); };
   const co = $("haChoixOk"); if (co) co.onclick = async () => {

@@ -167,7 +167,7 @@ def s11(pg):
     pg.evaluate("localStorage.removeItem('copilote_parti'); JV.busy = false; cvSend('je pars', {})")
     ok = attend(pg, "((LS.get('copilote_parti', null) || {}).v) === true") and (pg.wait_for_timeout(1200) or True)
     vus = ha_services[avant:]
-    lum = any("turn_off" in x and "lampe_salon" in x for x in vus); musique = any("media_pause" in x and '"all"' in x for x in vus)
+    lum = any(x.startswith("light/turn_off") and ('"all"' in x or "lampe_salon" in x) for x in vus); musique = any("media_pause" in x and '"all"' in x for x in vus)
     return ok and lum and musique, "écran maison prévenu : %s · lumières : %s · musique : %s" % ("oui" if ok else "non", "oui" if lum else "non", "oui" if musique else "non")
 
 EVTS = "() => [...(LS.get('copilote_jrn_att', []) || []), ...[...MEM.jrn.values()].flatMap(o => o.e || [])]"

@@ -88,7 +88,7 @@ with sync_playwright() as p:
         assert any(a.startswith("light/turn_on") and '"rgb_color":[255,0,0]' in a and '"transition":1' in a for a in appels), appels
     def s6():   # bonne nuit : extinction progressive des lampes
         del appels[:]; pg.click(".mnPan [data-a=bonneNuit]"); pg.wait_for_timeout(800)
-        assert any(a.startswith("light/turn_off") and '"transition":120' in a for a in appels), appels
+        assert any(a.startswith("light/turn_off") and '"entity_id":"all"' in a and '"transition":30' in a for a in appels), appels
         assert not any(a.startswith("switch/turn_off") and "transition" in a for a in appels), appels
     def s7():   # lampe éteinte : allumée avec une température selon l'heure
         del appels[:]; pg.evaluate("document.querySelector(\".mnPan button[data-a=lampe][data-v='light.lampe_couloir']\").click()"); pg.wait_for_timeout(600)

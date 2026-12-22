@@ -134,7 +134,7 @@ with sync_playwright() as p:
         pg = nouvelle_page(b, etat_de_depart(), errs); ouvre_lampes(pg)
         del appels[:]
         pg.evaluate("document.querySelector(\".mnPan button[data-a=absent]\").click()"); pg.wait_for_timeout(800)
-        assert any(a.startswith("light/turn_off") and '"transition":120' in a for a in appels), appels
+        assert any(a.startswith("light/turn_off") and '"entity_id":"all"' in a and '"transition":0' in a for a in appels), appels
         mode = pg.evaluate("localStorage.getItem('copilote_mode')") or ""
         assert '"m":"absent"' in mode, mode
         pg.close()
