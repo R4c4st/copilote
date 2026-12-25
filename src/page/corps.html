@@ -250,6 +250,9 @@
   <p class="small">Sans clé, Nestor trie seul avec ses règles. Avec, c'est Claude qui comprend, découpe et range — en s'appuyant sur la fiche ci-dessous et sur vos corrections.</p>
     <div class="lab">Plafond mensuel de la conversation (Claude Sonnet)</div>
     <input id="cvCapIn" type="number" min="1" max="200" step="1" inputmode="numeric">
+  <div class="lab">Affiches sur l'écran maison (TMDB)</div>
+  <input type="password" id="sTmdb" placeholder="clé API ou jeton d'accès TMDB" autocomplete="off">
+  <p class="small">Sert quand l'Apple TV ne donne pas d'image : Nestor cherche l'affiche par le titre. Données TMDB ; Nestor n'est ni approuvé ni certifié par TMDB.</p>
   <div class="lab">Google Agenda</div>
   <p class="small" id="gState"></p>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="gAll" style="width:auto"> aussi les tâches avec une heure (rappels), pas seulement les rendez-vous</label>
@@ -440,7 +443,7 @@
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 211;
+window.NESTOR_BUILD = 212;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;

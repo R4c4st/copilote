@@ -308,7 +308,7 @@ $("aList").onchange = async () => {
 $("aMore").onclick = () => { appsAll = !appsAll; paintApps(); };
 $("mSet").onclick = () => openReglages();
 const openSettings = () => {
-  $("sKey").value = CFG.key || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
+  $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
   $("sMsId").value = CFG.msId || ""; $("sBook").value = CFG.bookWords == null ? "golf" : CFG.bookWords; $("sCal").checked = CFG.calSync !== false; paintG();
   $("sMsState").textContent = MS.rt || MS.at ? `connecté : ${MS.user || "Outlook"}. En espace perso, Nestor relève vos mails à l'ouverture (toutes les 20 min max) et via « mails » sous le rond. Les réservations sont lues dans tous les cas.` : "Collez l'ID de votre autorisation Microsoft (voir le guide), puis « connecter Outlook ». Nestor lit vos mails sans jamais en envoyer, déplacer ni supprimer.";
   const P = SPACE === "perso";
@@ -325,7 +325,7 @@ const openSettings = () => {
   try { paintFond(); } catch (e) {}
 };
 $("vMode").onchange = paintVox;
-const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
+const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.tkey = $("sTmdb").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
   const capWas = CFG.vCap, keyWas = CFG.mkey;
   CFG.msgScope = $("sMsg").value; CFG.chatWho = $("sChat").value.trim(); CFG.vMode = $("vMode").value; CFG.mkey = $("vKey").value.trim(); LS.set("tempo_voxoff", null); CFG.vCap = +$("vCap").value || 2; CFG.vMax = +$("vMax").value || 120; CFG.vSay = $("vSay").value; CFG.vAuto = $("vAuto").checked;
   if (CFG.mkey && (CFG.vCap !== capWas || CFG.mkey !== keyWas)) voxSync(true);
@@ -341,7 +341,7 @@ $("sNotif").onclick = async () => {
   enablePush();
 };
 $("sExp").onclick = () => {
-  const json = JSON.stringify({ S, CFG: Object.assign({}, CFG, { key: "", mkey: "" }) }, null, 1);
+  const json = JSON.stringify({ S, CFG: Object.assign({}, CFG, { key: "", mkey: "", tkey: "" }) }, null, 1);
   if (NATIVE) { tn("shareFile", { name: "tempo-" + today() + ".json", text: json, mime: "application/json", title: "Enregistrer la sauvegarde" }); return; }
   const b = new Blob([json], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "tempo-" + today() + ".json"; a.click();
@@ -349,7 +349,7 @@ $("sExp").onclick = () => {
 $("sImp").onclick = () => $("sFile").click();
 $("sFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (j.S && j.S.items) { S = j.S; if (j.CFG) CFG = Object.assign(CFG, j.CFG, { key: CFG.key, mkey: CFG.mkey }); save(); saveCfg(); hide(); render(); toast("restauré"); } }
+  try { const j = JSON.parse(await f.text()); if (j.S && j.S.items) { S = j.S; if (j.CFG) CFG = Object.assign(CFG, j.CFG, { key: CFG.key, mkey: CFG.mkey, tkey: CFG.tkey }); save(); saveCfg(); hide(); render(); toast("restauré"); } }
   catch (err) { toast("fichier illisible"); }
 };
 

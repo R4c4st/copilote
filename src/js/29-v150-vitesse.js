@@ -689,21 +689,22 @@ function sceneDe(text){
   }
   /* 22/12/2026 · pochettes de musique : l'image est demandée à Home Assistant avec le jeton (proxy du lecteur), rendue en blob (même origine) ;
      sinon l'adresse directe si elle est en https. Un seul blob gardé, clé = lecteur + titre + adresse ; window.__mnImgDiag dit pourquoi elle manque (jamais le jeton). */
-  const PIM = { k: "", u: "", ko: false };
+  const PIMS = {};   // une image gardée par lecteur (la musique et la télé)
   window.__mnImgDiag = "";
-  function pochMus(e){
+  function pochMus(e, tele){
     const x = e && st(e), A = (x && x.attributes) || {};
-    if (!A.entity_picture) { window.__mnImgDiag = "aucune image"; return ""; }
-    const k = [e, A.media_title || "", A.entity_picture].join("|");
+    if (!A.entity_picture) { if (!tele) window.__mnImgDiag = "aucune image"; return ""; }
+    const PIM = PIMS[e] || (PIMS[e] = { k: "", u: "", ko: false }), k = [e, A.media_title || "", A.entity_picture].join("|");
     if (PIM.k !== k) {
       PIM.k = k; PIM.ko = false; if (PIM.u) { try { URL.revokeObjectURL(PIM.u); } catch (z) {} PIM.u = ""; }
-      pochCharge(e, k).catch(() => {});
+      pochCharge(e, k, tele).catch(() => {});
     }
     if (PIM.u) return PIM.u;
     if (PIM.ko) { const d = imUrl(A.entity_picture); return /^https:/.test(d) ? d : ""; }
     return "";
   }
-  async function pochCharge(e, k){
+  async function pochCharge(e, k, tele){
+    const PIM = PIMS[e];
     let u = "", diag = "échec";
     try {
       const cx = await haCxLit(); if (!cx) throw new Error("x");
@@ -717,7 +718,7 @@ function sceneDe(text){
       }
     } catch (z) {}
     if (PIM.k !== k) { if (u) URL.revokeObjectURL(u); return; }
-    PIM.u = u; PIM.ko = !u; window.__mnImgDiag = diag;
+    PIM.u = u; PIM.ko = !u; if (!tele) window.__mnImgDiag = diag;
     try { const ec = document.querySelector("#mnLay .mnEnCours"); if (ec) ec.dataset.k = ""; peint(); } catch (z) {}
   }
   const fond = u => u ? ` style="background-image:url('${S2e(u.replace(/['"()\\\s<>]/g, c => encodeURIComponent(c)))}')"` : "";
@@ -809,6 +810,7 @@ function sceneDe(text){
     }
     if (pan === "mus" || pan === "np") { const k = joueur + "|" + (Jx && Jx.attributes ? Jx.attributes.media_title : "") + "|" + (Jx ? Jx.state : ""); if (k !== faK) { faK = k; faLit(); } }
     if (pan) peintPan();
+    window.__mnAffiche && window.__mnAffiche();
   }
   // v195 · la suite de la file d'attente (Music Assistant ne donne à Home Assistant que le titre suivant)
   async function faLit(){
@@ -1185,7 +1187,7 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
   window.addEventListener("pageshow", () => { rN = 0; lit(); });
-  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
+  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, joueurs: () => { const T = tvx(); return { tv: T ? T.e : "", mus: enceintes().map(x => x.e), joueur }; }, image: pochMus, attend: e => !!PIMS[e] && !PIMS[e].u && !PIMS[e].ko, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
@@ -1562,7 +1564,7 @@ const CLES_ID = etatPartId("cles", 0).replace(/^(.{31})3/, "$14");   // e7a70000
 async function clesPublie(force){
   if (!MEM.key || !etatPubliant()) return;
   let ha = null; try { const c = await haCxLit(); if (c && c.url && c.tok) ha = { url: c.url, tok: c.tok, emp: c.emp || null, at: c.at || 0, ext: c.ext || "" }; } catch (e) {}
-  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null), parti: LS.get(PARTI_LS, null) };
+  const o = { k: "etat", v: 2, sp: "cles", gen: Date.now(), part: 0, parts: 1, cles: { key: "", mkey: "", net: JV_NET.cle || "", tkey: CFG.tkey || "" }, ha, fond: CFG.fondNom || "", dort: LS.get("copilote_dort", null), parti: LS.get(PARTI_LS, null) };
   const sig = JSON.stringify([o.cles, ha, o.fond, LS.get("copilote_dort", null), LS.get(PARTI_LS, null)]); if (!force && sig === etatSig.cles) return;
   await rowsPut([await memSeal(CLES_ID, o)]); etatSig.cles = sig;
   await memQ(q => { if (!q.w.includes(CLES_ID)) q.w.push(CLES_ID); });
@@ -1571,13 +1573,13 @@ async function clesPublie(force){
 async function clesApplique(){
   if (!recepteur() || !MEM.etat) return;
   const o = MEM.etat.get(CLES_ID); if (!o || !o.cles || o.gen === etatGenVu.cles) return;
-  const k = String(o.cles.key || ""), m = String(o.cles.mkey || "");
-  if (CFG.key !== k || CFG.mkey !== m) {
-    CFG.key = k; CFG.mkey = m; LS.set("zap_cfg", CFG);
+  const k = String(o.cles.key || ""), m = String(o.cles.mkey || ""), tm = String(o.cles.tkey || "");
+  if (CFG.key !== k || CFG.mkey !== m || (CFG.tkey || "") !== tm) {
+    CFG.key = k; CFG.mkey = m; CFG.tkey = tm; LS.set("zap_cfg", CFG);
   }
   { const n = String(o.cles.net || "");   // v168 : la clé Netatmo, pour le chauffage sur l'écran maison
     if ((JV_NET.cle || "") !== n) { JV_NET = n ? { cle: n } : {}; jvNetSave(); try { window.__mnSalon && window.__mnSalon.lit(true); } catch (e) {} }
-    try { if ($("sKey")) $("sKey").value = k; if ($("vKey")) $("vKey").value = m; } catch (e) {}
+    try { if ($("sKey")) $("sKey").value = k; if ($("vKey")) $("vKey").value = m; if ($("sTmdb")) $("sTmdb").value = tm; } catch (e) {}
   }
   try {
     if (o.ha && o.ha.url && o.ha.tok) { const x = { url: o.ha.url, tok: o.ha.tok, at: o.ha.at || Date.now() }; if (o.ha.emp) x.emp = o.ha.emp; if (o.ha.ext) x.ext = o.ha.ext; await kvSet(HA_KV, await memSeal(HA_KV, x)); HA_CX = x; HA_CXLU = true; HA_IDOK = null; }

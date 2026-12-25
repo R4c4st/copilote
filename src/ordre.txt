@@ -39,4 +39,5 @@ js/35-doublons.js
 js/36-localisation.js
 js/37-rapport-du-17-12.js
 js/37-prechauffe-dictee.js
+js/38-affiche-maison.js
 page/fin.html

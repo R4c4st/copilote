@@ -67,7 +67,7 @@ function heureNette(v){
 }
 function nettoieHeures(st){ try { (st && st.items || []).forEach(i => { if (i && i.time != null && typeof i.time !== "string") i.time = heureNette(i.time); }); } catch (e) {} return st; }
 nettoieHeures(S);
-let CFG = Object.assign({ key: "", ch: DEFAULT_CH, team: DEFAULT_TEAM, profile: DEFAULT_PROFILE, learn: [], contacts: DEFAULT_CONTACTS, style: DEFAULT_STYLE, silence: 3, vMode: "google", mkey: "", vCap: 2, vMax: 120, vSay: "auto", vAuto: false }, LS.get("zap_cfg", {}));
+let CFG = Object.assign({ key: "", ch: DEFAULT_CH, team: DEFAULT_TEAM, profile: DEFAULT_PROFILE, learn: [], contacts: DEFAULT_CONTACTS, style: DEFAULT_STYLE, silence: 3, vMode: "google", mkey: "", tkey: "", vCap: 2, vMax: 120, vSay: "auto", vAuto: false }, LS.get("zap_cfg", {}));
 if (!CFG.profile) CFG.profile = DEFAULT_PROFILE;
 const pickPer = () => Object.fromEntries(PER.map(k => [k, CFG[k]]));
 if (!CFG.sp) CFG.sp = { pro: pickPer(), perso: Object.assign({}, PERSO_DEFAULTS) };
@@ -106,7 +106,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 211;
+const TEMPO_BUILD = 212;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
