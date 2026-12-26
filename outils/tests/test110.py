@@ -61,6 +61,12 @@ with sync_playwright() as p:
         carte = pg.inner_text("#mnLay .tbC"); assert "Réunion d'agence" in carte and "Partir à 13h35" in carte, carte
     pg = ouvre(1280, 800); pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(2500)
     # une seule tuile ouverte, second toucher ou toucher ailleurs : refermée
+    # un panneau ouvert : la pochette s'efface au lieu de passer par-dessus
+    pg.evaluate("document.querySelector('#mnLay').insertAdjacentHTML('beforeend', '<div class=\"mnAffiche t\"><b>Titre</b></div>')")
+    vis = "getComputedStyle(document.querySelector('.mnAffiche.t')).visibility"
+    pg.click(".tbT[data-t=lum]"); pg.wait_for_timeout(1500); assert pg.evaluate(vis) == "hidden"
+    pg.click(".tbT[data-t=lum]"); pg.wait_for_timeout(1500); assert pg.evaluate(vis) == "visible"
+    pg.evaluate("document.querySelector('.mnAffiche.t').remove()")
     pg.click(".tbT[data-t=todo]"); assert "devis" in pg.inner_text(".tbP") and "Réunion" not in pg.inner_text(".tbP")
     pg.click(".tbT[data-t=mem]"); assert ouverts(pg) == 1 and "PV" in pg.inner_text(".tbP")
     pg.click(".tbT[data-t=mem]"); assert ouverts(pg) == 0

@@ -22031,6 +22031,7 @@ body.maison #mnLay .mnTem{max-width:none;white-space:nowrap}
 #mnLay .tbM svg{width:38px;height:38px}
 #mnLay .tbP{position:absolute;bottom:calc(148px + var(--sab));width:340px;max-height:60vh;overflow:auto;border-radius:28px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;background:rgba(10,18,32,.6)}
 #mnLay .tbP[hidden]{display:none}
+body.tbOuvert #mnLay .mnAffiche:not(.plein){opacity:0;visibility:hidden}
 #mnLay .tbP.todo{left:44px}#mnLay .tbP.mem{left:150px}#mnLay .tbP.rdv{left:300px}#mnLay .tbP.lum{right:300px}#mnLay .tbP.mai{right:150px}#mnLay .tbP.med{right:44px}
 #mnLay .tbP.meteo{right:40px;top:calc(294px + var(--sat));bottom:auto;width:500px;height:132px;padding:0 30px;flex-direction:row;justify-content:space-between;align-items:center}
 #mnLay .tbP.meteo div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px}
@@ -22129,7 +22130,7 @@ body.maison.tiroir-ouvert #mnLay [class^=tb],body.maison:has(#acts.show) #mnLay 
     const veille = [colis ? colis + " colis à récupérer" : "", L.retard.length ? L.retard.length + (L.retard.length > 1 ? " choses en retard" : " chose en retard") : ""].filter(Boolean);
     if (veille.length) c += `<i>À surveiller</i>${veille.map(t => `<span>${t}</span>`).join("")}`;
     met(q(".tbC"), c);
-    const P = q(".tbP"); P.hidden = !ouvert; P.className = "tbP tbV " + ouvert; if (ouvert) met(P, contenu(L));
+    const P = q(".tbP"); P.hidden = !ouvert; document.body.classList.toggle("tbOuvert", !!ouvert && ouvert !== "meteo"); P.className = "tbP tbV " + ouvert; if (ouvert) met(P, contenu(L));
   }
   function ouvre(k){
     ouvert = ouvert === k ? "" : k; clearTimeout(fermeT);
