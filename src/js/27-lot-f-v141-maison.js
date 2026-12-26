@@ -272,6 +272,7 @@ function haComprend(text){
   if (/^(?:scene bonjour|lance la scene bonjour|bonjour la maison|mets le brief sur la tele|lance le brief sur la tele|brief sur la tele)$/.test(n)) return { act: "bonjour" };
   if (HA_FUTUR.test(n)) return null;   // une programmation : pas une commande immédiate (Nestor ne programme rien)
   let m;
+  if ((m = n.match(/^(?:(?:mets|met|lance|active|passe en) )?(?:(?:l |la |le )?(?:ambiance|scene) |(?:le |en )?mode (?=(?:cinema|travail|lecture|repas|detente|soiree)$))(.+)$/))) return { act: "scene", q: m[1], L: [] };
   if (/\btemperature\b|\bil fait combien\b|\bcombien de degres\b|\bfait il (?:chaud|froid)\b/.test(n) && /\b(?:chez moi|a la maison|maison|ici|dedans|interieur)\b|\b(?:salon|chambre|cuisine|bureau|sejour|entree)\b/.test(n) && !/\bdehors\b|\bexterieur|\bmeteo\b/.test(n)) {
     const pc = haPieces().find(p => (" " + n + " ").includes(" " + p + " ")) || "";
     const L = haListe().filter(x => x.a.includes("lire") && (!pc || haN(x.p) === pc));
@@ -432,6 +433,7 @@ async function haFaireTexte(t){
   if (c.act === "bonjour") return haBonjour();
   if (c.act === "temp") return haLire(c);
   if (c.act === "musique") return haMusique(c);
+  if (c.act === "scene") return haSceneVoix(c.q);
   if (!c.L.length) {
     if (c.sans && c.sans.length) return { err: `${haNoms(c.sans)} : je n'ai pas le droit ${haDe(HA_VERBE[c.act] || "le lire")} (réglages › Connexions › Maison).` };
     try { jrnAdd("maison", { src: "maison", x: c.act + " · refusé (hors liste)" }); } catch (e) {}

@@ -1,4 +1,4 @@
-# lot 108 Lumières détectées toutes seules, extinction vérifiée, état cinéma unique (pause/reprise/arrêt), pochettes de musique par le proxy de Home Assistant — Home Assistant simulé, données fictives
+# lot 108 Lumières détectées toutes seules, extinction vérifiée, pochettes de musique par le proxy de Home Assistant — Home Assistant simulé, données fictives
 import json, os, sys
 from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
@@ -6,8 +6,6 @@ from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 PORT = 8770
-# ambiance Cinéma enregistrée (sans elle, le cinéma auto ne fait rien)
-AMB_SEED = "localStorage.setItem('copilote_ambiances', '" + json.dumps({"cinema": {"light.lampe_salon": {"on": True, "bri": 20, "k": 2200}, "light.lampe_tv_gauche": {"on": True, "bri": 50, "rgb": [70, 60, 200]}}}) + "');"
 NUIT = datetime(2026, 12, 19, 23, 0, tzinfo=timezone.utc)   # nuit (en France comme ailleurs)
 def etat_de_depart():
     return {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
@@ -58,7 +56,7 @@ def nouvelle_page(b, est, errs):
     pg.clock.install(time=NUIT)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(EXT + "/**", ha_de(est)); pg.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); " + AMB_SEED))
+    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"');"))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2000)
     pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(800)
     return pg
@@ -66,8 +64,6 @@ def ouvre_lampes(pg):
     pg.evaluate("document.querySelector('.mnTuile[data-p=lampes]').click()"); pg.wait_for_timeout(800)
 def lit(pg):
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(700)
-def appels_cinema(liste):
-    return [a for a in liste if a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     errs = []
@@ -111,35 +107,6 @@ with sync_playwright() as p:
         ouvre_lampes(pg)
         txt = pg.locator(".mnPan").inner_text()
         assert "Dernière scène : bonne nuit à" in txt and "encore allumée" in txt and "(réessayé)" in txt, txt[-300:]
-    def b1():   # cinéma auto, pause → état d'avant, reprise → cinéma sans nouveau snapshot, état gardé après rechargement, arrêt → état d'avant
-        E = etat_de_depart(); del appels[:]
-        pg = nouvelle_page(b, E, errs)
-        C = lsv(pg, "copilote_cine")
-        assert C and C["auto"] is True and appels_cinema(appels), (C, appels)
-        snap = pg.evaluate("localStorage.getItem('copilote_lum_snap')")
-        E["media_player.apple_tv"] = "paused"; del appels[:]; lit(pg)
-        assert lsv(pg, "copilote_cine")["etat"] == "pause" and any('"brightness_pct":100' in a for a in appels), appels
-        ouvre_lampes(pg); assert "Cinéma : en pause" in pg.locator(".mnPan").inner_text()
-        E["media_player.apple_tv"] = "playing"; del appels[:]; lit(pg)
-        assert appels_cinema(appels) and lsv(pg, "copilote_cine")["etat"] == "lecture", appels
-        assert pg.evaluate("localStorage.getItem('copilote_lum_snap')") == snap, "nouveau snapshot à la reprise"
-        pg.evaluate("window.__mnMaison.lit()")
-        E["media_player.apple_tv"] = "off"; del appels[:]; lit(pg)
-        assert any('"brightness_pct":100' in a for a in appels) and lsv(pg, "copilote_cine") is None and lsv(pg, "copilote_lum_snap") is None, (appels, lsv(pg, "copilote_cine"))
-        pg.close()
-    def b2():   # cinéma lancé à la main (bouton) : ne s'annule pas lui-même ; pause / arrêt s'appliquent aussi
-        E = etat_de_depart(); E["media_player.apple_tv"] = "off"
-        pg = nouvelle_page(b, E, errs); ouvre_lampes(pg); del appels[:]
-        pg.evaluate("document.querySelector(\".mnPan button[data-a=ambiance][data-v=cinema]\").click()"); pg.wait_for_timeout(800)
-        C = lsv(pg, "copilote_cine")
-        assert C and C["auto"] is False and appels_cinema(appels), (C, appels)
-        lit(pg); assert lsv(pg, "copilote_cine"), "annulé par lui-même ou par une télé éteinte"
-        E["media_player.apple_tv"] = "playing"; lit(pg)
-        E["media_player.apple_tv"] = "paused"; del appels[:]; lit(pg)
-        assert any('"brightness_pct":100' in a for a in appels) and lsv(pg, "copilote_cine")["etat"] == "pause", appels
-        E["media_player.apple_tv"] = "off"; lit(pg)
-        assert lsv(pg, "copilote_cine") is None
-        pg.close()
     def b3():   # lecture ou pause de la télé : relecture toutes les 5 s
         E = etat_de_depart(); pg = nouvelle_page(b, E, errs)
         n = []
@@ -167,12 +134,12 @@ with sync_playwright() as p:
             pg.close()
         finally: IMG["code"] = 200; ATTR["media_player.homepod_salon"]["entity_picture"] = "/api/media_player_proxy/media_player.homepod_salon?token=abc"
     E0 = etat_de_depart(); E0["media_player.apple_tv"] = "off"; S = {"E": E0}
-    def a1():   # télé éteinte pour ne pas déclencher le cinéma
+    def a1():   # télé éteinte
         pg = nouvelle_page(b, E0, errs); ouvre_lampes(pg); t = tuiles(pg)
         assert "Lampe Hue extra" in t and "Groupe salon" not in t and t.count("Lampe salon") == 1, t
         S["pg"] = pg
     for nom, fn in [("A1 lumières détectées", a1), ("A2 masquer", a2), ("A3 réglages", a3), ("A4 extinction vérifiée + journal", a4),
-                    ("B1 cinéma auto pause/reprise/arrêt", b1), ("B2 cinéma à la main", b2), ("B3 relecture 5 s", b3),
+                    ("B3 relecture 5 s", b3),
                     ("C1 pochette en blob", c1), ("C2 pochette 401", c2)]:
         essai(nom, fn)
     for nom, r, msg in resultats: print(f"{nom} : {r}" + (f" — {msg}" if msg else ""))

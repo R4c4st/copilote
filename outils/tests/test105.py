@@ -1,4 +1,4 @@
-# lot 105 Lumières : cinéma auto (Netflix le soir, pas Canal+), pause, arrêt, geste manuel, bouton Absent, interrupteur pochette — Home Assistant simulé, données fictives
+# lot 105 Lumières : pas de cinéma automatique (depuis la v213), bouton Absent, interrupteur pochette — Home Assistant simulé, données fictives
 import json, os, sys
 from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
@@ -6,8 +6,6 @@ from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 PORT = 8767
-# ambiance Cinéma enregistrée (sans elle, le cinéma auto ne fait rien)
-AMB_SEED = "localStorage.setItem('copilote_ambiances', '" + json.dumps({"cinema": {"light.lampe_salon": {"on": True, "bri": 20, "k": 2200}, "light.lampe_tv_gauche": {"on": True, "bri": 50, "rgb": [70, 60, 200]}}}) + "');"
 NUIT = datetime(2026, 12, 19, 23, 0, tzinfo=timezone.utc)   # nuit (en France comme ailleurs)
 def etat_de_depart():
     return {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
@@ -50,7 +48,7 @@ def nouvelle_page(b, est, errs):
     pg.clock.install(time=NUIT)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(EXT + "/**", ha_de(est)); pg.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); " + AMB_SEED))
+    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"');"))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2000)
     pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(800)
     return pg
@@ -58,8 +56,6 @@ def ouvre_lampes(pg):
     pg.evaluate("document.querySelector('.mnTuile[data-p=lampes]').click()"); pg.wait_for_timeout(800)
 def lit(pg):
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(700)
-def appels_cinema(liste):
-    return [a for a in liste if a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     errs = []
@@ -68,75 +64,19 @@ with sync_playwright() as p:
         try: fn(); resultats.append((nom, "ok", ""))
         except AssertionError as e: resultats.append((nom, "échec", str(e)[:300]))
         except Exception as e: resultats.append((nom, "erreur", str(e).splitlines()[0][:300]))
-    def s1():   # Netflix le soir : cinéma auto à l'entrée en lecture (une fois)
+    def s1():   # plus de cinéma automatique : Netflix en lecture, pause, arrêt → aucune lampe touchée
         del appels[:]
-        pg = nouvelle_page(b, E1, errs)
-        t = [a for a in appels if a.startswith("light/turn_on")]
-        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a and '"color_temp_kelvin":2200' in a for a in t), appels
-        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"brightness":50' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
-        assert not any("switch/" in a for a in appels), appels
-        S1["pg"] = pg
-    def s2():   # pause : retour à l'état de départ (lumRestore) ; ensuite l'arrêt ne refait rien
-        pg = S1["pg"]; del appels[:]
-        E1["media_player.apple_tv"] = "paused"; lit(pg)
-        assert not any('"brightness_pct":25' in a for a in appels), appels
-        assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_salon"' in a and '"brightness_pct":100' in a and '"rgb_color":[255,200,100]' in a for a in appels), appels
-        assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_tv_gauche"' in a and '"brightness_pct":39' in a for a in appels), appels
-        del appels[:]
-        E1["media_player.apple_tv"] = "off"; lit(pg)
-        assert not any(a.startswith("light/") for a in appels), appels
+        E1 = etat_de_depart(); pg = nouvelle_page(b, E1, errs)
+        for etat in ("paused", "playing", "off"):
+            E1["media_player.apple_tv"] = etat; lit(pg)
+        assert not any(a.startswith(("light/", "hue/", "scene/")) for a in appels), appels
         pg.close()
-    def s7():   # reprise après pause : le cinéma se réapplique (nouvel état de départ)
-        del appels[:]
-        E7 = etat_de_depart(); pg = nouvelle_page(b, E7, errs)
-        assert appels_cinema(appels), appels
-        E7["media_player.apple_tv"] = "paused"; lit(pg)
-        del appels[:]
-        E7["media_player.apple_tv"] = "playing"; lit(pg)
-        assert appels_cinema(appels), appels
-        pg.close()
-    def s8():   # pause d'une app Canal+ : rien ne se déclenche
-        del appels[:]
-        ATTR["media_player.apple_tv"]["app_name"] = "Canal+"
-        try:
-            E8 = etat_de_depart(); E8["media_player.apple_tv"] = "playing"
-            pg = nouvelle_page(b, E8, errs)
-            E8["media_player.apple_tv"] = "paused"; lit(pg)
-            assert not any(a.startswith("light/") for a in appels), appels
-            pg.close()
-        finally:
-            ATTR["media_player.apple_tv"]["app_name"] = "Netflix"
-    def s3():   # Canal+ : rien ne se déclenche
-        del appels[:]
-        ATTR["media_player.apple_tv"]["app_name"] = "Canal+"
-        try:
-            pg = nouvelle_page(b, dict(etat_de_depart()), errs)
-            assert not appels_cinema(appels), appels
-            pg.close()
-        finally:
-            ATTR["media_player.apple_tv"]["app_name"] = "Netflix"
-    def s4():   # geste manuel : le mode auto s'arrête ; il ne revient qu'à la prochaine entrée en lecture
-        del appels[:]
-        E4 = etat_de_depart(); pg = nouvelle_page(b, E4, errs)
-        assert appels_cinema(appels), appels
-        ouvre_lampes(pg)
-        del appels[:]
-        pg.evaluate("""(() => { const el = document.querySelector(".mnPan input[type=range][data-v='light.lampe_salon']"); el.value = 60; el.dispatchEvent(new Event('change', {bubbles: true})); })()"""); pg.wait_for_timeout(500)
-        del appels[:]
-        E4["media_player.apple_tv"] = "paused"; lit(pg)
-        assert not any('"brightness_pct":25' in a for a in appels), appels
-        del appels[:]
-        E4["media_player.apple_tv"] = "playing"; lit(pg)
-        assert appels_cinema(appels), appels
-        pg.close()
-    def s5():   # bouton Absent : tout s'éteint et le mode est gardé
+    def s5():   # bouton Absent : tout s'éteint
         del appels[:]
         pg = nouvelle_page(b, etat_de_depart(), errs); ouvre_lampes(pg)
         del appels[:]
         pg.evaluate("document.querySelector(\".mnPan button[data-a=absent]\").click()"); pg.wait_for_timeout(800)
         assert any(a.startswith("light/turn_off") and '"entity_id":"all"' in a and '"transition":0' in a for a in appels), appels
-        mode = pg.evaluate("localStorage.getItem('copilote_mode')") or ""
-        assert '"m":"absent"' in mode, mode
         pg.close()
     def s6():   # interrupteur pochette : les lampes allumées (pas les prises ni les éteintes) prennent la couleur
         del appels[:]
@@ -150,11 +90,7 @@ with sync_playwright() as p:
         assert not any('"entity_id":"light.lampe_couloir"' in a for a in appels), appels
         assert not any(a.startswith("switch/") for a in appels), appels
         pg.close()
-    S1 = {}
-    E1 = etat_de_depart()
-    for nom, fn in [("1 netflix le soir : cinéma auto", s1), ("2 pause : retour état de départ", s2), ("3 canal+ : pas de cinéma auto", s3),
-                    ("4 geste manuel arrête le mode auto", s4), ("5 bouton absent", s5), ("6 interrupteur pochette", s6),
-                    ("7 reprise : cinéma réappliqué", s7), ("8 pause canal+ : rien", s8)]:
+    for nom, fn in [("1 pas de cinéma automatique", s1), ("2 bouton absent", s5), ("3 interrupteur pochette", s6)]:
         essai(nom, fn)
     for nom, r, msg in resultats: print(f"{nom} : {r}" + (f" — {msg}" if msg else ""))
     print("erreurs de page :", errs)

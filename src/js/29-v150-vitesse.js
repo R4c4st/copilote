@@ -479,6 +479,28 @@ function partiPose(v){
   try { etatPlus(300); } catch (e) {}
   try { window.__mnMaison && window.__mnMaison.decide(); } catch (e) {}
 }
+/* toutes les scene.* de Home Assistant (celles de Hue ont group_name), relues avec les états */
+const SCN_DYN = "copilote_scene_dyn", SCN_VIT = "copilote_scene_vit", SCN_ACT = "copilote_scene_active";
+const sceneDyn = () => LS.get(SCN_DYN, true) !== false;
+const sceneVit = () => { const v = +LS.get(SCN_VIT, 60); return isNaN(v) ? 60 : Math.max(0, Math.min(100, v)); };
+const haScenesDe = S => Object.values(S || {}).filter(x => x && String(x.entity_id).startsWith("scene.") && x.state !== "unavailable")
+  .map(x => { const a = x.attributes || {}; return { e: x.entity_id, n: String(a.name || a.friendly_name || x.entity_id), f: String(a.friendly_name || ""), g: String(a.group_name || "") }; })
+  .sort((p, q) => p.n.localeCompare(q.n, "fr"));
+const haSceneLance = x => x.g ? haServ("hue", "activate_scene", { entity_id: x.e, dynamic: sceneDyn(), speed: sceneVit() }) : haServ("scene", "turn_on", { entity_id: x.e });
+/* à la voix : par son nom, avec ou sans la pièce, sans tenir compte des accents */
+async function haSceneVoix(q){
+  const r = await haReq("GET", "/api/states", undefined, 9000);
+  if (!r.ok || !Array.isArray(r.data)) return { err: "Home Assistant ne répond pas, monsieur." };
+  const S = {}; for (const x of r.data) if (x && x.entity_id) S[x.entity_id] = x;
+  const k = t => haN(t).replace(/\b(?:dans|de|du|la|le|au|l|d) /g, ""), v = k(q);
+  const L = haScenesDe(S).filter(x => [x.n, x.f, x.g + " " + x.n, x.n + " " + x.g].some(n => k(n) === v) || k(x.f).endsWith(" " + v));
+  if (!L.length) return { err: `La scène « ${q} » n'existe pas dans Home Assistant, monsieur.` };
+  if (L.length > 1) return { err: `Il y a plusieurs scènes « ${q} » (${L.map(x => x.g || x.f).join(", ")}) : précisez la pièce, monsieur.` };
+  const rs = await haSceneLance(L[0]);
+  if (!rs || !rs.ok) return { err: "Home Assistant n'a pas pu lancer la scène, monsieur." };
+  LS.set(SCN_ACT, L[0].e);
+  return { dit: `Scène ${L[0].n} lancée, monsieur.` };
+}
 /* les scènes : à la voix (« je pars », « je rentre », « bonne nuit », « bonjour »), sur le téléphone comme sur l'iPad, ou par les boutons */
 async function maisonScene(nom){
   const fait = [], rate = [];
@@ -583,47 +605,11 @@ function sceneDe(text){
     E = {}; for (const x of r.data) if (x && x.entity_id) E[x.entity_id] = x;
     lu = Date.now(); window.__haErr = ""; rN = 0;
     if (!MA || (!MA.p.length && Date.now() - maAt > 300e3)) await maLit();
-    decide(); cinema(); pochette(); peint();
-  }
-  /* 22/12/2026 · un seul état « cinéma » (copilote_cine), lancé à la main ou en auto, qui survit à un rechargement :
-     pause → lumières d'avant (sinon ambiance travail) ; reprise → cinéma de nouveau, sans nouveau snapshot ; arrêt → lumières d'avant, état effacé */
-  const CINE_LS = "copilote_cine", FILM_RE = /netflix|prime video|disney|apple tv|^tv$/i;
-  let cineVu = "";
-  async function cineDebut(auto){
-    const sc = LS.get(SCN_CINE, null), T = tvx(), s = T && st(T.e) ? st(T.e).state : "";
-    LS.set(CINE_LS, { at: Date.now(), auto: !!auto, etat: s === "paused" ? "pause" : "lecture", vu: s === "playing" || s === "paused" });
-    return sc ? cinemaScene(sc) : ambiance("cinema", true);
-  }
-  async function cineFin(restaure){
-    const S = LS.get(LUM_SNAP, null);
-    LS.set(CINE_LS, null); LS.set(SCN_ACT, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null);
-    return restaure && S ? lumRestore(S) : null;
-  }
-  function cinema(){
-    const tv = tvx(), T = tv && st(tv.e); if (!T) return;
-    const app = T.attributes ? String(T.attributes.app_name || "") : "", s = T.state, prev = cineVu, film = FILM_RE.test(app), C = LS.get(CINE_LS, null);
-    cineVu = s;
-    if (C && LS.get("copilote_lum_manuel", 0) > C.at) { cineFin(false); return; }   // un geste sur une lampe suspend le cinéma jusqu'à la prochaine entrée en lecture
-    if (!C) {
-      if (s === "playing" && prev !== "playing" && film && nuitAuto(new Date()) && (LS.get(SCN_CINE, null) || ambTout().cinema)) cineDebut(true).catch(() => {});
-      return;
-    }
-    if (s === "playing" || s === "paused") C.vu = true;
-    if (C.vu && (s !== "playing" && s !== "paused" || (C.auto && s === "playing" && app && !film))) { cineFin(C.etat !== "pause").catch(() => {}); return; }
-    if (s === "paused" && C.etat !== "pause") {
-      C.etat = "pause"; LS.set(CINE_LS, C); LS.set(SCN_ACT, null);
-      const S = LS.get(LUM_SNAP, null), W = ambTout().travail;
-      if (S) lumRestore(S).catch(() => {}); else if (W) ambJoue(W).catch(() => {});
-    } else if (s === "playing" && C.etat === "pause") {
-      C.etat = "lecture"; LS.set(CINE_LS, C);
-      const sc = LS.get(SCN_CINE, null), A = ambTout().cinema;
-      if (sc) { LS.set(SCN_ACT, sc); sceneLance(sc).catch(() => {}); } else if (A) ambJoue(A).catch(() => {});
-    } else if (C.vu) LS.set(CINE_LS, C);
+    decide(); pochette(); peint();
   }
   function lumLigne(){
-    const J = LS.get(SCN_JOURNAL, null), C = LS.get(CINE_LS, null); let o = "";
+    const J = LS.get(SCN_JOURNAL, null); let o = "";
     if (J && J.at) { const h = new Date(J.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); o += `<p class="aide">Dernière scène : ${S2e(J.scene === "nuit" ? "bonne nuit" : "je pars")} à ${h}, ${J.rate && J.rate.length ? "encore allumée : " + S2e(J.rate.join(", ")) + (J.reessaye && J.reessaye.length ? " (réessayé)" : "") : "toutes éteintes"}</p>`; }
-    if (C) o += `<p class="aide">Cinéma : ${C.etat === "pause" ? "en pause" : "en lecture"}${C.auto ? " (auto)" : ""}</p>`;
     return o;
   }
   /* 19/12/2026 · les lampes allumées prennent la couleur de la pochette (interrupteur dans la fenêtre Lumières), après 3 s de stabilité */
@@ -866,7 +852,7 @@ function sceneDe(text){
     if (p === "mus") { if (!MA || !MA.c) maLit().then(() => { peint(); bibLit(); }).catch(() => {}); else bibLit(); }   // v171 : on réessaie à chaque ouverture
     peintPan();
   }
-  function ferme(){ pan = ""; choixApps = false; ambSave = false; peintPan(); }
+  function ferme(){ pan = ""; choixApps = false; peintPan(); }
   function peintPan(){
     const lay = document.getElementById("mnLay"); if (!lay) return;
     let d = lay.querySelector(".mnPan");
@@ -897,32 +883,13 @@ function sceneDe(text){
     In.innerHTML = '<button class="x" data-a="ferme" aria-label="fermer">' + MN_IC.fermer + '</button>' + (pan === "lampes" ? panLampes() : pan === "tv" ? panTv() : pan === "np" ? panNp() : panMus());
     In.scrollTop = s1; const md2 = In.querySelector(".md"); if (md2) md2.scrollTop = s2;
   }
-  /* 19/12/2026 · lumières : curseurs, couleurs, ambiances, « bonne nuit » progressif */
-  const AMBIANCES = { cinema: { nom: "Cinéma" }, travail: { nom: "Travail" }, lecture: { nom: "Lecture" }, repas: { nom: "Repas" }, detente: { nom: "Détente" }, soiree: { nom: "Soirée" } };
-  const AMB_LS = "copilote_ambiances", ambTout = () => LS.get(AMB_LS, {});
-  let ambSave = false;   // mode « Enregistrer comme ambiance » ouvert dans la fenêtre Lumières
-  const LUM_MODE = "copilote_mode", LUM_SNAP = "copilote_lum_snap";
-  const marqueManuel = () => LS.set("copilote_lum_manuel", Date.now());
-  /* 19/12/2026 · scènes Hue (scene.* avec group_name) : rangée sous les ambiances ; scène cinéma choisie → lancée à la place de l'ambiance Cinéma */
-  const SCN_DYN = "copilote_scene_dyn", SCN_VIT = "copilote_scene_vit", SCN_ACT = "copilote_scene_active", SCN_CINE = "copilote_scene_cine";
-  const scenesHue = () => { const M = new Map(); for (const x of Object.values(E)) { if (!x || !String(x.entity_id).startsWith("scene.")) continue; const a = x.attributes || {}; if (!a.group_name || M.has(x.entity_id)) continue; M.set(x.entity_id, { e: x.entity_id, n: String(a.name || x.entity_id) }); } return [...M.values()].sort((p, q) => p.n.localeCompare(q.n, "fr")); };
-  const sceneDyn = () => LS.get(SCN_DYN, true) !== false;
-  const sceneVit = () => { const v = +LS.get(SCN_VIT, 60); return isNaN(v) ? 60 : Math.max(0, Math.min(100, v)); };
-  async function sceneLance(e){ return haServ("hue", "activate_scene", { entity_id: e, dynamic: sceneDyn(), speed: sceneVit() }); }
-  async function cinemaScene(e){ if (!LS.get(LUM_MODE, null)) LS.set(LUM_SNAP, lumSnap()); LS.set(LUM_MODE, { m: "cinema", at: Date.now(), auto: true }); LS.set(SCN_ACT, e); return sceneLance(e); }
-  let scnOuvert = false;   // liste des scènes Hue dépliée (mémoire de session seulement)
+  /* 19/12/2026 · lumières : curseurs, couleurs, scènes de la maison, « bonne nuit » progressif */
   function sceneHtml(){
-    const L = scenesHue(); if (!L.length) return "";
-    const act = LS.get(SCN_ACT, null), cine = LS.get(SCN_CINE, null);
-    const nomAct = (L.find(x => x.e === act) || {}).n;
-    const bouton = `<button data-a="sceneOuvre" class="${scnOuvert ? "on" : ""}">${nomAct ? "Scènes Hue · " + S2e(nomAct) : "Scènes Hue (" + L.length + ")"} ▾</button>`;
-    if (!scnOuvert) return `<div class="mnChips scn">${bouton}</div>`;
-    const chips = L.map(x => `<button data-a="scene" data-v="${S2e(x.e)}" class="${act === x.e ? "on" : ""}">${S2e(x.n)}</button>`
-      + (x.e === act ? `<button data-a="sceneCine" data-v="${S2e(x.e)}" class="${cine === x.e ? "on" : ""}" aria-label="scène cinéma ${S2e(x.n)}">${cine === x.e ? "★ scène cinéma ✓ (retirer)" : "★ choisir comme scène cinéma"}</button>` : "")).join("")
-      + (cine && cine !== act ? `<button data-a="sceneCine" data-v="${S2e(cine)}" class="on">★ scène cinéma ✓ (retirer)</button>` : "");
-    return `<div class="mnChips scn">${bouton}${chips}</div>`
-      + `<div class="lgl"><span>Animée</span><input type="checkbox" data-a="sceneDyn" aria-label="scènes animées"${sceneDyn() ? " checked" : ""}></div>`
-      + `<div class="lgl"><span>Vitesse</span><input type="range" min="0" max="100" value="${sceneVit()}" data-a="sceneVit" aria-label="vitesse des scènes"></div>`;
+    const L = haScenesDe(E); if (!L.length) return "";
+    const act = LS.get(SCN_ACT, null), deux = n => L.filter(x => x.n === n).length > 1;
+    return `<div class="mnChips scn">${L.map(x => `<button data-a="scene" data-v="${S2e(x.e)}" class="${act === x.e ? "on" : ""}">${S2e(deux(x.n) && x.g ? x.n + " · " + x.g : x.n)}</button>`).join("")}</div>`
+      + (L.some(x => x.g) ? `<div class="lgl"><span>Animée</span><input type="checkbox" data-a="sceneDyn" aria-label="scènes animées"${sceneDyn() ? " checked" : ""}></div>`
+      + `<div class="lgl"><span>Vitesse</span><input type="range" min="0" max="100" value="${sceneVit()}" data-a="sceneVit" aria-label="vitesse des scènes"></div>` : "");
   }
   const roleLum = x => /\btv\b|t[ée]l[ée]|ruban|strip/i.test(x.n || "") ? "tv" : "salon";
   const couleurOk = e => (((st(e) || {}).attributes || {}).supported_color_modes || []).some(m => ["hs", "xy", "rgb"].includes(m));
@@ -932,24 +899,11 @@ function sceneDe(text){
   const kelvinHeure = () => { const h = new Date().getHours(); return h >= 6 && h < 10 ? 4500 : h >= 10 && h < 17 ? 4000 : h >= 17 && h < 21 ? 3000 : 2400; };
   const lumDe = () => haLampes().filter(x => haDom(x.e) === "light" && st(x.e));
   async function lumEnvoie(L){ const rs = await Promise.all(L.map(([s, d]) => haServ("light", s, d))); return rs.find(x => !x || !x.ok) || rs[0] || null; }
-  function lumSnap(){ return lumDe().map(x => { const a = (st(x.e) || {}).attributes || {}; return { e: x.e, on: allume(x.e), pct: pctDe(x.e), k: a.color_temp_kelvin || null, rgb: a.rgb_color || null }; }); }
-  async function lumRestore(S){ if (!Array.isArray(S)) return null; return lumEnvoie(S.map(s => s.on ? ["turn_on", { entity_id: s.e, brightness_pct: s.pct, transition: 2, ...(s.k ? { color_temp_kelvin: s.k } : s.rgb ? { rgb_color: s.rgb } : {}) }] : ["turn_off", { entity_id: s.e, transition: 2 }])); }
-  /* état actuel des lampes (lumières seulement) : allumée, luminosité, couleur (rgb si hs/xy/rgb, sinon kelvin) */
-  function ambSnap(){ return Object.fromEntries(lumDe().map(x => { const a = (st(x.e) || {}).attributes || {}, on = allume(x.e), v = { on }; if (on) { v.bri = a.brightness != null ? a.brightness : 255; if (["hs", "xy", "rgb"].includes(a.color_mode) && a.rgb_color) v.rgb = a.rgb_color; else if (a.color_temp_kelvin) v.k = a.color_temp_kelvin; } return [x.e, v]; })); }
-  function ambJoue(S){ return lumEnvoie(Object.entries(S).map(([e, v]) => v.on ? ["turn_on", { entity_id: e, brightness: v.bri, transition: 1, ...(v.rgb ? { rgb_color: v.rgb } : v.k ? { color_temp_kelvin: v.k } : {}) }] : ["turn_off", { entity_id: e, transition: 1 }])); }
-  async function ambiance(cle, auto){
-    const S = ambTout()[cle]; if (!S) return null;
-    const act = LS.get(LUM_MODE, null);
-    if (act && act.m === cle && !auto) { const R = LS.get(LUM_SNAP, null); LS.set(LUM_MODE, null); LS.set(LUM_SNAP, null); return R ? lumRestore(R) : null; }
-    if (!act) LS.set(LUM_SNAP, lumSnap());
-    LS.set(LUM_MODE, { m: cle, at: Date.now(), auto: !!auto });
-    return ambJoue(S);
-  }
   const panLampes = () => {
-    const L = haLampes().filter(x => st(x.e)), lum = L.filter(x => haDom(x.e) === "light" && allume(x.e)), act = (LS.get(LUM_MODE, null) || {}).m;
+    const L = haLampes().filter(x => st(x.e)), lum = L.filter(x => haDom(x.e) === "light" && allume(x.e));
     const tuile = x => { const li = lum.some(y => y.e === x.e), c = li && couleurOk(x.e);
       return `<div class="lc"><button data-a="lampe" data-v="${S2e(x.e)}" class="lp${allume(x.e) ? " on" : ""}">${ICO.lampe}<b>${S2e(x.n)}</b><em>${allume(x.e) ? "allumée" : "éteinte"}</em></button>${li ? `<input type="range" min="1" max="100" value="${pctDe(x.e)}" data-a="lum" data-v="${S2e(x.e)}" aria-label="luminosité ${S2e(x.n)}">` : ""}${c ? `<input type="color" value="${hexDe(x.e)}" data-a="couleur" data-v="${S2e(x.e)}" aria-label="couleur ${S2e(x.n)}">` : ""}</div>`; };
-    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips amb">${Object.entries(AMBIANCES).map(([k, A]) => `<button data-a="${ambSave ? "ambEnr" : "ambiance"}" data-v="${k}" class="${act === k ? "on" : ""}${ambTout()[k] ? "" : " vide"}">${S2e(A.nom)}</button>`).join("")}<button data-a="absent" class="${act === "absent" ? "on" : ""}">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div>${lumLigne()}${sceneHtml()}<div class="mnChips amb"><button data-a="ambSave" class="${ambSave ? "on" : ""}">${ambSave ? "Annuler" : "Enregistrer comme ambiance"}</button>${Object.keys(ambTout()).map(k => `<button data-a="ambDel" data-v="${k}" class="del">Effacer ${S2e((AMBIANCES[k] || {}).nom || k)}</button>`).join("")}</div>${ambSave ? `<p class="aide">Touche le nom sous lequel enregistrer l'état actuel des lampes (un nom déjà enregistré est remplacé).</p>` : ""}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
+    return `<h3>Lumières</h3><div class="lgr">${L.map(tuile).join("")}</div>${lum.some(x => couleurOk(x.e)) ? `<div class="lgl"><span>Toutes les couleurs</span><input type="color" value="#ffffff" data-a="couleur" data-v="*" aria-label="couleur de toutes les lumières"></div>` : ""}<div class="mnChips"><button data-a="absent">Absent</button><button data-a="bonneNuit">Bonne nuit</button></div>${lumLigne()}${sceneHtml()}<div class="lgl"><span>Suivre la pochette</span><input type="checkbox" data-a="pochette" aria-label="lumières qui suivent la pochette"${LS.get(POCH_LS, false) === true ? " checked" : ""}></div>`;
   };
   function panTv(){
     const tv = tvx(); if (!tv) return `<h3>Télé</h3><p class="vide">Aucune télé autorisée dans Réglages › Connexions › Maison.</p>`;
@@ -1008,28 +962,17 @@ function sceneDe(text){
     if (a === "cherche") { const el = document.getElementById("mnQ"); cherche(el ? el.value : ""); return; }
     if (a === "appsChoix" || a === "appsOk") { choixApps = a === "appsChoix"; peintPan(); return; }
     if (a === "appT") { const L = (LS.get(APPS_LS, null) || []).filter(s => typeof s === "string"), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); LS.set(APPS_LS, L); peintPan(); return; }
-    if (a === "ambSave") { ambSave = !ambSave; peintPan(); return; }
-    if (a === "ambEnr") { const sv = ambTout(); sv[v] = ambSnap(); LS.set(AMB_LS, sv); ambSave = false; toast("ambiance " + AMBIANCES[v].nom + " enregistrée"); peintPan(); return; }
-    if (a === "ambDel") { const sv = ambTout(); delete sv[v]; LS.set(AMB_LS, sv); peintPan(); return; }
-    if (a === "scene") { marqueManuel(); LS.set(SCN_ACT, v); const rs = await sceneLance(v); if (rs && !rs.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(rs)); peintPan(); return; }
-    if (a === "sceneOuvre") { scnOuvert = !scnOuvert; peintPan(); return; }
-    if (a === "sceneCine") { LS.set(SCN_CINE, LS.get(SCN_CINE, null) === v ? null : v); peintPan(); return; }
+    if (a === "scene") { const x = haScenesDe(E).find(y => y.e === v); if (!x) return; LS.set(SCN_ACT, v); const rs = await haSceneLance(x); if (rs && !rs.ok) toast("Home Assistant n'a pas pu : " + haErrCourt(rs)); peintPan(); return; }
     if (a === "sceneDyn" || a === "sceneVit") return;
     const tv = tvx(); let r = null;
     if (tv && ["tvPause", "tvVol", "app", "cmd"].includes(a) && !allume(tv.e)) {   // v172 : elle dort → on la réveille d'abord
       await haServ("media_player", "turn_on", { entity_id: tv.e }); await new Promise(z => setTimeout(z, 1500)); if (E[tv.e]) E[tv.e].state = "on";
     }
-    if (a === "lum") { marqueManuel(); LS.set(SCN_ACT, null); r =await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
-    else if (a === "couleur") { marqueManuel(); LS.set(SCN_ACT, null);const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
-    else if (a === "ambiance" && v === "cinema") {
-      if (LS.get(CINE_LS, null)) { marqueManuel(); r = await cineFin(true); }
-      else { if (!ambTout().cinema && !LS.get(SCN_CINE, null)) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); LS.set(SCN_ACT, null); r = await cineDebut(false); }
-      peintPan();
-    }
-    else if (a === "ambiance") { if (!ambTout()[v]) { toast("pas encore réglée : règle tes lampes puis Enregistrer"); return; } marqueManuel(); LS.set(SCN_ACT, null); r = await ambiance(v); peintPan(); }
-    else if (a === "bonneNuit") { marqueManuel(); await maisonScene("nuit"); }
-    else if (a === "absent") { marqueManuel(); LS.set(LUM_MODE, { m: "absent", at: Date.now(), auto: false }); await maisonScene("pars"); peintPan(); }
-    else if (a === "lampe") { marqueManuel(); LS.set(SCN_ACT, null);if (haLampes().some(y => y.e === v)) r = haDom(v) === "light" && !allume(v) ? await haServ("light", "turn_on", { entity_id: v, color_temp_kelvin: kelvinHeure() }) : await haServ(haDom(v), "toggle", { entity_id: v }); }
+    if (a === "lum") { LS.set(SCN_ACT, null); r = await lumEnvoie([["turn_on", { entity_id: t, brightness_pct: Math.max(1, Math.min(100, Math.round(+v || 0))) }]]); }
+    else if (a === "couleur") { LS.set(SCN_ACT, null); const rgb = hexRgb(v), C = t === "*" ? lumDe().filter(x => allume(x.e) && couleurOk(x.e)).map(x => x.e) : [t]; r = await lumEnvoie(C.map(e => ["turn_on", { entity_id: e, rgb_color: rgb, transition: 1 }])); }
+    else if (a === "bonneNuit") { await maisonScene("nuit"); }
+    else if (a === "absent") { await maisonScene("pars"); peintPan(); }
+    else if (a === "lampe") { LS.set(SCN_ACT, null); if (haLampes().some(y => y.e === v)) r = haDom(v) === "light" && !allume(v) ? await haServ("light", "turn_on", { entity_id: v, color_temp_kelvin: kelvinHeure() }) : await haServ(haDom(v), "toggle", { entity_id: v }); }
     else if (a === "tvOnOff" && tv) r = await haServ("media_player", allume(tv.e) ? "turn_off" : "turn_on", { entity_id: tv.e });
     else if (a === "tvPause" && tv) r = await haServ("media_player", "media_play_pause", { entity_id: tv.e });
     else if (a === "tvVol" && tv) r = await haServ("media_player", v === "plus" ? "volume_up" : "volume_down", { entity_id: tv.e });
@@ -1114,9 +1057,7 @@ body.maison #hint{opacity:0}
 #mnLay .mnPan input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 #mnLay .mnPan input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.3);border-radius:50%}
 #mnLay .mnPan .lgl{display:flex;align-items:center;gap:12px;margin:14px 0 6px;font-size:14px;color:var(--mut)}
-#mnLay .mnPan .amb{margin-top:14px}
-#mnLay .mnPan .amb button.vide{opacity:.4}
-#mnLay .mnPan .amb button.del{font-size:12px;opacity:.7}
+#mnLay .mnPan .scn{margin-top:14px}
 #mnLay .mnPan .lt{display:flex;gap:16px;align-items:center}
 #mnLay .mnPan .ph{width:72px;height:72px;flex:none;border-radius:14px;background:rgba(255,255,255,.06) center/cover no-repeat;display:grid;place-items:center}
 #mnLay .mnPan .ph svg,#mnLay .mnPan .im svg{width:30px;height:30px;fill:none;stroke:#2eb8c4;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -1187,7 +1128,7 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
   window.addEventListener("pageshow", () => { rN = 0; lit(); });
-  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, joueurs: () => { const T = tvx(); return { tv: T ? T.e : "", mus: enceintes().map(x => x.e), joueur }; }, image: pochMus, attend: e => !!PIMS[e] && !PIMS[e].u && !PIMS[e].ko, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }), lumSnap, lumRestore, ambiance };
+  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, joueurs: () => { const T = tvx(); return { tv: T ? T.e : "", mus: enceintes().map(x => x.e), joueur }; }, image: pochMus, attend: e => !!PIMS[e] && !PIMS[e].u && !PIMS[e].ko, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
@@ -1352,6 +1293,13 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
 
   async function veilleEcran(){ try { if (navigator.wakeLock && !wl && !document.hidden) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } } catch (e) { wl = null; } }
   function quitte(){ LS.set(MN_LS, "off"); maj(); }
+  // tablette Android (même quand elle se dit « ordinateur ») : le manifeste installe Nestor en portrait et avec une barre claire ;
+  // à l'écran maison elle tourne librement et la barre du haut est sombre
+  function tablette(oui){
+    if (/Macintosh|iPad|iPhone/.test(navigator.userAgent)) return;
+    try { if (oui) screen.orientation.lock("any").catch(() => {}); else screen.orientation.unlock(); } catch (e) {}
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = oui ? "#010309" : "#e6f6f7";
+  }
   let reveilT = 0;   // v167 : la nuit, un toucher fait revenir les cartes une minute
   function reveil(e){ if (!lay || !document.body.classList.contains("mnVeille") || (e.target.closest && e.target.closest("#ring,.mnBtns,.mnClock"))) return; document.body.classList.add("mnReveil"); clearTimeout(reveilT); reveilT = setTimeout(() => document.body.classList.remove("mnReveil"), 60000); }
 
@@ -1376,14 +1324,14 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     try { cvDpr = 0; cvInit(); cielPeint(); } catch (e) {}
     peint(); echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} meteoCharge().then(peint);
     tick = setInterval(() => { try { peint(); meteoCharge(); } catch (e) {} }, 20000);
-    veilleEcran();
+    veilleEcran(); tablette(true);
     window.addEventListener("resize", redim);
   }
   function redim(){ if (!lay) return; echelle(); try { cvDpr = 0; cielPeint(); } catch (e) {} }
   function demonte(){
     if (!lay) return;
     clearInterval(tick); window.removeEventListener("resize", redim); document.removeEventListener("pointerup", reveil, true); document.body.classList.remove("mnReveil", "mnNoire");
-    try { if (wl) wl.release(); } catch (e) {} wl = null;
+    try { if (wl) wl.release(); } catch (e) {} wl = null; tablette(false);
     lay.remove(); lay = null; document.body.classList.remove("maison", "mnVeille"); try { window.__mnFond.demonte(); } catch (e) {} try { nuitMaj(true); } catch (e) {} cvStarK = 1; try { applyVisual(); } catch (e) {}
     CVK = 1; cvR = 1; cvDpr = 0; ["--ck", "--mnBas", "--mnHaut"].forEach(k => document.documentElement.style.removeProperty(k));
     try { cielPeint(); } catch (e) {}

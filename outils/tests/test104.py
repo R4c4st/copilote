@@ -1,14 +1,10 @@
-# lot 104 Lumières : curseurs de luminosité, couleurs, ambiances, « bonne nuit » progressif, lampe éteinte allumée selon l'heure — Home Assistant simulé, données fictives
+# lot 104 Lumières : curseurs de luminosité, couleurs, « bonne nuit » progressif, lampe éteinte allumée selon l'heure — Home Assistant simulé, données fictives
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from fx_maison import init
 from playwright.sync_api import sync_playwright
 EXT = "https://maison-fictive.example"
 PORT = 8766
-# ambiances enregistrées (format : nom → { entité : {on, bri, rgb|k} }), semées au démarrage
-AMBS = {"cinema": {"light.lampe_salon": {"on": True, "bri": 20, "k": 2200}, "light.lampe_tv_gauche": {"on": True, "bri": 50, "rgb": [70, 60, 200]}},
-        "travail": {"light.lampe_salon": {"on": True, "bri": 255, "k": 5000}, "light.lampe_tv_gauche": {"on": False}}}
-AMB_SEED = "localStorage.setItem('copilote_ambiances', '" + json.dumps(AMBS) + "');"
 E = {"person.moi": "home", "sensor.tel_next_alarm": "2099-01-01T06:30:00+00:00", "sensor.tel_do_not_disturb_sensor": "off", "binary_sensor.tel_interactive": "on",
      "light.lampe_tv_gauche": "on", "light.lampe_salon": "on", "light.lampe_couloir": "off", "switch.prise_fictive": "on",
      "media_player.apple_tv": "playing", "remote.apple_tv": "on", "media_player.homepod_salon": "playing"}
@@ -48,7 +44,7 @@ def nouvelle_page(b, est, errs):
     pg = b.new_page(viewport={"width": 1112, "height": 834})
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(EXT + "/**", ha_de(est)); pg.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); " + AMB_SEED))
+    pg.add_init_script(init(extra="localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"');"))
     pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2000)
     pg.evaluate(MISE_EN_PLACE, LISTE); pg.wait_for_timeout(800)
     return pg
@@ -68,16 +64,6 @@ with sync_playwright() as p:
         r = pg.locator(".mnPan input[type=range][data-a=lum]").count(); c = pg.locator(".mnPan input[type=color][data-a=couleur][data-v='light.lampe_salon']").count()
         g = pg.locator(".mnPan input[type=color][data-v='*']").count(); assert r == 2 and c == 1 and g == 1, (r, c, g)
         assert pg.locator(".mnPan input[type=color][data-v='light.lampe_tv_gauche']").count() == 0
-    def s2():   # cinéma : luminosité + couleur (salon) ou rgb (TV), jamais la prise
-        del appels[:]; pg.click(".mnPan [data-a=ambiance][data-v=cinema]"); pg.wait_for_timeout(600)
-        t = [a for a in appels if a.startswith("light/turn_on")]
-        assert any('"entity_id":"light.lampe_salon"' in a and '"brightness":20' in a and '"color_temp_kelvin":2200' in a for a in t), appels
-        assert any('"entity_id":"light.lampe_tv_gauche"' in a and '"brightness":50' in a and '"rgb_color":[70,60,200]' in a for a in t), appels
-        assert not any("switch/" in a for a in appels), appels
-    def s3():   # travail : la lampe TV s'éteint
-        del appels[:]; pg.click(".mnPan [data-a=ambiance][data-v=travail]"); pg.wait_for_timeout(600)
-        assert any(a.startswith("light/turn_off") and '"light.lampe_tv_gauche"' in a for a in appels), appels
-        assert any(a.startswith("light/turn_on") and '"color_temp_kelvin":5000' in a for a in appels), appels
     def s4():   # curseur : envoie brightness_pct au changement
         del appels[:]; pg.evaluate("""(() => { const el = document.querySelector(".mnPan input[type=range][data-v='light.lampe_salon']"); el.value = 40; el.dispatchEvent(new Event('change', {bubbles: true})); })()""")
         pg.wait_for_timeout(600)
@@ -93,7 +79,7 @@ with sync_playwright() as p:
     def s7():   # lampe éteinte : allumée avec une température selon l'heure
         del appels[:]; pg.evaluate("document.querySelector(\".mnPan button[data-a=lampe][data-v='light.lampe_couloir']\").click()"); pg.wait_for_timeout(600)
         assert any(a.startswith("light/turn_on") and '"entity_id":"light.lampe_couloir"' in a and "color_temp_kelvin" in a for a in appels), appels
-    for nom, fn in [("1 curseurs et couleurs", s1), ("2 cinéma", s2), ("3 travail", s3), ("4 curseur luminosité", s4), ("5 couleur", s5), ("6 bonne nuit", s6), ("7 lampe éteinte", s7)]:
+    for nom, fn in [("1 curseurs et couleurs", s1), ("4 curseur luminosité", s4), ("5 couleur", s5), ("6 bonne nuit", s6), ("7 lampe éteinte", s7)]:
         essai(nom, fn)
     pg.close()
     for nom, r, msg in resultats: print(f"{nom} : {r}" + (f" — {msg}" if msg else ""))
