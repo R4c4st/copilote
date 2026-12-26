@@ -836,7 +836,7 @@ function sceneDe(text){
   const mmss = x => Math.floor(x / 60) + ":" + String(Math.floor(x % 60)).padStart(2, "0");
   function panNp(){
     const P = enceintes(), J = st(joueur) || { state: "", attributes: {} }, A = J.attributes || {}, G = groupe(), q = npPos(A, J.state);
-    const pim = pochMus(joueur);
+    const pim = window.__mnPoch ? window.__mnPoch(joueur) : pochMus(joueur);
     return `<div class="npc"${fond(pim)}>${pim ? "" : ICO.mus}</div>
       <h3 class="npt">${S2e(A.media_title || "Rien en lecture")}</h3><div class="nps">${S2e([A.media_artist, A.media_album_name].filter(Boolean).join(" · "))}</div>
       ${q.d ? `<div class="npb"><div class="npf" style="width:${(100 * q.p / q.d).toFixed(1)}%"></div></div><div class="npd"><span class="a">${mmss(q.p)}</span><span class="b">${mmss(q.d)}</span></div>` : ""}

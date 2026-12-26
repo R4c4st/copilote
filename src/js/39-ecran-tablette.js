@@ -64,8 +64,8 @@ body.tbOuvert #mnLay .mnAffiche:not(.plein){opacity:0;visibility:hidden}
 #mnLay .tbS{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #mnLay .tbS button{min-height:54px;border-radius:16px;font-size:16px}
 #mnLay .tbS button.on{border-color:rgba(214,158,58,.85);color:#f2cd82}
-body.maison #mnLay .mnAffiche:not(.plein){left:36px;right:auto;width:310px}
-@media (orientation:portrait){#mnLay .tbG,#mnLay .tbD{flex-direction:column}#mnLay .tbT{width:214px}#mnLay .tbP,body.maison #mnLay .mnChauf{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnNuit{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnAffiche:not(.plein){left:40px;right:40px;width:auto;top:300px;bottom:calc(352px + var(--sab))!important}}
+body.maison #mnLay .mnAffiche:not(.plein){left:360px;right:360px;top:calc(100px + var(--sat))}
+@media (orientation:portrait){#mnLay .tbG,#mnLay .tbD{flex-direction:column}#mnLay .tbT{width:214px}#mnLay .tbP,body.maison #mnLay .mnChauf{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnNuit{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnAffiche:not(.plein){left:40px;right:40px;top:300px;bottom:calc(352px + var(--sab))!important}}
 body.maison.mnVeille:not(.mnReveil) #mnLay .tbT,body.maison.mnVeille:not(.mnReveil) #mnLay .tbH,body.maison.mnVeille:not(.mnReveil) #mnLay .tbM{opacity:.4}
 body.maison.tiroir-ouvert #mnLay [class^=tb],body.maison:has(#acts.show) #mnLay [class^=tb],body.maison:has(.sheet.show) #mnLay [class^=tb],body.maison.mnPanOn #mnLay [class^=tb]{visibility:hidden}`;
   document.head.appendChild(s);
