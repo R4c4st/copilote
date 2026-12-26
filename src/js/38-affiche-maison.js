@@ -98,6 +98,8 @@ body.maison.mnPanOn #mnLay .mnAffiche,body.maison:has(#acts.show) #mnLay .mnAffi
     w.classList.toggle("plein", plein);
     const g = lay.querySelector(".mnCards"), haut = g && g.offsetHeight ? g.getBoundingClientRect().top : window.innerHeight - 230;
     w.style.bottom = Math.round(window.innerHeight - haut + 12) + "px";
+    const tc = lay.querySelector(".tbC");   // tablette à l'horizontale : à gauche, sous la carte, la constellation reste libre
+    w.style.top = tc && tc.offsetHeight && window.innerWidth > window.innerHeight ? Math.round(tc.getBoundingClientRect().bottom + 16) + "px" : "";
   }
   window.__mnAffiche = peint;
   setInterval(() => { if (document.body.classList.contains("mnAffiche") && !document.body.classList.contains("maison")) peint(); }, 1000);

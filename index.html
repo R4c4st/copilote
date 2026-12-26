@@ -1059,7 +1059,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 218;
+window.NESTOR_BUILD = 219;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1182,7 +1182,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 218;
+const TEMPO_BUILD = 219;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -21973,6 +21973,8 @@ body.maison.mnPanOn #mnLay .mnAffiche,body.maison:has(#acts.show) #mnLay .mnAffi
     w.classList.toggle("plein", plein);
     const g = lay.querySelector(".mnCards"), haut = g && g.offsetHeight ? g.getBoundingClientRect().top : window.innerHeight - 230;
     w.style.bottom = Math.round(window.innerHeight - haut + 12) + "px";
+    const tc = lay.querySelector(".tbC");   // tablette à l'horizontale : à gauche, sous la carte, la constellation reste libre
+    w.style.top = tc && tc.offsetHeight && window.innerWidth > window.innerHeight ? Math.round(tc.getBoundingClientRect().bottom + 16) + "px" : "";
   }
   window.__mnAffiche = peint;
   setInterval(() => { if (document.body.classList.contains("mnAffiche") && !document.body.classList.contains("maison")) peint(); }, 1000);
@@ -22043,8 +22045,8 @@ body.tbOuvert #mnLay .mnAffiche:not(.plein){opacity:0;visibility:hidden}
 #mnLay .tbS{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #mnLay .tbS button{min-height:54px;border-radius:16px;font-size:16px}
 #mnLay .tbS button.on{border-color:rgba(214,158,58,.85);color:#f2cd82}
-body.maison #mnLay .mnAffiche{left:360px;right:360px}
-@media (orientation:portrait){#mnLay .tbG,#mnLay .tbD{flex-direction:column}#mnLay .tbT{width:214px}#mnLay .tbP,body.maison #mnLay .mnChauf{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnNuit{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnAffiche{left:40px;right:40px;top:300px;bottom:calc(352px + var(--sab))!important}}
+body.maison #mnLay .mnAffiche:not(.plein){left:36px;right:auto;width:310px}
+@media (orientation:portrait){#mnLay .tbG,#mnLay .tbD{flex-direction:column}#mnLay .tbT{width:214px}#mnLay .tbP,body.maison #mnLay .mnChauf{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnNuit{bottom:calc(356px + var(--sab))}body.maison #mnLay .mnAffiche:not(.plein){left:40px;right:40px;width:auto;top:300px;bottom:calc(352px + var(--sab))!important}}
 body.maison.mnVeille:not(.mnReveil) #mnLay .tbT,body.maison.mnVeille:not(.mnReveil) #mnLay .tbH,body.maison.mnVeille:not(.mnReveil) #mnLay .tbM{opacity:.4}
 body.maison.tiroir-ouvert #mnLay [class^=tb],body.maison:has(#acts.show) #mnLay [class^=tb],body.maison:has(.sheet.show) #mnLay [class^=tb],body.maison.mnPanOn #mnLay [class^=tb]{visibility:hidden}`;
   document.head.appendChild(s);
