@@ -5,8 +5,12 @@ import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -17,6 +21,34 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TempoNativePlugin.class);
         super.onCreate(savedInstanceState);
         assistVerrou(getIntent());
+        if (tablette()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            pleinEcran();
+        }
+    }
+
+    /* tablette : l'écran maison en paysage et en vrai plein écran ; le téléphone ne change pas */
+    private boolean tablette() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    private void pleinEcran() {
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (tablette()) pleinEcran();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && tablette()) pleinEcran();
     }
 
     @Override

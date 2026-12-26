@@ -351,7 +351,7 @@ const RIT = () => Object.assign({ on: true, matin: "08:00", soir: "18:30", semai
 var pushT = null;
 function schedulePushSync(){ if (!NATIVE) return; clearTimeout(pushT); pushT = setTimeout(() => syncReminders(), 2500); }
 async function syncReminders(){
-  if (!NATIVE) return;
+  if (!NATIVE || TAB_NATIVE) return;
   const list = [], now = Date.now(), dt = (d, t) => new Date(`${normDue(d) || d}T${normTime(t) || t}:00`);   // lot 1 : « 9:30 » ou « 14h » déjà enregistrés passent aussi
   for (const sp of ["pro", "perso"]) {
     for (const i of spaceState(sp).items || []) {

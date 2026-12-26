@@ -122,6 +122,21 @@ async def main():
         depose(scelle(jwk, dict(rec, subject="apres-redemarrage", rev=2)))
         await pg.reload(); await pg.wait_for_timeout(6000)
         r["apres_redemarrage"] = await ev("[!!depDe('apres-redemarrage'), !!depDe('golf-fly18')]")
+        # un rendez-vous déposé : créé une fois, mis à jour par une révision plus récente, jamais doublé, jamais ressuscité par un rejeu
+        rdv = {"type": "rdv", "subject": "rdv-essai", "rev": 1, "titre": "Dentiste", "date": "2026-12-18", "heure": "14:30", "lieu": "cabinet", "espace": "perso"}
+        LIT = "['pro','perso'].flatMap(sp => (spaceState(sp).items || []).filter(i => i.depSu === 'rdv-essai').map(i => [sp, i.cat, i.title, i.due, i.time, i.place]))"
+        e1 = scelle(jwk, rdv); depose(e1); await ev("depSync(true)"); await pg.wait_for_timeout(500)
+        r["rdv_cree"] = await ev(LIT); assert r["rdv_cree"] == [["perso", "rdv", "Dentiste", "2026-12-18", "14:30", "cabinet"]], r["rdv_cree"]
+        assert "rendez-vous noté" in await ev("$('tTxt').textContent")
+        depose(e1); await ev("depSync(true)"); assert len(await ev(LIT)) == 1 and not DEPOT
+        depose(scelle(jwk, dict(rdv, rev=2, date="2026-12-19", heure="", espace="pro"))); await ev("depSync(true)"); await pg.wait_for_timeout(500)
+        r["rdv_maj"] = await ev(LIT); assert r["rdv_maj"] == [["pro", "rdv", "Dentiste", "2026-12-19", None, "cabinet"]], r["rdv_maj"]
+        await ev("(() => { const st = spaceState('pro'); st.items = st.items.filter(i => i.depSu !== 'rdv-essai'); putSpace('pro', st); })()")
+        depose(scelle(jwk, dict(rdv, rev=2))); depose(scelle(jwk, dict(rdv, subject="rdv-faux", date="2026-13-40"))); await ev("depSync(true)")
+        assert await ev(LIT) == [] and not DEPOT and not await ev("!!depDe('rdv-faux')")
+        # l'écran maison récepteur : la relève est coupée, et même appelé directement le rendez-vous reste au serveur
+        assert await ev("(async () => { localStorage.setItem('copilote_recepteur', JSON.stringify('on')); const x = await depRange(%s, 'depot'); await depSync(true); localStorage.removeItem('copilote_recepteur'); return x.st })()" % json.dumps(dict(rdv, rev=3))) == "attente"
+        assert await ev(LIT) == []
         # l'outil d'écriture : requête SQL prête à exécuter
         with tempfile.TemporaryDirectory() as d:
             k, f = os.path.join(d, "k.json"), os.path.join(d, "s.json")

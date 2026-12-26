@@ -472,8 +472,9 @@ async function depApi(body){
   } finally { clearTimeout(to); }
 }
 /* une synthèse (déposée ou partagée) → des champs propres : texte simple, courts, sans caractères de contrôle */
+const depNet = (v, n) => (typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩-]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 function depChamps(rec){
-  const cut = (v, n) => (typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩-]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+  const cut = depNet;
   const su = String(rec.subject || ""), rev = rec.rev;
   if (!DEP_SU.test(su) || !Number.isInteger(rev) || rev < 1 || rev > 2e9) return null;
   const date = cut(rec.date, 20), liens = (Array.isArray(rec.liens) ? rec.liens : []).map(l => cut(l && typeof l === "object" ? l.url || l.titre : l, 200)).filter(Boolean).slice(0, 6);
@@ -484,6 +485,7 @@ const depTexte = f => (`Synthèse de Claude · ${f.sujet} (${f.statut}${f.date ?
 const depDe = su => [...MEM.items.values()].find(i => i.s === "claude" && i.su === su);
 /* ranger : un seul souvenir par sujet ; une révision plus ancienne ou égale (rejouée) est ignorée. Lève une erreur si l'écriture locale échoue. */
 async function depRange(rec, via){
+  if (rec && rec.type === "rdv") return depRdv(rec);
   const f = depChamps(rec || {}); if (!f) return { st: "rejet" };
   const ex = depDe(f.su);
   if (ex && (+ex.rev || 0) >= f.rev) return { st: "vieux", id: ex.id };
@@ -495,6 +497,32 @@ async function depRange(rec, via){
   await memQ(q => { q.w.push(id); });
   if (avant) delete avant.id;
   return { st: "ok", id, avant, f };
+}
+/* un rendez-vous déposé (type "rdv") : un élément « rdv » dans son espace, un seul par sujet ; une révision plus récente le met à jour.
+   Seul le téléphone le prend (lui seul publie la liste) ; ailleurs le dépôt reste au serveur. */
+const DEP_RDV = "copilote_dep_rdv";   // sujet → { rev, id } : un rendez-vous supprimé ne revient pas avec un dépôt rejoué
+function depRdv(rec){
+  const su = String(rec.subject || ""), rev = rec.rev, titre = depNet(rec.titre, 160), date = depNet(rec.date, 10), lieu = depNet(rec.lieu, 120);
+  const h = /^(\d{1,2})[:h](\d{2})$/.exec(depNet(rec.heure, 5)), heure = h && +h[1] < 24 && +h[2] < 60 ? pad(+h[1]) + ":" + h[2] : null;
+  const d = new Date(date + "T12:00");
+  if (!DEP_SU.test(su) || !Number.isInteger(rev) || rev < 1 || rev > 2e9 || !titre || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(d) || ymd(d) !== date || (rec.heure && !heure)) return { st: "rejet" };
+  if (!etatPubliant()) return { st: "attente" };
+  const sp = depNet(rec.espace, 10) === "pro" ? "pro" : "perso", M = LS.get(DEP_RDV, {}), vu = M[su];
+  if (vu && vu.rev >= rev) return { st: "vieux" };
+  const ou = vu && ["pro", "perso"].find(x => (spaceState(x).items || []).some(i => i.id === vu.id));
+  let it;
+  if (!ou) it = jvAddTask({ t: titre, date, heure, sp, lieu, rdv: true, extra: { src: "texte", depSu: su } });
+  else {
+    const st = spaceState(ou); it = st.items.find(i => i.id === vu.id);
+    Object.assign(it, { title: titre, due: date, time: heure, place: lieu, cat: "rdv", done: false, doneAt: null, notified: false });
+    if (ou !== sp) { st.items = st.items.filter(i => i !== it); putSpace(ou, st); const n = spaceState(sp); (n.items || (n.items = [])).unshift(it); putSpace(sp, n); }
+    else putSpace(sp, st);
+    try { render(); } catch (e) {}
+    if (sp === SPACE) calSync(it); else jvApresDeplacement(it.id, sp);
+  }
+  M[su] = { rev, id: it.id }; LS.set(DEP_RDV, M);
+  toast(`${ou ? "rendez-vous mis à jour" : "rendez-vous noté"} · ${titre}, ${dayLab(date)}${heure ? " à " + heure.replace(":", "h") : ""}`, "", null, 5000);
+  return { st: "ok" };
 }
 /* remettre un souvenir tel qu'il était (annuler) : même identifiant, renvoyé au serveur */
 async function memRestore(id, o){
@@ -524,6 +552,7 @@ async function depSync(force){
       const fini = [];
       for (const r of j.rows.slice().sort((a, b) => (+a.rev || 0) - (+b.rev || 0))) {
         let x = null; try { x = await depIngere(r || {}, K); } catch (e) { continue; }   // l'écriture locale a échoué : le dépôt reste au serveur
+        if (x.st === "attente") continue;
         if (x.st === "ok") neufs++;
         if (x.st === "rejet") jrnAdd("depot_rejete", { src: "depot", x: String((r && r.subject) || "").slice(0, 80) });
         fini.push(r.id);

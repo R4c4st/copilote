@@ -140,6 +140,7 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
   }
   /* le décor : couché, à la taille de l'écran, peint une fois (et à chaque heure, pour la teinte) */
   function place(){
+    if (!cvA) return;   // tablette Android : pas de fond animé
     W = window.innerWidth; H = window.innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
     k = Math.max(W / LH, H / LW);
     const chy = sc && sc.coeur ? sc.coeur.y : 1100;   // le cœur du décor vient au milieu de l'écran
@@ -694,7 +695,8 @@ function sceneDe(text){
     let u = "", diag = "échec";
     try {
       const cx = await haCxLit(); if (!cx) throw new Error("x");
-      const base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url);
+      let base = HA_VOIE === "maison" ? cx.url : (cx.ext || cx.url);
+      if (TAB_NATIVE && /^http:/i.test(base || "") && cx.ext) base = cx.ext;   // la page de l'appli est en https
       if (location.protocol === "https:" && /^http:/i.test(base || "")) diag = "http bloquée";
       else {
         const r = await fetch(base + "/api/media_player_proxy/" + e, { headers: { Authorization: "Bearer " + cx.tok } });
@@ -1128,7 +1130,7 @@ body.mnDiscret #mnLay .mnEnCours .pc{width:400px;height:400px}
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { rN = 0; lit(); } });
   window.addEventListener("online", () => { rN = 0; lit(); });   // v179 : le Wi-Fi revient (réveil de l'iPad) : on relit tout de suite
   window.addEventListener("pageshow", () => { rN = 0; lit(); });
-  window.__mnMaison = { E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, joueurs: () => { const T = tvx(); return { tv: T ? T.e : "", mus: enceintes().map(x => x.e), joueur }; }, image: pochMus, attend: e => !!PIMS[e] && !PIMS[e].u && !PIMS[e].ko, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
+  window.__mnMaison = { ouvre, E: () => E, monte(){ css(); lit(); }, decide(){ decide(); }, lit, tv: () => Object.keys(E).length ? tvx() : null, joueurs: () => { const T = tvx(); return { tv: T ? T.e : "", mus: enceintes().map(x => x.e), joueur }; }, image: pochMus, attend: e => !!PIMS[e] && !PIMS[e].u && !PIMS[e].ko, etat: () => ({ noir, pourquoi: window.__mnPourquoi, lu }) };
 })();
 
 /* ---------- v163 · ÉCRAN MAISON : le vrai Nestor, en grand (remplace l'écran recopié des v156 à v162) ----------
@@ -1205,6 +1207,12 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   /* la place : la constellation et son arc remplissent le haut, les cartes et le tiroir le bas */
   function echelle(){
     const W = window.innerWidth, H = window.innerHeight;
+    if (TAB_ANDROID) {   // tablette : la constellation grande, au centre (module 39)
+      CVK = Math.round(Math.min(2.25, W / 355, H / 355) * 100) / 100; cvR = (1 + (CVK - 1) * .32) / CVK;
+      const s = document.documentElement.style;
+      s.setProperty("--ck", CVK); s.setProperty("--ckr", CVK); s.setProperty("--mnHaut", Math.round(H * .44 - 84 * CVK) + "px");
+      s.setProperty("--mnScene", H - 4 + "px"); s.setProperty("--mnHintM", "8px"); return;
+    }
     const k = Math.max(1, Math.min(1.7, (H * .23) / 154, (W * .2) / 154));   // v166 : la taille du cœur du fond d'écran, un peu plus grande
     CVK = Math.round(k * 100) / 100; cvR = (1 + (CVK - 1) * .32) / CVK;
     const rk = CVK, kf = Math.max(W / 2340, H / 1080), cy = Math.round(Math.max(H * .22, (1080 - 840) * kf, 154 * CVK * .9 + 8)), cartes = lay ? lay.querySelector(".mnCards") : null;
@@ -1243,7 +1251,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (c && c.at && Date.now() - c.at < 3600e3) return;
     try {
       const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : JV_CENTRE;
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(2)}&longitude=${g.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=3`);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(2)}&longitude=${g.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=3`);
       const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly, pk: g.lat.toFixed(2) + "," + g.lon.toFixed(2) });
     } catch (e) {}
   }
@@ -1252,7 +1260,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     const out = { jour: [], plus: [], retard: [] }, t = today();
     for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) {
       if (i.done || isList(i) || isMemo(i)) continue;
-      const b = bucket(i), x = { t: i.title || "", h: i.time || "", d: i.due || "", u: i.u || 1 };
+      const b = bucket(i), x = { t: i.title || "", h: i.time || "", d: i.due || "", u: i.u || 1, c: i.cat || "" };
       if (i.due && i.due < t) out.retard.push(x);
       else if (["now", "today", "matin", "aprem", "soir"].includes(b)) out.jour.push(x);
       else if (b === "demain" || b === "semaine") out.plus.push(x);
@@ -1261,6 +1269,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     out.jour.sort(cmp); out.plus.sort((a, b) => (a.d || "9").localeCompare(b.d || "9") || cmp(a, b)); out.retard.sort(cmp);
     return out;
   }
+  window.__mnTaches = taches;
   const carte = (cls, couleur, lib, lignes) => {
     const c = el("button", "mnCard " + (cls || "")); const i = el("i", "", lib); i.style.color = couleur; c.append(i);
     for (const l of lignes) { const sp = el("span", "", l.t); if (l.x) sp.append(" ", el("em", "", l.x)); c.append(sp); }
@@ -1296,6 +1305,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   // tablette Android (même quand elle se dit « ordinateur ») : le manifeste installe Nestor en portrait et avec une barre claire ;
   // à l'écran maison elle tourne librement et la barre du haut est sombre
   function tablette(oui){
+    if (TAB_NATIVE) { tn("keepScreen", { on: oui }); return; }   // l'appli tient elle-même le paysage et le plein écran
     if (/Macintosh|iPad|iPhone/.test(navigator.userAgent)) return;
     try { if (oui) screen.orientation.lock("any").catch(() => {}); else screen.orientation.unlock(); } catch (e) {}
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = oui ? "#010309" : "#e6f6f7";
@@ -1307,7 +1317,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     if (lay) return;
     css(); LS.set("copilote_recepteur", "on"); try { window.__recepteurFige && window.__recepteurFige(); } catch (e) {}
     try { if (!jourVue()) jourMets(true); } catch (e) {}
-    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {} try { window.__mnSalon.monte(); } catch (e) {} try { window.__mnMaison.monte(); } catch (e) {}
+    echelle(); document.body.classList.add("maison"); try { nuitMaj(true); } catch (e) {} try { if (!TAB_ANDROID) window.__mnFond.monte(); } catch (e) {} cvStarK = .62; try { applyVisual(); } catch (e) {} try { window.__mnSalon.monte(); } catch (e) {} try { window.__mnMaison.monte(); } catch (e) {}
     lay = el("div"); lay.id = "mnLay";
     const top = el("div", "mnTop"); top.append(el("div", "mnDate"), el("div", "mnMet"));
     const btns = el("div", "mnBtns"), bD = el("button", "", "discret"), bX = el("button", "", "✕");

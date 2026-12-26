@@ -106,15 +106,21 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 213;
+const TEMPO_BUILD = 214;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+/* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
+const GRAND = Math.max(screen.width, screen.height) >= 900 && Math.min(screen.width, screen.height) >= 600;
+const TAB_ANDROID = GRAND && navigator.maxTouchPoints > 0 && !/Macintosh|iPad|iPhone/.test(navigator.userAgent);
+const TAB_NATIVE = NATIVE && GRAND;   // l'appli sur la tablette : un écran maison récepteur, jamais un second téléphone
+if (TAB_NATIVE) { LS.set("copilote_recepteur", "on"); LS.set("copilote_maison", "on"); }   // avant tout envoi ; ouverture sur l'écran maison
 const TN = NATIVE && CAP.Plugins ? CAP.Plugins.TempoNative : null;
-const LN = NATIVE && CAP.Plugins ? CAP.Plugins.LocalNotifications : null;
+const LN = NATIVE && !TAB_NATIVE && CAP.Plugins ? CAP.Plugins.LocalNotifications : null;   // tablette : aucune notification en double
 const CAPP = NATIVE && CAP.Plugins ? CAP.Plugins.App : null;
 const PWA_URL = "https://r4c4st.github.io/copilote/";
 const APK_URL = "https://github.com/R4c4st/copilote/releases/download/app/copilote.apk";
-const tn = async (m, a) => { try { return TN && TN[m] ? await TN[m](a || {}) : null; } catch (e) { return null; } };
+const TN_TEL = /^(filEcran|filMoments|fichesFlash|geoSet|presConf|vecu|ecoute|ecoutes|veilleAjoute|veilleEssai|bullesRegle)$/;   // réservé au téléphone (notifications, lieux, écoute)
+const tn = async (m, a) => { try { if (TAB_NATIVE && TN_TEL.test(m)) return null; return TN && TN[m] ? await TN[m](a || {}) : null; } catch (e) { return null; } };
 const tnOk = async (m, a) => { try { if (!TN || !TN[m]) return false; await TN[m](a || {}); return true; } catch (e) { return false; } };
 let NV = 0;   // version de l'appli Android installée (0 = navigateur)
 /* micro : uniquement quand Jarvis est à l'écran. MIC_GEN annule une écoute qui démarrait pendant que tu quittais l'appli. */

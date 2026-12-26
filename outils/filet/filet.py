@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 14 scénarios vérifiés à chaque version, avant toute publication.
+"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 15 scénarios vérifiés à chaque version, avant toute publication.
 
 Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assistant. Données fictives, aucun réseau réel.
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
@@ -259,6 +259,17 @@ def s14(pg):
     ok = attend(pg, "(spaceState('pro').items || []).some(i => i.pl && i.ch === 'Chantier Filet' && i.due === '%s' && i.time === '08:00' && i.fin === '17:00')" % DEMAIN)
     return ok, "Chantier Filet " + ("posé demain 8 h → 17 h" if ok else "absent")
 
+@scenario("15. rendez-vous déposé → posé une seule fois")
+def s15(pg):
+    rec = "{ type: 'rdv', subject: 'filet-rdv', rev: %d, titre: 'Rendez-vous Filet', date: '" + DEMAIN + "', heure: '15:00', espace: 'pro' }"
+    lit = "(spaceState('pro').items || []).filter(i => i.depSu === 'filet-rdv')"
+    pg.evaluate("localStorage.setItem('copilote_publie_ici', '1')")   # ici la page joue le téléphone
+    try:
+        for rev in (1, 1, 2): pg.evaluate("depRange(%s, 'depot')" % (rec % rev))
+        ok = attend(pg, "%s.length === 1 && %s[0].cat === 'rdv' && %s[0].time === '15:00'" % (lit, lit, lit))
+    finally: pg.evaluate("localStorage.removeItem('copilote_publie_ici')")
+    return ok, "Rendez-vous Filet " + ("posé une fois" if ok else "absent ou doublé")
+
 # ---------- le passage ----------
 CHROME = next((c for c in ("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable") if os.path.exists(c)), None)
 with sync_playwright() as p:
@@ -272,7 +283,7 @@ with sync_playwright() as p:
     s1(pg)
     if PANNE: pg.evaluate("captureFin = () => true")   # ce qui est compris n'est plus rangé : le scénario 2 doit échouer
     pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); MEM.tok = 'x'.repeat(43); CFG.key = 'sk-ant-factice'; }""")
-    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13, s14): s(pg)
+    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13, s14, s15): s(pg)
     b.close()
 srv.shutdown()
 

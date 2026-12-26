@@ -181,7 +181,7 @@ body.maison.mnVeille:not(.mnReveil) #mnLay .mnDe,body.maison:has(#acts.show) #mn
   }
   function monte(){
     const lay = document.getElementById("mnLay");
-    if (!lay || !document.body.classList.contains("maison") || lay.querySelector(".mnHorloge")) return;
+    if (TAB_ANDROID || !lay || !document.body.classList.contains("maison") || lay.querySelector(".mnHorloge")) return;
     css(); horloge(lay); de(lay); tic(); etats();
   }
   setInterval(() => { monte(); if (!document.hidden) { tic(); etats(); } }, 1000);

@@ -30,6 +30,18 @@
     const tv = lis(J.tv, true), mus = [J.joueur].concat(J.mus).map(e => lis(e, false)).filter(Boolean);
     return (tv && tv.s === "playing" ? tv : null) || mus.find(x => x.s === "playing") || tv || mus[0] || null;
   }
+  /* l'Apple TV envoie ses pochettes en HEIC (illisible ici) : on prend celle d'un lecteur qui joue le même titre */
+  function jumelle(c){
+    const M = window.__mnMaison, E = M.E();
+    for (const e of Object.keys(E)) {
+      const A = E[e].attributes || {};
+      if (e === c.e || !e.startsWith("media_player.") || !A.entity_picture || !c.A.media_title || A.media_title !== c.A.media_title) continue;
+      const u = M.image(e, false);
+      if (u && !RATE.has(u)) return u;
+      if (!u && M.attend(e)) return null;
+    }
+    return "";
+  }
   function image(c){
     const M = window.__mnMaison;
     if (c.A.entity_picture) {
@@ -37,6 +49,8 @@
       if (u && !RATE.has(u)) return u;
       if (!u && M.attend(c.e)) return null;
     }
+    const j = jumelle(c);
+    if (j !== "") return j;
     const u = c.tele ? tmdb(c.A.media_series_title || c.A.media_title) : "";
     return u && RATE.has(u) ? "" : u;
   }

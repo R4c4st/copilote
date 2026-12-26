@@ -590,7 +590,7 @@ function eclatMaison(){
 /* écran allumé pendant une dictée : sinon la mise en veille couperait la phrase en cours */
 let micWake = null;
 async function screenOn(on){
-  if (NATIVE) tn("keepScreen", { on: !!on });
+  if (NATIVE) tn("keepScreen", { on: !!on || (TAB_NATIVE && document.body.classList.contains("maison")) });
   try {
     if (on && !micWake && navigator.wakeLock) micWake = await navigator.wakeLock.request("screen");
     if (!on && micWake) { const w = micWake; micWake = null; await w.release(); }

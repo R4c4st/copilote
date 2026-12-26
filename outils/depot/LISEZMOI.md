@@ -24,6 +24,20 @@ Nestor relève la boîte à l'ouverture, au retour dans l'appli (au plus toutes 
 
 `encrypt.mjs` peut aussi servir seul : `node encrypt.mjs cle.jwk.json record.json` affiche l'enveloppe JSON (le record doit contenir `subject` et `rev`).
 
+## Déposer un rendez-vous
+
+Même chemin (étapes 1, 3 et 4), avec `type: "rdv"` :
+
+```json
+{ "type": "rdv", "subject": "rdv-dentiste-janvier", "titre": "Dentiste", "date": "2027-01-12", "heure": "14:30",
+  "lieu": "cabinet", "espace": "perso" }
+```
+
+`titre` et `date` (AAAA-MM-JJ) obligatoires ; `heure` (HH:MM) et `lieu` facultatifs ; `espace` : `pro` ou `perso` (par défaut `perso`).
+Nestor crée un rendez-vous dans l'espace, le met dans l'agenda relié (Google ou Outlook) comme un rendez-vous tapé à la main, et le dit d'un message.
+Un seul rendez-vous par `subject` : une `rev` plus récente le met à jour (redonner tous les champs), une rev ancienne ou rejouée est ignorée.
+Seul le téléphone le relève (l'écran maison ne touche pas à la boîte). Sens unique : rien à relire côté Claude. Un dépôt sans `type` reste une synthèse.
+
 ## Sans serveur : le partage Android
 
 Un texte partagé vers Nestor qui commence par la ligne `NESTOR-SYNTHESE v1`, suivie de lignes `clé: valeur`
