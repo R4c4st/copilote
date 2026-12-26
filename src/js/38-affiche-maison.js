@@ -64,6 +64,7 @@
 #mnLay .mnAffiche .nom{position:absolute;inset:6% 8%;display:flex;align-items:center;justify-content:center;border-radius:28px;background:rgba(8,26,34,.72);border:1px solid rgba(150,220,230,.25);font-size:64px;font-weight:200;padding:0 24px}
 #mnLay .mnAffiche b{margin-top:10px;font-weight:400;font-size:18px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mnLay .mnAffiche span{font-size:14px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mnLay .mnAffiche .tout{pointer-events:auto;margin-top:6px;background:transparent;border:1px solid rgba(150,220,230,.25);border-radius:999px;color:var(--mut);font:inherit;font-size:13px;min-height:32px;padding:0 14px}
 #mnLay .mnAffiche.pause .im{filter:brightness(.55)}
 #mnLay .mnAffiche.plein{position:fixed;inset:0!important;z-index:70;background:#000;padding:calc(12px + var(--sat)) 12px calc(12px + var(--sab));box-sizing:border-box;pointer-events:auto}
 body.maison.mnAffiche #mnLay .mnDe,body.maison.mnAffiche #mnLay .mnDeSc,body.maison.mnAffiche #mnLay .mnEnCours{display:none}
@@ -83,14 +84,16 @@ body.maison.mnPanOn #mnLay .mnAffiche,body.maison:has(#acts.show) #mnLay .mnAffi
     b.textContent = de ? "affiche" : "dé";
     document.body.classList.toggle("mnAffiche", !de);
     if (de) { if (w) w.remove(); return; }
-    if (!w) { w = document.createElement("div"); w.className = "mnAffiche"; w.onclick = e => { e.stopPropagation(); if (plein || e.target.closest(".im")) { plein = !plein; peint(); } }; lay.append(w); }
+    if (!w) { w = document.createElement("div"); w.className = "mnAffiche"; w.onclick = e => { e.stopPropagation(); if (TAB_ANDROID && !plein && e.target.closest(".im")) window.__mnMaison.ouvre(w.dataset.tele ? "tv" : "np", w.dataset.e);   // tablette : la fenêtre de lecture (pause)
+      else if (plein || e.target.closest(".im,.tout")) { plein = !plein; peint(); } }; lay.append(w); }
     const A = c.A, u = image(c), nom = A.app_name || (c.tele ? "Apple TV" : "Musique");
     const titre = A.media_title || nom, sous = A.media_series_title || A.media_artist || A.media_album_name || "", k = [c.e, u === null ? "?" : u, titre, sous, nom].join("|");
     if (w.dataset.k !== k) {
       w.dataset.k = k;
-      w.innerHTML = `<button class="im" aria-label="plein écran">${u ? `<img alt="" src="${esc(u)}">` : u === "" ? `<div class="nom">${esc(nom)}</div>` : ""}</button><b>${esc(titre)}</b><span>${esc(sous)}</span>`;
+      w.innerHTML = `<button class="im" aria-label="${TAB_ANDROID ? "lecture, pause" : "plein écran"}">${u ? `<img alt="" src="${esc(u)}">` : u === "" ? `<div class="nom">${esc(nom)}</div>` : ""}</button><b>${esc(titre)}</b><span>${esc(sous)}</span>${TAB_ANDROID ? '<button class="tout">plein écran</button>' : ""}`;
       const im = w.querySelector("img"); if (im) im.onerror = () => { RATE.add(u); peint(); };
     }
+    w.dataset.e = c.e; w.dataset.tele = c.tele ? "1" : "";
     w.classList.toggle("pause", c.s === "paused");
     w.classList.toggle("plein", plein);
     const g = lay.querySelector(".mnCards"), haut = g && g.offsetHeight ? g.getBoundingClientRect().top : window.innerHeight - 230;

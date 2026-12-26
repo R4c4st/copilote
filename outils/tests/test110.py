@@ -28,14 +28,14 @@ def ha(route):
     else: body = {}
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body), headers=CORS)
 # chaque bloc de l'écran : dans la fenêtre, et aucun ne mord sur un autre
-BLOCS = """() => ['.tbN', '.tbH', '.tbC', '.tbT', '.tbM', '.mnAffiche img', '.mnAffiche .nom'].flatMap(s => [...document.querySelectorAll('#mnLay ' + s)].map((e, i) => { const r = e.getBoundingClientRect(); return [s + i, r.left, r.top, r.right, r.bottom]; })).filter(b => b[3] > b[1])"""
+BLOCS = """() => ['.tbN', '.tbH', '.tbC', '.tbT', '.tbM', '.mnAffiche img', '.mnAffiche .nom', '.mnAffiche .tout'].flatMap(s => [...document.querySelectorAll('#mnLay ' + s)].map((e, i) => { const r = e.getBoundingClientRect(); return [s + i, r.left, r.top, r.right, r.bottom]; })).filter(b => b[3] > b[1])"""
 def mise_en_page(pg, w, h):
     B = pg.evaluate(BLOCS)
-    assert {".tbN0", ".tbH0", ".tbC0", ".tbT0", ".tbT3", ".tbM0"} <= {b[0] for b in B}, B
+    assert {".tbN0", ".tbH0", ".tbC0", ".tbT0", ".tbT5", ".tbM0"} <= {b[0] for b in B}, B
     for n, x, y, x2, y2 in B: assert x >= 0 and y >= 0 and x2 <= w + 1 and y2 <= h + 1, (n, x, y, x2, y2, w, h)
     for i, a in enumerate(B):
         for b in B[i + 1:]: assert not (a[1] < b[3] - 1 and b[1] < a[3] - 1 and a[2] < b[4] - 1 and b[2] < a[4] - 1), ("chevauchement", w, h, a, b)
-    assert pg.evaluate("['.mnCards', '.mnBtns', '.mnClock'].every(s => getComputedStyle(document.querySelector('#mnLay ' + s)).display === 'none') && !document.querySelector('#mnLay .mnDe') && !document.getElementById('mnDecor')")
+    assert pg.evaluate("['.mnCards', '.mnBtns', '.mnClock', '.mnEnCours'].filter(s => document.querySelector('#mnLay ' + s)).every(s => getComputedStyle(document.querySelector('#mnLay ' + s)).display === 'none') && !document.querySelector('#mnLay .mnDe') && !document.getElementById('mnDecor')")
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     errs = []
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     def ouvre(w, h, ua=UA, maison=True, natif=False):
         c = br.new_context(viewport={"width": w, "height": h}, screen={"width": w, "height": h}, user_agent=ua, has_touch=True, is_mobile=True, device_scale_factor=2, service_workers="block")
         c.route(lambda u: not u.startswith("http://127.0.0.1"), lambda r: r.abort()); c.route("https://maison-fictive.example/**", ha); c.route("http://192.168.1.50:8123/**", lambda r: r.abort())
-        pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = c.new_page(); pg.on("pageerror", lambda e: (errs.append(str(e)), print("ERR", e)))
         pg.clock.set_fixed_time(matin)
         pg.add_init_script(ESPION + (NATIF if natif else "") + init(maison, "localStorage.setItem('copilote_info20','1'); localStorage.setItem('copilote_nuit','\"off\"'); const z = JSON.parse(localStorage.getItem('zap_state')); z.items[0].note = 'Route : ~20 min depuis chez vous (estimation sans trafic), départ à 13h35'; localStorage.setItem('zap_state', JSON.stringify(z)); "))
         pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(2500)
@@ -73,10 +73,35 @@ with sync_playwright() as p:
     assert any("scene" in a and "lecture" in a for a in appels) and any(a.startswith("light/turn_off") and "lampe_salon" in a for a in appels), appels
     pg.click(".tbP button >> text=Les lampes"); assert pg.locator("#mnLay .mnPan.on").count() == 1; pg.click("#mnLay .mnPan .x")
     pg.click(".tbT[data-t=lum]"); pg.wait_for_timeout(12800); assert ouverts(pg) == 0
+    # tuile Maison : les scènes de départ et d'arrivée, le chauffage, le mode discret
+    n = len(appels)
+    pg.click(".tbT[data-t=mai]"); t = pg.inner_text(".tbP"); assert all(x in t for x in ("Bonjour", "Je pars", "Je rentre", "Bonne nuit", "Mode discret")) and "Chauffage" not in t, t
+    pg.click(".tbP button >> text=Je pars"); pg.wait_for_timeout(1000); assert any(a.startswith("light/turn_off") and '"all"' in a for a in appels[n:]) and ouverts(pg) == 0, appels[n:]
+    pg.mouse.click(640, 120)   # parti : écran noir, un toucher le rallume
+    pg.click(".tbT[data-t=mai]"); pg.click(".tbP button >> text=Bonjour"); pg.wait_for_timeout(500)
+    pg.click(".tbT[data-t=mai]"); pg.click(".tbP button >> text=Mode discret"); assert pg.evaluate("document.body.classList.contains('mnDiscret')") and "Réunion" not in pg.inner_text("#mnLay .tbC")
+    pg.click(".tbT[data-t=mai]"); pg.click(".tbT[data-t=rdv]"); assert "Réunion" not in pg.inner_text(".tbP")
+    pg.click(".tbT[data-t=mai]"); pg.click(".tbP button >> text=Mode discret"); assert "Réunion" in pg.inner_text("#mnLay .tbC")
+    pg.evaluate("JV_NET.cle = 'cle-fictive'; jvNetMaison = async () => ({ mode: 'schedule', pieces: [{ id: '1', nom: 'Salon', mesure: 19, consigne: 20, reglage: 'home' }] }); document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_timeout(1500); assert pg.locator(".tbP button >> text=Chauffage").count() == 1
+    pg.wait_for_timeout(600); pg.screenshot(path="/home/claude/captures/ecran-maison.png")
+    pg.click(".tbP button >> text=Chauffage"); pg.wait_for_timeout(500); assert pg.locator("#mnLay .mnChauf.on").is_visible() and "Salon" in pg.inner_text("#mnLay .mnChauf")
+    pg.screenshot(path="/home/claude/captures/ecran-chauffage.png")
+    pg.mouse.click(640, 120); assert not pg.locator("#mnLay .mnChauf").is_visible()
+    # tuile Musique et télé : bibliothèque, lecture en cours, télécommande
+    for bouton, contient in (("Bibliothèque", ""), ("En écoute", ""), ("Télécommande TV", "")):
+        pg.click(".tbT[data-t=med]"); assert ouverts(pg) == 1
+        if bouton == "Bibliothèque": pg.wait_for_timeout(600); pg.screenshot(path="/home/claude/captures/ecran-musique.png")
+        pg.click(f".tbP button >> text={bouton}"); pg.wait_for_timeout(400); assert pg.locator("#mnLay .mnPan.on").count() == 1
+        pg.click("#mnLay .mnPan .x")
     # la jaquette ne mord ni sur l'horloge, ni sur les tuiles, ni sur la carte
     E["media_player.era_300"] = ["playing", {"friendly_name": "Era 300", "media_title": "Titre fictif", "app_name": "Musique"}]
     pg.evaluate("window.__mnMaison.lit()"); pg.wait_for_timeout(1000); assert pg.locator("#mnLay .mnAffiche").count() == 1; mise_en_page(pg, 1280, 800)
     pg.screenshot(path="/home/claude/captures/ecran-jaquette.png")
+    # toucher la pochette : la fenêtre de lecture, avec pause ; « plein écran » reste
+    pg.click(".mnAffiche .im"); pg.wait_for_timeout(500); n = len(appels)
+    pg.click("#mnLay .mnPan button[data-a=pause]"); pg.wait_for_timeout(500); assert any(a.startswith("media_player/media_p") and "era_300" in a for a in appels[n:]), appels[n:]
+    pg.click("#mnLay .mnPan .x"); pg.click(".mnAffiche .tout"); assert pg.locator(".mnAffiche.plein").count() == 1; pg.click(".mnAffiche .im"); assert pg.locator(".mnAffiche.plein").count() == 0
     E["media_player.era_300"] = ["idle", {"friendly_name": "Era 300"}]
     assert pg.locator(".tbM").count() == 1
     # « Nestor » : l'appli normale ; « écran maison » : retour

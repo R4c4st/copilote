@@ -848,7 +848,8 @@ function sceneDe(text){
     const q = npPos(J.attributes || {}, J.state); if (!q.d) return;
     f.style.width = (100 * q.p / q.d).toFixed(1) + "%"; const a = In.querySelector(".npd .a"); if (a) a.textContent = mmss(q.p);
   }
-  function ouvre(p){
+  function ouvre(p, e){
+    if (e) joueur = e;
     pan = p; panT = Date.now(); choixApps = false;
     if (p === "mus" || p === "np") faLit();
     if (p === "mus") { if (!MA || !MA.c) maLit().then(() => { peint(); bibLit(); }).catch(() => {}); else bibLit(); }   // v171 : on réessaie à chaque ouverture
