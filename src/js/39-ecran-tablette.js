@@ -170,13 +170,12 @@ body.maison.tiroir-ouvert #mnLay [class^=tb],body.maison:has(#acts.show) #mnLay 
     else for (const x of allumees()) ok = ((await haServ(haDom(x.e), "turn_off", { entity_id: x.e })) || {}).ok && ok;
     if (!ok) toast("Home Assistant n'a pas pu"); else setTimeout(M.lit, 900);
   }
-  /* le micro : dans l'appli, le widget de l'appli Claude ; au navigateur, l'écoute de Nestor */
+  /* le micro : dans l'appli, l'assistant par défaut d'Android (Claude) ; au navigateur, l'écoute de Nestor */
   async function micro(){
     if (!NATIVE) { $("ring").click(); return; }
-    const r = await tn("claudeWidget");
+    const r = await tn("assistant");
     if (!r) toast("installez la nouvelle version de l'appli Nestor");
     else if (r.etat === "absente") toast("l'appli Claude n'est pas installée");
-    else if (r.etat === "refuse") toast("autorisation du widget refusée");
   }
 
   function monte(){

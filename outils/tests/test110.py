@@ -12,7 +12,7 @@ for n in ("Détente", "Lecture", "Concentration", "Tv", "Veilleuse"): E["scene."
 LISTE = [{"e": "media_player.apple_tv", "n": "Apple TV", "p": "", "a": ["onoff"], "c": 0}, {"e": "media_player.era_300", "n": "Era 300", "p": "", "a": ["lecture", "volume"], "c": 0}]
 appels = []
 # un Capacitor de façade : l'appli native, qui note ce qu'on lui demande
-NATIF = """window.__nat = []; const P = new Proxy({}, { get: (_, m) => m === 'addListener' ? async () => ({ remove(){} }) : async a => { window.__nat.push(m); return m === 'info' ? { native: 52 } : m === 'claudeWidget' ? { etat: 'absente' } : {}; } });
+NATIF = """window.__nat = []; const P = new Proxy({}, { get: (_, m) => m === 'addListener' ? async () => ({ remove(){} }) : async a => { window.__nat.push(m); return m === 'info' ? { native: 52 } : m === 'assistant' ? { etat: 'absente' } : {}; } });
   window.Capacitor = { isNativePlatform: () => true, Plugins: { TempoNative: P, LocalNotifications: P, App: P } };"""
 MISE_EN_PLACE = """async (L) => { MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']); MEM.tok = 'x'.repeat(43);
   const r = await haCxEcrit('http://192.168.1.50:8123', 'jeton-fictif-0123456789abcdef', 'https://maison-fictive.example'); if (r.st !== 'ok') throw new Error(r.st);
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     assert pg.evaluate("[!!document.querySelector('.tbH'), recepteur(), etatPubliant(), LN === null]") == [True, True, False, True]
     nat = pg.evaluate("window.__nat"); assert "keepScreen" in nat and not {"schedule", "createChannel", "requestPermissions", "geoSet", "filEcran", "fichesFlash"} & set(nat), nat
     assert pg.evaluate("window.__rot") == []
-    pg.click(".tbM"); pg.wait_for_timeout(500); assert "claudeWidget" in pg.evaluate("window.__nat") and "n'est pas installée" in pg.inner_text("body")
+    pg.click(".tbM"); pg.wait_for_timeout(500); assert "assistant" in pg.evaluate("window.__nat") and "n'est pas installée" in pg.inner_text("body")
     # tablette verrouillée : « la déverrouiller » ouvre bien la saisie de la phrase secrète
     pg = ouvre(1280, 800)
     pg.evaluate("async () => { MEM.key = null; MEM.tok = null; await kvDel('cle'); $('regMemOpen').click(); }"); pg.wait_for_timeout(1500)

@@ -1973,100 +1973,21 @@ public class TempoNativePlugin extends Plugin {
         }
     }
 
-    /* ---------- tablette : le widget de l'appli Claude (il porte ses boutons vocaux), dans une petite fenêtre ---------- */
-
-    private static final String CLAUDE = "com.anthropic.claude";
-    private android.appwidget.AppWidgetHost claudeHote;
-    private android.app.Dialog claudeFenetre;
+    /* ---------- tablette : le micro appelle l'assistant par défaut d'Android (Claude, réglé par l'utilisateur) ---------- */
 
     @PluginMethod
-    public void claudeWidget(PluginCall call) {
-        getActivity().runOnUiThread(() -> claudeOuvre(call));
-    }
-
-    private android.appwidget.AppWidgetHost claudeHote() {
-        if (claudeHote == null) claudeHote = new android.appwidget.AppWidgetHost(getContext().getApplicationContext(), 1971);
-        return claudeHote;
-    }
-
-    private void claudeRep(PluginCall call, String etat) {
-        JSObject r = new JSObject();
-        r.put("etat", etat);
-        call.resolve(r);
-    }
-
-    private void claudeOuvre(PluginCall call) {
-        try {
-            Activity a = getActivity();
-            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(a);
-            SharedPreferences p = a.getSharedPreferences("claude_widget", Context.MODE_PRIVATE);
-            int id = p.getInt("id", 0);
-            android.appwidget.AppWidgetProviderInfo info = id != 0 ? m.getAppWidgetInfo(id) : null;
-            if (info == null) {   // pas encore lié (ou l'appli Claude a été réinstallée)
-                android.appwidget.AppWidgetProviderInfo choix = null;
-                for (android.appwidget.AppWidgetProviderInfo x : m.getInstalledProviders())
-                    if (CLAUDE.equals(x.provider.getPackageName())) { choix = x; break; }
-                if (choix == null) { claudeAppli(call); return; }
-                if (id != 0) claudeHote().deleteAppWidgetId(id);
-                id = claudeHote().allocateAppWidgetId();
-                p.edit().putInt("id", id).putBoolean("regle", false).apply();
-                if (!m.bindAppWidgetIdIfAllowed(id, choix.provider)) {   // Android demande à l'utilisateur
-                    Intent i = new Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND);
-                    i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id);
-                    i.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, choix.provider);
-                    startActivityForResult(call, i, "claudeLie");
-                    return;
-                }
-                info = m.getAppWidgetInfo(id);
-                if (info == null) { claudeAppli(call); return; }
+    public void assistant(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject r = new JSObject();
+            String etat = "assistant";
+            if (!getActivity().showAssist(null)) {
+                Intent i = getContext().getPackageManager().getLaunchIntentForPackage("com.anthropic.claude");
+                if (i == null) etat = "absente";
+                else { getActivity().startActivity(i); etat = "appli"; }
             }
-            // un widget qui exige d'être réglé : son écran de réglage une fois, la fenêtre à l'appui suivant
-            boolean facultatif = Build.VERSION.SDK_INT >= 28 && (info.widgetFeatures & android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0;
-            if (info.configure != null && !facultatif && !p.getBoolean("regle", false)) {
-                p.edit().putBoolean("regle", true).apply();
-                claudeHote().startAppWidgetConfigureActivityForResult(a, id, 0, 7301, null);
-                claudeRep(call, "reglage");
-                return;
-            }
-            claudeMontre(id, info);
-            claudeRep(call, "widget");
-        } catch (Exception e) {
-            claudeAppli(call);
-        }
-    }
-
-    @ActivityCallback
-    private void claudeLie(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        if (result.getResultCode() == Activity.RESULT_OK) { claudeOuvre(call); return; }
-        SharedPreferences p = getContext().getSharedPreferences("claude_widget", Context.MODE_PRIVATE);
-        claudeHote().deleteAppWidgetId(p.getInt("id", 0));
-        p.edit().clear().apply();
-        claudeRep(call, "refuse");
-    }
-
-    private void claudeMontre(int id, android.appwidget.AppWidgetProviderInfo info) {
-        if (claudeFenetre != null && claudeFenetre.isShowing()) return;
-        Activity a = getActivity();
-        float d = a.getResources().getDisplayMetrics().density;
-        int l = Math.max(info.minWidth, Math.round(360 * d)), h = Math.max(info.minHeight, Math.round(200 * d));
-        claudeHote().startListening();
-        android.appwidget.AppWidgetHostView vue = claudeHote().createView(a.getApplicationContext(), id, info);
-        vue.updateAppWidgetSize(null, Math.round(l / d), Math.round(h / d), Math.round(l / d), Math.round(h / d));
-        claudeFenetre = new android.app.Dialog(a);
-        claudeFenetre.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        claudeFenetre.setContentView(vue, new android.view.ViewGroup.LayoutParams(l, h));
-        claudeFenetre.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
-        claudeFenetre.setCanceledOnTouchOutside(true);
-        claudeFenetre.setOnDismissListener(x -> claudeHote().stopListening());
-        claudeFenetre.show();
-    }
-
-    private void claudeAppli(PluginCall call) {
-        Intent i = getContext().getPackageManager().getLaunchIntentForPackage(CLAUDE);
-        if (i == null) { claudeRep(call, "absente"); return; }
-        getActivity().startActivity(i);
-        claudeRep(call, "appli");
+            r.put("etat", etat);
+            call.resolve(r);
+        });
     }
 
     /** écran allumé pendant une dictée (sinon la veille coupe la phrase) */
@@ -2198,7 +2119,6 @@ public class TempoNativePlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        if (claudeFenetre != null) claudeFenetre.dismiss();
         micLibere();
         try {
             if (tts != null) tts.shutdown();
