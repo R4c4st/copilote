@@ -2051,7 +2051,7 @@ public class TempoNativePlugin extends Plugin {
         float d = a.getResources().getDisplayMetrics().density;
         int l = Math.max(info.minWidth, Math.round(360 * d)), h = Math.max(info.minHeight, Math.round(200 * d));
         claudeHote().startListening();
-        android.appwidget.AppWidgetHostView vue = claudeHote().createView(a, id, info);
+        android.appwidget.AppWidgetHostView vue = claudeHote().createView(a.getApplicationContext(), id, info);
         vue.updateAppWidgetSize(null, Math.round(l / d), Math.round(h / d), Math.round(l / d), Math.round(h / d));
         claudeFenetre = new android.app.Dialog(a);
         claudeFenetre.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
