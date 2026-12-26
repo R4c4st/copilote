@@ -1,0 +1,8 @@
+91:Note: Some input files use unchecked or unsafe operations.
+92:Note: Recompile with -Xlint:unchecked for details.
+170:Note: Some input files use unchecked or unsafe operations.
+171:Note: Recompile with -Xlint:unchecked for details.
+240:Note: Some input files use or override a deprecated API.
+241:Note: Recompile with -Xlint:deprecation for details.
+267:Note: Some input files use or override a deprecated API.
+268:Note: Recompile with -Xlint:deprecation for details.
