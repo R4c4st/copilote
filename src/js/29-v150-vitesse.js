@@ -1578,7 +1578,7 @@ async function clesApplique(){
 { const f = jvPourNestor; jvPourNestor = function(text){
     if (recepteur() && !CFG.key) { const reste = jvAppel(text); if (reste !== null && !(reste && jvRaccourci(reste))) { try { idle(); } catch (e) {} toast("pour me parler, monsieur : le téléphone. Ici, la maison et la liste.", "", null, 5000); return true; } }
     return f.apply(this, arguments); }; }
-{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
+{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key && MEM.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 

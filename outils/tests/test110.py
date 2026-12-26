@@ -117,6 +117,10 @@ with sync_playwright() as p:
     nat = pg.evaluate("window.__nat"); assert "keepScreen" in nat and not {"schedule", "createChannel", "requestPermissions", "geoSet", "filEcran", "fichesFlash"} & set(nat), nat
     assert pg.evaluate("window.__rot") == []
     pg.click(".tbM"); pg.wait_for_timeout(500); assert "claudeWidget" in pg.evaluate("window.__nat") and "n'est pas installée" in pg.inner_text("body")
+    # tablette verrouillée : « la déverrouiller » ouvre bien la saisie de la phrase secrète
+    pg = ouvre(1280, 800)
+    pg.evaluate("async () => { MEM.key = null; MEM.tok = null; await kvDel('cle'); $('regMemOpen').click(); }"); pg.wait_for_timeout(1500)
+    assert pg.evaluate("[recepteur(), $('conv').classList.contains('show'), $('cvLock').style.display]") == [True, True, ""]
     # l'appli native sur un téléphone : rien ne change
     pg = ouvre(384, 832, maison=False, natif=True)
     assert pg.evaluate("[TAB_NATIVE, recepteur(), etatPubliant(), LN !== null, !!document.getElementById('tbRetour')]") == [False, False, True, True, False]
