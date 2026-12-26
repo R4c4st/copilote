@@ -1980,7 +1980,7 @@ public class TempoNativePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             JSObject r = new JSObject();
             String etat = "assistant";
-            if (!getActivity().showAssist(null)) {
+            if (!gesteAssistant() && !getActivity().showAssist(null)) {
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage("com.anthropic.claude");
                 if (i == null) etat = "absente";
                 else { getActivity().startActivity(i); etat = "appli"; }
@@ -1988,6 +1988,20 @@ public class TempoNativePlugin extends Plugin {
             r.put("etat", etat);
             call.resolve(r);
         });
+    }
+
+    /* comme un appui long sur la touche latérale (Claude s'ouvre en vocal). Fonction hors SDK public : une mise à jour d'Android peut la retirer */
+    private boolean gesteAssistant() {
+        try {
+            android.os.Bundle b = new android.os.Bundle();
+            b.putInt("invocation_type", 7);
+            b.putBoolean(Intent.EXTRA_ASSIST_INPUT_HINT_KEYBOARD, false);
+            Object sm = getContext().getSystemService(Context.SEARCH_SERVICE);
+            android.app.SearchManager.class.getMethod("launchAssist", android.os.Bundle.class).invoke(sm, b);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** écran allumé pendant une dictée (sinon la veille coupe la phrase) */
