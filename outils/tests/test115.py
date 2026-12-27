@@ -31,6 +31,7 @@ with sync_playwright() as p:
     ev("() => { avFerme(); avOuvre(); }"); ok("reprise où il en était", ev("$('atelier').textContent.includes('2 sur')"))
     ev("""() => { LS.set(AV_LS, { i: 999, R: [{ k: 'lire', attendu: 'le pont radio Cambium fonctionne', texte: 'le pont radio Gambie fonctionne', pauses: [] }, { k: 'libre', attendu: '', texte: 'en fait non', pauses: [.6, 1.7] }] }); avPeint(); }""")
     pg.screenshot(path="/tmp/atelier2.png")
+    ok("métier coché, mot courant non", ev("avSur('Cambium') && !avSur('lundi') && !avSur('mails')"))
     pg.click("#avOk"); pg.wait_for_timeout(1500)
     v = ev("[CFG.silence, CFG.jvLexique, CFG.av.corr, CFG.av.style]")
     ok("appliqué", v[0] == 2 and v[1][0] == "Cambium" and v[2] == [["Gambie", "Cambium"]] and "en fait" in v[3], v)

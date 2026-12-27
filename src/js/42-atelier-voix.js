@@ -86,6 +86,11 @@ function avDelai(pauses){
   const tri = pauses.slice().sort((a, b) => a - b), p90 = tri[Math.min(tri.length - 1, Math.floor(tri.length * .9))];
   return { p90, sil: [1, 1.5, 2, 3, 5].find(s => s >= p90 + .2) || 5 };
 }
+/* cochés d'office : seulement ses noms et son métier ; un mot courant mal entendu une fois ne doit pas devenir une règle */
+function avSur(dit){
+  const V = new Set(voxBias().slice(1).concat(avNoms()).flatMap(avMots).map(cvNorm).filter(m => m.length > 2 && !/^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|midi|mails?|mets|des|les|une)$/.test(m)));
+  return avMots(dit).some(m => V.has(cvNorm(m)));
+}
 function avBilan(R){
   let justes = 0, total = 0; const E = new Map(), P = [], libres = [];
   for (const r of R) {
@@ -186,12 +191,12 @@ async function avArrete(){
 }
 function avFin(tete){
   const B = avBilan(avLit().R), avant = CFG.av && CFG.av.score;
-  const ligne = (id, t) => `<label class="small" style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input type="checkbox" data-av="${id}" checked style="width:auto"><span>${t}</span></label>`;
+  const ligne = (id, t, coche = true) => `<label class="small" style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input type="checkbox" data-av="${id}"${coche ? " checked" : ""} style="width:auto"><span>${t}</span></label>`;
   AV.box.innerHTML = tete
     + (B.score == null ? "" : `<p style="font-size:21px;margin-top:18px">Il a bien compris ${B.score} mots sur 100${avant != null ? ` (la dernière fois : ${avant})` : ""}.</p>`)
     + (B.delai ? `<div class="lab">Ton rythme</div><p class="small">${B.pauses} pauses mesurées ; 9 sur 10 durent moins de ${String(B.delai.p90).replace(".", ",")} s.</p>` + ligne("sil", `attendre ${String(B.delai.sil).replace(".", ",")} s de silence avant de couper${CFG.vDirect ? " (et couper la dictée en direct)" : ""}`) : "")
-    + `<div class="lab">Ce qu'il entend mal</div>` + (B.erreurs.length ? B.erreurs.map((e, k) => ligne(k, `tu dis <b>${esc(e.dit)}</b>, il écrit « ${esc(e.vu)} »${e.n > 1 ? " · " + e.n + " fois" : ""}`)).join("") : `<p class="small">Rien à signaler.</p>`)
-    + `<p class="small">Décoche ce qui ne te paraît pas utile. En validant, Nestor retient aussi tes tournures à partir de tes réponses libres (Claude, moins d'un centime).</p>`
+    + `<div class="lab">Ce qu'il entend mal</div>` + (B.erreurs.length ? B.erreurs.map((e, k) => ligne(k, `tu dis <b>${esc(e.dit)}</b>, il écrit « ${esc(e.vu)} »${e.n > 1 ? " · " + e.n + " fois" : ""}`, avSur(e.dit))).join("") : `<p class="small">Rien à signaler.</p>`)
+    + `<p class="small">Seuls tes noms et les mots du métier sont cochés d'office. En validant, Nestor retient aussi tes tournures à partir de tes réponses libres (Claude, moins d'un centime).</p>`
     + `<div class="foot"><div class="l"><button id="avZero">tout refaire</button></div><button class="ok" id="avOk">valider</button></div>`;
   $("avX").onclick = avFerme;
   $("avZero").onclick = () => { LS.set(AV_LS, { i: 0, R: [] }); avPeint(); };
