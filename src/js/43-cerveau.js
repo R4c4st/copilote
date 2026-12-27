@@ -58,7 +58,10 @@ function fondCerveau(){
     if (!MEM.key || !MEM.items.size) return null;
     const x = cvbLit(), now = Date.now();
     const force = c => Math.round(20 + (c && c.t ? Math.min(80, Math.min(8, c.n) * 10 * Math.exp(-(now - c.t) / 864e5 / 90)) : 0));
-    const gens = jvProches().map(i => ({ id: "p:" + i.id, nom: i.pe.nom, sp: 1, f: force(x.c["p:" + i.id]) }))
+    // un collègue ou un client enregistré comme proche reste côté pro
+    const pro = pe => /collegue|collaborat|technicien|commercial|ingenieur|client|chef|patron|directeur|responsable|fournisseur|travail|\bpro\b|boulot/.test(fiKey((pe.lien || "") + " " + (pe.cat || "")))
+      || (knownContact(pe.nom, "") || {}).sp === "pro";
+    const gens = jvProches().map(i => ({ id: "p:" + i.id, nom: i.pe.nom, sp: pro(i.pe) ? 0 : 1, f: force(x.c["p:" + i.id]) }))
       .concat(Object.entries(x.c).filter(([k]) => !k.startsWith("p:")).map(([k, c]) => ({ id: k, nom: c.nom, sp: c.sp === "perso" ? 1 : 0, f: force(c) })));
     const taches = (spaceState("pro").items || []).filter(i => i.ch).map(i => ({ ch: fiKey(i.ch), t: " " + fiKey(i.title + " " + (i.note || "") + " " + (i.pour || "")) + " " }));
     const chantiers = fiches().filter(f => f.ty === "chantier").map(f => {

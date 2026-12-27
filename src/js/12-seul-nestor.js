@@ -670,6 +670,7 @@ async function paintFond(){
   const nv = await jvNative(); let st = null;
   if (nv >= 18) st = await tn("fondEtat");
   $("fdGyro").checked = CFG.fondGyro !== false;
+  $("fdPenche").textContent = st && st.incline ? `Capteur reçu par le fond : ${new Date(st.incline).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : nv >= 18 ? "Le fond n'a pas encore reçu d'inclinaison : penche le téléphone sur l'écran d'accueil puis reviens ici." : "";
   if (!FD_SEL) FD_SEL = (st && st.nom) || CFG.fondNom || "voie-lactee";
   $("fdList").innerHTML = FD_LISTE.map(f => `<div><button data-fd="${f.id}" class="${f.id === FD_SEL ? "on" : ""}" style="background-image:url('${FD_V2}${f.id}-apercu.jpg')" aria-label="${esc(f.nom)}"></button><span>${esc(f.nom)}</span></div>`).join("");
   $("fdList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FD_SEL = b.dataset.fd; paintFond(); });

@@ -969,6 +969,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <div id="fdList" class="fdList"></div>
     <p class="small" id="fdSt"></p>
     <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fdGyro"> Suivre l'inclinaison du téléphone</label>
+    <p class="small" id="fdPenche"></p>
     <div id="cvbBox"></div>
     <div class="foot" style="margin-top:10px"><div class="l"><button id="fdGo" style="color:var(--fg)">mettre en fond d'écran</button></div></div>
   </div>
@@ -1080,7 +1081,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 229;
+window.NESTOR_BUILD = 230;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1207,7 +1208,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 229;
+const TEMPO_BUILD = 230;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -8794,6 +8795,7 @@ async function paintFond(){
   const nv = await jvNative(); let st = null;
   if (nv >= 18) st = await tn("fondEtat");
   $("fdGyro").checked = CFG.fondGyro !== false;
+  $("fdPenche").textContent = st && st.incline ? `Capteur reçu par le fond : ${new Date(st.incline).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : nv >= 18 ? "Le fond n'a pas encore reçu d'inclinaison : penche le téléphone sur l'écran d'accueil puis reviens ici." : "";
   if (!FD_SEL) FD_SEL = (st && st.nom) || CFG.fondNom || "voie-lactee";
   $("fdList").innerHTML = FD_LISTE.map(f => `<div><button data-fd="${f.id}" class="${f.id === FD_SEL ? "on" : ""}" style="background-image:url('${FD_V2}${f.id}-apercu.jpg')" aria-label="${esc(f.nom)}"></button><span>${esc(f.nom)}</span></div>`).join("");
   $("fdList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FD_SEL = b.dataset.fd; paintFond(); });
@@ -22819,7 +22821,10 @@ function fondCerveau(){
     if (!MEM.key || !MEM.items.size) return null;
     const x = cvbLit(), now = Date.now();
     const force = c => Math.round(20 + (c && c.t ? Math.min(80, Math.min(8, c.n) * 10 * Math.exp(-(now - c.t) / 864e5 / 90)) : 0));
-    const gens = jvProches().map(i => ({ id: "p:" + i.id, nom: i.pe.nom, sp: 1, f: force(x.c["p:" + i.id]) }))
+    // un collègue ou un client enregistré comme proche reste côté pro
+    const pro = pe => /collegue|collaborat|technicien|commercial|ingenieur|client|chef|patron|directeur|responsable|fournisseur|travail|\bpro\b|boulot/.test(fiKey((pe.lien || "") + " " + (pe.cat || "")))
+      || (knownContact(pe.nom, "") || {}).sp === "pro";
+    const gens = jvProches().map(i => ({ id: "p:" + i.id, nom: i.pe.nom, sp: pro(i.pe) ? 0 : 1, f: force(x.c["p:" + i.id]) }))
       .concat(Object.entries(x.c).filter(([k]) => !k.startsWith("p:")).map(([k, c]) => ({ id: k, nom: c.nom, sp: c.sp === "perso" ? 1 : 0, f: force(c) })));
     const taches = (spaceState("pro").items || []).filter(i => i.ch).map(i => ({ ch: fiKey(i.ch), t: " " + fiKey(i.title + " " + (i.note || "") + " " + (i.pour || "")) + " " }));
     const chantiers = fiches().filter(f => f.ty === "chantier").map(f => {

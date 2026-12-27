@@ -131,6 +131,7 @@ public class NestorFond extends WallpaperService {
         private float[][] neurones;      // x, y, z, taille, phase, force (-1 = structure)
         private long[] ids;
         private int[][] synapses;
+        private float[][] relations = new float[0][];
         private int[][] ponts = new int[0][];   // réseau du décor → sphère
         private float[] nx = new float[0], ny = new float[0];   // place de chaque neurone à la dernière image
         private int[][] voisins = new int[0][];
@@ -139,6 +140,7 @@ public class NestorFond extends WallpaperService {
         private final List<Onde> influxTouche = new ArrayList<>();
         // inclinaison du téléphone (la sphère tourne un peu avec), écoutée seulement quand l'accueil est affiché
         private boolean ecoute = false;
+        private long penche = 0;
         private float tx = 0f, ty = 0f, px = 0f, py = 0f;
         private Float g0 = null, b0 = null;
 
@@ -160,8 +162,12 @@ public class NestorFond extends WallpaperService {
             float g = (float) Math.toDegrees(Math.atan2(-ax, Math.hypot(ay, az))), b = (float) Math.toDegrees(Math.atan2(ay, az));
             // le point neutre suit lentement la façon dont le téléphone est tenu
             if (g0 == null || Math.abs(g - g0) > 60 || Math.abs(b - b0) > 60) { g0 = g; b0 = b; }
-            g0 += (g - g0) * .02f; b0 += (b - b0) * .02f;
-            tx = Math.max(-1.2f, Math.min(1.2f, (g - g0) / 22f)); ty = Math.max(-1f, Math.min(1f, (b - b0) / 22f));
+            g0 += (g - g0) * .0015f; b0 += (b - b0) * .0015f;   // à 16 mesures par seconde : il faut une quarantaine de secondes pour s'y habituer
+            tx = Math.max(-1.2f, Math.min(1.2f, (g - g0) / 18f)); ty = Math.max(-1f, Math.min(1f, (b - b0) / 18f));
+            // les réglages disent si le fond reçoit bien le capteur
+            if ((Math.abs(tx) > .3f || Math.abs(ty) > .3f) && System.currentTimeMillis() - penche > 60000L) {
+                penche = System.currentTimeMillis();
+                prefs().edit().putLong("incline_vu", penche).apply(); }
         }
 
         @Override
@@ -193,6 +199,7 @@ public class NestorFond extends WallpaperService {
         @Override
         public void onSurfaceCreated(SurfaceHolder holder) {
             super.onSurfaceCreated(holder);
+            if (visible) capte(!economie() && suit());
             if (!chargeScene()) prepareVideo(holder);
         }
 
@@ -389,6 +396,7 @@ public class NestorFond extends WallpaperService {
             if (n > base) dejaRempli = true;
             // synapses : les proches entre eux ; un souvenir a toujours ses trois plus proches voisins, plus épais quand il sert
             Map<Integer, int[]> l = new HashMap<>();
+            List<float[]> actifs = new ArrayList<>();   // de, vers, force : les relations qui envoient des influx
             for (int i = 0; i < base; i++) for (int j = i + 1; j < base; j++) { float d = ecart(i, j);
                 if (d < .3f) l.put(i * 1000 + j, new int[]{i, j, (int) (100 * (1 - d / .3f)), 0}); }
             for (int i = base; i < n; i++) {
@@ -396,13 +404,15 @@ public class NestorFond extends WallpaperService {
                 for (int v = 0; v < 2; v++) { float mieux = Float.MAX_VALUE;
                     for (int j = 0; j < n; j++) { if (j == i || j == pres[0] || j == pres[1] || (neurones[j][1] < 0) != (neurones[i][1] < 0)) continue; float d = ecart(i, j); if (d < mieux) { mieux = d; pres[v] = j; } }
                     int j = pres[v]; if (j < 0) continue;
-                    l.put(Math.min(i, j) * 1000 + Math.max(i, j), new int[]{i, j, 70, Math.round(Math.max(0, neurones[i][5] - .2f) * 100)}); }
+                    l.put(Math.min(i, j) * 1000 + Math.max(i, j), new int[]{i, j, 70, 0});
+                    if (v == 0 && neurones[i][5] > .25f) actifs.add(new float[]{i, j, neurones[i][5]}); }
             }
             // les liens réels : un contact et les chantiers qu'ils partagent
             for (int i = base; i < n; i++) { JSONArray e = m.optJSONArray(i - base);
                 for (int q = 3; e != null && q < e.length(); q++) { Integer j = place.get(e.optLong(q));
-                    if (j != null && j != i) l.put(Math.min(i, j) * 1000 + Math.max(i, j), new int[]{i, j, 90, 60}); } }
+                    if (j != null && j != i) actifs.add(new float[]{j, i, neurones[j][5]}); } }
             synapses = l.values().toArray(new int[0][]);
+            relations = actifs.toArray(new float[0][]);
             // ponts : une douzaine de neurones du décor autour de la sphère, chacun relié au point le plus proche (vu de face)
             List<int[]> p = new ArrayList<>();
             for (int i = 0; i < nb && p.size() < 14; i++) { JSONArray a = neur.optJSONArray(i);
@@ -597,15 +607,15 @@ public class NestorFond extends WallpaperService {
             coeur += (cible - coeur) * .25f;
             if (coeur <= .01f) java.util.Arrays.fill(nx, nb, nx.length, -9999f);   // sphère cachée : le toucher reste sur le réseau
             if (C0 != null && coeur > .01f) {
-                float cx = 540, cy = 1000, R = 400, kc = R / 142f, ka = coeur;
+                float cx = 540 + px * 55, cy = 1000 + py * 45, R = 400, kc = R / 142f, ka = coeur;
                 int[] col = PAL[C0.optInt("ci")], lcol = PAL[C0.optInt("lci")];
                 String rp = rappel();
                 if (rp != null) { int[] rc = "retard".equals(rp) ? PAL[8] : PAL[7]; float v = (float) (.55 + .45 * Math.sin(t * Math.PI));
                     lueur(c, cx, cy, 250 * kc, rc, .4f * v * ka);
                     trait.setColor(couleur(rc, .55f * v * ka)); trait.setStrokeWidth(2.4f); c.drawCircle(cx, cy, (158 + 8 * v) * kc, trait); }
                 lueur(c, cx, cy, 115 * kc, col, .2f * ka);
-                px += (tx - px) * .08f; py += (ty - py) * .08f;
-                double yaw = t * .14 + px * .9, pitch = .22 - py * .7;
+                px += (tx - px) * .15f; py += (ty - py) * .15f;
+                double yaw = t * .14 + px * 1.4, pitch = .22 - py * .9;
                 double cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
                 int n = neurones.length;
                 float[] x = new float[n], y = new float[n], Z = new float[n];
@@ -616,10 +626,23 @@ public class NestorFond extends WallpaperService {
                     x[i] = (float) (cx + a1 * R * (1 + c2 * .14)); y[i] = (float) (cy + b2 * R * (1 + c2 * .14));
                     nx[nb + i] = x[i]; ny[nb + i] = y[i]; }
                 for (int[] l : synapses) { int i = l[0], j = l[1];
-                    float dp = Math.max(.3f, Math.min(1.25f, .85f + (Z[i] + Z[j]) * .3f)), force = l[3] / 100f;
-                    trait.setStrokeWidth(1.4f + 2f * force);
-                    trait.setColor(couleur(force > 0 ? PAL[1] : lcol, Math.min(1, .55f * (l[2] / 100f) * dp + .08f + .35f * force) * ka));
+                    float dp = Math.max(.3f, Math.min(1.25f, .85f + (Z[i] + Z[j]) * .3f));
+                    trait.setStrokeWidth(1.4f);
+                    trait.setColor(couleur(lcol, Math.min(1, .55f * (l[2] / 100f) * dp + .08f) * ka));
                     c.drawLine(x[i], y[i], x[j], y[j], trait); }
+                // les relations : un influx qui file d'un neurone à l'autre, d'autant plus souvent et fort qu'elle est active
+                float charge = relations.length * 1.4f / 6f;   // jamais plus d'une demi-douzaine à la fois en moyenne
+                for (int r = 0; r < relations.length; r++) {
+                    int i = (int) relations[r][0], j = (int) relations[r][1]; float force = relations[r][2];
+                    float cycle = Math.max(2.5f + 14f * (1 - force), charge), age = (t + r * 1.618f) % cycle;
+                    if (age > 1.8f) continue;
+                    float u = Math.min(1, age / 1.4f), mx = (x[i] + x[j]) / 2, my = (y[i] + y[j]) / 2;
+                    float qx = mx + (mx - cx) * .35f, qy = my + (my - cy) * .35f, eclat = (.45f + .55f * force) * ka;
+                    if (age <= 1.4f) influx(c, x[i], y[i], qx, qy, x[j], y[j], u, PAL[2], eclat, false, 1.3f + force);
+                    float depart = 1 - age / .4f, arrivee = age < 1.3f ? 0 : 1 - (age - 1.3f) / .5f;
+                    if (depart > 0) lueur(c, x[i], y[i], 34, PAL[1], .6f * depart * eclat);
+                    if (arrivee > 0) lueur(c, x[j], y[j], 40, PAL[1], .7f * arrivee * eclat);
+                }
                 // un seul cerveau : le réseau du décor est relié à la sphère, les influx vont dans les deux sens
                 for (int i = 0; i < ponts.length; i++) {
                     int u0 = ponts[i][0], v0 = ponts[i][1] - nb;

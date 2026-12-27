@@ -27,6 +27,8 @@ with sync_playwright() as p:
     ok("relié à son chantier", len(a) == 3 and len(a[2]) == 4 and a[2][3] == a[1][0], [a, ev("cvbEnAttente()"), ev("cvbLit()"), ev("spaceState('pro').items.map(i => [i.title, i.ch])"), ev("fiches().map(f => [f.ty, f.nom])")])
     ev("() => { const x = cvbLit(); for (const k in x.c) x.c[k].t -= 900 * 864e5; cvbEcrit(x); }")
     ok("pâlit sans disparaître", [n[1] for n in ev("fondCerveau()")] == [20, 20, 20])
+    ev("() => MEM.items.set('pe-9', { id: 'pe-9', t: 'Collègue fictif', pe: { nom: 'Paul Fictif', lien: 'collègue' } })")
+    ok("un collègue est côté pro", [n[2] for n in ev("fondCerveau()")].count(1) == 1)
     ok("inclinaison suivie d'office", ev("CFG.fondGyro !== false"))
     ev("() => { $('fdGyro').checked = false; $('fdGyro').onchange({ target: $('fdGyro') }); }")
     ok("case retenue", ev("CFG.fondGyro === false"))

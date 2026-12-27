@@ -2115,6 +2115,7 @@ public class TempoNativePlugin extends Plugin {
         r.put("fichier", NestorFond.fichier(c).exists());
         r.put("scene", NestorFond.scene(c).exists() && NestorFond.decor(c).exists());
         r.put("nom", prefs().getString("fond_nom", ""));
+        r.put("incline", prefs().getLong("incline_vu", 0));
         call.resolve(r);
     }
 
