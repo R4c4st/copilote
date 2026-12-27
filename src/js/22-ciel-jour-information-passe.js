@@ -81,14 +81,14 @@ function cielPhrase(){
   const prochFixe = () => S.items.filter(i => !i.done && i.due === today() && i.time && filMs(today(), i.time) > n + 10 * 60e3).sort((a, b) => a.time.localeCompare(b.time))[0];
   if (iv) { const nx = prochFixe(); return `En cours : ${iv.t}, jusqu'à ${filHFr(filHM(iv.e))}.${nx && (!iv.it || nx.id !== iv.it.id) ? ` Ensuite : ${nomCourtMin(nx)} à ${filHFr(nx.time)}.` : ""}`; }
   const f = pasFocus(); const i = f.i;
-  if (!i) { const fa = S.items.filter(x => x.done && x.doneAt && ymd(new Date(x.doneAt)) === today()).length; return fa ? `Tout est réglé, monsieur. ${fa > 1 ? NB_F[Math.min(fa, 10)].charAt(0).toUpperCase() + NB_F[Math.min(fa, 10)].slice(1) + " étoiles" : "Une étoile"} sur le jour.` : "Journée dégagée, monsieur."; }
+  if (!i) { const fa = S.items.filter(x => x.done && x.doneAt && ymd(new Date(x.doneAt)) === today()).length; return fa ? `Tout est réglé. ${fa > 1 ? NB_F[Math.min(fa, 10)].charAt(0).toUpperCase() + NB_F[Math.min(fa, 10)].slice(1) + " étoiles" : "Une étoile"} sur le jour.` : "Journée dégagée."; }
   if (i.due && i.due < today()) return `D'abord : ${nomCourtMin(i)}, en retard depuis ${jvEcart(i.due, today()) === 1 ? "hier" : jvJourTxt(i.due)}.`;
   if (i.time && i.due === today() && i.time > h) {
     const s = filMs(today(), i.time);
     return s - n <= 30 * 60e3 ? `Dans ${Math.max(1, Math.round((s - n) / 60e3))} min : ${nomCourtMin(i)}.` : `Prochain : ${nomCourtMin(i)} à ${filHFr(i.time)}.`;
   }
   const nx = prochFixe();
-  return `Maintenant : ${nomCourtMin(i)}${nx && nx.id !== i.id ? `, vous avez jusqu'à ${filHFr(nx.time)}` : ""}.`;
+  return `Maintenant : ${nomCourtMin(i)}${nx && nx.id !== i.id ? `, tu as jusqu'à ${filHFr(nx.time)}` : ""}.`;
 }
 /* ---------- le dessin : l'arc dans la scène ---------- */
 var CIEL = { geo: null };
@@ -272,7 +272,7 @@ setTimeout(() => { try { cielPeint(); paintPoint(); } catch (e) {} }, 450);
 /* ===== lot 81 : où est monsieur (appli 0.9.22) =====
    Le téléphone sait : la voiture (Bluetooth), le Wi-Fi de la maison ou du travail, le mouvement, les zones (maison, travail,
    rendez-vous chez un client). La page prépare ce qu'il faut dire et faire à chaque passage, lit l'état, et réagit :
-   l'espace pro au bureau, la fiche du client sur place, « vous y êtes » au magasin, le départ coché en montant en voiture. */
+   l'espace pro au bureau, la fiche du client sur place, « tu y es » au magasin, le départ coché en montant en voiture. */
 var PRES = { r: null, at: 0, tm: null, sig: "", fsig: "", geoEnCours: false };
 const presNV = () => NATIVE && (NV || 0) >= 44;
 function presOn(){ return CFG.presOn !== false && presNV(); }
@@ -281,7 +281,7 @@ const presLocSet = o => { LS.set("copilote_pres", Object.assign(presLoc(), o)); 
 const presEtat = () => (PRES.r && PRES.r.etat) || null;
 const presTravail = () => jvLieux().find(l => l.g.type === "travail") || null;
 const PRES_NOM = { maison: "À la maison", route: "En route", gare: "Garé", travail: "Au travail", client: "Sur place", ailleurs: "Dehors" };
-const PRES_SRC = { wifi: "Wi-Fi", bt: "voiture", zone: "GPS", "garé": "garé", "garé · Wi-Fi": "garé, Wi-Fi", lui: "vous", mouv: "mouvement", "présence": "" };
+const PRES_SRC = { wifi: "Wi-Fi", bt: "voiture", zone: "GPS", "garé": "garé", "garé · Wi-Fi": "garé, Wi-Fi", lui: "toi", mouv: "mouvement", "présence": "" };
 function presItem(id){ for (const sp of ["perso", "pro"]) { const i = (spaceState(sp).items || []).find(x => x.id === id); if (i) return { i, sp }; } return null; }
 function presEtatTxt(r){
   const e = (r && r.etat) || {}; if (!e.k) return "Pas encore de passage vu.";
@@ -300,9 +300,9 @@ function presMsgs(){
   const L = a => a.slice(0, 4).map(x => x.i.title).join(" · ") + (a.length > 4 ? ` · +${a.length - 4}` : "");
   const u = a => a.length === 1 ? `./?task=${a[0].i.id}&sp=${a[0].sp}` : "./";
   return {
-    depart_maison: part.length ? { t: "Avant de partir, monsieur", x: L(part), u: u(part) } : {},
-    arrivee_maison: rentre.length ? { t: "De retour chez vous, monsieur", x: L(rentre), u: u(rentre) } : {},
-    arrivee_travail: bureau.length ? { t: "Au bureau, monsieur", x: L(bureau), u: u(bureau) } : {}
+    depart_maison: part.length ? { t: "Avant de partir", x: L(part), u: u(part) } : {},
+    arrivee_maison: rentre.length ? { t: "De retour chez toi", x: L(rentre), u: u(rentre) } : {},
+    arrivee_travail: bureau.length ? { t: "Au bureau", x: L(bureau), u: u(bureau) } : {}
   };
 }
 /* les rendez-vous du jour avec un endroit : un lieu habituel, ou l'adresse trouvée */
@@ -413,7 +413,7 @@ function presDepartFait(t0){
       if (sp === SPACE) markDone(i); else { i.done = true; i.doneAt = Date.now(); }
       ch = i;
     }
-    if (ch) { if (sp !== SPACE) putSpace(sp, st); else { try { render(); } catch (e) {} } toast("Départ noté, monsieur. Bonne route.", "", null, 4000); }
+    if (ch) { if (sp !== SPACE) putSpace(sp, st); else { try { render(); } catch (e) {} } toast("Départ noté. Bonne route.", "", null, 4000); }
   }
 }
 /* sur place chez un client : le mode intervention, même en avance */
@@ -426,15 +426,15 @@ function presDepartFait(t0){
       return { t: nomCourtMin(x.i), e: Math.max(Date.now() + 15 * 60e3, s + 3600e3), it: x.i, sur: true };
     } catch (er) { return r; }
   }; }
-/* « vous y êtes » : un magasin avec la liste, un lieu où il y a quelque chose à faire (passé il y a moins de 30 min, voiture arrêtée) */
+/* « tu y es » : un magasin avec la liste, un lieu où il y a quelque chose à faire (passé il y a moins de 30 min, voiture arrêtée) */
 function presLieuVu(){
   const r = PRES.r, v = r && r.lieu, e = presEtat();
   if (!v || !v.id || !v.t || Date.now() - v.t > 30 * 60e3 || (e && e.k === "route" && e.t < v.t)) return "";
-  const m = /^(courses|lieu)-(.+)$/.exec(v.id); if (!m) return /^colis-/.test(v.id) ? "Vous y êtes : votre colis vous attend ici." : "";
+  const m = /^(courses|lieu)-(.+)$/.exec(v.id); if (!m) return /^colis-/.test(v.id) ? "Tu y es : ton colis t'attend ici." : "";
   const L = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !i.done && i.lieuId === m[2]));
   if (!L.length) return "";
-  if (m[1] === "courses") return `Vous y êtes : la liste de courses, ${L.length} article${L.length > 1 ? "s" : ""}.`;
-  return `Vous y êtes : ${nomCourtMin(L[0])}${L.length > 1 ? `, et ${NB_F[Math.min(L.length - 1, 10)]} autre${L.length > 2 ? "s" : ""} chose${L.length > 2 ? "s" : ""}` : ""}.`;
+  if (m[1] === "courses") return `Tu y es : la liste de courses, ${L.length} article${L.length > 1 ? "s" : ""}.`;
+  return `Tu y es : ${nomCourtMin(L[0])}${L.length > 1 ? `, et ${NB_F[Math.min(L.length - 1, 10)]} autre${L.length > 2 ? "s" : ""} chose${L.length > 2 ? "s" : ""}` : ""}.`;
 }
 { const f = cielPhrase; cielPhrase = function(){
     try { if (filJour() === today()) { const v = presLieuVu(); if (v) return v; const e = presEtat(), iv = cielIntervention(); if (iv && iv.sur) return `Sur place : ${iv.t}.${iv.it && iv.it.note ? " " + presNote(iv.it).slice(0, 90) : ""}`; } } catch (er) {}
@@ -462,7 +462,7 @@ function presPop(){
   const r = PRES.r || {}, J = (r.journal || []).slice(-4).reverse();
   p.innerHTML = `<div class="fpT">${esc(presEtatTxt(r))}</div><div class="small">${J.map(j => `${filHFr(filHM(j.t))} · ${esc(j.k === "auto" ? "automatisme " + j.v : (PRES_NOM[j.k] || j.k) + (j.v ? " (" + j.v + ")" : ""))}`).join("<br>")}</div><div class="fpB"><button data-p="maison">je suis à la maison</button><button data-p="ailleurs">je suis parti</button></div>`;
   p.hidden = false;
-  p.onclick = async ev => { const b = ev.target.closest("button[data-p]"); if (!b) return; p.hidden = true; const x = await tn("presPose", { k: b.dataset.p }); if (x) { PRES.r = x; } cielPeint(); paintPoint(); toast("noté, monsieur"); };
+  p.onclick = async ev => { const b = ev.target.closest("button[data-p]"); if (!b) return; p.hidden = true; const x = await tn("presPose", { k: b.dataset.p }); if (x) { PRES.r = x; } cielPeint(); paintPoint(); toast("noté"); };
 }
 
 /* ---------- « en partant », « en arrivant au bureau » : deux moments de plus dans la fiche ---------- */
@@ -471,7 +471,7 @@ function presPop(){
       const tr = presTravail();
       if (it.moment === m && !(o && o.force)) { if (m === "travail" && tr && it.lieuId === tr.id) delete it.lieuId; delete it.moment; }
       else {
-        if (m === "travail" && !tr) { toast("dites-moi d'abord où est votre travail (un lieu habituel « travail »)"); return false; }
+        if (m === "travail" && !tr) { toast("dis-moi d'abord où est ton travail (un lieu habituel « travail »)"); return false; }
         it.moment = m; it.time = null; it.notified = false;
         if (m === "travail") it.lieuId = tr.id;
       }
@@ -516,7 +516,7 @@ async function presRegPeint(){
       else if (t.id === "presAutoDep" || t.id === "presAutoArr") presAutosLis();
     };
   }
-  if (!presNV()) { box.innerHTML = `<p class="small">${NATIVE ? "La voiture, le Wi-Fi et vos lieux demandent l'appli 0.9.22 (réglages → mettre à jour)." : "Seulement dans l'appli Android."}</p>`; return; }
+  if (!presNV()) { box.innerHTML = `<p class="small">${NATIVE ? "La voiture, le Wi-Fi et tes lieux demandent l'appli 0.9.22 (réglages → mettre à jour)." : "Seulement dans l'appli Android."}</p>`; return; }
   const r = (await presLis()) || {}, A = (await tn("presAppareils")) || {}, C = presLoc();
   const vus = (A.vus || []).filter(v => !(A.appaires || []).some(a => a.mac === v.mac)), cars = [...(A.appaires || []), ...vus];
   const auto = q => ((C.autos.find(a => a.quand === q) || {}).url || "");
@@ -527,7 +527,7 @@ async function presRegPeint(){
     <div class="small pr">La voiture : ${!r.permBt ? `<button data-pa="bt">autoriser « Appareils à proximité »</button>` : cars.length ? cars.map(c => `<button data-car="${esc(c.mac)}" class="${C.voitures.includes(c.mac) || (!C.voitures.length && c.auto) ? "on" : ""}">${esc(c.nom || c.mac)}</button>`).join("") + (!C.voitures.length ? `<span> · l'autoradio est reconnu tout seul</span>` : "") : "aucun appareil Bluetooth appairé"}</div>
     <div class="small pr">Wi-Fi actuel : ${r.wifi ? `<b>${esc(r.wifi)}</b>${C.wifis[r.wifi] ? ` = ${C.wifis[r.wifi].k === "travail" ? "le travail" : "la maison"}` : `<button data-wf="maison">c'est la maison</button><button data-wf="travail">le travail</button>`}` : "aucun (ou la position n'est pas autorisée)"}</div>
     ${W.length ? `<div class="small pr">Retenus : ${W.map(([s, w]) => `<button data-wx="${esc(s)}">${esc(s)} · ${w.k === "travail" ? "travail" : "maison"} ✕</button>`).join("")}</div>` : ""}
-    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="presMvChk" style="width:auto"${C.mouv ? " checked" : ""}> Sans Bluetooth, le mouvement dit que je suis en véhicule${C.mouv && !r.permMouv ? " (autorisez « Activité physique »)" : ""}</label>
+    <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="presMvChk" style="width:auto"${C.mouv ? " checked" : ""}> Sans Bluetooth, le mouvement dit que je suis en véhicule${C.mouv && !r.permMouv ? " (autorise « Activité physique »)" : ""}</label>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="presEspChk" style="width:auto"${CFG.presEspace !== false ? " checked" : ""}> Au bureau, l'espace pro ; à la maison le soir et le week-end, l'espace perso</label>
     <p class="small" style="margin-top:10px">Automatismes (ex. Home Assistant : éteindre les lumières oubliées). L'adresse reste dans le téléphone.</p>
     <div class="small pr"><span>En partant de la maison</span><input id="presAutoDep" placeholder="https://…/api/webhook/…" value="${esc(auto("depart_maison"))}"><button data-at="depart_maison">essayer</button></div>
@@ -564,7 +564,7 @@ setTimeout(async () => {
     // une seule fois : la voiture demande « Appareils à proximité »
     if (presOn() && PRES.r && !PRES.r.permBt && !LS.get("copilote_pres_demande", false)) {
       LS.set("copilote_pres_demande", true);
-      toast("Pour savoir quand vous prenez la voiture, monsieur, j'ai besoin des « Appareils à proximité ».", "autoriser", () => tn("presPerm", { quoi: "bt" }), 12000);
+      toast("Pour savoir quand tu prends la voiture, j'ai besoin des « Appareils à proximité ».", "autoriser", () => tn("presPerm", { quoi: "bt" }), 12000);
     }
   } catch (e) {}
 }, 2600);
@@ -677,7 +677,7 @@ function jourBascules(){
 }
 { const f = cielPhrase; cielPhrase = function(){
     return jourMele(function(){
-      const p = f.apply(this, arguments); if (!jourVue() || /^(Vous y êtes|Sur place)/.test(p)) return p;
+      const p = f.apply(this, arguments); if (!jourVue() || /^(Tu y es|Sur place)/.test(p)) return p;
       return jourBascules() || p;
     }, this, arguments);
   }; }

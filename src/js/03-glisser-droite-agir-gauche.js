@@ -66,9 +66,9 @@ async function pickOne(wanted){
   if (NATIVE) {
     const r = await tn("pickContact"); if (!r || r.cancelled || !r.name) return null;
     let em = []; try { em = (await phoneEmails(r.name)).filter(o => norm(o.name) === norm(r.name)).map(o => o.email); } catch (e) {}
-    const c = fromPicked({ name: [r.name], tel: r.phone ? [r.phone] : [], email: em }, wanted); toast(`${c.name} ajouté à vos contacts`); return c;
+    const c = fromPicked({ name: [r.name], tel: r.phone ? [r.phone] : [], email: em }, wanted); toast(`${c.name} ajouté à tes contacts`); return c;
   }
-  try { const r = await navigator.contacts.select(["name", "email", "tel"], { multiple: false }); if (!r || !r.length) return null; const c = fromPicked(r[0], wanted); toast(`${c.name} ajouté à vos contacts`); return c; }
+  try { const r = await navigator.contacts.select(["name", "email", "tel"], { multiple: false }); if (!r || !r.length) return null; const c = fromPicked(r[0], wanted); toast(`${c.name} ajouté à tes contacts`); return c; }
   catch (e) { return null; }
 }
 async function pickMany(){
@@ -85,8 +85,8 @@ function sendSms(it, picked){
   const num = (m.phone || (c && c.phone) || "").replace(/[^\d+]/g, "");
   if (m.via && m.via !== "wa" && m.via !== "sms") {
     const pkg = m.via === "snap" ? "com.snapchat.android" : (LS.get("tempo_apppkg", {})[m.via] || "");
-    if (NATIVE && pkg) { tnOk("openApp", { pkg }).then(ok => { if (ok) waitAck(it, viaName(m.via), m.to); else toast("ouvrez " + viaName(m.via) + " pour répondre à " + (m.to || "")); }); return; }
-    toast("ouvrez " + viaName(m.via) + " pour répondre" + (m.to ? " à " + m.to : "")); return;
+    if (NATIVE && pkg) { tnOk("openApp", { pkg }).then(ok => { if (ok) waitAck(it, viaName(m.via), m.to); else toast("ouvre " + viaName(m.via) + " pour répondre à " + (m.to || "")); }); return; }
+    toast("ouvre " + viaName(m.via) + " pour répondre" + (m.to ? " à " + m.to : "")); return;
   }
   if (m.via === "wa") {
     const intl = num.replace(/^\+/, "").replace(/^0(\d{9})$/, "33$1");
@@ -148,7 +148,7 @@ async function callFromPhoneBook(it, c){
   const f = norm(who), exact = list.filter(x => norm(x.name) === f || norm(x.name).split(" ")[0] === f.split(" ")[0]);
   const one = list.length === 1 ? list[0] : exact.length === 1 ? exact[0] : null;
   if (one) { const k = upsertContact(who.includes(" ") ? who : who.split(" ")[0], (one.emails || [])[0] || "", one.phones[0]); dial(k.name, one.phones[0]); return; }
-  toast(list.length ? `plusieurs « ${who} » dans votre répertoire` : `« ${who} » introuvable dans votre répertoire`, "choisir", pick, 8000);
+  toast(list.length ? `plusieurs « ${who} » dans ton répertoire` : `« ${who} » introuvable dans ton répertoire`, "choisir", pick, 8000);
 }
 /* on ne coche qu'après confirmation : la tâche reste tant que tu n'as pas dit « oui » */
 function waitAck(it, kind, who){ S.pendingAck = { id: it.id, at: Date.now(), who: who || "", kind }; save(); hide(); render(); }
@@ -171,7 +171,7 @@ function openAck(it, p){
     it.due = ymd(d); it.time = pad(d.getHours()) + ":" + pad(d.getMinutes()); it.notified = false; it.tries = (it.tries || 0) + 1;
     it.note = ((it.note ? it.note + " · " : "") + "pas joint " + nowHM().replace(":", "h")).slice(-600);
     save(); render(); calSync(it);
-    toast("je vous le remets " + lab, "annuler", () => { Object.assign(it, before); save(); render(); calSync(it); });
+    toast("je te le remets " + lab, "annuler", () => { Object.assign(it, before); save(); render(); calSync(it); });
   };
   const ch = [
     ["c'est réglé", () => { markDone(it); render(); flashOk(); vib([12, 50, 18]); toast("réglé" + jvSuite("fait", it), "annuler", () => { unDone(it); render(); }); }],
@@ -191,18 +191,18 @@ async function paintInbox(){
   if (NATIVE) {
     const r = await tn("info"); NOTIF_OK = !!(r && r.notifAccess);
     $("iState").textContent = NOTIF_OK
-      ? "Activé ✓ Nestor lit vos appels manqués, SMS et WhatsApp, directement dans le téléphone (rien ne passe par un serveur). Appel manqué → « Rappeler … » ; message → Claude ne garde que ce qui demande une action."
-      : "Pour que Nestor voie vos appels manqués, SMS et WhatsApp : touchez « activer », puis allumez Nestor dans la liste « Accès aux notifications ».";
+      ? "Activé ✓ Nestor lit tes appels manqués, SMS et WhatsApp, directement dans le téléphone (rien ne passe par un serveur). Appel manqué → « Rappeler … » ; message → Claude ne garde que ce qui demande une action."
+      : "Pour que Nestor voie tes appels manqués, SMS et WhatsApp : touche « activer », puis allume Nestor dans la liste « Accès aux notifications ».";
     $("iGo").textContent = NOTIF_OK ? "réglages Android" : "activer";
     return;
   }
-  $("iState").textContent = "Seulement dans l'appli Android : Nestor y lit vos appels manqués, SMS et WhatsApp, directement dans le téléphone.";
+  $("iState").textContent = "Seulement dans l'appli Android : Nestor y lit tes appels manqués, SMS et WhatsApp, directement dans le téléphone.";
   $("iGo").style.display = "none";
 }
 $("iGo").onclick = () => { if (NATIVE) tn("openNotifAccess"); };
 let inboxBusy = false;
 async function pullInbox(){
-  if (inboxBusy || document.hidden || !NATIVE) return;
+  if (inboxBusy || document.hidden || !NATIVE || l1Susp()) return;   // lot 1 : suspendu, les messages attendent dans le téléphone
   inboxBusy = true;
   try { await pullNativeInbox(); } catch (e) {}
   inboxBusy = false;
@@ -233,7 +233,7 @@ async function pullNativeInbox(){
     if (e.pkg && e.app) pk[e.app] = e.pkg;
     const v = FIXED_APPS.includes(e.app) ? fromNotification(e.app, e.title, e.text) : CHAT_RX.test(e.app || "") ? fromChatApp(e.app, e.title, e.text) : (e.title || e.text ? { kind: "notif", who: e.title || "", num: "", body: e.text || "", app: e.app || "" } : null);
     return v ? Object.assign(v, { at: new Date(+e.at || Date.now()).toISOString() }) : null;
-  }).filter(Boolean);
+  }).filter(Boolean).filter(e => !l1Piege(e.body) || (l1PiegeNote(e.app, e.who), false));   // lot 1 : un message piégé ne devient ni tâche ni action
   LS.set("tempo_apppkg", pk);
   if (!evs.length) return;
   const now = Date.now(), seen = LS.get("tempo_isig", []).filter(x => now - x.t < 15 * 60000), keep = [];

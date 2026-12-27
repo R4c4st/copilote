@@ -15,7 +15,7 @@ Exemples :
 import argparse, json, os, subprocess, sys, tempfile, textwrap, urllib.request
 
 EXEMPLE = {"state": "07:30", "attributes": {
-    "texte": "Bonjour monsieur. Trois choses aujourd'hui, dont un rendez-vous à 11h. Rien d'urgent.",
+    "texte": "Bonjour. Trois choses aujourd'hui, dont un rendez-vous à 11h. Rien d'urgent.",
     "date": "2026-12-08", "rdv": [{"h": "11:00", "t": "Dentiste"}, {"h": "14:00", "t": "Visite de chantier"}],
     "meteo": {"min": 2, "max": 8, "pluie": 40, "ciel": "nuageux"}, "trajet": {"vers": "Dentiste", "minutes": 18, "source": "estimation Nestor, sans trafic"},
     "mode": "les deux"}}

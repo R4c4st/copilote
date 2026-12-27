@@ -16,6 +16,7 @@ function jvFriction(k, t){
 /* ---------- propositions du dimanche : 1 à 3 améliorations tirées du journal de la semaine ---------- */
 const jvSemaineCle = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x); };
 async function jvPropositions(force){
+  if (!force && CFG.jvPropDim !== true) return null;   // lot 1 : désactivées par défaut (Réglages › Nestor)
   const n = new Date();
   if (!force && (n.getDay() !== 0 || n.getHours() < 17)) return null;
   const cle = jvSemaineCle(n); if (!force && LS.get("copilote_prop_sem", "") === cle) return null;
@@ -36,7 +37,7 @@ async function jvPropositions(force){
   } catch (e) { LS.set("copilote_prop_sem", ""); return null; }
   const lignes = txt.split("\n").map(l => l.trim()).filter(l => /^\d+[.)]\s+\S/.test(l)).slice(0, 3);
   if (!lignes.length) return [];
-  JV.view.push({ r: "a", t: "Monsieur, mes propositions de la semaine pour mieux vous servir :\n" + lignes.join("\n") + "\nPour en retenir une, dites « Nestor, garde la 2 » : je la noterai pour votre prochaine séance de réglages.", prop: 1 });
+  JV.view.push({ r: "a", t: tuD("mes propositions de la semaine pour mieux te servir :\n") + lignes.join("\n") + "\nPour en retenir une, dis « Nestor, garde la 2 » : je la noterai pour ta prochaine séance de réglages.", prop: 1 });
   try { await cvSave(); } catch (e) {}
   try { if (cvVisible()) cvPaint(); } catch (e) {}
   LS.set("copilote_propositions", { at: Date.now(), lignes });
@@ -70,7 +71,7 @@ async function toolCadeaux(x){
   return { idees: L.map(c => `${c.nom} : ${c.idee}`), anniversaires: jvAnnivs().map(a => `${a.nom} : ${jvQuand(a)}`).slice(0, 30) };
 }
 JV_LOCAL.noter_idee_cadeau = toolCadeauNoter; JV_LOCAL.idees_cadeaux = toolCadeaux;
-JV_ATTENTE.noter_idee_cadeau = "je note l'idée…"; JV_ATTENTE.idees_cadeaux = "je regarde vos idées cadeaux…";
+JV_ATTENTE.noter_idee_cadeau = "je note l'idée…"; JV_ATTENTE.idees_cadeaux = "je regarde tes idées cadeaux…";
 // au cercle, sans « Nestor » : « idée cadeau pour Léo : une montre »
 const JV_CAD_RX = /^\s*(?:id[ée]es?\s+(?:de\s+)?cadeaux?|cadeau)\s+pour\s+([\p{L}][\p{L}'’ -]{0,30}?)\s*(?::|\s[–-]\s|,(?=\s*(?:un|une|des|le|la|les|du|de|d'|l')\s?))\s*(.{2,120}?)[\s.]*$/iu;   // « Marie-Claire » reste un prénom ; « cadeau pour Léo, commander avant vendredi » reste une tâche
 
@@ -92,9 +93,9 @@ function jvLieuInconnu(it){
   const p = jvLieuCite(it), k = busKey(p); if (!p || k.length < 3) return "";
   const vus = LS.get("copilote_lieu_demande", null) || []; if (vus.includes(k)) return "";
   LS.set("copilote_lieu_demande", vus.concat(k).slice(-60));
-  JV.view.push({ r: "a", t: `Monsieur, où se trouve « ${p} » ? Donnez-moi l'adresse une fois : je la garderai et calculerai votre heure de départ.` });
+  JV.view.push({ r: "a", t: tuD("où") + ` se trouve « ${p} » ? Donne-moi l'adresse une fois : je la garderai et calculerai ton heure de départ.` });
   cvSave().catch(() => {});
-  setTimeout(() => toast(`adresse de « ${p} » ? je calculerai votre départ`, "répondre", () => openConv(), 10000), 4500);
+  setTimeout(() => toast(`adresse de « ${p} » ? je calculerai ton départ`, "répondre", () => openConv(), 10000), 4500);
   return p;
 }
 // un lieu vient d'être ajouté : les rendez-vous qui l'attendaient ont leur heure de départ (et l'adresse dans l'agenda)
@@ -145,7 +146,7 @@ async function toolSouvenirs(x){
   const L = memSearch(String((x && x.mots) || ""), 15);
   return { trouves: L.map(i => `[${cvShort(i.id)}] ${i.t}`), nb: L.length };
 }
-JV_LOCAL.chercher_souvenirs = toolSouvenirs; JV_ATTENTE.chercher_souvenirs = "je cherche dans vos souvenirs…";
+JV_LOCAL.chercher_souvenirs = toolSouvenirs; JV_ATTENTE.chercher_souvenirs = "je cherche dans tes souvenirs…";
 
 /* ---------- crédit Claude épuisé : le dire clairement, avec le chemin pour recharger (une fois par heure au plus) ---------- */
 const JV_CONSOLE = "https://platform.claude.com/settings/billing";
@@ -153,7 +154,7 @@ const jvCreditVide = m => /credit balance is too low|purchase credits|cr[ée]dit
 function jvCreditAlerte(){
   const t = LS.get("copilote_credit_alerte", 0); if (Date.now() - t < 3600e3) return;
   LS.set("copilote_credit_alerte", Date.now());
-  toast("Crédit Claude épuisé : rechargez-le pour que je reprenne (vos dictées sont gardées)", "recharger", () => { try { if (NATIVE) tn("openUrl", { url: JV_CONSOLE }); else window.open(JV_CONSOLE, "_blank"); } catch (e) {} }, 12000);
+  toast("Crédit Claude épuisé : recharge-le pour que je reprenne (tes dictées sont gardées)", "recharger", () => { try { if (NATIVE) tn("openUrl", { url: JV_CONSOLE }); else window.open(JV_CONSOLE, "_blank"); } catch (e) {} }, 12000);
 }
 
 /* ---------- ouverture, micro, branchements ---------- */
@@ -165,12 +166,12 @@ function paintBeta(){
   if (document.activeElement !== $("cvBetaCinema")) $("cvBetaCinema").value = CFG.jvBetaCinema || "";
   const sm = LS.get("copilote_beta_match", null), sc = LS.get("copilote_beta_cine", null), tod = ymd(new Date()), L = [];
   if (CFG.jvBetaMatch !== false) L.push(sm && sm.sem === jvVendredi(tod) && sm.txt ? "Cote & Match : sélection prête (" + jvJourTxt(ymd(new Date(sm.at))) + ")" : "Cote & Match : prochaine sélection jeudi après-midi");
-  if (CFG.jvBetaCine !== false) L.push(!String(CFG.jvBetaCinema || "").trim() ? "Ciné : indiquez votre cinéma" : sc && sc.sem === jvMercredi(tod) && sc.txt ? "Ciné : sorties de la semaine prêtes" : "Ciné : sorties de la semaine dès vendredi");
+  if (CFG.jvBetaCine !== false) L.push(!String(CFG.jvBetaCinema || "").trim() ? "Ciné : indique ton cinéma" : sc && sc.sem === jvMercredi(tod) && sc.txt ? "Ciné : sorties de la semaine prêtes" : "Ciné : sorties de la semaine dès vendredi");
   const essai = (k, nom) => { const e = LS.get("copilote_beta_essai_" + k, null); return e && !e.ok ? `${nom} : dernier essai ${jvJourTxt(ymd(new Date(e.at)))} ${jvHM(e.at)}, sans résultat (${e.err})` : ""; };
   if (CFG.jvBetaMatch !== false) { const x = essai("match", "Cote & Match"); if (x) L.push(x); }
   if (CFG.jvBetaCine !== false) { const x = essai("cine", "Ciné"); if (x) L.push(x); }
   const we = jvWebEtatLu();
-  L.unshift(we.pret ? `Recherche web Perplexity : prête (${we.mois || 0} recherche${(we.mois || 0) > 1 ? "s" : ""} ce mois)` : MEM.tok ? "Recherche web Perplexity : en attente de la clé (secrets Supabase)" : "Recherche web : ouvrez la mémoire pour la brancher");
+  L.unshift(we.pret ? `Recherche web Perplexity : prête (${we.mois || 0} recherche${(we.mois || 0) > 1 ? "s" : ""} ce mois)` : MEM.tok ? "Recherche web Perplexity : en attente de la clé (secrets Supabase)" : "Recherche web : ouvre la mémoire pour la brancher");
   $("cvBetaSt").textContent = L.join(" · ");
   if (!we.at || Date.now() - we.at > 10 * 60e3) jvWebEtat(true).then(n => { if (n && n.at !== we.at) paintBeta(); }).catch(() => {});
 }
@@ -186,30 +187,30 @@ async function paintSante(){
   $("cvSanteBriefChk").checked = on && CFG.jvSanteBrief !== false; $("cvSanteBriefChk").disabled = !on;
   $("cvSanteOff").style.display = on ? "" : "none"; $("cvSanteGerer").style.display = on ? "" : "none";
   go.style.display = NATIVE ? "" : "none"; go.textContent = on ? "actualiser" : "relier ma montre et ma balance";
-  if (!NATIVE) { st.textContent = "Seulement dans l'appli Android : votre montre et votre balance y passent par Health Connect."; return; }
-  if (!on) { st.textContent = "Votre montre Garmin et votre balance Withings, lues dans Health Connect, sur le téléphone. Le brief n'en parle que si quelque chose sort de vos habitudes ; le bilan, c'est quand vous le demandez."; return; }
-  if ((await jvNative()) < JV_SANTE_NATIF) { st.textContent = "Installez la nouvelle version de l'appli (réglages) pour que je lise votre montre."; return; }
+  if (!NATIVE) { st.textContent = "Seulement dans l'appli Android : ta montre et ta balance y passent par Health Connect."; return; }
+  if (!on) { st.textContent = "Ta montre Garmin et ta balance Withings, lues dans Health Connect, sur le téléphone. Le brief n'en parle que si quelque chose sort de tes habitudes ; le bilan, c'est quand tu le demandes."; return; }
+  if ((await jvNative()) < JV_SANTE_NATIF) { st.textContent = "Installe la nouvelle version de l'appli (réglages) pour que je lise ta montre."; return; }
   if (JV_SANTE_MEM) { st.textContent = jvSanteCourt(JV_SANTE_MEM.d); return; }
   st.textContent = "je regarde…";
   const d = await jvSanteLire(35); st.textContent = d ? jvSanteCourt(d) : "Health Connect ne répond pas pour l'instant.";
 }
 async function jvSanteRelier(){
   if (!NATIVE) return;
-  if ((await jvNative()) < JV_SANTE_NATIF) { toast("installez d'abord la nouvelle version de l'appli (réglages)", "", null, 6000); return; }
+  if ((await jvNative()) < JV_SANTE_NATIF) { toast("installe d'abord la nouvelle version de l'appli (réglages)", "", null, 6000); return; }
   const e = await tn("santeEtat");
   if (!e || !e.dispo) { toast("Health Connect introuvable sur ce téléphone (il faut Android 14 ou plus)", "", null, 7000); return; }
   let p = e.perms || [];
   if (p.length < 7) { const r = await tn("santeDemander"); if (r && r.perms) p = r.perms; }
-  if (!p.length) { toast("aucun accès accordé : touchez « autorisations » pour choisir dans Health Connect", "", null, 8000); $("cvSanteGerer").style.display = ""; return; }
+  if (!p.length) { toast("aucun accès accordé : touche « autorisations » pour choisir dans Health Connect", "", null, 8000); $("cvSanteGerer").style.display = ""; return; }
   CFG.jvSante = true; saveCfg(); JV_SANTE_MEM = null;
   const d = await jvSanteLire(35, true);
-  toast(d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : activez Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
+  toast(d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : active Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
   paintSante(); jvSantePrep(true).catch(() => {});
 }
 $("cvSanteGo").onclick = () => { if (jvSanteOn()) { JV_SANTE_MEM = null; paintSante(); jvSantePrep(true).catch(() => {}); } else jvSanteRelier(); };
 $("cvSanteGerer").onclick = () => { JV_SANTE_MEM = null; tn("santeGerer"); };
 $("cvSanteOff").onclick = () => {
-  const b = $("cvSanteOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; b.style.color = "var(--u3)"; return; }
+  const b = $("cvSanteOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; return; }
   delete b.dataset.sure; b.textContent = "couper"; b.style.color = "";
   CFG.jvSante = false; saveCfg(); JV_SANTE_MEM = null; LS.set("copilote_sante_brief", null); LS.set("copilote_sante_vu", {});
   try { schedulePushSync(); } catch (e) {}
@@ -243,24 +244,24 @@ document.addEventListener("visibilitychange", () => {
 });
 /* lot 16 : connexion Netatmo (comme Google : Chrome dans l'appli, retour par copilote://gauth) et réglages */
 async function jvNetConnecter(){
-  if (!MEM.tok) { toast("ouvrez d'abord votre mémoire, puis recommencez", "", null, 6000); return; }
+  if (!MEM.tok) { toast("ouvre d'abord ta mémoire, puis recommence", "", null, 6000); return; }
   const e = await nFn({ action: "etat" });
-  if (e.error === "jeton") { toast("connexion refusée : rouvrez votre mémoire puis recommencez", "", null, 6000); return; }
-  if (!e.pret) { toast(e.error === "reseau" ? "serveur injoignable, réessayez" : "Netatmo pas encore prêt : range les deux clés dans Supabase", "", null, 8000); return; }
+  if (e.error === "jeton") { toast("connexion refusée : rouvre ta mémoire puis recommence", "", null, 6000); return; }
+  if (!e.pret) { toast(e.error === "reseau" ? "serveur injoignable, réessaie" : "Netatmo pas encore prêt : range les deux clés dans Supabase", "", null, 8000); return; }
   const st = (NATIVE ? "nsa_" : "ns_") + b64u(crypto.getRandomValues(new Uint8Array(12)));
   LS.set("copilote_nstate", st);
   const l = await nFn({ action: "lien", state: st, redirect_uri: gRedirect() });
-  if (!l.url) { toast("Netatmo injoignable, réessayez"); return; }
-  if (NATIVE) { await tn("openUrl", { url: l.url }); toast("connectez-vous à Netatmo dans Chrome, Nestor reprend la main ensuite", "", null, 8000); }
+  if (!l.url) { toast("Netatmo injoignable, réessaie"); return; }
+  if (NATIVE) { await tn("openUrl", { url: l.url }); toast("connecte-toi à Netatmo dans Chrome, Nestor reprend la main ensuite", "", null, 8000); }
   else location.href = l.url;
 }
 async function jvNetFinir(p){
   const st = p.get("state") || "";
   if (p.get("error")) { toast("connexion Netatmo annulée"); return true; }
-  if (!st || st !== LS.get("copilote_nstate", "")) { toast("connexion Netatmo invalide, recommencez"); return true; }
+  if (!st || st !== LS.get("copilote_nstate", "")) { toast("connexion Netatmo invalide, recommence"); return true; }
   for (let k = 0; k < 20 && !MEM.tok; k++) await new Promise(r => setTimeout(r, 500));   // la mémoire s'ouvre au démarrage
   const r = await nFn({ action: "code", code: p.get("code") || "", redirect_uri: gRedirect() });
-  if (!r.cle) { toast("Netatmo n'a pas donné l'accès (" + (r.detail || r.error || "?") + "), recommencez", "", null, 8000); return true; }
+  if (!r.cle) { toast("Netatmo n'a pas donné l'accès (" + (r.detail || r.error || "?") + "), recommence", "", null, 8000); return true; }
   LS.set("copilote_nstate", "");
   JV_NET = { cle: r.cle, m: r.maison || null, mt: Date.now() }; jvNetSave();
   if (CFG.jvChauffe === undefined) { CFG.jvChauffe = true; saveCfg(); }
@@ -275,19 +276,19 @@ async function paintNet(){
   $("cvNetGo").textContent = on ? (JV_NET.perdu ? "reconnecter Netatmo" : "actualiser") : "connecter Netatmo";
   $("cvNetOff").style.display = on ? "" : "none";
   $("cvChauffeChk").checked = on && auto; $("cvChauffeChk").disabled = !on;
-  let t = !on ? "Reliez votre thermostat Netatmo : Nestor le règle à la voix, et selon votre présence."
-    : JV_NET.perdu ? "La connexion Netatmo a expiré : touchez « reconnecter Netatmo »."
+  let t = !on ? "Relie ton thermostat Netatmo : Nestor le règle à la voix, et selon ta présence."
+    : JV_NET.perdu ? "La connexion Netatmo a expiré : touche « reconnecter Netatmo »."
     : m ? `${m.nom || "Maison"} · ${JV_NET_DIT[m.mode] || m.mode || "?"}${m.pieces.length ? " · " + m.pieces.map(p => `${p.nom} ${p.mesure != null ? String(p.mesure).replace(".", ",") + "°" : "?"}`).join(", ") : ""}` : "Netatmo connecté ✓";
   if (on && auto && !JV_NET.perdu) {
-    if (!jvMaisonLieu()) t += " · ajoutez votre maison dans Mes lieux pour le chauffage selon votre présence.";
-    else if (NATIVE && (await jvNative()) < 10) t += " · pour la présence, installez la nouvelle version de l'appli (réglages).";
+    if (!jvMaisonLieu()) t += " · ajoute ta maison dans Mes lieux pour le chauffage selon ta présence.";
+    else if (NATIVE && (await jvNative()) < 10) t += " · pour la présence, installe la nouvelle version de l'appli (réglages).";
     else { const a = await jvAlertesState(); if (!a.ok) t += " · présence : " + a.txt; else { const g = await jvChauffeEtatTxt(); if (g) t += " · " + g; } }
   }
   st.textContent = t;
 }
 $("cvNetGo").onclick = async () => { if (jvNetOn() && !JV_NET.perdu) { $("cvNetSt").textContent = "je regarde…"; await jvNetMaison(true); paintNet(); return; } jvNetConnecter(); };
 $("cvNetOff").onclick = async () => {
-  const b = $("cvNetOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; b.style.color = "var(--u3)"; return; }
+  const b = $("cvNetOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; return; }
   delete b.dataset.sure; b.textContent = "déconnecter"; b.style.color = "";
   await nFn({ action: "deconnecter" }); JV_NET = {}; jvNetSave(); jvGeoSync(); paintNet(); toast("Netatmo déconnecté");
 };
@@ -338,6 +339,7 @@ async function openConv(){
 function jvBriefHeure(){ return new Date().getHours(); }
 function jvBriefTry(r){ try { LS.set("copilote_brief_try", { t: Date.now(), r }); } catch (e) {} }
 async function jvBriefAuto(src){
+  if (l1Muet()) return;
   try {
     if (CFG.jvBrief === false) return jvBriefTry(src + " : réglage coupé");
     if (jvBriefFait()) return;   // déjà fait aujourd'hui : rien à noter
@@ -368,7 +370,7 @@ $("cvIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("cvMic").onclick = () => {
   if (listening) { cvStatus("je transcris…"); validate(); return; }
   if (JV.busy) return;
-  $("cvMic").classList.add("on"); cvStatus("je vous écoute… touchez le rond pour envoyer");
+  $("cvMic").classList.add("on"); cvStatus("je t'écoute… touche le rond pour envoyer");
   startListen({ conv: true });
 };
 $("cvQ").oninput = paintMem;
@@ -390,7 +392,7 @@ $("cvLieuGo").onclick = async () => {
     else ok = !!(await jvAddLieu(nom, adr, type, "perso"));
   } catch (e) {}
   b.disabled = false; b.textContent = "ajouter";
-  if (ok) { $("cvLieuNom").value = ""; $("cvLieuAdr").value = ""; paintLieux(); toast("lieu ajouté"); } else toast(adr ? "adresse introuvable : précise la rue et la ville" : "position indisponible : autorisez la position ou tapez l'adresse");
+  if (ok) { $("cvLieuNom").value = ""; $("cvLieuAdr").value = ""; paintLieux(); toast("lieu ajouté"); } else toast(adr ? "adresse introuvable : précise la rue et la ville" : "position indisponible : autorise la position ou tape l'adresse");
 };
 $("cvBriefChk").onchange = () => { CFG.jvBrief = $("cvBriefChk").checked; saveCfg(); };
 $("cvProChk").onchange = () => { CFG.jvPro = $("cvProChk").checked; saveCfg(); jvGeoSync(); };
@@ -426,14 +428,14 @@ async function jvDiagBriefs(){
   return L.join("\n");
 }
 $("bDiag").onclick = async () => { const t = $("bDiagTxt"); t.style.display = ""; t.value = "calcul…"; try { t.value = await jvDiagBriefs(); } catch (e) { t.value = "diagnostic impossible : " + e.message; } $("bDiagCopy").style.display = ""; };
-$("bDiagCopy").onclick = async () => { const t = $("bDiagTxt"); try { await navigator.clipboard.writeText(t.value); toast("copié"); } catch (e) { t.select(); toast("sélectionné : copiez-le"); } };
+$("bDiagCopy").onclick = async () => { const t = $("bDiagTxt"); try { await navigator.clipboard.writeText(t.value); toast("copié"); } catch (e) { t.select(); toast("sélectionné : copie-le"); } };
 $("cvBnChk").onchange = () => { CFG.jvBriefAuto = $("cvBnChk").checked; saveCfg(); schedulePushSync(); };
 $("cvMeteoChk").onchange = async () => { CFG.jvMeteo = $("cvMeteoChk").checked; saveCfg(); if (CFG.jvMeteo) { LS.set("copilote_meteo", null); await jvBriefPrep(); } schedulePushSync(); };
 $("cvEchChk").onchange = () => { CFG.jvEch = $("cvEchChk").checked; saveCfg(); schedulePushSync(); if (CFG.jvEch) jvEchMails(true); };
 $("cvRelChk").onchange = () => { CFG.jvRel = $("cvRelChk").checked; saveCfg(); schedulePushSync(); };
 $("jvRelOk").onclick = () => hide();
 $("cvEspChk").onchange = () => { CFG.jvEsp = $("cvEspChk").checked; saveCfg(); };
-$("cvUniqueChk").onchange = () => { CFG.jvUnique = $("cvUniqueChk").checked; saveCfg(); toast(CFG.jvUnique ? "un seul Nestor : il comprend tout ce que vous dites au rond" : "tri rapide d'avant pour les dictées", "", null, 4000); };
+$("cvUniqueChk").onchange = () => { CFG.jvUnique = $("cvUniqueChk").checked; saveCfg(); toast(CFG.jvUnique ? "un seul Nestor : il comprend tout ce que tu dis au rond" : "tri rapide d'avant pour les dictées", "", null, 4000); };
 $("cvCursDef").onclick = () => { CFG.jvCurseurs = Object.assign({}, JV_CURS_DEF); saveCfg(); paintCurseurs(); toast("caractère remis par défaut"); };
 $("eSpace").onclick = () => jvChangeEspace(cur);
 
@@ -496,7 +498,7 @@ if (!CFG.jvExpr59) { if (!CFG.jvExpr || +CFG.jvExpr === 3.5 || +CFG.jvExpr === 3
 if (!CFG.jvExpr57) { if (!CFG.jvExpr || +CFG.jvExpr === 3.9) CFG.jvExpr = 3.5; CFG.jvExpr57 = 1; try { saveCfg(); } catch (e) {} }   // v57 : 3,5 par défaut
 if (!CFG.jvVoix56) { if (CFG.mkey) { CFG.jvVoix = "m:voice_1788"; CFG.jvParle = true; } CFG.jvVoix56 = 1; try { saveCfg(); } catch (e) {} }   // v56 : David par défaut
 /* v60 : la phrase d'attente de David est prête avant la première recherche (une prise, gardée 7 jours) */
-setTimeout(() => { try { if (jvVoixMistral() && CFG.mkey && MEM.tok && navigator.onLine !== false && CFG.jvParle !== false) jvVoixAudio(JV_EMO_FOND + " Très bien, monsieur, je regarde.").catch(() => {}); } catch (e) {} }, 9000);
+setTimeout(() => { try { if (jvVoixMistral() && CFG.mkey && MEM.tok && navigator.onLine !== false && CFG.jvParle !== false) jvVoixAudio(JV_EMO_FOND + " Très bien, je regarde.").catch(() => {}); } catch (e) {} }, 9000);
 function jvDire(t, then){
   if (!jvVoixEnLigne() || !MEM.tok || navigator.onLine === false) return jvSecours(jvSansEmo(t), then, "hors ligne");
   let fini = false; const done = () => { if (fini) return; fini = true; if (then) then(); };
@@ -571,7 +573,7 @@ function jvVoixErreur(r){
   if (!r || !r.error || r.error === "reseau") return "";
   if (r.error === "config") return "voix Google : pas encore branchée (secret GOOGLE_TTS_SA dans Supabase)";
   const d = String(r.detail || "");
-  if (/has not been used|is disabled|SERVICE_DISABLED/i.test(d)) return "voix Google : activez « Cloud Text-to-Speech API » dans Google Cloud, puis attendez 5 minutes";
+  if (/has not been used|is disabled|SERVICE_DISABLED/i.test(d)) return "voix Google : active « Cloud Text-to-Speech API » dans Google Cloud, puis attends 5 minutes";
   if (/permission|PERMISSION_DENIED|403/i.test(d) || r.status === 403) return "voix Google : le compte de service n'a pas le bon rôle (aiplatform.user)";
   if (/billing/i.test(d)) return "voix Google : la facturation n'est pas activée sur le projet";
   if (r.error === "plafond") return "voix Google : plafond du mois atteint";
@@ -604,8 +606,8 @@ async function jvVoixListe(){
   sel.value = CFG.jvVoix || "";
   const u = LS.get("copilote_vmois", null), um = u && u.m === curMonth() ? u.u : null;
   const mv = LS.get("copilote_mvoix", null), mn = mv && mv.m === curMonth() ? mv.n : 0;
-  if (jvVoixMistral()) { st.textContent = CFG.mkey ? `voix Mistral ce mois : ${mn.toLocaleString("fr-FR")} caractères (≈ ${cvMoney(mn * JV_PRIX_VM)})` : "les voix Mistral ont besoin de votre clé Mistral (réglages → dictée)"; return; }
-  st.textContent = gInfo || (jvVoixGoogle() && um ? `voix Google ce mois : ${(um.hd || 0).toLocaleString("fr-FR")} caractères${um.style ? " + " + um.style.toLocaleString("fr-FR") + " en style Jarvis" : ""}` : (GV.length || L.length) && !CFG.jvVoix ? "écoutez-les une par une et gardez la voix d'homme qui vous plaît" : "");
+  if (jvVoixMistral()) { st.textContent = CFG.mkey ? `voix Mistral ce mois : ${mn.toLocaleString("fr-FR")} caractères (≈ ${cvMoney(mn * JV_PRIX_VM)})` : "les voix Mistral ont besoin de ta clé Mistral (réglages → dictée)"; return; }
+  st.textContent = gInfo || (jvVoixGoogle() && um ? `voix Google ce mois : ${(um.hd || 0).toLocaleString("fr-FR")} caractères${um.style ? " + " + um.style.toLocaleString("fr-FR") + " en style Jarvis" : ""}` : (GV.length || L.length) && !CFG.jvVoix ? "écoute-les une par une et garde la voix d'homme qui te plaît" : "");
 }
 function jvVoixSave(){ CFG.jvVoix = $("cvVoix").value; CFG.jvPitch = +$("cvPitch").value || 1; CFG.jvRate = +$("cvRate").value || 1.05; CFG.jvExpr = +$("cvExpr").value || 2.8; CFG.jvStyle = $("cvStyleChk").checked; CFG.jvStyleTxt = $("cvStyleTxt").value.trim() || JV_STYLE_DEF; saveCfg(); $("cvStyleBox").style.display = jvVoixGoogle() ? "" : "none"; $("cvExprBox").style.display = jvVoixMistral() ? "flex" : "none"; $("cvPitch").parentElement.style.display = jvVoixMistral() ? "none" : "flex"; try { jvVoixListe(); } catch (e) {} }
 function paintVoix(){
@@ -619,7 +621,7 @@ $("cvNom").onchange = () => { CFG.jvNom = $("cvNom").value.trim() || "Nestor"; s
 ["cvVoix", "cvPitch", "cvRate", "cvExpr", "cvStyleChk", "cvStyleTxt"].forEach(id => $(id).onchange = jvVoixSave);
 $("cvParleChk").onchange = () => { CFG.jvParle = $("cvParleChk").checked; saveCfg(); };
 $("cvViteChk").onchange = () => { CFG.jvVoixVite = $("cvViteChk").checked; saveCfg(); };   // lot 38
-$("cvVoixTest").onclick = () => { jvVoixSave(); jvVcVide(); try { hush(); } catch (e) {} jvDire(`Bonsoir monsieur. Ici ${jvNom()}. Votre bus passe à 18 heures 45 : je vous laisse le temps de retrouver vos clés.`); };
+$("cvVoixTest").onclick = () => { jvVoixSave(); jvVcVide(); try { hush(); } catch (e) {} jvDire(`Bonsoir${tuPre() ? " " + tuPre() : ""}. Ici ${jvNom()}. Ton bus passe à 18 heures 45 : je te laisse le temps de retrouver tes clés.`); };
 const _jvOpenEdit = openEdit;
 openEdit = function(it){ const r = _jvOpenEdit.apply(this, arguments); const b = $("eSpace"); if (b) b.textContent = "→ " + jvAutre(); return r; };
 $("cvAlChk").onchange = async () => {
@@ -633,7 +635,7 @@ $("cvImpFile").onclick = () => $("cvImpIn").click();
 $("cvImpIn").onchange = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { $("cvImpTxt").value = await f.text(); impRead(); } catch (err) { toast("fichier illisible"); } };
 $("cvImpGo").onclick = impRead;
 $("cvCapIn").onchange = () => { CFG.cvCap = Math.min(200, Math.max(1, Math.round(+$("cvCapIn").value) || 20)); saveCfg(); paintMem(); };
-$("cvLockBtn").onclick = async () => { const b = $("cvLockBtn"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; return; } await memLock(); cvLockUI(); };
+$("cvLockBtn").onclick = async () => { const b = $("cvLockBtn"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; return; } await memLock(); cvLockUI(); };
 setTimeout(() => { memUnlock().then(ok => { if (ok) { memSync(); jvGeoSync(); } }).catch(() => {}).finally(() => setTimeout(jvJournalier, 3000)); }, 2500);
 setInterval(jvJournalier, 30 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => { try { jvRelancesAuto(); } catch (e) {} }, 2500); });
@@ -654,7 +656,7 @@ capture = async function(text, src, kind, ctx){
     if (r && r.ok) {
       try { idle(); flashOk(); vib(18); } catch (e) {}
       toast(r.deja ? `idée déjà notée pour ${m[1].trim()}` : `idée cadeau notée pour ${m[1].trim()} · elle ressortira avant son anniversaire`, "", null, 6000);
-      try { if (src === "voix" && shouldSpeak()) speak(`Noté, monsieur : ${m[2].trim()} pour ${m[1].trim()}.`); } catch (e) {}
+      try { if (src === "voix" && shouldSpeak()) speak(`Noté : ${m[2].trim()} pour ${m[1].trim()}.`); } catch (e) {}
       return true;
     }
   }

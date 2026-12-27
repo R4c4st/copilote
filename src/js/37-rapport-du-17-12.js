@@ -33,8 +33,8 @@ function ppTroisFois(id, sp){
     const a = b.dataset.a, st = spaceState(sp), o = (st.items || []).find(z => z.id === id); if (!o) return;
     if (a === "fixe") {
       o.fixe = true; if (!o.due) o.due = today(); putSpace(sp, st); try { render(); } catch (e) {}
-      if (!o.time) { toast("Ferme : choisissez l'heure, monsieur."); try { openEdit(o); } catch (e) {} } else toast(`« ${o.title} » : fixée ${jvJourTxt(o.due)} à ${o.time.replace(":", "h")}, elle ne glisse plus.`);
-    } else if (a === "confier") toast("Dites-moi à qui la confier, monsieur : « confie-la à … ».", "", null, 5000);
+      if (!o.time) { toast("Ferme : choisis l'heure."); try { openEdit(o); } catch (e) {} } else toast(`« ${o.title} » : fixée ${jvJourTxt(o.due)} à ${o.time.replace(":", "h")}, elle ne glisse plus.`);
+    } else if (a === "confier") toast("Dis-moi à qui la confier : « confie-la à … ».", "", null, 5000);
     else if (a === "stop") { try { await toolModifierTache({ action: "supprimer", id }); toast("Abandonnée."); } catch (e) {} }
   };
 }

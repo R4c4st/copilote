@@ -170,9 +170,9 @@ function plDeplacements(){
   if (!ch && garde.length === auto.length) return;
   sejSauve(siens.concat(garde)); sejPeint(true); setTimeout(() => { sejGeo().catch(() => {}); }, 50);
   for (const s of neufs) if (s.du < s.au && !s.h) {
-    const q = `${s.lieu}, ${sejDates(s)}, à plus de 2 h de route : quel hôtel, monsieur, et combien de nuits ?`;
+    const q = `${s.lieu}, ${sejDates(s)}, à plus de 2 h de route : quel hôtel, et combien de nuits ?`;
     try { JV.view.push({ r: "a", t: q, usd: 0, loc: 1 }); JV.msgs.push({ role: "assistant", content: q }); cvPaint(); } catch (e) {}
-    toast(`Déplacement ${s.lieu} · l'hôtel ? Dites-le à Nestor`, "", null, 9000);
+    toast(`Déplacement ${s.lieu} · l'hôtel ? Dis-le à Nestor`, "", null, 9000);
   }
 }
 /* la journée pleine occupe vraiment ses heures : le premier moment libre et l'élasticité du fil passent après */

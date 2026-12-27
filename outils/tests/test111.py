@@ -92,7 +92,7 @@ with sync_playwright() as p:
     def s5():   # deux pièces : demander la pièce, puis la prendre
         E["scene.chambre_detente"] = "scening"; ATTR["scene.chambre_detente"] = {"friendly_name": "Chambre Détente", "name": "Détente", "group_name": "Chambre"}
         r = dire("ambiance détente")
-        assert "précisez la pièce" in r["err"] and not appels, (r, appels)
+        assert "précise la pièce" in r["err"] and not appels, (r, appels)
         r = dire("ambiance détente de la chambre")
         assert "scene.chambre_detente" in appels[0], (r, appels)
     for nom, fn in [("1 ambiances retirées", s1), ("2 voix, scène Hue", s2), ("3 voix, scène HA", s3), ("4 scène inconnue", s4), ("5 deux pièces", s5)]:

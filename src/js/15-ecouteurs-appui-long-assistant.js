@@ -17,7 +17,7 @@ function jvBip(){
   } catch (e) {}
 }
 /* écran verrouillé : rien de sa liste ne s'affiche, seulement Nestor et son cercle vivant (v66) —
-   le même anneau de points que l'accueil : il bat avec votre voix, tourne quand il réfléchit, suit sa voix quand il répond. Aucun texte lisible. */
+   le même anneau de points que l'accueil : il bat avec ta voix, tourne quand il réfléchit, suit sa voix quand il répond. Aucun texte lisible. */
 let JV_VOILE_RAF = 0, JV_VOILE_NIV = 0, JV_VOILE_MIC = 0;
 function jvVoile(on){
   let v = $("jvVoile");
@@ -25,7 +25,7 @@ function jvVoile(on){
     const st = document.createElement("style");
     st.textContent = "#jvVoile{position:fixed;inset:0;z-index:2147483000;background:#0b0f14;color:#cfd6dd;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:15px;letter-spacing:.08em}#jvVoile>*{transition:opacity .6s}#jvVoile.fondu>*{opacity:0}#jvVoile .n{font-size:22px;letter-spacing:.32em;color:#d69e3a}#jvVoileAn{position:relative;width:min(82vw,360px);height:min(82vw,360px)}#jvVoileCv{position:absolute;inset:0;width:100%;height:100%}#jvVoileAn .h-svg{position:absolute;inset:0;width:100%;height:100%}#jvVoileAn .h-svg .g{transform-box:fill-box;transform-origin:center}#jvVoileAn.const .h-svg,#jvVoileAn:not(.const) #jvVoileCv{display:none}#jvVoileS{min-height:1.4em;color:#8fa3ad}";
     document.head.appendChild(st);
-    v = document.createElement("div"); v.id = "jvVoile"; v.innerHTML = `<div class="n">N.E.S.T.O.R.</div><div id="jvVoileAn" aria-hidden="true"><canvas id="jvVoileCv"></canvas>${jvHaloSvg()}</div><div id="jvVoileS">je vous écoute…</div>`;
+    v = document.createElement("div"); v.id = "jvVoile"; v.innerHTML = `<div class="n">N.E.S.T.O.R.</div><div id="jvVoileAn" aria-hidden="true"><canvas id="jvVoileCv"></canvas>${jvHaloSvg()}</div><div id="jvVoileS">je t'écoute…</div>`;
     document.body.appendChild(v);
     // le niveau du micro fait battre les points (déjà branché si le halo a servi ; sans danger en double)
     try { if (!jvVoile.mic && typeof TN !== "undefined" && TN && TN.addListener) { jvVoile.mic = true; TN.addListener("srNiveau", e => jvHaloMic(e && e.rms)); } } catch (e) {}
@@ -98,7 +98,7 @@ async function jvAssistSuivi(a){
     sansEcoute = listening ? 0 : sansEcoute + 1;
     if (a.micOuvert && !a.ouvrant && sansEcoute >= 2) { a.micOuvert = false; try { await tn("micCasque", { on: false }); } catch (e) {} }
     const occ = jvAssistOccupe() || (a.ouvrant && Date.now() - a.ouvrant < 3000);
-    const s = $("jvVoileS"); if (s) s.textContent = listening ? "je vous écoute…" : $("ring").classList.contains("think") || (JV && JV.busy) ? "un instant…" : occ ? "…" : "";
+    const s = $("jvVoileS"); if (s) s.textContent = listening ? "je t'écoute…" : $("ring").classList.contains("think") || (JV && JV.busy) ? "un instant…" : occ ? "…" : "";
     if (a.verrou && tick % 3 === 0 && NATIVE) { try { const v = await tn("verrou"); if (v && v.verrou === false) { a.verrou = false; jvVoile(false); } } catch (e) {} }   // déverrouillé entre-temps : il voit tout
     calme = occ ? 0 : calme + 1;
     if (calme >= 5 && Date.now() - a.t0 > 2500) break;
@@ -112,7 +112,7 @@ async function jvAssistFin(a){
     // une proposition à valider (message, mail…) : elle attend qu'il déverrouille
     const attend = JV.view.slice(a.vues).some(v => v.r === "p" && !v.st && !JV_AUTO.has(v.k));
     if (attend) {
-      await new Promise(r => { try { speak("Une proposition vous attend, monsieur. Déverrouillez pour la valider.", r); } catch (e) { r(); } setTimeout(r, 8000); });
+      await new Promise(r => { try { speak("Une proposition t'attend. Déverrouille pour la valider.", r); } catch (e) { r(); } setTimeout(r, 8000); });
       try { const u = await tn("deverrouiller"); if (u && u.ok) { JV_ASSIST = null; jvVoile(false); try { await tn("finVerrou", { fond: false }); } catch (e) {} try { openConv(); } catch (e) {} return; } } catch (e) {}
     }
     await jvVoileFondu();
@@ -284,7 +284,7 @@ function jvBN(k, etape, detail, extra){
   return f.apply(this, arguments);
 }; }
 { const f = jvSecours; jvSecours = function(t, then, why){ try { if (jvVoixMistral()) jvBN("erreur", "voix", why ? "repli voix du téléphone : " + why : "repli voix du téléphone"); } catch (e) {} return f.apply(this, arguments); }; }
-const JV_INCOMPRIS_RX = /(?:je n'ai pas (?:bien )?(?:compris|saisi|entendu)|pouvez-vous (?:r[ée]p[ée]ter|reformuler|pr[ée]ciser ce que)|que vouliez-vous (?:dire|faire)|qu'entendez-vous|je ne suis pas s[ûu]r de (?:bien )?(?:vous )?comprendre|vous pouvez r[ée]p[ée]ter)/i;
+const JV_INCOMPRIS_RX = /(?:je n'ai pas (?:bien )?(?:compris|saisi|entendu)|(?:pouvez-vous|peux-tu|pourrais-tu) (?:r[ée]p[ée]ter|reformuler|pr[ée]ciser ce que)|que (?:vouliez-vous|voulais-tu) (?:dire|faire)|qu'(?:entendez-vous|entends-tu)|je ne suis pas s[ûu]r de (?:bien )?(?:vous |te )?comprendre|(?:vous pouvez|tu peux) r[ée]p[ée]ter)/i;
 function jvApresReponse(txt){ if (txt && txt.length < 400 && JV_INCOMPRIS_RX.test(txt)) jvBN("incompris", "compréhension", ""); }
 
 /* « Nestor, ça c'est raté » : la dernière réponse part dans la boîte noire, avec ce qu'il attendait */
@@ -328,15 +328,15 @@ async function jvRate(src, question){
     : sur ? `${sur.etapes || 1} étape${(sur.etapes || 1) > 1 ? "s" : ""}${sur.on ? " · outils : " + sur.on : ""} · ${sur.mo || ""}` : "rien de récent";
   const x = jvBN("raté", capt.length ? "rangement" : sur ? "réponse" : "inconnu", det, ex);
   JV_RATE_ATT = x ? { id: x.id, until: now + 120000 } : null;
-  jvNestorDit(question || "ça c'est raté", "C'est consigné dans ma boîte noire, monsieur. Dites-moi ce que vous attendiez : je l'y ajoute.", src, true);
+  jvNestorDit(question || "ça c'est raté", "C'est consigné dans ma boîte noire. Dis-moi ce que tu attendais : je l'y ajoute.", src, true);
   return true;
 }
 function jvRateAttendu(text, src){
   const a = JV_RATE_ATT; JV_RATE_ATT = null;
   const t = String(text || "").trim(), n = jvNorm34(t);
-  if (/^(?:non|rien|laisse tomber|laisse|oublie|pas grave|c est bon|annule|ca ira|non merci|tant pis)\b/.test(n) && n.split(" ").length <= 4) { jvNestorDit(t, "Entendu, monsieur. Le raté reste noté tel quel.", src); return true; }
+  if (/^(?:non|rien|laisse tomber|laisse|oublie|pas grave|c est bon|annule|ca ira|non merci|tant pis)\b/.test(n) && n.split(" ").length <= 4) { jvNestorDit(t, "Entendu. Le raté reste noté tel quel.", src); return true; }
   try { const L = LS.get(JV_BN_LS, null) || [], x = a && L.find(e => e.id === a.id); if (x) { x.att = t.slice(0, 300); LS.set(JV_BN_LS, L); } } catch (e) {}
-  jvNestorDit(t, "Bien noté, monsieur. J'en tiendrai compte à la prochaine séance de réglages.", src);
+  jvNestorDit(t, "Bien noté. J'en tiendrai compte à la prochaine séance de réglages.", src);
   return true;
 }
 function jvConteste(text){   // « c'est faux », « tu as mal compris »… sans son nom : la phrase passe, la boîte noire le note
@@ -441,10 +441,11 @@ function jvRapportDimanche(){
   jvRapportSignale();
 }
 function jvRapportSignale(){
+  if (l1Muet()) return;
   if (!LS.get("copilote_rapport_attente", "") || document.hidden) return;
   const vu = +LS.get("copilote_rapport_vu", 0) || 0; if (vu >= 2) return;
   LS.set("copilote_rapport_vu", vu + 1);
-  toast("Votre rapport technique de la semaine est prêt, monsieur", "envoyer", () => jvRapportEnvoi(7), 15000);
+  toast("Ton rapport technique de la semaine est prêt", "envoyer", () => jvRapportEnvoi(7), 15000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => { try { jvRapportSignale(); } catch (e) {} }, 4000); });
 
@@ -486,7 +487,7 @@ function jvCoulissesPeins(){
 $("couAigChk").onchange = () => { CFG.jvAiguille = $("couAigChk").checked; saveCfg(); jvCoulissesPeins(); };
 $("couRapChk").onchange = () => { CFG.jvRapport = $("couRapChk").checked; saveCfg(); };
 $("couRapGo").onclick = () => jvRapportEnvoi(7);
-$("couBNVide").onclick = () => { const b = $("couBNVide"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; return; } delete b.dataset.sure; b.textContent = "vider la boîte noire"; LS.set(JV_BN_LS, []); jvCoulissesPeins(); };
+$("couBNVide").onclick = () => { const b = $("couBNVide"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; return; } delete b.dataset.sure; b.textContent = "vider la boîte noire"; LS.set(JV_BN_LS, []); jvCoulissesPeins(); };
 
 /* ======================================================================
    lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
@@ -579,7 +580,7 @@ async function jvVeilleurSignaux(){
   try {
     if (MEM.key && CFG.jvJournal !== false && typeof jrPeriode === "function") {
       const { V } = await jvAuPlus(jrPeriode(jvAjoute(auj, -35), jvAjoute(auj, -1)), 8000) || { V: [] }, L = new Map();
-      (V || []).forEach(v => { const d = new Date(v[0]); if (d.getDay() !== wd) return; const nom = jrConnu(v); if (!nom || /chez vous/.test(nom)) return; const x = L.get(nom) || { j: new Set(), h: [] }; x.j.add(ymd(d)); x.h.push(d.getHours() * 60 + d.getMinutes()); L.set(nom, x); });
+      (V || []).forEach(v => { const d = new Date(v[0]); if (d.getDay() !== wd) return; const nom = jrConnu(v); if (!nom || /chez (?:toi|vous)/.test(nom)) return; const x = L.get(nom) || { j: new Set(), h: [] }; x.j.add(ymd(d)); x.h.push(d.getHours() * 60 + d.getMinutes()); L.set(nom, x); });
       for (const [nom, x] of L) if (x.j.size >= 3) { const m = jvQuant(x.h, .5); S.push({ k: "lieux", p: 1.5 + x.j.size / 3, t: `le ${WD[wd]}, il est souvent ${/^(?:au|à|a|chez|en)\b/i.test(nom) ? nom : "à " + nom} vers ${Math.floor(m / 60)} h${m % 60 ? " " + pad(m % 60) : ""} (${x.j.size} des 5 derniers)` }); }
     }
   } catch (e) {}
@@ -590,12 +591,12 @@ async function jvVeilleurSignaux(){
 }
 const JV_VEIL_SYS = () => `Tu es le veilleur de ${jvNom()}, le majordome personnel de ${(typeof myName === "function" && myName()) || "son maître"}. Chaque matin, tu lui offres UN seul pressentiment : une chose à laquelle il n'a pas pensé, utile aujourd'hui (ou demain), pour son temps ou sa motivation, déduite des signaux que son téléphone a relevés cette nuit.
 - Croise les signaux plutôt que d'en répéter un (une habitude absente + une journée libre ; une nuit courte + un rendez-vous tôt + une tâche repoussée…). Le plus utile, pas le plus évident.
-- Une ou deux phrases, 40 mots au plus. Il te vouvoie et tu l'appelles « monsieur ». Ton de majordome anglais ; ${jvTonCourt()}, jamais sur la santé, la fatigue, la famille ou l'argent : là, tu es sobre.
+- Une ou deux phrases, 40 mots au plus. Tu le tutoies, sans « monsieur ». Ton de majordome anglais ; ${jvTonCourt()}, jamais sur la santé, la fatigue, la famille ou l'argent : là, tu es sobre.
 - Concret : quoi, quand. Une proposition, pas un sermon.
 - N'invente aucun fait absent des signaux. Ne répète pas un pressentiment récent.
 - Tiens compte de ses avis : il apprécie ce qu'il a trouvé « bien vu », évite ce qu'il a jugé « à côté ».
 - S'il n'y a rien qui vaille la peine ce matin, réponds exactement : RIEN
-Réponds sur une seule ligne : le code du signal principal entre crochets, puis le pressentiment. Exemple : [report] Monsieur, …`;
+Réponds sur une seule ligne : le code du signal principal entre crochets, puis le pressentiment. Exemple : [report] …`;
 async function jvVeilleurNuit(force){
   if (!jvVeilOn() && !force) return null;
   const now = new Date(), j = ymd(now);
@@ -632,6 +633,7 @@ async function jvVeilleurNuit(force){
 }
 /* le matin, une fois : une carte dans la conversation et la bulle au rond, avec « bien vu » et « à côté » */
 function jvVeilleurLivre(force){
+  if (!force && l1Muet()) return false;   // lot 1 : suspendu ou heures calmes, il attend
   const h = jvVeilJour(); if (!h || !h.t || h.livre) return false;   // une seule fois par pressentiment
   const n = new Date(); if (!force && n.getHours() < 6) return false;
   if (!force && (document.hidden || JV.busy || JV_BULLE || document.querySelector(".sheet.show") || (typeof listening !== "undefined" && listening))) return false;   // pas par-dessus un écran ouvert
@@ -642,7 +644,7 @@ function jvVeilleurLivre(force){
   let B = null; try { B = jvBulle(""); } catch (e) {}   // la bulle d'abord : ses boutons sont ceux des cartes ajoutées après elle
   JV.view.push(card); try { cvSave(); } catch (e) {}
   if (B && B.fin) { B.suite = true; B.dire(h.t); B.fin([card]); }   // il répond aux boutons, le micro reste fermé
-  else toast("Un pressentiment, monsieur", "voir", () => openConv(), 12000);
+  else toast("Un pressentiment", "voir", () => openConv(), 12000);
   return true;
 }
 function jvVeilleurAvis(avis, j){
@@ -672,7 +674,7 @@ function jvAvisDemande(text){
 }
 function jvAvisRepond(avis, text, src){
   jvVeilleurAvis(avis);
-  jvNestorDit(text, avis === "bien" ? "Je le note, monsieur. J'aurai l'œil sur ce genre de choses." : "Noté, monsieur. Je viserai mieux demain.", src);
+  jvNestorDit(text, avis === "bien" ? "Je le note. J'aurai l'œil sur ce genre de choses." : "Noté. Je viserai mieux demain.", src);
   return true;
 }
 { const f = jvCommandeVoix; jvCommandeVoix = function(text){ const a = jvFcOn() ? null : jvAvisDemande(text); if (a) return jvAvisRepond(a, text, JV_SRC34 || "voix"); return f.apply(this, arguments); }; }
@@ -688,7 +690,7 @@ function jvAvisRepond(avis, text, src){
   try { const h = jvVeilJour(); if (h && h.t && h.livre) return c + `\nTon pressentiment de ce matin (le veilleur, n'y reviens que s'il en parle) : « ${h.t} »${h.avis ? " — son avis : " + (h.avis === "bien" ? "bien vu" : "à côté") : ""}`; } catch (e) {}
   return c;
 }; }
-const jvVeilTic = () => { try { jvVeilleurNuit().then(() => jvVeilleurLivre()).catch(() => {}); } catch (e) {} };
+const jvVeilTic = () => { if (l1Susp()) return; try { jvVeilleurNuit().then(() => jvVeilleurLivre()).catch(() => {}); } catch (e) {} };
 setInterval(jvVeilTic, 20 * 60000); setTimeout(jvVeilTic, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(jvVeilTic, 6000); });
 /* réglages (page Nestor) et rapport technique */
@@ -696,12 +698,12 @@ function jvVeilleurPeins(){
   if (!$("cvVeilChk")) return;
   $("cvVeilChk").checked = CFG.jvVeilleur !== false;
   const v = jvVeil(), H = v.hist.filter(h => h.t), b = H.filter(h => h.avis === "bien").length, c = H.filter(h => h.avis === "cote").length, d = H[H.length - 1];
-  $("cvVeilSt").innerHTML = (d ? `Dernier (${esc(d.j)}) : « ${esc(d.t)} »${d.avis ? " · " + (d.avis === "bien" ? "bien vu" : "à côté") : ""}` : "Pas encore de pressentiment.") + (b + c ? `<br>Vos avis : bien vu ${b}, à côté ${c}` : "")
+  $("cvVeilSt").innerHTML = (d ? `Dernier (${esc(d.j)}) : « ${esc(d.t)} »${d.avis ? " · " + (d.avis === "bien" ? "bien vu" : "à côté") : ""}` : "Pas encore de pressentiment.") + (b + c ? `<br>Tes avis : bien vu ${b}, à côté ${c}` : "")
     + (Object.keys(v.w).length ? `<br>Ce qu'il a appris : ${esc(Object.entries(v.w).sort((x, y) => y[1] - x[1]).map(([k, w]) => `${JV_VEIL_KINDS[k] || k} ${w >= 1.2 ? "↑" : w <= .8 ? "↓" : "="}`).join(", "))}` : "");
 }
 { const f = paintMem; paintMem = function(){ const r = f.apply(this, arguments); try { if (REG_CUR === "nestor") jvVeilleurPeins(); } catch (e) {} return r; }; }
 $("cvVeilChk").onchange = () => { CFG.jvVeilleur = $("cvVeilChk").checked; saveCfg(); };
-$("cvVeilGo").onclick = async () => { const b = $("cvVeilGo"); b.textContent = "il réfléchit…"; try { const h = await jvVeilleurNuit(true); if (h && h.t) { try { hide(); } catch (e) {} setTimeout(() => jvVeilleurLivre(true), 350); } else toast("rien qui vaille un pressentiment pour l'instant, monsieur"); } catch (e) {} b.textContent = "un pressentiment maintenant"; jvVeilleurPeins(); };
+$("cvVeilGo").onclick = async () => { const b = $("cvVeilGo"); b.textContent = "il réfléchit…"; try { const h = await jvVeilleurNuit(true); if (h && h.t) { try { hide(); } catch (e) {} setTimeout(() => jvVeilleurLivre(true), 350); } else toast("rien qui vaille un pressentiment pour l'instant"); } catch (e) {} b.textContent = "un pressentiment maintenant"; jvVeilleurPeins(); };
 { const f = jvRapportTech; jvRapportTech = async function(){
   const t = await f.apply(this, arguments), v = jvVeil(), dep = ymd(new Date(Date.now() - 7 * 864e5)), H = v.hist.filter(h => h.j >= dep);
   const L = ["", "5. LE VEILLEUR", `- ${H.filter(h => h.t).length} pressentiment(s), ${H.filter(h => h.rien).length} matin(s) sans · bien vu ${H.filter(h => h.avis === "bien").length} · à côté ${H.filter(h => h.avis === "cote").length} · sans avis ${H.filter(h => h.t && !h.avis).length}`,

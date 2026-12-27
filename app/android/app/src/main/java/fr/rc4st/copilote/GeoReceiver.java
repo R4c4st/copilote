@@ -161,7 +161,7 @@ public class GeoReceiver extends BroadcastReceiver {
                 String suite = "";
                 JSONObject ap = f.optJSONObject("apres");
                 if ("schedule".equals(mode) && ap != null && ap.optJSONObject("body") != null) suite = confort(ap);
-                show(app, id, f.optString("title", "Nestor"), f.optString("body", "") + (suite.isEmpty() ? "" : " " + suite), f.optString("url", "./"));
+                if (!Veilles.calme(f.optString("calme", ""))) show(app, id, f.optString("title", "Nestor"), f.optString("body", "") + (suite.isEmpty() ? "" : " " + suite), f.optString("url", "./"));
             }
             else {
                 p.edit().remove("chauffe_etat").apply();   // on retentera au prochain passage
@@ -236,7 +236,7 @@ public class GeoReceiver extends BroadcastReceiver {
             journal(p, "-", "zones reposées après redémarrage (" + (entree.size() + sortie.size()) + ")");
         } catch (SecurityException ignored) {
         } catch (Exception e) {
-            journal(p, "-", "zones à reposer : ouvrez l'appli");
+            journal(p, "-", "zones à reposer : ouvre l'appli");
         }
     }
 

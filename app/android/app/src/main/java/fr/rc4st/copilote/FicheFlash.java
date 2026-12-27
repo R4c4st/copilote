@@ -21,7 +21,7 @@ import org.json.JSONObject;
 
 /**
  * Lot 76 · la fiche flash : quand quelqu'un écrit ou appelle, une ligne sur ce qui est en cours avec lui
- * (une promesse, ce qu'il vous doit, une tâche, une veille, un anniversaire proche).
+ * (une promesse, ce qu'il te doit, une tâche, une veille, un anniversaire proche).
  * Les lignes sont préparées par la page de Nestor et rangées ici ; on ne fait que les retrouver par le nom affiché.
  * Rien ne quitte le téléphone, rien n'est lu au-delà du nom de l'expéditeur.
  */
@@ -34,6 +34,7 @@ public class FicheFlash {
     private static final Map<String, Long> VU = new HashMap<>();
     private static JSONArray CACHE = null;
     private static String CACHE_SRC = null;
+    private static String CALME = "";   // lot 1 : heures calmes, préparées par la page
 
     /** la page range ses lignes : {"t":…, "l":[{"n":["marc martin"],"t":"Marc Martin","x":"…"}]} */
     static void range(Context c, String json) {
@@ -64,7 +65,9 @@ public class FicheFlash {
             JSONArray a = new JSONArray();
             try {
                 if (!src.isEmpty()) {
-                    JSONArray l = new JSONObject(src).optJSONArray("l");
+                    JSONObject o = new JSONObject(src);
+                    CALME = o.optString("calme", "");
+                    JSONArray l = o.optJSONArray("l");
                     if (l != null) a = l;
                 }
             } catch (Exception ignored) {}
@@ -104,7 +107,7 @@ public class FicheFlash {
         if (dialer && !appel) return;     // appel manqué, messagerie : Nestor le traite ailleurs
         if (!appel && enCours) return;
         JSONArray l = liste(c);
-        if (l.length() == 0) return;
+        if (l.length() == 0 || Veilles.calme(CALME)) return;
         Bundle ex = n.extras;
         if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;   // un groupe n'est pas une personne
         String qui = s(ex.getCharSequence(Notification.EXTRA_TITLE));

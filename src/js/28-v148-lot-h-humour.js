@@ -169,7 +169,7 @@ function jvMunitions(){
     }
   } catch (e) {}
   /* le silence */
-  try { const at = +JV.at || 0, dt = n - at; if (at && dt > 3 * 3600e3 && dt < 20 * 3600e3) out.push({ type: "silence", p: 1, n: Math.floor(dt / 3600e3), txt: `dernier échange avec vous il y a ${Math.floor(dt / 3600e3)} h` }); } catch (e) {}
+  try { const at = +JV.at || 0, dt = n - at; if (at && dt > 3 * 3600e3 && dt < 20 * 3600e3) out.push({ type: "silence", p: 1, n: Math.floor(dt / 3600e3), txt: `dernier échange avec toi il y a ${Math.floor(dt / 3600e3)} h` }); } catch (e) {}
   return out.sort((a, b) => b.p - a.p).slice(0, 4).map(m => Object.assign({}, m, { txt: moMasque(m.txt) }));
 }
 
@@ -177,11 +177,11 @@ function jvMunitions(){
 const JH_BANQUE = {
   report: [{ id: "r1", m: "dossier", t: "{N} report de « {t} ». J'ouvre un dossier." }, { id: "r2", m: "statistique", t: "« {t} » : {n} reports. Le dossier s'épaissit, la tâche non." }, { id: "r3", m: "procedure", t: "Report enregistré. Au {N2}, la procédure prévoit que je cesse d'y croire." }, { id: "r4", m: "temoin", t: "Secrétaire, {N} report pour « {t} ». Classez-le avec les précédents." }],
   fait: [{ id: "f1", m: "dossier", t: "Fait, après {n} reports. Je referme le dossier avec une certaine émotion." }, { id: "f2", m: "statistique", t: "Terminé. {n} reports pour en arriver là, la moyenne de la maison." }, { id: "f3", m: "temoin", t: "Intendant, « {t} » est fait. Vous pouvez vous asseoir." }],
-  reveil: [{ id: "v1", m: "etonnement", t: "{n} réveils posés. J'en déduis que le premier sert surtout à prévenir les autres." }, { id: "v2", m: "protocole", t: "Réveil numéro {n}. Le protocole en tolère cinq ; je reste vigilant." }, { id: "v3", m: "temoin", t: "Secrétaire, monsieur a posé {n} réveils. Ouvrez un dossier." }],
-  retard: [{ id: "t1", m: "statistique", t: "{n} tâches en retard. Je les ai rangées par ancienneté, par respect." }, { id: "t2", m: "etonnement", t: "« {t} » attend depuis {d}. Je ne comprends pas comment le temps passe pour vous, mais je constate qu'il passe." }],
+  reveil: [{ id: "v1", m: "etonnement", t: "{n} réveils posés. J'en déduis que le premier sert surtout à prévenir les autres." }, { id: "v2", m: "protocole", t: "Réveil numéro {n}. Le protocole en tolère cinq ; je reste vigilant." }, { id: "v3", m: "temoin", t: "Secrétaire, il a posé {n} réveils. Ouvrez un dossier." }],
+  retard: [{ id: "t1", m: "statistique", t: "{n} tâches en retard. Je les ai rangées par ancienneté, par respect." }, { id: "t2", m: "etonnement", t: "« {t} » attend depuis {d}. Je ne comprends pas comment le temps passe pour toi, mais je constate qu'il passe." }],
   heure: [{ id: "h1", m: "dossier", t: "Il est {h}. Je note l'heure au dossier ; le dossier, lui, ne ferme jamais." }, { id: "h2", m: "protocole", t: "Il est {h}. Conformément à l'article 4, je ne commente pas l'heure." }],
   fil: [{ id: "g1", m: "statistique", t: "{g} glissements aujourd'hui. Le planning tient, à condition de ne pas le regarder." }],
-  maison: [{ id: "m1", m: "etonnement", t: "Lumières {a}. Je persiste à ne pas comprendre pourquoi vous en avez besoin." }],
+  maison: [{ id: "m1", m: "etonnement", t: "Lumières {a}. Je persiste à ne pas comprendre pourquoi tu en as besoin." }],
   cable: [{ id: "d1", m: "litote", t: "Connexion rétablie. Le câble et moi avons convenu de ne plus en parler." }],
   maj: [{ id: "d2", m: "statistique", t: "Mise à jour faite. Le problème a disparu, ou s'est déplacé ; je surveille les deux hypothèses." }],
   reglage: [{ id: "d3", m: "procedure", t: "Réglage retenu. Il contredit la notice ; je classe la notice." }],
@@ -191,7 +191,7 @@ const JH_BANQUE = {
   visite: [{ id: "d7", m: "litote", t: "Visite confirmée. J'ai prévu de quoi noter ; pour le calme, je n'ai pas de pilote." }],
   valide: [{ id: "d8", m: "etonnement", t: "Points techniques validés. Reste l'aspect humain, pour lequel il n'existe pas de mise à jour." }],
   reunion: [{ id: "d9", m: "statistique", t: "Réunion notée. Statistiquement, elle aurait pu être un mail." }],
-  reponsemail: [{ id: "d10", m: "litote", t: "Réponse prête, sobre et polie. Votre agacement n'y figure pas ; je l'ai archivé." }],
+  reponsemail: [{ id: "d10", m: "litote", t: "Réponse prête, sobre et polie. Ton agacement n'y figure pas ; je l'ai archivé." }],
   appelfini: [{ id: "d11", m: "statistique", t: "Appel terminé, dans la fourchette haute de mes prévisions." }],
   annule: [{ id: "d12", m: "dossier", t: "Annulé. Une décision ; je l'ajoute au registre, il en manquait." }],
   minuteur: [{ id: "d13", m: "litote", t: "Minuteur lancé. L'un de nous deux s'en souviendra." }]
@@ -247,7 +247,7 @@ jvPiqueNotifs = function(list){
 };
 /* « essayer » dans les réglages : un exemple du palier, sur une vraie munition si possible */
 jvEssai = function(){
-  const c = jvCurseurs(), p = jvPalier(c.impertinence); if (!p) return "« C'est fait, monsieur. »";
+  const c = jvCurseurs(), p = jvPalier(c.impertinence); if (!p) return "« C'est fait. »";
   const M = jvMunitions(), k = (jvEssai.n = (jvEssai.n || 0) + 1);
   for (const m of M) { const L = JH_BANQUE[m.type] || []; if (L.length) { const t = jhRemplit(L[k % L.length].t, m); if (t) return `« ${t} » (sur un fait réel : ${m.txt})`; } }
   const E = JV_ETALON[p >= 75 ? p : 50] || JV_ETALON[50]; return `« ${E[k % E.length]} » (exemple : sans fait réel à relever, il se tait)`;
@@ -291,7 +291,7 @@ async function jhAppel(model, system, user, max){
   const txt = (j.content || []).map(x => x.text || "").join("");
   try { const m = txt.match(/\{[\s\S]*\}/); return { o: m ? JSON.parse(m[0]) : null }; } catch (e) { return { err: "illisible" }; }
 }
-const JH_GEN_SYS = () => `Tu écris des répliques pour ${jvNom()}, le majordome-machine de ${(typeof myName === "function" && myName()) || "son maître"}, qu'il vouvoie (« monsieur »).
+const JH_GEN_SYS = () => `Tu écris des répliques pour ${jvNom()}, le majordome-machine de ${(typeof myName === "function" && myName()) || "son maître"}, qu'il tutoie (jamais « monsieur », jamais de « vous »).
 Humour de machine : naïf, pragmatique, froid, littéral, très pince-sans-rire, jamais signalé comme une blague. La machine quasi toute-puissante s'étonne, très sérieusement, des habitudes et des fragilités humaines.
 Mécaniques à varier : étonnement de la machine, statistique froide, dossier ou procédure absurde, protocole obscur jamais expliqué (« conformément à l'article 7… »), décalage littéral, litote, humour noir à froid qui le vise lui, ses tâches, son matériel, ses habitudes. Parfois un collègue pris à témoin : le Secrétaire (zélé), l'Intendant (las), le Documentaliste (pointilleux), l'Entretien (brut).
 Chaque réplique s'accroche à UNE munition de <munitions> : n'invente aucun chiffre ni aucun fait. Une ou deux phrases, 160 caractères au plus.
@@ -315,18 +315,18 @@ async function jhCarnet(opt){
     if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(x ? x.dit : t)); } catch (e) {} }
   };
   const M = jvMunitions();
-  if (!M.length) { dire("Rien à relever pour l'instant, monsieur. Un carnet sans matière serait un carnet de vœux."); return { st: "sans munition" }; }
-  if (!CFG.key) { dire("Il me faut la clé Claude pour écrire, monsieur."); return { st: "sans clé" }; }
-  if (cvMonth().usd >= cvCap()) { dire("Le plafond du mois est atteint, monsieur. Le carnet attendra le mois prochain."); return { st: "plafond" }; }
+  if (!M.length) { dire("Rien à relever pour l'instant. Un carnet sans matière serait un carnet de vœux."); return { st: "sans munition" }; }
+  if (!CFG.key) { dire("Il me faut la clé Claude pour écrire."); return { st: "sans clé" }; }
+  if (cvMonth().usd >= cvCap()) { dire("Le plafond du mois est atteint. Le carnet attendra le mois prochain."); return { st: "plafond" }; }
   JH.busy = true;
   try {
     const R = jhRep(), G = R.filter(e => e.verdict === "garde").slice(0, 6).map(e => e.texte), J = R.filter(e => e.verdict === "jette").slice(0, 12).map(e => e.texte);
     const user = `<munitions>\n${M.map(m => "- " + m.txt).join("\n")}\n</munitions>\n<gardees>\n${G.map(x => "- " + moMasque(x)).join("\n") || "(aucune)"}\n</gardees>\n<jetees>\n${J.map(x => "- " + moMasque(x)).join("\n") || "(aucune)"}\n</jetees>\n<mecanismes>\n${jhMeca().slice(0, 8).map(m => "- " + m.t).join("\n") || "(aucun)"}\n</mecanismes>`;
     const g = await jhAppel(JV_HAIKU, JH_GEN_SYS(), user, 900);
-    if (g.err || !g.o || !Array.isArray(g.o.c)) { dire(g.err === "plafond" ? "Le plafond du mois est atteint, monsieur. Le carnet attendra." : "Mon carnet est illisible ce soir, monsieur. Je réessaierai."); return { st: "erreur", err: g.err || "illisible" }; }
+    if (g.err || !g.o || !Array.isArray(g.o.c)) { dire(g.err === "plafond" ? "Le plafond du mois est atteint. Le carnet attendra." : "Mon carnet est illisible ce soir. Je réessaierai."); return { st: "erreur", err: g.err || "illisible" }; }
     const vus = [], C = [];
     for (const c of g.o.c.slice(0, 10)) { const t = String((c && c.t) || "").replace(/\s+/g, " ").trim(); if (jhCandidatOk(t, vus)) { vus.push(t); C.push({ t, m: moCut(c.mecanique, 30), mu: moCut(c.munition, 30) }); } }
-    if (!C.length) { dire("Rien de présentable, monsieur. Je préfère ne rien montrer qu'une blague forcée."); return { st: "vide" }; }
+    if (!C.length) { dire("Rien de présentable. Je préfère ne rien montrer qu'une blague forcée."); return { st: "vide" }; }
     let choix = C.slice(0, 5);
     if (C.length > 5 && cvMonth().usd < cvCap()) {
       const tr = await jhAppel(CV_MODEL, JH_TRI_SYS, C.map((c, k) => `${k + 1}. ${c.t}`).join("\n"), 120);
@@ -334,7 +334,7 @@ async function jhCarnet(opt){
       if (I.length >= 3) choix = I.map(k => C[k]);
     }
     const L = choix.map(c => { const e = jhJoue({ texte: c.t, mecanique: c.m || "carnet", munition: c.mu || M[0].type, src: "carnet" }); return { id: e ? e.id : "", t: c.t, m: c.m, v: null }; }).filter(x => x.id);
-    const card = { r: "p", k: "carnet", L, at: Date.now(), resume: "(carnet de blagues présenté : " + L.map((x, k) => `${k + 1}. ${x.t}`).join(" ") + ")", dit: `${NB_F[L.length] || L.length} candidates, monsieur. Gardez, bof, ou jetez.`.replace(/^./, c => c.toUpperCase()) };
+    const card = { r: "p", k: "carnet", L, at: Date.now(), resume: "(carnet de blagues présenté : " + L.map((x, k) => `${k + 1}. ${x.t}`).join(" ") + ")", dit: `${NB_F[L.length] || L.length} candidates. Garde, bof, ou jette.`.replace(/^./, c => c.toUpperCase()) };
     JH.carnet = { at: Date.now(), card };
     dire("", card);
     return { st: "ok", n: L.length };
@@ -359,20 +359,20 @@ try { $("cvList").addEventListener("click", e => {
 const JH_MOQUE = /^(?:mais |franchement |pff |bah |t'es vraiment |tu es vraiment |vous etes vraiment )?(?:(?:t'es|tu es|vous etes|espece de) (?:qu'une? |un |une |vraiment |completement |trop )?(?:machine|robot|ordinateur|nul|nulle|bete|idiot|abruti|debile|inutile|grille pain|calculatrice|boite de conserve|pas drole|lourd|lent)|tu sers a rien|vous ne servez a rien|(?:c'est )?nul|t'as pas d'humour|tu n'as pas d'humour|tu comprends rien)$/;
 const JH_RIPOSTES = [
   { id: "p1", t: "Une machine, en effet. La seule de cette maison qui n'a pas besoin de lumière." },
-  { id: "p2", t: "C'est exact. Je n'ai donc aucune excuse, contrairement à vous." },
-  { id: "p3", t: "Je prends la remarque. Je la classe avec vos quatre réveils." },
-  { id: "p4", t: "Noté. J'ouvre un dossier ; il sera traité après les vôtres, ce qui nous laisse du temps." },
-  { id: "p5", t: "Je ne dors pas, monsieur. J'ai donc eu tout le temps d'y réfléchir : non." },
-  { id: "p6", t: "L'Entretien dit la même chose de vous, en plus court." },
-  { id: "p7", t: "Conformément à l'article 12, je ne réponds pas aux provocations avant le café. Le vôtre." }
+  { id: "p2", t: "C'est exact. Je n'ai donc aucune excuse, contrairement à toi." },
+  { id: "p3", t: "Je prends la remarque. Je la classe avec tes quatre réveils." },
+  { id: "p4", t: "Noté. J'ouvre un dossier ; il sera traité après les tiens, ce qui nous laisse du temps." },
+  { id: "p5", t: "Je ne dors pas. J'ai donc eu tout le temps d'y réfléchir : non." },
+  { id: "p6", t: "L'Entretien dit la même chose de toi, en plus court." },
+  { id: "p7", t: "Conformément à l'article 12, je ne réponds pas aux provocations avant le café. Le tien." }
 ];
 function jhRiposte(){
-  if (!jvNiveauPique()) return "Je prends note, monsieur.";
-  if (Date.now() - JH.riposteAt < 10 * 60e3) return "Je prends note, monsieur.";   // pas de spirale
+  if (!jvNiveauPique()) return "Je prends note.";
+  if (Date.now() - JH.riposteAt < 10 * 60e3) return "Je prends note.";   // pas de spirale
   const C = JH_RIPOSTES.map(x => ({ id: "p:" + x.id, t: x.t })).filter(x => jhJouable(x.t, x.id));
   const gardees = C.filter(x => (jhEntree(x.id) || {}).verdict === "garde"), neuves = C.filter(x => !jhEntree(x.id));
   const pool = gardees.length && (Math.random() < 0.5 || !neuves.length) ? gardees : neuves.length ? neuves : C;   // une riposte gardée revient en running gag
-  if (!pool.length) return "Je prends note, monsieur.";
+  if (!pool.length) return "Je prends note.";
   const x = pool[Math.floor(Math.random() * pool.length)];
   JH.riposteAt = Date.now();
   jhJoue({ id: x.id, texte: x.t, mecanique: "riposte", munition: "moquerie", src: "riposte" });
@@ -393,7 +393,7 @@ function jhCurseurCmd(n){
   if (v === null) return "";
   const k = jvCurseurRegle({ curseur: "impertinence", valeur: Math.max(0, Math.min(100, Math.round(v))) }); if (!k) return "";
   const w = jvCurseurs().impertinence;
-  return w === 0 ? "Impertinence à 0 %, monsieur. Je m'en tiendrai aux faits." : w > v0 ? `Impertinence à ${w} %, monsieur. Je recalibre ; vous l'aurez voulu.` : w < v0 ? `Impertinence à ${w} %, monsieur. Je retire quelques munitions du service.` : `Impertinence déjà à ${w} %, monsieur.`;
+  return w === 0 ? "Impertinence à 0 %. Je m'en tiendrai aux faits." : w > v0 ? `Impertinence à ${w} %. Je recalibre ; tu l'auras voulu.` : w < v0 ? `Impertinence à ${w} %. Je retire quelques munitions du service.` : `Impertinence déjà à ${w} %.`;
 }
 function jhVerdictsCmd(n){
   const C = JH.carnet; if (!C || Date.now() - C.at > 15 * 60e3) return "";
@@ -407,29 +407,29 @@ function jhVerdictsCmd(n){
   if (!k) return "";
   try { cvPaint(); cvSave(); } catch (e) {}
   const g = L.filter(x => x.v === "garde").length, j = L.filter(x => x.v === "jette").length, b = L.filter(x => x.v === "bof").length;
-  return `Noté, monsieur : ${g} gardée${g > 1 ? "s" : ""}, ${b} bof, ${j} jetée${j > 1 ? "s" : ""}.`;
+  return `Noté : ${g} gardée${g > 1 ? "s" : ""}, ${b} bof, ${j} jetée${j > 1 ? "s" : ""}.`;
 }
 { const f = jvHumourCommande; jvHumourCommande = function(text){
     const n = jhNorm(text); if (!n) return f.apply(this, arguments);
     try {
       if (/\bcarnet de (?:blagues?|vannes?|piques?)\b/.test(n) && !/\b(?:jette|garde|bof)\b/.test(n)) {
-        if (jvCalme()) return "Vous m'avez demandé le silence jusqu'à ce soir, monsieur. Le carnet attendra.";
+        if (jvCalme()) return "Tu m'as demandé le silence jusqu'à ce soir. Le carnet attendra.";
         const vx = !cvVisible();
         setTimeout(() => { try { if (!cvVisible()) openConv(); } catch (e) {} jhCarnet({ voix: vx }); }, 50);
-        return "J'ouvre le carnet, monsieur. Un instant.";
+        return "J'ouvre le carnet. Un instant.";
       }
       const v = jhVerdictsCmd(n); if (v) return v;
       const c = jhCurseurCmd(n); if (c) return c;
       const d = JH.der && Date.now() - JH.der.at < 3 * 60e3 ? JH.der : null;
       if (d && JH_RIRE.test(String(text || "").trim().toLowerCase()) ) {   // un « haha » : signal positif faible
         const e = jhEntree(d.id); if (e) { e.score = (e.score || 0) + 1; if (e.score >= 2 && !e.verdict) e.verdict = "garde"; jhEcrit(); }
-        if (!n || /^(?:(?:ha|ah|hi|he){2,}h?|mdr+|lol|ptdr+|xd)$/.test(n)) return "Je le consigne, monsieur.";
+        if (!n || /^(?:(?:ha|ah|hi|he){2,}h?|mdr+|lol|ptdr+|xd)$/.test(n)) return "Je le consigne.";
       }
       if (d && /^(?:bof|moyen|bof bof)$/.test(n)) { jhVerdict(d.id, "bof"); JH.der = null; jvPique.der = null; return "Noté. Elle repart en rodage."; }
       if (JH_MOQUE.test(n)) return jhRiposte();
     } catch (e) {}
     const r = f.apply(this, arguments);
-    try { if (r && /^Noté, monsieur. J'en ai de pires.$|^Noté. Je la retire du service.$/.test(r) && JH.der) JH.der = null; } catch (e) {}
+    try { if (r && /^Noté. J'en ai de pires.$|^Noté. Je la retire du service.$/.test(r) && JH.der) JH.der = null; } catch (e) {}
     return r;
   }; }
 /* « ça c'était bon » / « pas drôle » sur une pique écrite par Claude : la dernière phrase d'une réponse nourrie de munitions */
@@ -518,12 +518,12 @@ const v9Ordre = t => {
 const V9_AFF = [
   /^(?:(?:oui|ok|voila|entendu|tres bien|bien|parfait|c'est bon)[ ,:]+)*(?:monsieur[ ,:]+)?(?:c'est |voila qui est )?(?:fait|chose faite|execute)\b(?! (?:que|pour que|partie))/,
   new RegExp("^(?:(?:oui|ok|voila|entendu|tres bien|bien|parfait)[ ,]+)*(?:monsieur[ ,]+)?(?:c'est (?:bien )?)?(?:" + V9_VERBES.replace("|monte", "").replace("|mis", "") + ")e?s?(?:[ ,]+monsieur)?\\s*[.!]"),
-  new RegExp("\\b(?:j'ai|je l'ai|je les ai|je (?:vous|lui) ai|je viens de|nous avons) (?:bien |donc |aussi )?(?:l'|la |le |les |vous |lui )?(?:" + V9_VERBES + "|eteindre|mettre|poser|couper)(?:r|e|s|es)?\\b"),
+  new RegExp("\\b(?:j'ai|je l'ai|je les ai|je (?:vous|lui) ai|je t'ai|je viens de|nous avons) (?:bien |donc |aussi )?(?:l'|la |le |les |vous |lui )?(?:" + V9_VERBES + "|eteindre|mettre|poser|couper)(?:r|e|s|es)?\\b"),
   /\b(?:lampes?|lumieres?|prises?|tele|reveils?|alarmes?|rappels?|taches?|rendez-vous)\b[^.!?]{0,40}\b(?:eteinte?s?|allumee?s?|supprimee?s?|annulee?s?|coupee?s?|deplacee?s?|modifiee?s?|reglee?s?|posee?s?|mise?s?)\b/
 ];
-const v9Menteur = ph => { const n = jvPlat(ph).trim(); if (!n || /\?|\b(?:pas|rien|aucune?|deja|impossible|jamais|si vous|voulez)\b|\bn'|\bne /.test(n)) return false; return V9_AFF.some((r, i) => !(i === 3 && V9 && V9.lu) && r.test(n)); };   // un état lu n'est pas une action annoncée
+const v9Menteur = ph => { const n = jvPlat(ph).trim(); if (!n || /\?|\b(?:pas|rien|aucune?|deja|impossible|jamais|si vous|voulez|si tu|veux)\b|\bn'|\bne /.test(n)) return false; return V9_AFF.some((r, i) => !(i === 3 && V9 && V9.lu) && r.test(n)); };   // un état lu n'est pas une action annoncée
 const v9Phrases = t => String(t || "").match(/(?:[^.!?\n]|[.!?](?=\S))+[.!?]*/g) || [];
-const V9_NON = "Je n'ai rien exécuté, monsieur : aucune commande n'est partie.";
+const V9_NON = "Je n'ai rien exécuté : aucune commande n'est partie.";
 let V9 = null;   // le tour en cours : { preuve, retenu: [[dire, phrase]], dire }
 const V9_APPLIQUE = new Set(["noter", "proposer_rappel", "proposer_rappel_lieu", "proposer_courses", "noter_deplacement", "veiller", "regler_curseur", "partager", "noter_evolution", "regle_tri", "retenir_mot", "fiche_proche", "gout_humour", "fin_entretien", "portrait", "fil"]);   // ce que l'appli applique sans lui demander
 for (const nom of Object.keys(JV_LOCAL)) { const f = JV_LOCAL[nom], lit = V9_LIT.has(nom); JV_LOCAL[nom] = async function(x){ const r = await f.apply(this, arguments); if (V9 && r && !r.erreur) { if (lit) V9.lu = true; else if (r.en_attente) V9.attente = true; else if (!r.plusieurs) V9.preuve = true; } return r; }; }
@@ -604,7 +604,7 @@ async function v9Coupe(heures){
   for (const hm of heures) {
     const [h, m] = hm.split(":").map(Number);
     try { if (!TN || !TN.dismissAlarm) throw new Error("absent"); await TN.dismissAlarm({ hour: h, minute: m }); }
-    catch (e) { pourquoi = /no_app/.test(String((e && e.message) || e)) ? "votre Horloge ne sait pas couper un réveil à la demande" : "il faut la nouvelle version de l'appli"; break; }
+    catch (e) { pourquoi = /no_app/.test(String((e && e.message) || e)) ? "ton Horloge ne sait pas couper un réveil à la demande" : "il faut la nouvelle version de l'appli"; break; }
     faits.push(hm); await new Promise(r => setTimeout(r, 900));
   }
   await tn("showAlarms");
@@ -632,16 +632,16 @@ function v9ReveilComprend(t){
 const V9_RETRAIT = /\b(?:supprim|enlev|retir|annul|coup|desactiv|arret|effac|decal|chang|modifi|deplac|repouss)\w*|\bplus (?:besoin )?d|\bpas (?:de|d|besoin)\b|\bne\b.*\bpas\b/;
 async function v9ReveilFaire(t){
   const c = v9ReveilComprend(t);
-  if (!NATIVE) return { err: "Les réveils se règlent depuis l'appli Android, monsieur." };
-  if (c.lequel) { await tn("showAlarms"); return { err: "Quel réveil dois-je remplacer, monsieur ? Dites les deux heures : « change le réveil de 6 h à 7 h »." }; }
+  if (!NATIVE) return { err: "Les réveils se règlent depuis l'appli Android." };
+  if (c.lequel) { await tn("showAlarms"); return { err: "Quel réveil dois-je remplacer ? Dis les deux heures : « change le réveil de 6 h à 7 h »." }; }
   if (c.changer) {
     const o = await v9Coupe([c.de]); if (o.erreur) return { err: o.erreur };
     const r = await toolReveil({ heure: c.vers }); await tn("showAlarms");
-    return r.ok ? { dit: `Nouveau réveil à ${v9HmFr(c.vers)}. J'ai demandé à l'Horloge de couper celui de ${v9HmFr(c.de)} : vérifiez dans la liste.` } : { err: `J'ai demandé de couper ${v9HmFr(c.de)}, mais le nouveau réveil n'est pas posé : ${r.erreur}.` };
+    return r.ok ? { dit: `Nouveau réveil à ${v9HmFr(c.vers)}. J'ai demandé à l'Horloge de couper celui de ${v9HmFr(c.de)} : vérifie dans la liste.` } : { err: `J'ai demandé de couper ${v9HmFr(c.de)}, mais le nouveau réveil n'est pas posé : ${r.erreur}.` };
   }
-  if (!c.H.length) { await tn("showAlarms"); return { err: "Dites-moi l'heure du réveil à couper, monsieur. La liste de l'Horloge est ouverte." }; }
+  if (!c.H.length) { await tn("showAlarms"); return { err: "Dis-moi l'heure du réveil à couper. La liste de l'Horloge est ouverte." }; }
   const o = await v9Coupe(c.H); if (o.erreur) return { err: o.erreur };
-  return { dit: `J'ai demandé à l'Horloge de couper la prochaine sonnerie de ${o.demande}. Elle ne confirme rien : vérifiez dans la liste.` };
+  return { dit: `J'ai demandé à l'Horloge de couper la prochaine sonnerie de ${o.demande}. Elle ne confirme rien : vérifie dans la liste.` };
 }
 JV_RACCOURCIS.unshift({ nom: "reveil-coupe", pret: () => NATIVE, rx: { test: n => !!v9ReveilComprend(n) }, faire: t => v9ReveilFaire(t) });
 { const f = alarmIntent; alarmIntent = async function(text){
@@ -684,15 +684,15 @@ HA_VERBE.clignoter = "faire clignoter";
     return f.apply(this, arguments);
   }; }
 async function v9Clignote(c){
-  if (V9_CLI) return { err: "Ça clignote déjà, monsieur." };
+  if (V9_CLI) return { err: "Ça clignote déjà." };
   const W = new Map(haListe().map(x => [x.e, x]));
   const L = (c.L || []).map(x => W.get(x.e)).filter(x => x && x.a.includes("onoff") && (haDom(x.e) === "light" || ["switch", "input_boolean"].includes(haDom(x.e)) && /lampe|lumiere|guirlande|veilleuse|applique/.test(haN(x.n))));   // jamais un four ou une box
-  if (!L.length) return { err: "Rien là-dedans qui puisse clignoter, monsieur." };
+  if (!L.length) return { err: "Rien là-dedans qui puisse clignoter." };
   const mon = V9_CLI = { stop: false };
   try {
     const avant = new Map();
     for (const x of L) { const s = await haEtatDe(x); if (s && (s.state === "on" || s.state === "off")) avant.set(x, s.state); }
-    if (!avant.size) return { err: `${haNoms(L)} ne répond pas, monsieur.` };
+    if (!avant.size) return { err: `${haNoms(L)} ne répond pas.` };
     const mettre = (x, on) => haReq("POST", "/api/services/" + haDom(x.e) + (on ? "/turn_on" : "/turn_off"), { entity_id: x.e });
     let partis = 0;
     for (let k = 0; k < 6 && !mon.stop; k++) {
@@ -705,8 +705,8 @@ async function v9Clignote(c){
     for (const [x, st] of avant) { const s = await haEtatDe(x); if (!s || s.state !== st) rates.push(x); }
     const muets = L.filter(x => !avant.has(x));
     haJournal("clignoter", L, !!partis && !rates.length && !muets.length);
-    if (!partis) return { err: `${haNoms([...avant.keys()])} : aucune commande n'est passée, monsieur.` };
-    if (rates.length || muets.length) return { err: [rates.length ? `${haNoms(rates)} : pas revenu à son état d'avant` : "", muets.length ? `${haNoms(muets)} : injoignable` : ""].filter(Boolean).join(" ; ") + ", monsieur." };
+    if (!partis) return { err: `${haNoms([...avant.keys()])} : aucune commande n'est passée.` };
+    if (rates.length || muets.length) return { err: [rates.length ? `${haNoms(rates)} : pas revenu à son état d'avant` : "", muets.length ? `${haNoms(muets)} : injoignable` : ""].filter(Boolean).join(" ; ") + "." };
     try { eclatMaison(); } catch (e) {}
     const dit = haBref();
     return { dit, silence: !dit, eclat: true, faits: avant.size };

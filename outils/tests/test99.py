@@ -45,7 +45,7 @@ with sync_playwright() as p:
     # e. notification du lien « touche pour annuler » : échec dit avec la raison, succès seulement après confirmation
     S["echec"] = False; S["mode"] = "away"
     pg.evaluate("async () => { await jvChauffeLien('planning'); }"); pg.wait_for_timeout(300)
-    r["e_lien_ok"] = pg.evaluate("() => /remis sur votre planning/.test(document.body.innerText)")
+    r["e_lien_ok"] = pg.evaluate("() => /remis sur ton planning/.test(document.body.innerText)")
     S["echec"] = True; S["mode"] = "away"
     pg.evaluate("async () => { await jvChauffeLien('planning'); }"); pg.wait_for_timeout(300)
     r["e_lien_echec"] = pg.evaluate("() => /n'a pas pu repasser en marche/.test(document.body.innerText)")

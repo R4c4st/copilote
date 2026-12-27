@@ -171,7 +171,7 @@ public class FilVecu {
         try {
             JSONObject o = new JSONObject(prefs(c).getString(cle, "{}"));
             String t = o.optString("t", ""), x = o.optString("x", "");
-            if (t.isEmpty() || x.isEmpty()) return;
+            if (t.isEmpty() || x.isEmpty() || Veilles.calme(o.optString("calme", ""))) return;
             NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
             if (!nmc.areNotificationsEnabled()) return;
             if (Build.VERSION.SDK_INT >= 26) {

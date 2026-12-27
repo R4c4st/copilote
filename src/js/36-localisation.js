@@ -48,6 +48,7 @@ if (NATIVE) {
 
 /* ---- 8. loin depuis plus de 3 h sans déplacement noté : une seule question par jour, jamais de décision seule ---- */
 async function locSuivi(o){
+  if (l1Muet()) return;
   const m = jvMaisonLieu(); if (!m || !m.g) return;
   const km = jvKm({ lat: o.lat, lon: o.lng }, m.g);
   if (km <= 30) { LS.set(LOC_LOIN_LS, 0); return; }
@@ -55,7 +56,7 @@ async function locSuivi(o){
   if (o.t - dep < 3 * 3600e3 || sejDuJour(today()) || LS.get(LOC_Q_LS, "") === today()) return;
   LS.set(LOC_Q_LS, today());
   let ville = o.lib; if (!ville) { try { ville = await locLibelle(o); } catch (e) {} } ville = ville || "ce lieu";
-  setTimeout(() => toast(`Vous êtes en déplacement à ${ville} ?`, "oui", () => {
+  setTimeout(() => toast(`Tu es en déplacement à ${ville} ?`, "oui", () => {
     try { openConv(); setTimeout(() => cvSend(`Je suis en déplacement à ${ville}. Demande-moi jusqu'à quand avant de le noter.`), 300); } catch (e) {}
   }, 20000), 500);
 }
@@ -167,7 +168,7 @@ async function locOrigine(it){
   const n = new Date();
   if (it.due === ymd(n) && tMin(it.time) - (n.getHours() * 60 + n.getMinutes()) <= 240) {
     const p = await locRafraichir(true);
-    if (p && Date.now() - p.t < 20 * 60e3) return { pt: { lat: p.lat, lon: p.lng }, nom: p.lib || "votre position", src: "pos" };
+    if (p && Date.now() - p.t < 20 * 60e3) return { pt: { lat: p.lat, lon: p.lng }, nom: p.lib || "ta position", src: "pos" };
   }
   const b = baseDu(it.due, it.time);
   return b ? { pt: b, nom: b.nom, src: "base" } : null;
@@ -181,13 +182,13 @@ async function locOrigine(it){
   if (!S.items.includes(it) || (jvSortieMode(it) || {}).sig !== m.sig) return;
   const r = rr || jvRoute(o.pt, m.l.g), t = tMin(it.time), part = t - r.min - JV_MARGE, dest = m.l.g.nom, hm = jvHeureTxt(part);
   let msg;
-  if (o.src === "pos") msg = `Attention, vous êtes à ${o.nom}, il vous faut ${r.min} min pour ${dest}. ${it.due === today() && part <= new Date().getHours() * 60 + new Date().getMinutes() ? "Partez maintenant." : "Partez vers " + hm + "."}`;
+  if (o.src === "pos") msg = `Attention, tu es à ${o.nom}, il te faut ${r.min} min pour ${dest}. ${it.due === today() && part <= new Date().getHours() * 60 + new Date().getMinutes() ? "Pars maintenant." : "Pars vers " + hm + "."}`;
   else if (o.src === "prec") {
     const fin = locFin(o.prec), tard = locFin(o.prec, true);
-    msg = part < fin ? `Attention, ${o.nom} finit vers ${jvHeureTxt(fin)}, il faut ${r.min} min pour ${dest} : vous serez en retard.`
-      : o.prec.journee && part < tard ? `Depuis ${o.nom} (fin entre 15 h et 18 h), ${r.min} min pour ${dest}. Partez vers ${hm}, si vous avez fini.`
-      : `Depuis ${o.nom}, ${r.min} min pour ${dest}. Partez vers ${hm}.`;
-  } else msg = `Départ de ${o.nom} : ${r.min} min pour ${dest}. Partez vers ${hm}.`;
+    msg = part < fin ? `Attention, ${o.nom} finit vers ${jvHeureTxt(fin)}, il faut ${r.min} min pour ${dest} : tu seras en retard.`
+      : o.prec.journee && part < tard ? `Depuis ${o.nom} (fin entre 15 h et 18 h), ${r.min} min pour ${dest}. Pars vers ${hm}, si tu as fini.`
+      : `Depuis ${o.nom}, ${r.min} min pour ${dest}. Pars vers ${hm}.`;
+  } else msg = `Départ de ${o.nom} : ${r.min} min pour ${dest}. Pars vers ${hm}.`;
   LOC_MSG.set(it.id, msg);
   jvSortieApplique(it, m, { orig: { lat: o.pt.lat, lon: o.pt.lon }, origNom: o.nom, route: rr || undefined }, false);
 }; }

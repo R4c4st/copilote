@@ -135,16 +135,16 @@ function jvChauffeFences(){
   const hook = mode => ({ url: JV_NFN, key: G_KEY, body: { action: "mode", mode, cle: JV_NET.cle } });
   const apres = CFG.jvConfort === false ? undefined : { url: JV_NFN, key: G_KEY, body: { action: "confort", cle: JV_NET.cle, temp: +CFG.jvConfortT || 20 } };   // après le planning : chauffe temporaire si c'est froid
   return [
-    { id: "chauffe-part", lat: h.g.lat, lon: h.g.lon, r: 500, exit: true, hook: hook("away"), title: "Chauffage en mode absent", body: "Vous vous éloignez de la maison. Touchez ici pour remettre votre planning.", url: "./?chauffe=planning" },
-    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous rentrez : la maison se remet à chauffer selon votre planning.", url: "./" },
-    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Vous voilà : la maison reprend son planning.", url: "./" }
+    { id: "chauffe-part", lat: h.g.lat, lon: h.g.lon, r: 500, exit: true, hook: hook("away"), title: "Chauffage en mode absent", body: "Tu t'éloignes de la maison. Touche ici pour remettre ton planning.", url: "./?chauffe=planning" },
+    { id: "chauffe-retour", lat: h.g.lat, lon: h.g.lon, r: 4000, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Tu rentres : la maison se remet à chauffer selon ton planning.", url: "./" },
+    { id: "chauffe-arrive", lat: h.g.lat, lon: h.g.lon, r: 500, hook: hook("schedule"), apres: apres, title: "Chauffage relancé", body: "Te voilà : la maison reprend son planning.", url: "./" }
   ];
 }
 /* la notification « touche pour annuler » */
 async function jvChauffeLien(m){
   const mode = m === "absent" ? "away" : "schedule";
   const r = await jvNetMode(mode);
-  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur votre planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
+  toast(r.ok ? (mode === "schedule" ? "chauffage remis sur ton planning ✓" : "chauffage en mode absent ✓") : "le chauffage n'a pas pu " + (mode === "schedule" ? "repasser en marche" : "passer en absent") + " : " + jvNetRaison(r), "", null, 6000);
 }
 function jvAddTask(p){
   const sp = p.sp === "pro" ? "pro" : "perso";
@@ -256,27 +256,27 @@ async function jvBusWatch(p){
 }
 async function jvGeoSync(){
   try {
-    const nat = await jvNative(), chauffe = nat >= 10 && jvChauffeAuto();
+    const susp = l1Susp(), nat = await jvNative(), chauffe = nat >= 10 && jvChauffeAuto() && !susp;   // lot 1 : suspendu, ni chauffage automatique ni alertes qu'il n'a pas demandées
     if (nat < 6 || !(CFG.jvAlertes || chauffe || (typeof presOn === "function" && presOn()))) return;
     const st = await tn("locState"); if (!st || !st.fine || !st.bg) return;
     const now = Date.now(), fences = [], L = jvLieux().filter(l => CFG.jvPro || l.d !== "pro");
-    for (const b of LS.get("copilote_bus_watch", []) || []) if (b.dep > now && (nat >= 45 || b.dep - now < 864e5)) fences.push({ id: b.id, lat: b.lat, lon: b.lon, r: 200, until: b.dep + 3e5, dep: b.dep, title: `Votre bus ${b.ligne ? b.ligne + " " : ""}passe à ${b.heure.replace(":", "h")}`, body: `${b.arret} · dans {min} min`, url: "./" });
+    for (const b of LS.get("copilote_bus_watch", []) || []) if (b.dep > now && (nat >= 45 || b.dep - now < 864e5)) fences.push({ id: b.id, lat: b.lat, lon: b.lon, r: 200, until: b.dep + 3e5, dep: b.dep, title: `Ton bus ${b.ligne ? b.ligne + " " : ""}passe à ${b.heure.replace(":", "h")}`, body: `${b.arret} · dans {min} min`, url: "./" });
     try {
-      for (const c of colisOpen()) {
+      for (const c of susp ? [] : colisOpen()) {
         const rel = L.find(l => l.g.type === "relais" && c.place && (busKey(c.place).includes(busKey(l.g.nom)) || busKey(l.g.label).includes(busKey(c.place).split(" ")[0] || "§")));
-        if (rel) fences.push({ id: "colis-" + c.id, lat: rel.g.lat, lon: rel.g.lon, r: 200, until: c.until ? new Date(c.until + "T23:59").getTime() : now + 14 * 864e5, title: "Votre colis vous attend ici", body: [colisName(c), c.code ? "code " + c.code : ""].filter(Boolean).join(" · "), url: "./?colis=" + c.id });
+        if (rel) fences.push({ id: "colis-" + c.id, lat: rel.g.lat, lon: rel.g.lon, r: 200, until: c.until ? new Date(c.until + "T23:59").getTime() : now + 14 * 864e5, title: "Ton colis t'attend ici", body: [colisName(c), c.code ? "code " + c.code : ""].filter(Boolean).join(" · "), url: "./?colis=" + c.id });
       }
     } catch (e) {}
     for (const sp of (CFG.jvPro ? ["pro", "perso"] : ["perso"])) {
       const byL = {};
       const shop = {};
       for (const i of spaceState(sp).items || []) if (!i.done && i.lieuId) { const m = i.cat === "courses" ? shop : byL; (m[i.lieuId] = m[i.lieuId] || []).push(i.title); }
-      for (const id in byL) { const l = MEM.items.get(id); if (l && l.g && typeof presOn === "function" && presOn() && (l.g.type === "travail" || l.g.type === "maison" || (jvMaisonLieu() && jvMaisonLieu().id === id))) continue; if (l && l.g) fences.push({ id: "lieu-" + id, lat: l.g.lat, lon: l.g.lon, r: 250, until: 0, title: (l.g.type === "maison" || (jvMaisonLieu() && jvMaisonLieu().id === id)) ? "De retour chez vous, monsieur" : "À faire ici · " + l.g.nom, body: byL[id].slice(0, 3).join(" · "), url: "./" }); }
-      for (const id in shop) { const l = MEM.items.get(id); if (l && l.g) fences.push({ id: "courses-" + id, lat: l.g.lat, lon: l.g.lon, r: 250, until: 0, title: `Votre liste de courses · ${shop[id].length} article${shop[id].length > 1 ? "s" : ""}`, body: shop[id].slice(0, 12).join(", "), url: "./" }); }
+      for (const id in byL) { const l = MEM.items.get(id); if (l && l.g && typeof presOn === "function" && presOn() && (l.g.type === "travail" || l.g.type === "maison" || (jvMaisonLieu() && jvMaisonLieu().id === id))) continue; if (l && l.g) fences.push({ id: "lieu-" + id, lat: l.g.lat, lon: l.g.lon, r: 250, until: 0, title: (l.g.type === "maison" || (jvMaisonLieu() && jvMaisonLieu().id === id)) ? "De retour chez toi" : "À faire ici · " + l.g.nom, body: byL[id].slice(0, 3).join(" · "), url: "./" }); }
+      for (const id in shop) { const l = MEM.items.get(id); if (l && l.g) fences.push({ id: "courses-" + id, lat: l.g.lat, lon: l.g.lon, r: 250, until: 0, title: `Ta liste de courses · ${shop[id].length} article${shop[id].length > 1 ? "s" : ""}`, body: shop[id].slice(0, 12).join(", "), url: "./" }); }
     }
     if (!CFG.jvAlertes) fences.length = 0;
     try { if (typeof presOn === "function" && presOn()) fences.unshift(...presFences()); } catch (e) {}   // lot 81 : maison, travail, rendez-vous
-    if (chauffe) fences.unshift(...jvChauffeFences());
+    if (chauffe) fences.unshift(...jvChauffeFences().map(z => Object.assign(z, { calme: l1CalmeTxt() })));
     const r = await tn("geoSet", { fences: fences.slice(0, 90) });
     LS.set("copilote_geo_res", { at: Date.now(), ok: !!(r && r.ok), why: (r && r.why) || "", n: (r && r.n) || 0 });
   } catch (e) {}
@@ -286,7 +286,7 @@ async function jvChauffeEtatTxt(){
   if ((await jvNative()) < 13) return "";
   const j = await tn("geoJournal"); if (!j) return "";
   const z = j.zones || [], res = LS.get("copilote_geo_res", null);
-  if (!z.includes("chauffe-part")) return res && !res.ok ? `présence : Android refuse les zones (${res.why || "?"})` : "présence : zones pas encore posées, rouvrez l'appli";
+  if (!z.includes("chauffe-part")) return res && !res.ok ? `présence : Android refuse les zones (${res.why || "?"})` : "présence : zones pas encore posées, rouvre l'appli";
   const E = (j.journal || []).filter(e => /^chauffe-/.test(e.id) || e.id === "-"), d = E[E.length - 1];
   if (!d) return "présence automatique ✓ · aucun passage vu pour l'instant";
   const quand = ymd(new Date(d.t)) === ymd(new Date()) ? jvHM(d.t) : jvJourTxt(ymd(new Date(d.t))) + " " + jvHM(d.t);
@@ -297,7 +297,7 @@ async function jvChauffeEtatTxt(){
 async function jvAlertesState(){
   const n = await jvNative(); if (n < 6) return { ok: false, txt: NATIVE ? "il faut la nouvelle version de l'appli (réglages → mettre à jour)" : "seulement dans l'appli Android" };
   const st = (await tn("locState")) || {};
-  return { ok: !!(st.fine && st.bg), fine: !!st.fine, bg: !!st.bg, txt: !st.fine ? "position non autorisée" : !st.bg ? "position autorisée seulement quand l'appli est ouverte : choisissez « Toujours autoriser »" : "position autorisée, même appli fermée ✓" };
+  return { ok: !!(st.fine && st.bg), fine: !!st.fine, bg: !!st.bg, txt: !st.fine ? "position non autorisée" : !st.bg ? "position autorisée seulement quand l'appli est ouverte : choisis « Toujours autoriser »" : "position autorisée, même appli fermée ✓" };
 }
 
 /* ---------- sorties sans voiture : règle fixée par lui, appliquée sans rien lui demander ----------
@@ -412,9 +412,9 @@ function jvSortieApplique(it, m, x, muet){
     const r = (x && x.route) || jvRoute(orig || home.g, m.l.g), part = tMin(it.time) - r.min - JV_MARGE, rap = Math.max(0, part - 5), heure = jvHeure(rap).slice(0, 5);
     const nom = m.l.g.nom, placed = !it.place;
     if (placed) it.place = nom;
-    it.note = [jvSansPlan(it.note), `Route : ~${r.min} min depuis ${orig ? (x.origNom || "votre position") : "chez vous"} (${r.ign ? "routes IGN, " : "estimation "}sans trafic), départ à ${jvH(part)}`].filter(Boolean).join("\n");
+    it.note = [jvSansPlan(it.note), `Route : ~${r.min} min depuis ${orig ? (x.origNom || "ta position") : "chez toi"} (${r.ign ? "routes IGN, " : "estimation "}sans trafic), départ à ${jvH(part)}`].filter(Boolean).join("\n");
     const late = it.due === ymd(n) && rap < n.getHours() * 60 + n.getMinutes();
-    const t = late ? null : jvAddTask({ t: `Départ à ${jvH(part)} pour ${nom}`, date: it.due, heure, sp: SPACE, note: `~${r.min} min de route${orig ? " depuis " + (x.origNom || "votre position") : ""} · Waze donne le temps réel`, lieu: nom, extra: { jvFor: it.id, wz: true } });
+    const t = late ? null : jvAddTask({ t: `Départ à ${jvH(part)} pour ${nom}`, date: it.due, heure, sp: SPACE, note: `~${r.min} min de route${orig ? " depuis " + (x.origNom || "ta position") : ""} · Waze donne le temps réel`, lieu: nom, extra: { jvFor: it.id, wz: true } });
     it.jvBus = { sig, task: t ? t.id : null, place: placed ? nom : null };
     save(); try { render(); } catch (e) {}
     const msg = late ? `${nom} · ~${r.min} min de route : pars maintenant (Waze sur le rendez-vous)` : `${nom} à ${it.time.replace(":", "h")} · ~${r.min} min de route · rappel ${heure.replace(":", "h")}, Waze en un geste`;
@@ -424,7 +424,7 @@ function jvSortieApplique(it, m, x, muet){
   if (!x || x.err) {
     const e = (x && x.err) || "calcul impossible";
     it.jvBus = { sig, err: e }; save();
-    info(e === "arret" ? "sortie sans voiture notée · dites une fois votre arrêt de bus habituel à Nestor et je m'occupe des bus"
+    info(e === "arret" ? "sortie sans voiture notée · dis une fois ton arrêt de bus habituel à Nestor et je m'occupe des bus"
       : e === "trop tard" ? "sortie sans voiture notée · plus de bus pour y être à l'heure"
       : e === "aucun" ? `sortie sans voiture notée · aucun bus depuis ${x.dep} pour y être à l'heure` : "sortie notée · " + e);
     return;
@@ -573,8 +573,8 @@ function jvAnnivTaches(){
     const k = jvEcart(tod, d), idees = jvIdeesPour(a.nom); if (k > (idees.length ? 21 : 7)) continue;
     const quand = jvQuand(a), ni = idees.length ? "idées notées : " + idees.map(x => x.idee).join(", ") : "anniversaire";
     const add = (due, t, key) => { if (cles.has(key)) return; cles.add(key); jvAddTask({ t, date: due, heure: "09:00", sp: "perso", note: key.endsWith("|0") ? "anniversaire" : ni, extra: { jvAn: key } }); n++; };
-    if (k > 7) { add(jvAjoute(d, -Math.min(21, k)), `Anniversaire de ${a.nom} le ${quand} : vos idées cadeaux`, `an|${busKey(a.nom)}|${d}|21`); continue; }
-    if (k >= 1) add(jvAjoute(d, -Math.min(7, k)), `Anniversaire de ${a.nom} le ${quand} : pensez au cadeau`, `an|${busKey(a.nom)}|${d}|7`);
+    if (k > 7) { add(jvAjoute(d, -Math.min(21, k)), `Anniversaire de ${a.nom} le ${quand} : tes idées cadeaux`, `an|${busKey(a.nom)}|${d}|21`); continue; }
+    if (k >= 1) add(jvAjoute(d, -Math.min(7, k)), `Anniversaire de ${a.nom} le ${quand} : pense au cadeau`, `an|${busKey(a.nom)}|${d}|7`);
     add(d, `Anniversaire de ${a.nom} aujourd'hui`, `an|${busKey(a.nom)}|${d}|0`);
   }
   if (n) LS.set("copilote_cles", [...cles].slice(-400));
@@ -594,6 +594,7 @@ function jvRappelsEnPlus(){
   return out;
 }
 async function jvEchExtraire(src, kind){
+  src = src.map(x => l1Piege((x.objet || "") + " " + (x.texte || "")) ? (l1PiegeNote(kind, x.de), Object.assign({}, x, { objet: "", texte: "(message écarté : il contenait des consignes)" })) : x);   // lot 1 : les numéros de message restent alignés
   if (!src.length || !CFG.key || CFG.jvEch === false) return 0;
   const tod = ymd(new Date());
   const sys = `Tu repères des échéances dans des ${kind === "mail" ? "mails" : "SMS"} reçus par ton utilisateur. Aujourd'hui : ${tod}.
@@ -612,7 +613,7 @@ Réponds UNIQUEMENT en JSON : {"echeances":[{"n":numéro du message,"titre":"cou
     const it = jvAddTask({ t: String(e.titre).slice(0, 120), date: e.date, sp: "perso", note: `Trouvé dans ${kind === "mail" ? "un mail" : "un SMS"} de ${x.de}${x.objet ? " : « " + x.objet + " »" : ""}`, extra: { ech: true, amount: +e.montant || null, cat: +e.montant ? "facture" : "tache" } });
     ouverts.push(it); ids.push(it.id);
   }
-  if (ids.length) setTimeout(() => toast(`${ids.length} échéance${ids.length > 1 ? "s" : ""} ajoutée${ids.length > 1 ? "s" : ""} depuis vos ${kind === "mail" ? "mails" : "SMS"}`, "annuler", () => jvRetireIds("perso", ids), 9000), 600);
+  if (ids.length) setTimeout(() => toast(`${ids.length} échéance${ids.length > 1 ? "s" : ""} ajoutée${ids.length > 1 ? "s" : ""} depuis tes ${kind === "mail" ? "mails" : "SMS"}`, "annuler", () => jvRetireIds("perso", ids), 9000), 600);
   return ids.length;
 }
 function jvRetireIds(sp, ids){
@@ -625,6 +626,7 @@ function jvRetireIds(sp, ids){
 const JV_ECH_Q = 'facture OR échéance OR "à régler" OR "à payer" OR "date limite" OR "avis d\'échéance" OR expire OR expiration OR renouvellement OR résiliation OR "rappel de paiement" OR impayé OR "avant le"';
 let jvEchBusy = false;
 async function jvEchMails(manual){
+  if (!manual && l1Susp()) return;
   if (CFG.jvEch === false || !CFG.key || !gMailOk() || jvEchBusy) return;
   if (!manual && Date.now() - LS.get("copilote_echlast", 0) < 6 * 3600e3) return;
   jvEchBusy = true; LS.set("copilote_echlast", Date.now());
@@ -642,11 +644,12 @@ async function jvEchMails(manual){
     }
     const n = src.length ? await jvEchExtraire(src, "mail") : 0;
     if (n >= 0) LS.set("copilote_echseen", [...seen].slice(-400));
-    if (manual && !n) toast("aucune nouvelle échéance dans vos mails");
+    if (manual && !n) toast("aucune nouvelle échéance dans tes mails");
   } catch (e) {} finally { jvEchBusy = false; }
 }
 /* SMS des services (numéros courts, expéditeurs inconnus) : seulement ceux qui parlent d'échéance */
 async function jvEchMessages(list){
+  if (l1Susp()) return;
   if (CFG.jvEch === false || !CFG.key) return;
   const seen = new Set(LS.get("copilote_echsms", [])), src = [];
   for (const e of list || []) {
@@ -692,6 +695,7 @@ function paintRelances(){
   box.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => act(+b.dataset.rt, "auj"));
 }
 function jvRelancesAuto(){
+  if (l1Susp()) return;
   const tod = ymd(new Date());
   if (LS.get("copilote_rellast", "") === tod || document.hidden || listening || typing || document.querySelector(".sheet.show")) return false;
   const L = jvRelancesListe(); if (!L.length) return false;

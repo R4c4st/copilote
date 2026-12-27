@@ -77,7 +77,7 @@ public class VeilleActivity extends Activity {
         JSONObject v = Veilles.trouve(this, id);
         JSONObject a = v == null ? null : v.optJSONObject("arrive");
         String q = v == null ? "" : v.optString("quoi");
-        String quoi = q.isEmpty() ? "Ce que vous attendiez" : Character.toUpperCase(q.charAt(0)) + q.substring(1);
+        String quoi = q.isEmpty() ? "Ce que tu attendais" : Character.toUpperCase(q.charAt(0)) + q.substring(1);
         String ext = a == null ? "" : (a.optString("titre") + (a.optString("texte").isEmpty() ? "" : "\n" + a.optString("texte"))).trim();
         if (ext.length() > 320) ext = ext.substring(0, 319) + "…";
 
@@ -89,7 +89,7 @@ public class VeilleActivity extends Activity {
         TextView etoile = texte("✦", 54, Color.parseColor("#F1C45E"), false);
         etoile.setShadowLayer(dp(14), 0, 0, Color.parseColor("#F1C45E"));
         l.addView(etoile);
-        TextView t1 = texte("Monsieur, c'est arrivé", 26, Color.parseColor("#E4E8F2"), false);
+        TextView t1 = texte("C'est arrivé", 26, Color.parseColor("#E4E8F2"), false);
         t1.setPadding(0, dp(10), 0, dp(14));
         l.addView(t1);
         l.addView(texte(quoi, 19, Color.parseColor("#E4E8F2"), true));

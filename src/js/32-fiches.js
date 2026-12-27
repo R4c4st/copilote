@@ -122,7 +122,7 @@ function fiOuvre(id){
   sh.onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.id) { const tsp = b.dataset.sp, tid = b.dataset.id; hide(); setTimeout(() => { if (tsp !== SPACE) switchSpace(tsp); const it = (S.items || []).find(x => x.id === tid); if (it) openEdit(it); }, 80); return; }
-    if (b.dataset.plus) { b.outerHTML = `<input id="fiSurIn" class="fiIn" placeholder="comment vous l'appelez aussi" maxlength="40">`; const inp = $("fiSurIn"); inp.focus();
+    if (b.dataset.plus) { b.outerHTML = `<input id="fiSurIn" class="fiIn" placeholder="comment tu l'appelles aussi" maxlength="40">`; const inp = $("fiSurIn"); inp.focus();
       inp.onkeydown = async ev => { if (ev.key !== "Enter") return; const v = inp.value.trim(); if (!v) return; if (!MEM.key) { toast("mémoire verrouillée"); return; } await fiSurnomsEcrit(f.id, [...f.plus, v]); fiOuvre(f.id); }; return; }
     if (b.dataset.s && f.plus.includes(b.dataset.s)) { const x = b.dataset.s; toast(`retirer « ${x} » ?`, "retirer", async () => { await fiSurnomsEcrit(f.id, f.plus.filter(y => y !== x)); fiOuvre(f.id); }, 5000); }
   };

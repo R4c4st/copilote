@@ -87,7 +87,7 @@ async function sejIciVille(){
     return r;
   }; }
 { const f = sejFeuille; sejFeuille = function(id){
-    if (id === "ici") { toast(`vous êtes à ${SEJ_ICI.ville}`); return; }
+    if (id === "ici") { toast(`tu es à ${SEJ_ICI.ville}`); return; }
     if (id === "agenda") {
       const lg = SEJ_LOGE.ev; if (!lg) return;
       const url = "https://waze.com/ul?navigate=yes&q=" + encodeURIComponent(lg.lieu || lg.nom);
@@ -108,7 +108,7 @@ const VEIL_IC = {
   colis: veilSvg('<path d="M3.8 7.6L12 3.6l8.2 4v8.8L12 20.4l-8.2-4z"/><path d="M3.8 7.6l8.2 4 8.2-4M12 11.6v8.8M7.9 5.6l8.2 4"/>'),
   autre: VEIL_SAB
 };
-const veilNom = v => String((v && v.quoi) || "").trim() || "ce que vous attendiez";
+const veilNom = v => String((v && v.quoi) || "").trim() || "ce que tu attendais";
 const veilEnCours = () => (VEIL.L || []).filter(v => v.etat === "attente");
 const veilArrivees = () => (VEIL.L || []).filter(v => v.etat === "arrive" && v.arrive && !v.vu && Date.now() - v.arrive.t < 36 * 3600e3);
 async function veilNv(){ try { return await repNv(); } catch (e) { return 0; } }
@@ -137,7 +137,7 @@ function veilEcheance(s){
 }
 async function veilAjoute(x){
   const quoi = String(x.quoi || "").trim().slice(0, 120); if (!quoi) return null;
-  if (!NATIVE || (await veilNv()) < 39) { toast("La veille demande l'appli 0.9.17, monsieur."); return null; }
+  if (!NATIVE || (await veilNv()) < 39) { toast("La veille demande l'appli 0.9.17."); return null; }
   const type = ["mail", "message", "appel", "colis", "autre"].includes(x.type) ? x.type : "autre";
   const arr = a => (Array.isArray(a) ? a : String(a || "").split(/[,;]/)).map(z => String(z || "").trim()).filter(Boolean).slice(0, 6);
   const v = { id: "v" + uid().replace(/[^A-Za-z0-9]/g, "").slice(0, 14), quoi, type, qui: arr(x.qui), mots: arr(x.mots), jusqu: veilEcheance(x.jusqu_au), sp: SPACE };
@@ -189,8 +189,8 @@ async function veilFeuille(){
     return `<div class="veilL${ar ? " ar" : ""}">${VEIL_IC[v.type] || VEIL_SAB}<div class="tx"><b>${esc(veilNom(v))}</b><span class="small">${sous}</span></div><button data-vid="${esc(v.id)}" data-a="${ar ? "voir" : v.etat === "attente" ? "stop" : "oublie"}">${ar ? "voir" : v.etat === "attente" ? "arrêter" : "ok"}</button></div>`;
   };
   sh.innerHTML = `<div class="lab">Mes veilles</div>
-    ${nv < 39 && NATIVE ? `<p class="small">Le téléphone ne peut guetter qu'avec l'appli 0.9.17 : installez-la quand Nestor la propose.</p>` : ""}
-    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dites à Nestor ce que vous attendez : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de la Clinique avant jeudi ».</p>`}
+    ${nv < 39 && NATIVE ? `<p class="small">Le téléphone ne peut guetter qu'avec l'appli 0.9.17 : installe-la quand Nestor la propose.</p>` : ""}
+    ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:0 0 6px">Rien en attente. Dis à Nestor ce que tu attends : « j'attends le mail de Thomas pour le devis », « préviens-moi quand le colis Amazon arrive », « j'attends l'appel de la Clinique avant jeudi ».</p>`}
     <textarea id="veilIn" rows="2" placeholder="J'attends…" style="margin-top:12px"></textarea>
     <div class="lnRepB" style="margin-top:10px"><button id="veilGo">guetter</button>${nv >= 39 ? `<button id="veilEssai" class="cote">essayer la notification</button>` : ""}${nv >= 39 && !VEIL.plein ? `<button id="veilPlein" class="cote">autoriser le plein écran</button>` : ""}</div>
     <p class="small" style="margin-top:12px">Quand c'est arrivé : un son à part, même en silencieux, en grand sur l'écran verrouillé, et Nestor le dit en voiture. À l'échéance, s'il n'y a rien : une relance à préparer.</p>`;
@@ -206,7 +206,7 @@ async function veilFeuille(){
     const x = await veilComprend(tx);
     if (x && x.quoi) { await veilAjoute(x); veilFeuille(); } else { $("veilGo").textContent = "guetter"; toast("je n'ai pas compris ce qu'il faut guetter"); }
   };
-  if ($("veilEssai")) $("veilEssai").onclick = () => { tn("veilleEssai").catch(() => {}); toast("essai envoyé : écoutez, monsieur"); };
+  if ($("veilEssai")) $("veilEssai").onclick = () => { tn("veilleEssai").catch(() => {}); toast("essai envoyé : écoute"); };
   if ($("veilPlein")) $("veilPlein").onclick = () => tn("veillePleinEcran").catch(() => {});
   document.querySelectorAll(".sheet.show").forEach(z => { if (z !== sh) z.classList.remove("show"); });
   show("veilSh");
@@ -233,7 +233,7 @@ async function veilArrivee(id, relance){
   if (arrive) {
     try { tn("veilleVu", { id }).catch(() => {}); } catch (e) {}
     const tel = veilTel(v);
-    sh.innerHTML = `<div class="lab">Monsieur, c'est arrivé</div><p style="font-size:18px;line-height:1.35;margin:0 0 4px">${esc(veilNom(v))}</p>
+    sh.innerHTML = `<div class="lab">${esc(tuD("c'est arrivé"))}</div><p style="font-size:18px;line-height:1.35;margin:0 0 4px">${esc(veilNom(v))}</p>
       <p class="small" style="margin:0">${esc(a.app || "")} · ${veilQuand(a.t)}</p>
       <div class="veilX">${esc([a.titre, a.texte].filter(Boolean).join("\n"))}</div>
       <p class="veilR" id="veilRes">${CFG.key ? "…" : ""}</p>
@@ -261,7 +261,7 @@ async function veilArrivee(id, relance){
     return;
   }
   // toujours rien
-  sh.innerHTML = `<div class="lab">Toujours rien, monsieur</div><p style="font-size:18px;line-height:1.35;margin:0 0 4px">${esc(veilNom(v))}</p>
+  sh.innerHTML = `<div class="lab">Toujours rien</div><p style="font-size:18px;line-height:1.35;margin:0 0 4px">${esc(veilNom(v))}</p>
     <p class="small" style="margin:0">${v.etat === "attente" ? `je guette depuis ${veilQuand(v.cree)}${v.jusqu ? " · échéance " + veilQuand(v.jusqu) : ""}` : "cette veille est terminée"}</p>
     <textarea class="veilT" id="veilRel" placeholder="la relance…" ${relance ? "" : "hidden"}></textarea>
     <div class="lnRepB" id="veilAct" style="margin-top:12px"><button data-k="prep">Préparer une relance</button><button data-k="jour">Encore un jour</button><button data-k="stop" class="cote">Arrêter la veille</button></div>`;
@@ -269,7 +269,7 @@ async function veilArrivee(id, relance){
   const envoi = () => {
     const tx = $("veilRel").value.trim(); if (!tx) return;
     const mail = (v.qui || []).find(q => /@/.test(q));
-    if (conv) { hide(); veilNv().then(nv => { if (nv >= 41) { tn("repOuvrir", { id: conv.id, texte: tx }); toast("texte copié : collez-le dans la conversation"); } else tn("ouvrirMessages", { conv: conv.id, texte: tx }).catch(() => {}); }); }
+    if (conv) { hide(); veilNv().then(nv => { if (nv >= 41) { tn("repOuvrir", { id: conv.id, texte: tx }); toast("texte copié : colle-le dans la conversation"); } else tn("ouvrirMessages", { conv: conv.id, texte: tx }).catch(() => {}); }); }
     else if (v.type === "mail") { hide(); location.href = `mailto:${mail ? encodeURIComponent(mail) : ""}?body=${encodeURIComponent(tx)}`; }
     else { try { navigator.clipboard.writeText(tx); } catch (e) {} toast("relance copiée"); }
   };
@@ -313,13 +313,14 @@ async function veilResume(v){
   if (VEIL_ANA[v.id] && VEIL_ANA[v.id].h === (v.arrive && v.arrive.h)) return VEIL_ANA[v.id];
   if (!CFG.key || !v.arrive) return null;
   const a = v.arrive;
-  const sys = `Tu es Nestor, majordome de ${myName()}, vouvoiement, ton sobre. Il attendait : « ${veilNom(v)} ». Voici la notification arrivée (${a.app || "appli"}). Réponds UNIQUEMENT en JSON : {"resume":"…","suite":"…","tache":{"titre":"…","date":"AAAA-MM-JJ ou vide","heure":"HH:MM ou vide"} ou null}
-- resume : une phrase, l'essentiel (« Thomas valide le devis, monsieur. »). N'invente rien au-delà du texte.
+  const sys = `Tu es Nestor, majordome de ${myName()}, tutoiement, ton sobre, jamais « monsieur ». Il attendait : « ${veilNom(v)} ». Voici la notification arrivée (${a.app || "appli"}). Réponds UNIQUEMENT en JSON : {"resume":"…","suite":"…","tache":{"titre":"…","date":"AAAA-MM-JJ ou vide","heure":"HH:MM ou vide"} ou null}
+- resume : une phrase, l'essentiel (« Thomas valide le devis. »). N'invente rien au-delà du texte.
 - suite : une courte proposition de suite (répondre, rappeler, noter une date), ou vide.
 - tache : seulement si le message demande une action datée ou un rendez-vous. Aujourd'hui : ${today()}.`;
   try {
     const t = await claudeText(sys, `${a.titre || ""}\n${a.texte || ""}`.slice(0, 1500), 300);
     const m = String(t || "").match(/\{[\s\S]*\}/); const o = m ? JSON.parse(m[0]) : null;
+    if (o && l1Piege((a.titre || "") + " " + (a.texte || ""))) { o.tache = null; o.suite = ""; l1PiegeNote(a.app, ""); }   // lot 1
     if (o) { o.h = a.h; VEIL_ANA[v.id] = o; const ks = Object.keys(VEIL_ANA); ks.slice(0, Math.max(0, ks.length - 30)).forEach(k => delete VEIL_ANA[k]); LS.set("copilote_veil_ana", VEIL_ANA); }
     return o;
   } catch (e) { return null; }
@@ -343,7 +344,7 @@ var JV_VEIL_TOOLS = [{ name: "veiller", description: "Une veille : il attend que
     jusqu_au: { type: "string", description: "échéance seulement si elle est dite : AAAA-MM-JJ ou AAAA-MM-JJ HH:MM" } }, required: ["quoi"] } }];
 try { if (!JV_AGENTS.secretaire.outils.includes("veiller")) JV_AGENTS.secretaire.outils.push("veiller"); } catch (e) {}
 function jvSysVeil(){
-  return "\n\nCe qu'il attend (les veilles)\n- S'il dit qu'il attend quelque chose d'important (un mail, un message, un appel, un colis, une réponse) ou demande d'être prévenu quand ça arrive, appelle veiller (pas noter, pas proposer_rappel). Une phrase suffit : « Je guette le mail de Thomas, monsieur. »\n- qui = le nom tel qu'il s'affichera (prénom et nom, ou l'entreprise). mots seulement s'il donne un sujet ou un marchand. Pour arrêter : veiller avec action arreter.\n- Le <contexte> liste ce qu'il attend déjà : n'en recrée pas.";
+  return "\n\nCe qu'il attend (les veilles)\n- S'il dit qu'il attend quelque chose d'important (un mail, un message, un appel, un colis, une réponse) ou demande d'être prévenu quand ça arrive, appelle veiller (pas noter, pas proposer_rappel). Une phrase suffit : « Je guette le mail de Thomas. »\n- qui = le nom tel qu'il s'affichera (prénom et nom, ou l'entreprise). mots seulement s'il donne un sujet ou un marchand. Pour arrêter : veiller avec action arreter.\n- Le <contexte> liste ce qu'il attend déjà : n'en recrée pas.";
 }
 { const f = jvSysEcoute; jvSysEcoute = function(){ return f.apply(this, arguments) + jvSysVeil(); }; }
 { const f = cvContexte; cvContexte = async function(){

@@ -206,7 +206,7 @@ function nuitPeint(){
   [...sl.children].forEach(x => x.classList.toggle("on", x.dataset.v === m));
   const st = $("nuitSt"); if (!st) return;
   if (m !== "auto") { st.textContent = m === "on" ? "Le ciel étoilé reste affiché jour et nuit." : "L'appli reste claire, même la nuit."; return; }
-  const g = nuitLieu(), S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === JV_CENTRE ? "à Nancy" : "chez vous";
+  const g = nuitLieu(), S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === JV_CENTRE ? "à Nancy" : "chez toi";
   if (!S0.lever) { st.textContent = "La nuit suit le soleil."; return; }
   const dem = soleil(new Date(n.getTime() + 864e5), g.lat, g.lon);
   st.textContent = n < S0.lever ? `La nuit est là ; le jour se lève à ${nuitH(S0.lever)} ${lieu}.`
@@ -222,7 +222,7 @@ NUIT_PRET = true; nuitMaj(false);   // au démarrage : directement le bon ciel, 
 function jvSysEquipe(){
   return "\n\nTon équipe (tu es le chef d'orchestre)"
     + "\n- Pour aller plus vite, certaines de ses demandes sont confiées à tes spécialistes, qui répondent à ta place et avec ta voix : le secrétaire (tâches, rappels, agenda), le documentaliste (recherches sur le web), l'intendant (maison, chauffage, colis, trajets, météo). Pour lui, c'est toujours toi, Nestor, qui réponds."
-    + "\n- Leurs réponses dans ce fil sont donc les tiennes : assume-les. Si l'une est fausse, incomplète ou à côté de sa question, corrige-la simplement (« je reprends ce que je vous ai dit tout à l'heure… ») ; ne dis jamais que ce n'est pas toi, et ne parle ni de spécialistes ni de cloisonnement, sauf s'il t'interroge sur ton fonctionnement."
+    + "\n- Leurs réponses dans ce fil sont donc les tiennes : assume-les. Si l'une est fausse, incomplète ou à côté de sa question, corrige-la simplement (« je reprends ce que je t'ai dit tout à l'heure… ») ; ne dis jamais que ce n'est pas toi, et ne parle ni de spécialistes ni de cloisonnement, sauf s'il t'interroge sur ton fonctionnement."
     + "\n- Le bloc <fil>, joint à sa dernière question, te dit qui a préparé quelle réponse, ce que les recherches avaient trouvé, et ce qui s'est dit plus tôt quand la conversation reprend après une pause. Sers-t'en sans le citer ; tu n'as pas à refaire une recherche dont le résultat y figure, sauf s'il le demande.";
 }
 /* l'essentiel d'une recherche : la réponse trouvée (raccourcie) et les sites, pour quelques échanges */
@@ -322,7 +322,7 @@ function jvEcouteBilan(jours, type){
 var JV_ECOUTE_TOOLS = [{ name: "mes_ecoutes", description: "Ce qu'il écoute sur son téléphone (Apple Music, podcasts, vidéos YouTube ou Netflix…), relevé sur place : artistes, titres, albums, émissions les plus écoutés et les dernières écoutes. Pour ses goûts musicaux, une ambiance, un long trajet, un cadeau, une sortie, ou quand il en parle.",
   input_schema: { type: "object", properties: { jours: { type: "integer", description: "Période en jours (30 par défaut, 180 au plus)." }, type: { type: "string", enum: ["tout", "musique", "podcast", "vidéo"] } } } }];
 JV_LOCAL.mes_ecoutes = x => jvEcouteBilan((x || {}).jours, (x || {}).type);
-JV_ATTENTE.mes_ecoutes = "je regarde ce que vous écoutez…";
+JV_ATTENTE.mes_ecoutes = "je regarde ce que tu écoutes…";
 function jvSysEcoute(){
   if (!(typeof jvEcouteOn === "function" && jvEcouteOn() && NATIVE)) return "";
   return "\n\nSes écoutes\n- L'outil mes_ecoutes te dit ce qu'il écoute (musique, podcasts, vidéos), relevé sur son téléphone. Sers-t'en quand ça change ta réponse : une ambiance, de la musique ou un podcast pour un long trajet, un cadeau, une sortie, ou quand il parle de ses goûts. Ne lui récite jamais ses écoutes sans raison.";
@@ -332,16 +332,16 @@ function jvEcoutePeint(){
   ck.checked = jvEcouteOn();
   if (!NATIVE) { st.textContent = "Seulement dans l'appli Android."; return; }
   jvNative().then(nv => {
-    if (nv < 32) { st.textContent = "Mettez l'appli Android à jour (0.9.10) pour l'activer : réglages › Appli."; return; }
+    if (nv < 32) { st.textContent = "Mets l'appli Android à jour (0.9.10) pour l'activer : réglages › Appli."; return; }
     if (!jvEcouteOn()) { st.textContent = "Coupé : rien n'est relevé."; return; }
     if (JV_ECOUTE_ACCES === false) { st.textContent = "Il manque l'accès aux notifications : réglages › Connexions › téléphone."; return; }
     const b = jvEcouteBilan(30, "tout");
-    if (b.rien) { st.textContent = "Rien de relevé pour l'instant : lancez une musique ou un podcast, Nestor le notera."; return; }
+    if (b.rien) { st.textContent = "Rien de relevé pour l'instant : lance une musique ou un podcast, Nestor le notera."; return; }
     const prem = L => (L || []).slice(0, 3).join(", ");
     st.textContent = `Sur 30 jours : ${b.ecoutes} écoute${b.ecoutes > 1 ? "s" : ""}` + (b.artistes ? ` · artistes : ${prem(b.artistes)}` : "") + (b.emissions ? ` · podcasts : ${prem(b.emissions)}` : "") + (b.videos_vues ? ` · vidéos : ${b.videos}` : "") + ". Tout reste sur le téléphone.";
   }).catch(() => {});
 }
-$("ecouteChk").onchange = () => { CFG.jvEcoute = $("ecouteChk").checked; saveCfg(); jvEcouteSync(); toast(CFG.jvEcoute ? "Nestor apprend ce que vous écoutez" : "relevé des écoutes coupé"); };
+$("ecouteChk").onchange = () => { CFG.jvEcoute = $("ecouteChk").checked; saveCfg(); jvEcouteSync(); toast(CFG.jvEcoute ? "Nestor apprend ce que tu écoutes" : "relevé des écoutes coupé"); };
 $("ecouteVide").onclick = async () => { LS.set(JV_ECOUTE_LS, []); try { await tn("ecoutes", { vider: true }); } catch (e) {} jvEcoutePeint(); toast("écoutes effacées"); };
 document.addEventListener("click", e => { if (e.target.closest("#regHome button[data-p=moi]")) setTimeout(jvEcoutePeint, 50); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => jvEcouteSync().catch(() => {}), 4000); });
@@ -363,7 +363,7 @@ function jvMaisonManque(){
   if (jvMaisonLieu()) return;
   const j = today(); if (LS.get("copilote_maison_dem", "") === j) return;   // au plus une fois par jour
   LS.set("copilote_maison_dem", j);
-  setTimeout(() => toast("rendez-vous noté · je n'ai pas encore votre maison dans vos lieux pour calculer le départ", "l'enregistrer", () => {
+  setTimeout(() => toast("rendez-vous noté · je n'ai pas encore ta maison dans tes lieux pour calculer le départ", "l'enregistrer", () => {
     try { openConv(); cvSend("Enregistre mon adresse comme lieu habituel « maison » (type maison) avec proposer_lieu, pour calculer mes heures de départ.", {}); } catch (e) {}
   }, 9000), 4300);
 }

@@ -332,10 +332,10 @@ final class Veilles {
 
     static String phrase(JSONObject v) {
         JSONObject a = v.optJSONObject("arrive");
-        String q = v.optString("quoi", "ce que vous attendiez");
+        String q = v.optString("quoi", "ce que tu attendais");
         String x = a == null ? "" : (a.optString("titre") + ". " + a.optString("texte")).trim();
         if (x.length() > 140) x = x.substring(0, 139) + "…";
-        return "Monsieur, c'est arrivé : " + q + ". " + x;
+        return "C'est arrivé : " + q + ". " + x;
     }
 
     // ------------------------------------------------------------------ prévenir
@@ -345,7 +345,7 @@ final class Veilles {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(CANAL) == null) {
             NotificationChannel ch = new NotificationChannel(CANAL, "Veilles : c'est arrivé", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Ce que vous attendez est arrivé : son à part, au volume des alarmes, même en silencieux");
+            ch.setDescription("Ce que tu attends est arrivé : son à part, au volume des alarmes, même en silencieux");
             Uri son = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             ch.setSound(son, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             ch.enableVibration(true);
@@ -384,7 +384,7 @@ final class Veilles {
         if (!nmc.areNotificationsEnabled()) return;
         final String id = v.optString("id");
         JSONObject a = v.optJSONObject("arrive");
-        String q = v.optString("quoi", "ce que vous attendiez");
+        String q = v.optString("quoi", "ce que tu attendais");
         String quoi = q.isEmpty() ? "" : Character.toUpperCase(q.charAt(0)) + q.substring(1);
         String ext = a == null ? "" : (a.optString("titre") + (a.optString("texte").isEmpty() ? "" : " · " + a.optString("texte"))).trim();
         if (ext.length() > 220) ext = ext.substring(0, 219) + "…";
@@ -393,16 +393,16 @@ final class Veilles {
         PendingIntent voir = nestor(c, id, false, code);
         PendingIntent ok = diffusion(c, A_VU, id, code + 1);
         long now = System.currentTimeMillis();
-        Person moi = new Person.Builder().setName("Vous").build();
+        Person moi = new Person.Builder().setName("Toi").build();
         Person nest = new Person.Builder().setName("Nestor").setImportant(true).build();
         NotificationCompat.MessagingStyle ms = new NotificationCompat.MessagingStyle(moi)
-            .setConversationTitle(rappel ? "Toujours là, monsieur" : "Monsieur, c'est arrivé")
+            .setConversationTitle(rappel ? "Toujours là" : "C'est arrivé")
             .addMessage(corps, now, nest);
         NotificationCompat.Action lu = new NotificationCompat.Action.Builder(0, "Marquer comme lu", ok)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build();
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
             .setSmallIcon(R.drawable.ic_stat_tempo)
-            .setContentTitle(rappel ? "Toujours là, monsieur" : "Monsieur, c'est arrivé")
+            .setContentTitle(rappel ? "Toujours là" : "C'est arrivé")
             .setContentText(quoi + (ext.isEmpty() ? "" : " · " + ext))
             .setStyle(ms)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -452,11 +452,11 @@ final class Veilles {
         canaux(c);
         NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
         if (!nmc.areNotificationsEnabled()) return;
-        String q = v.optString("quoi", "ce que vous attendiez");
+        String q = v.optString("quoi", "ce que tu attendais");
         int code = id.hashCode();
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL_RELANCE)
             .setSmallIcon(R.drawable.ic_stat_tempo)
-            .setContentTitle("Toujours rien, monsieur")
+            .setContentTitle("Toujours rien")
             .setContentText(q + " · je prépare une relance ?")
             .setStyle(new NotificationCompat.BigTextStyle().bigText(q + "\nJe prépare une relance ?"))
             .setContentIntent(nestor(c, id, true, code + 5))
@@ -464,7 +464,7 @@ final class Veilles {
             .addAction(0, "Encore un jour", diffusion(c, A_PROLONGE, id, code + 7))
             .setAutoCancel(true);
         try { nmc.notify(TAG + "r", code, b.build()); } catch (SecurityException ignored) {}
-        if (enVoiture(c)) parler(c, "Monsieur, toujours rien pour " + q + ". Voulez-vous que je prépare une relance ?");
+        if (enVoiture(c)) parler(c, "Toujours rien pour " + q + ". Veux-tu que je prépare une relance ?");
     }
 
     static void retireNotif(Context c, String id) {
@@ -481,7 +481,7 @@ final class Veilles {
         try {
             JSONObject v = new JSONObject();
             v.put("id", "essai");
-            v.put("quoi", "le mail que vous attendiez (essai)");
+            v.put("quoi", "le mail que tu attendais (essai)");
             JSONObject a = new JSONObject();
             a.put("titre", "Exemple");
             a.put("texte", "Voici à quoi ressemble une veille arrivée.");
@@ -567,6 +567,18 @@ final class Veilles {
     }
 
     private static TextToSpeech VOIX = null;
+
+    /** lot 1 (v221) : heures calmes « 21:00-07:00 », préparées par la page ; vide = coupées */
+    static boolean calme(String plage) {
+        try {
+            if (plage == null || plage.length() != 11) return false;
+            int a = Integer.parseInt(plage.substring(0, 2)) * 60 + Integer.parseInt(plage.substring(3, 5));
+            int b = Integer.parseInt(plage.substring(6, 8)) * 60 + Integer.parseInt(plage.substring(9, 11));
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            int m = k.get(java.util.Calendar.HOUR_OF_DAY) * 60 + k.get(java.util.Calendar.MINUTE);
+            return a != b && (a < b ? m >= a && m < b : m >= a || m < b);
+        } catch (Exception e) { return false; }
+    }
 
     static void parler(Context c, final String texte) {
         MAIN.post(() -> {

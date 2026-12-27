@@ -41,4 +41,5 @@ js/37-rapport-du-17-12.js
 js/37-prechauffe-dictee.js
 js/38-affiche-maison.js
 js/39-ecran-tablette.js
+js/40-lot1-confiance.js
 page/fin.html

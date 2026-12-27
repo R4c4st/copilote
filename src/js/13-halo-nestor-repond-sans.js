@@ -238,7 +238,7 @@ function jvBulleQ(B){
   const q = $("jvBulleQ"); if (!q) return;
   const live = listening ? String(($("live") && $("live").textContent) || "").trim() : "";
   q.classList.toggle("live", !!listening);
-  q.textContent = listening ? (live || "je vous écoute…") : B.q ? "« " + B.q.slice(0, 160) + " »" : "";
+  q.textContent = listening ? (live || "je t'écoute…") : B.q ? "« " + B.q.slice(0, 160) + " »" : "";
 }
 /* toutes les 250 ms : l'écoute (anneau qui pulse, micro allumé, ses mots en haut) */
 function jvBulleVeille(B){
@@ -325,7 +325,7 @@ function jvBulleLigne(v, i){
       : v.k === "pressent" ? "Bien vu · noté" : v.k === "retenir" ? "Retenu" : v.k === "oublier" ? "Effacé" : v.k === "lieu" ? "Lieu ajouté · " + v.t : v.k === "vtc" ? v.st + " ouvert" : "C'est fait";
     return `<div class="b-l">${chip(lab)}${v.k === "rappel" && v.lieu ? `<button data-bwaze="${i}">Waze</button>` : ""}${annule}</div>`;
   }
-  const P = v.k === "pressent" ? ["Le veilleur · pressentiment du jour", "", "Bien vu"] : v.k === "retenir" ? ["Je retiens", v.t, "Retenir"] : v.k === "oublier" ? ["J'efface de votre mémoire", v.t, "Effacer"]
+  const P = v.k === "pressent" ? ["Le veilleur · pressentiment du jour", "", "Bien vu"] : v.k === "retenir" ? ["Je retiens", v.t, "Retenir"] : v.k === "oublier" ? ["J'efface de ta mémoire", v.t, "Effacer"]
     : v.k === "lieu" ? ["Lieu habituel", v.t + " · " + v.adresse, "Ajouter"] : v.k === "rappel" ? [v.rdv ? "Rendez-vous" : "Rappel", v.t + (q ? " · " + q : ""), "Ajouter"]
     : v.k === "courses" ? ["Courses", v.art.length + " article" + (v.art.length > 1 ? "s" : "") + (v.t ? " · " + v.t : ""), "Créer"]
     : v.k === "ici" ? ["En passant · " + v.lieu, v.t, "Ajouter"] : v.k === "vtc" ? ["VTC", v.t, null] : [null, v.t || "", null];
@@ -424,7 +424,7 @@ function jvBulleFerme(stop){
     try { jvVoixDebut(); hush(); } catch (e) {} JV_VQ.muet = true;
     if (jvSuiteOn() && listening) { JV_SUITE = null; try { stopListen(); idle(); } catch (e) {} }
   }
-  if (jvBulleAttend(B)) { try { toast("une proposition vous attend", "voir", () => openConv(), 9000); } catch (e) {} }
+  if (jvBulleAttend(B)) { try { toast("une proposition t'attend", "voir", () => openConv(), 9000); } catch (e) {} }
 }
 /* la mise en forme Markdown ne se lit pas : *mot*, **mot**, _mot_, `mot`, titres # (sinon la voix dit « astérisque ») */
 /* lot 25 · balises d'émotion de la voix Mistral ([emotion=…], [pace=…]) : jamais affichées, jamais lues par une autre voix */
@@ -465,7 +465,7 @@ const cvUndoBtn = (v, i) => v.auto && (v.tid || (v.tids && v.tids.length)) ? `<b
 function cvPaint(){
   if (!cvVisible()) return;
   const L = $("cvList");
-  if (!JV.view.length) L.innerHTML = (JV.prev && Date.now() - JV.prev.at < CV_GARDE && (JV.prev.view || []).length ? `<button class="cv-new" id="cvReprendre" style="align-self:flex-start;margin:0 0 12px">reprendre la conversation précédente</button>` : "") + `<p class="small" style="margin:0">Parlez-moi de ce que vous voulez : une idée à creuser, une décision, votre journée… Je m'appuie sur votre mémoire et je vous dis franchement ce que j'en pense. Touchez le rond pour dicter.</p>`;
+  if (!JV.view.length) L.innerHTML = (JV.prev && Date.now() - JV.prev.at < CV_GARDE && (JV.prev.view || []).length ? `<button class="cv-new" id="cvReprendre" style="align-self:flex-start;margin:0 0 12px">reprendre la conversation précédente</button>` : "") + `<p class="small" style="margin:0">Parle-moi de ce que tu veux : une idée à creuser, une décision, ta journée… Je m'appuie sur ta mémoire et je te dis franchement ce que j'en pense. Touche le rond pour dicter.</p>`;
   else L.innerHTML = JV.view.map((v, i) => {
     if (v.r === "u") return `<div class="cv-m u">${esc(v.t)}</div>`;
     if (v.r === "a") return `<div class="cv-m a">${cvHtml(jvSansEmo(v.t))}${CFG.jvDiag && v.ch && typeof jvDiagTxt === "function" && jvDiagTxt(v.ch) ? `<div style="font-size:11px;opacity:.6;margin-top:6px">${esc(jvDiagTxt(v.ch))}</div>` : ""}</div>`;
@@ -496,14 +496,14 @@ function cvPaint(){
       return `<div class="cv-p"><div class="sub" style="margin:0 0 6px">Courses${v.t ? " · " + esc(v.t) : ""} · ${v.art.length} article${v.art.length > 1 ? "s" : ""}</div>${g.map(([r, l]) => `<div style="margin-top:4px"><span class="sub" style="margin:0">${esc(r)} : </span>${esc(l.join(", "))}</div>`).join("")}${act}</div>`;
     }
     if (v.k === "ici") {
-      const act = v.st === "ok" ? `<div class="act"><span>ajouté, je vous préviens sur place ✓</span>${cvUndoBtn(v, i)}</div>` : v.st === "non" ? `<div class="act">${v.auto ? "annulé" : "laissé de côté"}</div>` : `<div class="act"><button data-no="${i}">non</button><button class="y" data-ok="${i}">oui, ajouter</button></div>`;
+      const act = v.st === "ok" ? `<div class="act"><span>ajouté, je te préviens sur place ✓</span>${cvUndoBtn(v, i)}</div>` : v.st === "non" ? `<div class="act">${v.auto ? "annulé" : "laissé de côté"}</div>` : `<div class="act"><button data-no="${i}">non</button><button class="y" data-ok="${i}">oui, ajouter</button></div>`;
       return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">En passant · ${esc(v.lieu)}</div><div>${esc(v.t)}</div>${act}</div>`;
     }
     if (v.k === "vtc") {
       const act = v.st && v.st !== "non" ? `<div class="act">${esc(v.st)} ouvert ✓</div>` : v.st === "non" ? `<div class="act">laissé de côté</div>` : `<div class="act"><button data-no="${i}">non</button><button class="y" data-vtc="${i}" data-app="Uber">Uber</button><button class="y" data-vtc="${i}" data-app="Bolt">Bolt</button></div>`;
       return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">En secours · VTC${v.quand ? " · " + esc(v.quand) : ""}</div><div>${esc(v.t)}</div>${act}</div>`;
     }
-    const head = v.k === "retenir" ? `Je retiens${v.pin ? " (épinglé)" : ""} · ${v.d}` : "J'efface de votre mémoire";
+    const head = v.k === "retenir" ? `Je retiens${v.pin ? " (épinglé)" : ""} · ${v.d}` : "J'efface de ta mémoire";
     const act = v.st === "ok" ? `<div class="act">${v.k === "retenir" ? "retenu ✓" : "effacé ✓"}</div>` : v.st === "non" ? `<div class="act">laissé de côté</div>` : `<div class="act"><button data-no="${i}">non</button><button class="y" data-ok="${i}">${v.k === "retenir" ? "oui, retenir" : "oui, effacer"}</button></div>`;
     return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">${head}</div><div>${esc(v.t)}</div>${v.why ? `<div class="sub">${esc(v.why)}</div>` : ""}${act}</div>`;
   }).join("") + `<div style="display:flex;justify-content:center;gap:22px">${JV.view.length ? `<button class="cv-new" id="cvNew">nouvelle conversation</button>` : ""}<button class="cv-new" id="cvBrief">brief du jour</button></div>`;
@@ -537,8 +537,8 @@ function paintMem(){
   const ligne = i => i.s === "claude" && i.cl ? `<div class="it memCl" style="padding:10px 0"><span class="dot" style="opacity:${i.p ? 1 : .45}"></span><div class="tx" style="flex:1"><div class="tt">${S2(i.cl.sujet)}</div><div class="sub"><span class="st${i.cl.statut === "terminé" ? "" : " en"}">${S2(i.cl.statut)}</span>${jj(i.cl.date)} · ${S2(i.d)}${i.p ? " · épinglé" : ""}</div><q>${S2(i.t.replace(/^Synthèse de Claude · [^:]*: /, ""))}</q>${btns(i)}</div></div>`
     : `<div class="it" style="padding:10px 0"><span class="dot" style="opacity:${i.p ? 1 : .45}"></span><div class="tx" style="flex:1"><div class="tt" style="font-size:15.5px">${S2(i.t)}</div><div class="sub">${(i.q || "").slice(0, 10)} · ${i.d}${i.p ? " · épinglé" : ""}${i.s === "conversation" ? " · vu en conversation" : i.s === "import" ? " · importé" : i.s === "claude" ? " · déposé par Claude" : ""}</div>${btns(i)}</div></div>`;
   $("cvMemList").innerHTML = list.length ? list.map(ligne).join("")
-    : `<p class="small">${q ? "rien trouvé." : "Votre mémoire est vide. Ajoutez ce que vous voulez ci-dessous, ou parlez avec Nestor : il vous proposera quoi retenir."}</p>`;
-  $("cvMemList").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const it = MEM.items.get(b.dataset.del); if (!it) return; if (b.dataset.sure) { const o = Object.assign({}, it); memForget([it.id]).then(() => { paintMem(); toast("oublié", "annuler", () => memRestore(o.id, o).then(paintMem), 6000); }); } else { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; b.style.color = "var(--u3)"; } });
+    : `<p class="small">${q ? "rien trouvé." : "Ta mémoire est vide. Ajoute ce que tu veux ci-dessous, ou parle avec Nestor : il te proposera quoi retenir."}</p>`;
+  $("cvMemList").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const it = MEM.items.get(b.dataset.del); if (!it) return; if (b.dataset.sure) { const o = Object.assign({}, it); memForget([it.id]).then(() => { paintMem(); toast("oublié", "annuler", () => memRestore(o.id, o).then(paintMem), 6000); }); } else { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; } });
   $("cvMemList").querySelectorAll("[data-pin]").forEach(b => b.onclick = () => memPin(b.dataset.pin).then(paintMem));
   $("cvCapIn").value = cvCap();
 }
@@ -559,7 +559,7 @@ function paintImp(){
     b.disabled = true; b.textContent = "je chiffre…";
     const n = await memRememberMany(sel, "import", k => { b.textContent = `je chiffre… ${k}/${sel.length}`; });
     JIMP = []; $("cvImpTxt").value = ""; paintImp(); paintMem();
-    toast(`${n} souvenir${n > 1 ? "s" : ""} retenu${n > 1 ? "s" : ""}, chiffré${n > 1 ? "s" : ""} sur votre téléphone`);
+    toast(`${n} souvenir${n > 1 ? "s" : ""} retenu${n > 1 ? "s" : ""}, chiffré${n > 1 ? "s" : ""} sur ton téléphone`);
   };
 }
 function cvTab(t){
@@ -573,19 +573,19 @@ function cvTab(t){
 /* ---------- phrase secrète ---------- */
 async function cvLockUI(){
   const box = $("cvLock"); box.style.display = ""; $("cvChat").style.display = "none"; $("cvMem").style.display = "none";
-  box.innerHTML = `<p class="small" style="margin-top:24px">J'ouvre votre mémoire…</p>`;
+  box.innerHTML = `<p class="small" style="margin-top:24px">J'ouvre ta mémoire…</p>`;
   let st = null; try { st = await memApi({ action: "etat" }); } catch (e) {}
-  if (!st || !st.ok) { box.innerHTML = `<p style="margin-top:24px;line-height:1.5">Pas de réseau : je ne peux pas ouvrir votre mémoire pour l'instant.</p><div class="foot"><span></span><button class="ok" id="cvRetry">réessayer</button></div>`; $("cvRetry").onclick = cvLockUI; return; }
+  if (!st || !st.ok) { box.innerHTML = `<p style="margin-top:24px;line-height:1.5">Pas de réseau : je ne peux pas ouvrir ta mémoire pour l'instant.</p><div class="foot"><span></span><button class="ok" id="cvRetry">réessayer</button></div>`; $("cvRetry").onclick = cvLockUI; return; }
   const first = !st.init;
   box.innerHTML = first
-    ? `<p style="margin-top:20px;font-size:18px;line-height:1.45">Choisissez votre phrase secrète.</p>
-       <p class="small">Elle chiffre votre mémoire sur ce téléphone : sans elle, personne ne peut la lire, ni le serveur, ni Claude. Elle ne vous sera redemandée que sur un nouvel appareil. <b>Si vous la perdez, votre mémoire est perdue</b> : gardez-la dans votre gestionnaire de mots de passe. Plusieurs mots, au moins 14 caractères.</p>
+    ? `<p style="margin-top:20px;font-size:18px;line-height:1.45">Choisis ta phrase secrète.</p>
+       <p class="small">Elle chiffre ta mémoire sur ce téléphone : sans elle, personne ne peut la lire, ni le serveur, ni Claude. Elle ne te sera redemandée que sur un nouvel appareil. <b>Si tu la perds, ta mémoire est perdue</b> : garde-la dans ton gestionnaire de mots de passe. Plusieurs mots, au moins 14 caractères.</p>
        <input type="password" id="cvP1" placeholder="phrase secrète" autocomplete="new-password">
        <input type="password" id="cvP2" placeholder="encore une fois" autocomplete="new-password">
        <p class="small" id="cvPMsg"></p>
        <div class="foot"><span></span><button class="ok" id="cvPGo">créer ma mémoire</button></div>`
-    : `<p style="margin-top:20px;font-size:18px;line-height:1.45">Votre phrase secrète</p>
-       <p class="small">Pour ouvrir votre mémoire sur cet appareil. Elle reste ici, elle ne part nulle part.</p>
+    : `<p style="margin-top:20px;font-size:18px;line-height:1.45">Ta phrase secrète</p>
+       <p class="small">Pour ouvrir ta mémoire sur cet appareil. Elle reste ici, elle ne part nulle part.</p>
        <input type="password" id="cvP1" placeholder="phrase secrète" autocomplete="current-password">
        <p class="small" id="cvPMsg"></p>
        <div class="foot"><span></span><button class="ok" id="cvPGo">ouvrir</button></div>`;
@@ -601,13 +601,13 @@ async function cvLockUI(){
       const sel = first ? b64e(crypto.getRandomValues(new Uint8Array(16))) : st.sel;
       const k = await memDerive(p1, sel);
       const j = await memApi(first ? { action: "init", jeton: k.tok, sel } : { action: "ouvrir", jeton: k.tok });
-      if (!j.ok) { $("cvPGo").disabled = false; return msg(j.error === "phrase" ? "Ce n'est pas la bonne phrase." : j.error === "rate" ? "Trop d'essais : réessayez dans une heure." : j.error === "deja" ? "Une mémoire existe déjà : fermez et rouvrez pour entrer votre phrase." : "Le serveur refuse (" + (j.error || "?") + ")."); }
+      if (!j.ok) { $("cvPGo").disabled = false; return msg(j.error === "phrase" ? "Ce n'est pas la bonne phrase." : j.error === "rate" ? "Trop d'essais : réessaie dans une heure." : j.error === "deja" ? "Une mémoire existe déjà : ferme et rouvre pour entrer ta phrase." : "Le serveur refuse (" + (j.error || "?") + ")."); }
       await kvSet("cle", { key: k.key, tok: k.tok });
       MEM.key = k.key; MEM.tok = k.tok;
       await memLoad();
       box.style.display = "none"; box.innerHTML = "";
       cvTab("parler"); memSync();
-    } catch (e) { $("cvPGo").disabled = false; msg("Pas de réseau, réessayez."); }
+    } catch (e) { $("cvPGo").disabled = false; msg("Pas de réseau, réessaie."); }
   };
 }
 

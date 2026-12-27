@@ -15,7 +15,7 @@ function sayWhen(i){
 }
 function sayBack(added, U, viaAI){
   const tk = added.filter(a => !isMemo(a) && !isList(a)), shop = added.filter(isList), mem = added.filter(isMemo);
-  const out = []; let m = false; const M = () => m ? "" : (m = true, ", monsieur");   // « monsieur » une seule fois, à la première phrase
+  const out = []; let m = false; const M = () => m ? "" : (m = true, tuV());   // son prénom une seule fois, à la première phrase
   if (U.done.length) out.push(U.done.length === 1 ? "C'est réglé" + M() + " : " + lc(U.done[0].title) + "." : U.done.length + " choses réglées" + M() + ".");
   const other = U.n - U.done.length;
   if (other && !tk.length) out.push(other === 1 ? "Corrigé" + M() + "." : other + " corrections faites" + M() + ".");
@@ -23,7 +23,7 @@ function sayBack(added, U, viaAI){
   else if (tk.length > 1) out.push(tk.length + " choses notées" + M() + " : " + tk.slice(0, 3).map(i => lc(i.title)).join(", ") + (tk.length > 3 ? ", et le reste" : "") + ".");
   if (shop.length) out.push(shop.length === 1 ? shop[0].title + " sur la liste." : shop.length + " articles sur la liste.");
   if (mem.length) out.push(mem.length === 1 ? "Mémo pris." : mem.length + " mémos pris.");
-  return out.join(" ") || (viaAI ? "Rien à noter là-dedans, monsieur." : "J'ai bien peur de ne pas avoir compris, monsieur. Pourriez-vous répéter ?");
+  return out.join(" ") || (viaAI ? "Rien à noter là-dedans." : "J'ai bien peur de ne pas avoir compris. Pourrais-tu répéter ?");
 }
 function speak(t, then){
   let fired = false; const done = () => { if (fired) return; fired = true; then && then(); };
@@ -97,7 +97,7 @@ function render(fresh){
   const memoN = S.items.filter(i => isMemo(i) && !(i.rb === "depense" && i.done)).length, fraisN = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).length;   // lot 64 : le nombre, pas la somme
   const doneT = S.items.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === today()).sort((a, b) => b.doneAt - a.doneAt);
   let h = "";
-  if (!open.length && !shop.length) h = `<p class="empty">${doneT.length ? "tout est réglé." : "rien en tête. touchez le rond et parlez."}</p>`;
+  if (!open.length && !shop.length) h = `<p class="empty">${doneT.length ? "tout est réglé." : "rien en tête. touche le rond et parle."}</p>`;
   const farN = open.filter(i => FAR.includes(bucket(i))).length;
   if (fresh.some(id => { const i = S.items.find(x => x.id === id); return i && FAR.includes(bucket(i)); })) showFar = true;
   for (const [k, lab] of SLOTS) {
@@ -232,7 +232,7 @@ function pointFaits(){
 function localPoint(){
   const F = pointFaits(); if (!F.total) return "";
   const nb = k => k <= 10 ? NB_F[k] : String(k), s = k => k > 1 ? "s" : "";
-  if (!F.n) return F.dem ? `Rien aujourd'hui, ${nb(F.dem)} chose${s(F.dem)} demain.` : "Journée dégagée, monsieur.";
+  if (!F.n) return F.dem ? `Rien aujourd'hui, ${nb(F.dem)} chose${s(F.dem)} demain.` : "Journée dégagée.";
   if (F.retard === F.n) return `${nb(F.n).charAt(0).toUpperCase() + nb(F.n).slice(1)} chose${s(F.n)} en retard.`;
   let t = F.n === 1 ? "Une seule chose aujourd'hui" : `${nb(F.n).charAt(0).toUpperCase() + nb(F.n).slice(1)} choses aujourd'hui`;
   if (F.n === 1) { if (F.urg) t += ", urgente"; }
@@ -249,7 +249,7 @@ function pointValide(t, F){
   t = String(t || "").trim();
   if (!t || /\n/.test(t) || t.length > 120 || t.split(/\s+/).length > 16) return no(!t ? "vide" : "trop longue");
   if (/[;,:\-–—(]$/.test(t)) return no("inachevée (finit par « " + t.slice(-1) + " »)");   // v147 : seule une phrase coupée est écartée pour sa fin
-  if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return no("hésitation ou signe interdit");   // lot 73 : « vous attendent », « attendra » ne sont pas des hésitations
+  if (/hmm|corrig|je dois|en fait|\battend(s|ez|ons)\b|recompt|erreur|[?«»"]/i.test(t)) return no("hésitation ou signe interdit");   // lot 73 : « t'attendent », « attendra » ne sont pas des hésitations
   const k = " " + busKey(t).replace(/dix[ -]sept/g, "17").replace(/dix[ -]huit/g, "18").replace(/dix[ -]neuf/g, "19") + " ";
   const ok = new Set([0, F.n, F.retard, F.urg, F.dem, F.total]);
   [F.rdv, F.premier, F.demPremier].filter(Boolean).map(String).forEach(x => { ok.add(+x.slice(0, 2)); ok.add(+x.slice(3, 5)); });
@@ -292,7 +292,7 @@ async function makeBrief(){
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
       body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 220, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66 ; v147 : 120 coupait parfois la phrase en route
-        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase courte et complète, de 14 mots au plus, trait d'esprit compris, qui se termine par un point. Ne dis jamais ce qu'il n'y a pas (ni « aucun retard » ni « rien d'urgent »). Nombres en lettres, heures écrites « 9h ». Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, « monsieur » au plus une fois, jamais son prénom, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
+        system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase courte et complète, de 14 mots au plus, trait d'esprit compris, qui se termine par un point. Ne dis jamais ce qu'il n'y a pas (ni « aucun retard » ni « rien d'urgent »). Nombres en lettres, heures écrites « 9h ». Tutoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, jamais « monsieur » ni de vouvoiement, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
         messages: [{ role: "user", content: faits }] })
     });
     if (r.ok) {
@@ -349,7 +349,7 @@ async function msHandleRedirect(){
 async function msFinish(p){
   const code = p.get("code"), pk = LS.get("zap_pkce", null);
   if (p.get("error")) { toast("connexion Outlook annulée"); return true; }
-  if (!pk || pk.st !== p.get("state")) { toast("connexion Outlook invalide, recommencez"); return true; }
+  if (!pk || pk.st !== p.get("state")) { toast("connexion Outlook invalide, recommence"); return true; }
   try {
     await msTokenReq({ grant_type: "authorization_code", code, redirect_uri: msRedirect(), code_verifier: pk.v });
     const me = await (await fetch("https://graph.microsoft.com/v1.0/me", { headers: { Authorization: "Bearer " + MS.at } })).json();
@@ -366,6 +366,7 @@ async function msToken(){
 }
 let mailBusy = false;
 async function checkMail(manual){
+  if (!manual && l1Susp()) return;
   if (mailBusy || !CFG.msId || !(MS.rt || MS.at)) { if (manual && !(MS.rt || MS.at)) msLogin(); return; }
   mailBusy = true;
   try {
@@ -379,8 +380,9 @@ async function checkMail(manual){
     const fresh = (j.value || []).filter(m => !seen.has(m.id) && !bseen.has("o:" + m.id) && !isBooking(m.subject, (m.from && m.from.emailAddress && (m.from.emailAddress.name + " " + m.from.emailAddress.address)) || "", m.bodyPreview));
     S.lastMailCheck = Date.now();
     if (!fresh.length) { save(); if (manual) toast("pas de nouveau mail"); mailBusy = false; return; }
-    const txt = fresh.map(m => `[MAIL] De : ${(m.from && m.from.emailAddress && (m.from.emailAddress.name + " <" + m.from.emailAddress.address + ">")) || "?"} — Reçu : ${m.receivedDateTime.slice(0, 16).replace("T", " ")} — Objet : ${m.subject || "(sans objet)"}\n${(m.bodyPreview || "").slice(0, 450)}`).join("\n\n");
-    const ok = await capture(txt, "mail", "mail");
+    const surs = fresh.filter(m => !l1Piege((m.subject || "") + " " + (m.bodyPreview || "")) || (l1PiegeNote("mail", m.from && m.from.emailAddress && m.from.emailAddress.name), false));   // lot 1 : un mail piégé ne devient pas une tâche
+    const txt = surs.map(m => `[MAIL] De : ${(m.from && m.from.emailAddress && (m.from.emailAddress.name + " <" + m.from.emailAddress.address + ">")) || "?"} — Reçu : ${m.receivedDateTime.slice(0, 16).replace("T", " ")} — Objet : ${m.subject || "(sans objet)"}\n${(m.bodyPreview || "").slice(0, 450)}`).join("\n\n");
+    const ok = !surs.length || await capture(txt, "mail", "mail");
     if (ok) {
       S.mailSeen = [...seen, ...fresh.map(m => m.id)].slice(-400);
       S.mailSince = fresh[0].receivedDateTime; save();
@@ -510,19 +512,19 @@ async function gLogin(){
   const st = (NATIVE ? "gsa_" : "gs_") + b64u(crypto.getRandomValues(new Uint8Array(12)));
   LS.set("tempo_gstate", st);
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(c.j.client_id)}&redirect_uri=${encodeURIComponent(gRedirect())}&response_type=code&scope=${encodeURIComponent(gScope())}&include_granted_scopes=true&access_type=offline&prompt=consent&state=${st}`;
-  if (NATIVE) { await tn("openUrl", { url }); toast("connectez-vous dans Chrome, Nestor reprend la main ensuite", "", null, 7000); }
+  if (NATIVE) { await tn("openUrl", { url }); toast("connecte-toi dans Chrome, Nestor reprend la main ensuite", "", null, 7000); }
   else location.href = url;
 }
 async function gFinish(p){
   const st = p.get("state") || "";
   if (p.get("error")) { toast("connexion Google annulée"); return true; }
-  if (!st || st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommencez"); return true; }   // lot 1 : pas de connexion sans « state »
+  if (!st || st !== LS.get("tempo_gstate", "")) { toast("connexion Google invalide, recommence"); return true; }   // lot 1 : pas de connexion sans « state »
   try {
     const r = await gFn({ action: "exchange", code: p.get("code"), redirect_uri: gRedirect() });
-    if (!r.j.refresh_token) { toast("Google n'a pas donné l'accès (" + (r.j.error || "?") + "), recommencez"); return true; }
-    if (r.j.scope && !r.j.scope.includes("calendar")) { toast("cochez bien l'accès à l'agenda, puis reconnectez", "", null, 8000); return true; }
+    if (!r.j.refresh_token) { toast("Google n'a pas donné l'accès (" + (r.j.error || "?") + "), recommence"); return true; }
+    if (r.j.scope && !r.j.scope.includes("calendar")) { toast("coche bien l'accès à l'agenda, puis reconnecte", "", null, 8000); return true; }
     G = { rt: r.j.refresh_token, at: r.j.access_token, exp: Date.now() + ((r.j.expires_in || 3600) - 120) * 1000, scope: r.j.scope || "" }; saveG();
-    if (CFG.gmail && !gMailOk()) toast("Google connecté, mais pas Gmail : recommencez et cochez bien l'accès à Gmail", "", null, 9000);
+    if (CFG.gmail && !gMailOk()) toast("Google connecté, mais pas Gmail : recommence et coche bien l'accès à Gmail", "", null, 9000);
     else toast(gMailOk() ? "Google connecté ✓ agenda + colis Gmail" : "Google Agenda connecté ✓"); render();
     if (gMailOk()) setTimeout(() => gmailColis(true), 1500);
     S.items.filter(gWants).forEach(i => gSync(i));
@@ -544,7 +546,7 @@ async function gToken(){
     const r = await gFn({ action: "refresh", refresh_token: G.rt });
     if (!r.j.access_token) { G.lastErr = "jeton " + (r.j.error || r.j.error_description || "?"); saveG(); }
     if (r.j.access_token) { G.at = r.j.access_token; G.exp = Date.now() + ((r.j.expires_in || 3600) - 120) * 1000; if (r.j.scope) G.scope = r.j.scope; saveG(); return G.at; }
-    if (r.j.error === "invalid_grant") { G = {}; saveG(); toast("reconnectez Google Agenda (··· > réglages)"); }
+    if (r.j.error === "invalid_grant") { G = {}; saveG(); toast("reconnecte Google Agenda (··· > réglages)"); }
   } catch (e) {}
   return null;
 }
@@ -588,7 +590,7 @@ async function gSync1(it){
       // v147 : le corps d'erreur complet et la requête sans donnée sensible (ni titre, ni note, ni lieu)
       const dbg = { m: it.gId ? "PATCH" : "POST", due: it.due || "", time: it.time || "", cat: it.cat || "", gId: it.gId ? "oui" : "non", debut: start.dateTime || start.date || "", fin: end.dateTime || end.date || "", at: new Date().toISOString().slice(0, 16), titre: (ev.summary || "").length, desc: (ev.description || "").length, lieu: (ev.location || "").length };
       G.lastErr = r.status + " " + msg + " | requête " + JSON.stringify(dbg) + " | corps " + corps.replace(/\s+/g, " "); saveG();
-      if (r.status === 403 || r.status === 401) toast("agenda refusé : reconnectez Google et cochez l'accès à l'agenda", "", null, 9000);
+      if (r.status === 403 || r.status === 401) toast("agenda refusé : reconnecte Google et coche l'accès à l'agenda", "", null, 9000);
       else toast("agenda : erreur " + r.status, "", null, 6000);
     }
   } catch (e) { G.lastErr = "réseau " + e.message; saveG(); toast("agenda injoignable"); }
@@ -637,7 +639,7 @@ async function gMenage(force){
 }
 setTimeout(() => { try { gMenage(false); } catch (e) {} }, 5000);
 function paintG(){
-  $("gState").textContent = (G.lastErr ? "dernière erreur : " + G.lastErr + " — " : "") + (gOn() ? "connecté ✓ — vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, disparaissent de l’agenda quand c’est fait (elles restent dans Nestor) et bougent quand vous reportez." : "Vos rendez-vous s'inscrivent tout seuls dans votre Google Agenda, sans aucune touche.");
+  $("gState").textContent = (G.lastErr ? "dernière erreur : " + G.lastErr + " — " : "") + (gOn() ? "connecté ✓ — tes rendez-vous s'inscrivent tout seuls dans ton Google Agenda, disparaissent de l’agenda quand c’est fait (elles restent dans Nestor) et bougent quand tu reportes." : "Tes rendez-vous s'inscrivent tout seuls dans ton Google Agenda, sans aucune touche.");
   $("gGo").style.display = gOn() ? "none" : ""; $("gOff").style.display = gOn() ? "" : "none"; $("gAll").checked = CFG.gAll !== false; $("gMen").style.display = gOn() ? "" : "none";
 }
 $("gGo").onclick = gLogin;

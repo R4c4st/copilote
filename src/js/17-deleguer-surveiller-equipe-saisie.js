@@ -9,7 +9,7 @@ function pourPeint(){
   const opts = ["moi"].concat(T); if (EPOUR && EPOUR !== "?" && !opts.includes(EPOUR)) opts.push(EPOUR);
   box.innerHTML = opts.map(n => `<button data-p="${esc(n)}" class="${(n === "moi" ? !EPOUR : EPOUR === n) ? "on" : ""}">${esc(n)}</button>`).join("");
   box.querySelectorAll("button").forEach(b => b.onclick = () => { EPOUR = b.dataset.p === "moi" ? null : b.dataset.p; pourPeint(); });
-  hint.textContent = !vis ? "" : EPOUR === "?" ? "À attribuer : choisissez qui s'en occupe." : EPOUR ? `${EPOUR} s'en occupe : plus de rappel à l'heure, un seul ensuite pour avoir son retour.` : "";
+  hint.textContent = !vis ? "" : EPOUR === "?" ? "À attribuer : choisis qui s'en occupe." : EPOUR ? `${EPOUR} s'en occupe : plus de rappel à l'heure, un seul ensuite pour avoir son retour.` : "";
 }
 { const f = openEdit; openEdit = function(it){ const r = f.apply(this, arguments); try { if ($("edit").classList.contains("show")) { EPOUR = it && it.pour ? it.pour : null; pourPeint(); } } catch (e) {} return r; }; }
 { const f = $("eSave").onclick; $("eSave").onclick = function(){
@@ -225,7 +225,7 @@ function sejFeuille(id){
 function sejReglages(){
   const pg = $("regP-journee"); if (!pg || $("sejList")) return;
   const d = document.createElement("details"); d.className = "regSec";
-  d.innerHTML = `<summary><div class="lab">Mes déplacements</div></summary><div id="sejList"></div><p class="small">Dites-le simplement à Nestor : « je suis chez un client à Lyon jusqu'à jeudi », « je dors à l'hôtel de la Gare, deux nuits », « finalement je rentre ce soir ».</p>`;
+  d.innerHTML = `<summary><div class="lab">Mes déplacements</div></summary><div id="sejList"></div><p class="small">Dis-le simplement à Nestor : « je suis chez un client à Lyon jusqu'à jeudi », « je dors à l'hôtel de la Gare, deux nuits », « finalement je rentre ce soir ».</p>`;
   pg.appendChild(d); d.addEventListener("toggle", () => { if (d.open) sejListe(); });
 }
 function sejListe(){
@@ -296,7 +296,7 @@ function sejRappels(){
     const N = sejNuits(x); if (!N.length) continue;
     const d = jvAjoute(N[N.length - 1], 1), at = new Date(`${d}T07:30:00`).getTime(); if (!(at > now)) continue;
     const ensuite = sejDuJour(d), vers = ensuite ? ensuite.lieu : "la maison";
-    out.push({ at: new Date(at).toISOString(), title: `Dernière nuit à ${x.h.nom}`, body: `Pensez à libérer la chambre · touchez pour Waze vers ${vers}`, url: `./?sejour=${x.id}`, tag: "sej-" + x.id, canal: "n_normal" });
+    out.push({ at: new Date(at).toISOString(), title: `Dernière nuit à ${x.h.nom}`, body: `Pense à libérer la chambre · touche pour Waze vers ${vers}`, url: `./?sejour=${x.id}`, tag: "sej-" + x.id, canal: "n_normal" });
   }
   return out;
 }
@@ -460,7 +460,7 @@ function hubEspace(c){
     if (o.lieu) {
       const l = jvLieu(o.lieu);
       if (l) { jvAddTask({ t: String(o.titre).slice(0, 120), sp, lieuId: l.id, lieu: l.g.nom }); try { render(); toast("rappel en arrivant : " + o.titre); } catch (e) {} return true; }
-      try { toast("« maison » n'est pas encore dans vos lieux : rappel pour ce soir"); } catch (e) {}
+      try { toast("« maison » n'est pas encore dans tes lieux : rappel pour ce soir"); } catch (e) {}
       o = Object.assign({}, o, { lieu: null, date: today(), heure: "19:00" });
     }
     const st = spaceState(sp);

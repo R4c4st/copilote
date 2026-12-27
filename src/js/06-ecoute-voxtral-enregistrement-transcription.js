@@ -40,7 +40,7 @@ function startListenSR(opts){
   };
   let srErr = 0;   // hors ligne, la dictée Google ne redémarre plus en boucle
   rec.onend = () => { if (listening && micAwake() && srErr < 3) { try { rec.start(); } catch (e) {} } else if (listening) { listening = false; idle(); if (srErr >= 3) toast("la dictée ne répond pas · réseau ?"); } };
-  rec.onerror = e => { if (e.error === "not-allowed") { listening = false; idle(); toast("autorisez le micro"); } else if (e.error === "network") srErr++; };
+  rec.onerror = e => { if (e.error === "not-allowed") { listening = false; idle(); toast("autorise le micro"); } else if (e.error === "network") srErr++; };
   listening = true; ringState("on"); hint(listenHint(opts)); screenOn(true);
   $("acts").classList.add("show"); $("alt").style.display = "none";
   try { rec.start(); } catch (e) {}
@@ -82,7 +82,7 @@ async function startRec(opts){
   const gen = opts && opts._gen;
   casque = await jvCasqueOuvre();   // lot 51 : le micro des écouteurs, collé à la bouche, s'ils sont là
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
-  catch (e) { jvCasqueRend(casque); idle(); toast("autorisez le micro pour Nestor"); return; }
+  catch (e) { jvCasqueRend(casque); idle(); toast("autorise le micro pour Nestor"); return; }
   if (!micAwake() || gen !== MIC_GEN) { stream.getTracks().forEach(t => t.stop()); jvCasqueRend(casque); return; }   // tu as quitté Jarvis pendant que le micro s'ouvrait
   const V = VOICE = { stream, chunks: [], pcm: [], pcmLen: 0, t0: Date.now(), spoke: false, loud: 0, lastLoud: Date.now(), floor: null, max: 0, opts, casque };
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
@@ -255,7 +255,7 @@ function paintVox(){
   if (!on) return;
   const u = voxUse(), min = u.sec / 60, cap = u.cap || +CFG.vCap || 2;
   $("vUse").innerHTML = (CFG.mkey ? `Ce mois-ci : ${min < 1 ? Math.round(u.sec) + " s" : Math.round(min) + " min"} dictées · ≈ ${eur(u.usd)} sur ${eur(cap)} de plafond.${voxCapped() ? " <b>Plafond atteint : Nestor est repassé sur Google jusqu'au 1er du mois.</b>" : ""}${voxPaused() ? ` <b>En pause jusqu'à ${hm(new Date(voxPaused().until))} : Mistral a refusé (${esc(voxPaused().why)}).</b> Message de Mistral : « ${esc(voxPaused().raw || "aucun")} ». Sauvegarder les réglages relance Voxtral.` : ""}<br>` : "") +
-    `Tarif : 0,0035 $ la minute (≈ 0,35 centime). 10 min de dictée par jour ≈ 1 € par mois. Nestor compte 1 $ = 1 € pour garder de la marge, n'envoie rien si vous n'avez rien dit, et repasse tout seul sur Google quand le plafond approche.`;
+    `Tarif : 0,0035 $ la minute (≈ 0,35 centime). 10 min de dictée par jour ≈ 1 € par mois. Nestor compte 1 $ = 1 € pour garder de la marge, n'envoie rien si tu n'as rien dit, et repasse tout seul sur Google quand le plafond approche.`;
 }
 function startType(){
   typing = true; ringState("on"); hint(""); $("alt").style.display = "none";
@@ -337,7 +337,7 @@ async function nativeSchedule(list){
 }
 async function enablePush(){
   if (NATIVE) {
-    if (!(await lnSetup())) return toast("autorisez les notifications pour Nestor", "réglages", () => tn("openAppSettings"), 8000);
+    if (!(await lnSetup())) return toast("autorise les notifications pour Nestor", "réglages", () => tn("openAppSettings"), 8000);
     LS.set("tempo_push", true); paintPush(); syncReminders(true);
     try { await LN.schedule({ notifications: [{ id: 99, title: jvNom(), body: "Les rappels fonctionnent. Je sonnerai au bon moment.", schedule: { at: new Date(Date.now() + 4000), allowWhileIdle: true }, channelId: "rappels", smallIcon: "ic_stat_tempo" }] }); } catch (e) {}
     toast("rappels activés ✓ — une notification de test arrive", "", null, 6000);
@@ -361,24 +361,24 @@ async function syncReminders(){
       const tag = (sp === "perso" ? "Perso · " : "") + (i.ch ? i.ch : CATS_PRO[i.cat] || "");
       if (i.cat === "rdv") {
         const pre = i.book ? 60 : 30;
-        list.push({ at: new Date(at.getTime() - pre * 60000).toISOString(), title: (i.book ? "Dans 1 h · " : "Dans 30 min · ") + i.title, body: (i.place ? i.place + " · " : tag ? tag + " · " : "") + "touchez pour votre fiche avant d'y aller", url: `./?fiche=${i.id}&sp=${sp}`, tag: i.id + "-" + pre });
+        list.push({ at: new Date(at.getTime() - pre * 60000).toISOString(), title: (i.book ? "Dans 1 h · " : "Dans 30 min · ") + i.title, body: (i.place ? i.place + " · " : tag ? tag + " · " : "") + "touche pour ta fiche avant d'y aller", url: `./?fiche=${i.id}&sp=${sp}`, tag: i.id + "-" + pre });
         if (i.book) list.push({ at: dt(ymd(addDays(-1, new Date(i.due + "T12:00"))), "20:00").toISOString(), title: "Demain " + i.time.replace(":", "h") + " · " + i.title, body: i.place || tag || "réservation", url: `./?fiche=${i.id}&sp=${sp}`, tag: i.id + "-veille" });
       }
-      list.push({ at: at.toISOString(), title: i.title, body: i.wz && i.place ? "touchez pour lancer Waze" : tag || "c'est l'heure", url: i.wz && i.place ? "./?waze=" + encodeURIComponent(i.place) : `./?task=${i.id}&sp=${sp}`, tag: i.id });
+      list.push({ at: at.toISOString(), title: i.title, body: i.wz && i.place ? "touche pour lancer Waze" : tag || "c'est l'heure", url: i.wz && i.place ? "./?waze=" + encodeURIComponent(i.place) : `./?task=${i.id}&sp=${sp}`, tag: i.id });
     }
   }
   const R = RIT(), rs = LS.get("tempo_rit", {}), BR = typeof jvBriefOn === "function" && jvBriefOn();
   try { if (BR) await jvBriefPrep(); } catch (e) {}
   if (R.on || BR) for (let k = 0; k < 8; k++) {
     const d = ymd(addDays(k)), dow = addDays(k).getDay(), bm = BR ? jvBriefNotif(d, "matin") : null, bs = BR ? jvBriefNotif(d, "soir") : null;
-    if (!(k === 0 && rs.matin === d)) list.push({ at: dt(d, R.matin).toISOString(), title: bm ? bm.title : "Votre point du matin", body: bm ? bm.body : "1 minute pour choisir vos 3 priorités", url: R.on ? "./?ritual=matin" : "./", tag: "rit-matin", ...(bm ? { canal: "n_normal", brief: 1 } : {}) });
-    if (dow === 0 && R.on) { if (!(k === 0 && rs.semaine === d)) list.push({ at: dt(d, R.semaine).toISOString(), title: "Votre bilan de la semaine", body: "Le chemin parcouru, en un coup d'œil", url: "./?ritual=semaine", tag: "rit-semaine" }); }
+    if (!(k === 0 && rs.matin === d)) list.push({ at: dt(d, R.matin).toISOString(), title: bm ? bm.title : "Ton point du matin", body: bm ? bm.body : "1 minute pour choisir tes 3 priorités", url: R.on ? "./?ritual=matin" : "./", tag: "rit-matin", ...(bm ? { canal: "n_normal", brief: 1 } : {}) });
+    if (dow === 0 && R.on) { if (!(k === 0 && rs.semaine === d)) list.push({ at: dt(d, R.semaine).toISOString(), title: "Ton bilan de la semaine", body: "Le chemin parcouru, en un coup d'œil", url: "./?ritual=semaine", tag: "rit-semaine" }); }
     if ((dow !== 0 && R.on) || bs) { if (!(k === 0 && rs.soir === d)) list.push({ at: dt(d, R.soir).toISOString(), title: bs ? bs.title : "On ferme la journée ?", body: bs ? bs.body : "1 minute : ce qui est fait, ce qui glisse à demain", url: R.on && dow !== 0 ? "./?ritual=soir" : "./", tag: "rit-soir", ...(bs ? { canal: "n_normal", brief: 1 } : {}) }); }
   }
   try { if (typeof jvRappelsEnPlus === "function") list.push(...jvRappelsEnPlus()); } catch (e) {}
   /* colis : 2 jours après l'arrivée, la veille de la date limite et le dernier jour (une seule fois par jour) */
   for (const c of colisOpen()) {
-    const body = [c.code ? "code " + fmtCode(c.code) : "", c.place].filter(Boolean).join(" · ") || "touchez pour voir le colis", url = "./?colis=" + c.id, days = new Set();
+    const body = [c.code ? "code " + fmtCode(c.code) : "", c.place].filter(Boolean).join(" · ") || "touche pour voir le colis", url = "./?colis=" + c.id, days = new Set();
     const slots = [[ymd(addDays(2, new Date(c.firstAt))), "18:00", "b"]];
     if (c.until) slots.unshift([ymd(addDays(-1, new Date(c.until + "T12:00"))), "18:00", "a"], [c.until, "09:00", "z"]);
     for (const [d, t, k] of slots) {
@@ -457,7 +457,7 @@ async function ritMatin(){
       const sys = `Tu prépares le point du matin de ${myName()} (il faut peu de choix, clairs, et un ordre). Il est ${WD[d.getDay()]} ${nowHM()}.
 QUI IL EST : ${CFG.profile}
 Choisis ses 3 PRIORITÉS du jour parmi les tâches (les plus importantes, urgentes ou qui débloquent quelqu'un) et place chacune à une heure réaliste DANS un créneau libre (évite les événements). Garde une tâche qui a déjà une heure à cette heure-là. ${isWE() ? "C'est le WEEK-END : uniquement de la vie perso (enfants, famille, amis, maison). Aucun ton boulot, rythme tranquille." : "Pro en journée, perso plutôt en fin de journée sauf urgence."}
-Réponds UNIQUEMENT en JSON : {"msg":"une phrase courte et encourageante, vouvoiement à la manière de Jarvis (« monsieur » au plus une fois, pas d'exclamation), sans emoji","plan":[{"id":"…","time":"HH:MM","why":"5 mots max"}]}`;
+Réponds UNIQUEMENT en JSON : {"msg":"une phrase courte et encourageante, tutoiement à la manière de Jarvis (jamais « monsieur », pas d'exclamation), sans emoji","plan":[{"id":"…","time":"HH:MM","why":"5 mots max"}]}`;
       const usr = `CRÉNEAUX LIBRES : ${slots.map(([s, e]) => pad(Math.floor(s / 60)) + ":" + pad(s % 60) + "-" + pad(Math.floor(e / 60)) + ":" + pad(e % 60)).join(", ") || "aucun"}
 ÉVÉNEMENTS : ${evs.filter(e => !e.tempo).map(e => (e.allDay ? "journée" : hm(e.s) + "-" + hm(e.e)) + " " + e.title).join(" | ") || "aucun"}
 TÂCHES :
@@ -474,13 +474,13 @@ ${cand.slice(0, 40).map(({ i, sp }) => `- id=${i.id} [${sp}] u${i.u} ${i.title}$
   }
   const byId = Object.fromEntries(allOpen().map(x => [x.i.id, x]));
   RITUAL.plan = (plan.plan || []).filter(p => byId[p.id]).slice(0, 3).map(p => Object.assign({}, p, byId[p.id]));
-  const evHtml = evs.filter(e => !e.tempo).length ? evs.filter(e => !e.tempo).map(e => `<div class="it" style="padding:8px 0"><span class="dot" style="opacity:.5"></span><div class="tx"><div class="tt" style="font-size:15px">${esc(e.title)}</div><div class="sub">${e.allDay ? "toute la journée" : hm(e.s) + " – " + hm(e.e)}</div></div></div>`).join("") : `<p class="small">${gOn() ? "rien dans votre agenda aujourd'hui." : "connectez Google Agenda pour voir votre journée ici."}</p>`;
+  const evHtml = evs.filter(e => !e.tempo).length ? evs.filter(e => !e.tempo).map(e => `<div class="it" style="padding:8px 0"><span class="dot" style="opacity:.5"></span><div class="tx"><div class="tt" style="font-size:15px">${esc(e.title)}</div><div class="sub">${e.allDay ? "toute la journée" : hm(e.s) + " – " + hm(e.e)}</div></div></div>`).join("") : `<p class="small">${gOn() ? "rien dans ton agenda aujourd'hui." : "connecte Google Agenda pour voir ta journée ici."}</p>`;
   $("ritBody").innerHTML = `
     <div class="ritH">${hello}</div>
     <p class="ritMsg">${esc(plan.msg || "")}</p>
-    <div class="lab">Vos 3 priorités</div>
-    ${RITUAL.plan.length ? RITUAL.plan.map((p, n) => `<div class="it u${p.i.u}" data-rp="${n}"><span class="ritN">${n + 1}</span><div class="tx"><div class="tt">${esc(p.i.title)}</div><div class="sub">${p.time && /^\d\d:\d\d$/.test(String(p.time)) ? p.time.replace(":", "h") : "dès que possible"}${p.why ? " · " + esc(p.why) : ""}${p.sp === "perso" ? " · perso" : ""}</div></div><button class="ritF" data-rf="${n}">focus</button></div>`).join("") : `<p class="small">aucune tâche en attente. vous pouvez dicter ce qui vous passe par la tête.</p>`}
-    <div class="lab">Votre agenda aujourd'hui</div>${evHtml}
+    <div class="lab">Tes 3 priorités</div>
+    ${RITUAL.plan.length ? RITUAL.plan.map((p, n) => `<div class="it u${p.i.u}" data-rp="${n}"><span class="ritN">${n + 1}</span><div class="tx"><div class="tt">${esc(p.i.title)}</div><div class="sub">${p.time && /^\d\d:\d\d$/.test(String(p.time)) ? p.time.replace(":", "h") : "dès que possible"}${p.why ? " · " + esc(p.why) : ""}${p.sp === "perso" ? " · perso" : ""}</div></div><button class="ritF" data-rf="${n}">focus</button></div>`).join("") : `<p class="small">aucune tâche en attente. tu peux dicter ce qui te passe par la tête.</p>`}
+    <div class="lab">Ton agenda aujourd'hui</div>${evHtml}
     <div class="foot"><div class="l"><button id="ritLater">plus tard</button></div><button class="ok" id="ritGo">${RITUAL.plan.length ? "c'est parti" : "OK"}</button></div>`;
 }
 async function ritSoir(){
@@ -492,7 +492,7 @@ async function ritSoir(){
   }
   RITUAL.left = left;
   let msg = done.length ? `${done.length} chose${done.length > 1 ? "s" : ""} réglée${done.length > 1 ? "s" : ""} aujourd'hui.` : "Journée sans case cochée : ça arrive, demain on repart.";
-  if (CFG.key && (done.length || left.length)) { try { msg = await claudeText(`Tu fais le bilan du soir de ${myName()} en UNE phrase de 20 mots max : reconnais ce qu'il a fait (concret), dédramatise ce qui reste. Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark (« monsieur » au plus une fois, jamais son prénom, pas d'exclamation), sobre et attentionné, sans emoji, sans flatterie.`, `FAIT : ${done.map(x => x.i.title).join(" ; ") || "rien"}\nRESTE : ${left.map(x => x.i.title).join(" ; ") || "rien"}`, 120); } catch (e) {} }
+  if (CFG.key && (done.length || left.length)) { try { msg = await claudeText(`Tu fais le bilan du soir de ${myName()} en UNE phrase de 20 mots max : reconnais ce qu'il a fait (concret), dédramatise ce qui reste. Tutoiement, à la manière de Jarvis, le majordome de Tony Stark (jamais « monsieur » ni de vouvoiement, pas d'exclamation), sobre et attentionné, sans emoji, sans flatterie.`, `FAIT : ${done.map(x => x.i.title).join(" ; ") || "rien"}\nRESTE : ${left.map(x => x.i.title).join(" ; ") || "rien"}`, 120); } catch (e) {} }
   $("ritBody").innerHTML = `
     <div class="ritH">On ferme la journée</div>
     <p class="ritMsg">${esc(msg)}</p>
@@ -510,15 +510,15 @@ async function ritSemaine(){
   const total = sp2.pro + sp2.perso, mx = Math.max(1, ...days);
   const top = Object.entries(byCh).sort((a, b) => b[1] - a[1]).slice(0, 4);
   let msg = total ? `${total} chose${total > 1 ? "s" : ""} réglée${total > 1 ? "s" : ""} cette semaine.` : "Semaine calme côté cases cochées. On relance lundi, une chose à la fois.";
-  if (CFG.key && total) { try { msg = await claudeText(`Tu fais le bilan de la semaine de ${myName()} en 2 phrases courtes (35 mots max) : ce qui avance bien, puis un seul conseil concret pour la semaine prochaine (par ex. sur les tâches repoussées ou l'équilibre pro/perso). Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark (« monsieur » au plus une fois, jamais son prénom, pas d'exclamation), direct, bienveillant, sans emoji.`, `Réglées : ${total} (pro ${sp2.pro}, perso ${sp2.perso}). Par chantier/thème : ${top.map(([k, v]) => k + " " + v).join(", ")}. Repoussées plusieurs fois : ${stuck.map(i => i.title).join(" ; ") || "aucune"}.`, 160); } catch (e) {} }
+  if (CFG.key && total) { try { msg = await claudeText(`Tu fais le bilan de la semaine de ${myName()} en 2 phrases courtes (35 mots max) : ce qui avance bien, puis un seul conseil concret pour la semaine prochaine (par ex. sur les tâches repoussées ou l'équilibre pro/perso). Tutoiement, à la manière de Jarvis, le majordome de Tony Stark (jamais « monsieur » ni de vouvoiement, pas d'exclamation), direct, bienveillant, sans emoji.`, `Réglées : ${total} (pro ${sp2.pro}, perso ${sp2.perso}). Par chantier/thème : ${top.map(([k, v]) => k + " " + v).join(", ")}. Repoussées plusieurs fois : ${stuck.map(i => i.title).join(" ; ") || "aucune"}.`, 160); } catch (e) {} }
   const lbl = Array.from({ length: 7 }, (_, k) => WD[addDays(k - 6).getDay()].slice(0, 1).toUpperCase());
   $("ritBody").innerHTML = `
-    <div class="ritH">Votre semaine</div>
+    <div class="ritH">Ta semaine</div>
     <p class="ritMsg">${esc(msg)}</p>
     <div class="bars">${days.map((v, k) => `<div class="bar"><i style="height:${Math.round(8 + 80 * v / mx)}px;opacity:${v ? 1 : .25}"></i><b>${v || ""}</b><span>${lbl[k]}</span></div>`).join("")}</div>
     <div class="two" style="margin-top:20px"><div><div class="lab">Pro</div><div class="ritBig">${sp2.pro}</div></div><div><div class="lab">Perso</div><div class="ritBig">${sp2.perso}</div></div></div>
-    ${STARS.length ? `<p class="small" style="margin-top:14px">votre constellation : ${STARS.length} étoile${STARS.length > 1 ? "s" : ""} dorée${STARS.length > 1 ? "s" : ""} allumée${STARS.length > 1 ? "s" : ""} depuis lundi. elle repart de zéro lundi matin.</p>` : ""}
-    ${top.length ? `<div class="lab">Là où vous avez avancé</div><p style="font-size:15px;line-height:1.7">${top.map(([k, v]) => `${esc(k)} · ${v}`).join("<br>")}</p>` : ""}
+    ${STARS.length ? `<p class="small" style="margin-top:14px">ta constellation : ${STARS.length} étoile${STARS.length > 1 ? "s" : ""} dorée${STARS.length > 1 ? "s" : ""} allumée${STARS.length > 1 ? "s" : ""} depuis lundi. elle repart de zéro lundi matin.</p>` : ""}
+    ${top.length ? `<div class="lab">Là où tu as avancé</div><p style="font-size:15px;line-height:1.7">${top.map(([k, v]) => `${esc(k)} · ${v}`).join("<br>")}</p>` : ""}
     ${stuck.length ? `<div class="lab">Repoussées plusieurs fois</div>` + stuck.slice(0, 5).map(i => `<div class="it u${i.u}"><span class="dot"></span><div class="tx"><div class="tt">${esc(i.title)}</div><div class="sub">reportée ${i.ppN} fois</div></div></div>`).join("") : ""}
     <div class="foot"><div class="l"></div><button class="ok" id="ritGo">nouvelle semaine</button></div>`;
 }
@@ -572,7 +572,7 @@ async function startFocus(id, sp, minutes){
   clearInterval(focT); focT = setInterval(focTick, 250); focTick();
   const fallback = { appel: "Chercher le numéro et poser le pouce sur « appeler ».", mail: "Ouvrir le brouillon et écrire juste la première phrase.", message: "Ouvrir la conversation et taper le premier mot.", rdv: "Noter sur quoi être prêt, en une ligne.", materiel: "Lister les 3 références nécessaires.", facture: "Ouvrir l'appli de la banque, rien de plus." };
   let step = fallback[it.cat] || "Prendre 2 minutes : écrire la toute première action, la plus petite possible.";
-  if (CFG.key) { try { step = await claudeText(`Donne à ${myName()} UN tout premier pas, concret et physique, faisable en 2 minutes maximum, pour démarrer cette tâche sans réfléchir. Une seule phrase, 15 mots max, à l'impératif et au vouvoiement (« Ouvrez… », « Notez… »), sans emoji ni exclamation.`, `Tâche : ${it.title}${it.ch ? " (" + it.ch + ")" : ""}${it.note ? " — " + it.note : ""}`, 80); } catch (e) {} }
+  if (CFG.key) { try { step = await claudeText(`Donne à ${myName()} UN tout premier pas, concret et physique, faisable en 2 minutes maximum, pour démarrer cette tâche sans réfléchir. Une seule phrase, 15 mots max, à l'impératif et au tutoiement (« Ouvre… », « Note… »), sans emoji ni exclamation.`, `Tâche : ${it.title}${it.ch ? " (" + it.ch + ")" : ""}${it.note ? " — " + it.note : ""}`, 80); } catch (e) {} }
   if (FOC && FOC.id === id) $("fStep").textContent = step;
 }
 function focTick(){

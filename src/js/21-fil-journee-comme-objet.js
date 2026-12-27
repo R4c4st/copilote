@@ -5,7 +5,7 @@
      à rattraper : orange ; « dès que j'ai un moment » : un point creux là où Nestor l'a posé ; à caser : des perles au bout du fil
    - l'élasticité : ce qui est souple et que l'heure a dépassé glisse seul au prochain trou (on le voit glisser)
    - le geste imprévu : on tire le curseur vers la droite (« je suis pris jusqu'à 12 h ») et le souple se décale
-   - les piliers : ce qu'il doit s'obliger à faire ; protégés, jamais perdus en silence ; « parole envers vous-même »
+   - les piliers : ce qu'il doit s'obliger à faire ; protégés, jamais perdus en silence ; « parole envers toi-même »
    - la phrase de Nestor se lit sur le fil ; « ensuite » remplace matin / après-midi / soir ; colis, liste et mémos passent au tiroir
    - retour à l'ancien accueil d'une case dans les réglages
    ====================================================================== */
@@ -53,7 +53,7 @@ function filTrou(from, min, day, sauf){
 }
 /* l'élasticité : le souple que l'heure a dépassé (de 20 min) glisse au prochain trou du jour ; les rendez-vous, l'heure fixe et l'urgent restent */
 function filGlisse(){
-  if (!filOn() || !filElast()) return [];
+  if (!filOn() || !filElast() || l1Susp()) return [];   // lot 1 : suspendu, rien ne glisse tout seul
   const n = Date.now(), t = today(), h = nowHM();
   if (h < "08:00" || h > "20:30") return [];
   if (document.querySelector(".sheet.show")) return [];   // jamais pendant qu'il modifie quelque chose
@@ -118,11 +118,11 @@ function filPhrase(){
   const avenir = [...D.timed.filter(i => !D.estAuj || i.time >= h).map(i => ({ i, t: filMs(day, i.time) })), ...D.libres.map(i => ({ i, t: BM.prevu[i.id] }))].sort((a, b) => a.t - b.t);
   const nb = k => k <= 10 ? NB_F[k] : String(k), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   if (!D.estAuj) {
-    if (!avenir.length && !D.flott.length) return "Demain s'annonce dégagé, monsieur.";
+    if (!avenir.length && !D.flott.length) return "Demain s'annonce dégagé.";
     return `Demain : ${avenir.length ? `${filCourt(avenir[0].i.title)} à ${filHFr(filHM(avenir[0].t))}` : `${nb(D.flott.length)} chose${D.flott.length > 1 ? "s" : ""} à caser`}${avenir.length > 1 ? `, puis ${nb(avenir.length - 1)} autre${avenir.length > 2 ? "s" : ""}` : ""}.`;
   }
   const reste = avenir.length + D.flott.length + D.retard.length;
-  if (!reste) return D.faits.length ? `Tout est réglé, monsieur. ${cap(nb(D.faits.length))} étoile${D.faits.length > 1 ? "s" : ""} sur le fil aujourd'hui.` : "Journée dégagée, monsieur.";
+  if (!reste) return D.faits.length ? `Tout est réglé. ${cap(nb(D.faits.length))} étoile${D.faits.length > 1 ? "s" : ""} sur le fil aujourd'hui.` : "Journée dégagée.";
   // le premier trou d'au moins une heure (rendez-vous, agenda, imprévus et choses à heure fixe comptent)
   const occ = [...D.busy, ...D.imp, ...D.timed.map(i => ({ s: filMs(day, i.time), e: filMs(day, i.time) + 30 * 60e3 })), ...D.libres.map(i => ({ s: BM.prevu[i.id], e: BM.prevu[i.id] + 25 * 60e3 }))].sort((a, b) => a.s - b.s);
   let a = Math.max(n, filMs(day, "08:30")), trou = 0; const finJ = filMs(day, "19:30");
@@ -137,7 +137,7 @@ function filPhrase(){
   if (trou && D.flott.length && (!fixe || trou > fixe.t || !ratt)) parts.push(`un trou à ${filHFr(filHM(Math.ceil(trou / 900e3) * 900e3))} pour ${filCourt(D.flott[0].title)}`);
   else if (D.flott.length + D.libres.length && parts.length < 2) parts.push(`${nb(D.flott.length + D.libres.length)} chose${D.flott.length + D.libres.length > 1 ? "s" : ""} à caser`);
   let p = parts.length ? cap(parts.slice(0, 2).join(parts.length > 2 ? ", " : (ratt && fixe ? ", " : " ; "))) + "." : "";
-  if (pil && p.length < 70) p += ` Votre pilier : ${filCourt(pil.title)}.`;
+  if (pil && p.length < 70) p += ` Ton pilier : ${filCourt(pil.title)}.`;
   else { const g = S.items.filter(i => !i.done && i.glisse && i.due === today() && ymd(new Date(i.glisse.t)) === today()).length; if (g && p.length < 70) p += g === 1 ? " Une chose a glissé, rien d'irréparable." : ` ${cap(nb(g))} choses ont glissé, rien d'irréparable.`; }
   return p.trim() || localPoint();
 }
@@ -240,7 +240,7 @@ function filCaser(){
   const D = filDonnees(today()), L = [...D.retard, ...D.flott].filter(i => !i.time);
   if (!L.length) return;
   let sh = $("filSh"); if (!sh) { sh = document.createElement("div"); sh.className = "sheet"; sh.id = "filSh"; document.body.appendChild(sh); }
-  sh.innerHTML = `<div class="lab" style="margin-top:0">À caser</div><p class="small" style="margin:4px 0 10px">Rien n'a d'heure ici. Je peux les poser dans vos prochains trous ; elles glisseront d'elles-mêmes si la journée bouge.</p>
+  sh.innerHTML = `<div class="lab" style="margin-top:0">À caser</div><p class="small" style="margin:4px 0 10px">Rien n'a d'heure ici. Je peux les poser dans tes prochains trous ; elles glisseront d'elles-mêmes si la journée bouge.</p>
     ${L.map(i => `<div class="promL" data-id="${esc(i.id)}"><div class="tx"><b>${i.pilier ? "◆ " : ""}${esc(i.title)}</b><span class="small">${i.due && i.due < today() ? "en retard" : i.moment === "maison" ? "en rentrant" : "sans heure"}</span></div><div class="promB"><button data-a="poser">poser</button></div></div>`).join("")}
     <div class="lnRepB" style="margin-top:14px"><button id="filTout">tout poser pour moi</button></div>`;
   const pose = it => { const st = S; it.moment = "libre"; delete it.time; if (!it.due || it.due < today()) it.due = today(); it.notified = false; };
@@ -284,7 +284,7 @@ JV_LOCAL.imprevu = async x => {
   const r = filImprevu(fin, x.quoi || "imprévu"); setTimeout(() => { try { render(); } catch (e) {} }, 50);
   return { ok: filImprevuDit(r, fin), decale: r.bouges.map(b => `${b.it.title} → ${b.it.time}`), reste_fixe: r.restent.map(i => `${i.title} (${i.time})`) };
 };
-JV_ATTENTE.imprevu = "je réorganise votre journée…";
+JV_ATTENTE.imprevu = "je réorganise ta journée…";
 try { if (!JV_AGENTS.secretaire.outils.includes("imprevu")) JV_AGENTS.secretaire.outils.push("imprevu"); } catch (e) {}
 
 /* ---------- les branchements ---------- */
@@ -325,7 +325,7 @@ try { if (!JV_AGENTS.secretaire.outils.includes("imprevu")) JV_AGENTS.secretaire
 { const f = bmChips; bmChips = function(it){ const r = f.apply(this, arguments); try { filChips(it); } catch (e) {} return r; }; }
 { const f = promFeuille; promFeuille = function(){
     const r = f.apply(this, arguments);
-    try { const s = filPiliers(), sc = $("promSh") && $("promSh").querySelector(".promSc"); if (sc && s.n) sc.insertAdjacentHTML("afterend", `<p class="small filPilS">◆ Parole envers vous-même : <b>${s.t} sur ${s.n}</b> piliers tenus cette semaine</p>`); } catch (e) {}
+    try { const s = filPiliers(), sc = $("promSh") && $("promSh").querySelector(".promSc"); if (sc && s.n) sc.insertAdjacentHTML("afterend", `<p class="small filPilS">◆ Parole envers toi-même : <b>${s.t} sur ${s.n}</b> piliers tenus cette semaine</p>`); } catch (e) {}
     return r;
   }; }
 { const f = lecRegPeint; lecRegPeint = async function(){ const r = await f.apply(this, arguments); try { $("filChk").checked = filOn(); $("filElChk").checked = filElast(); } catch (e) {} return r; }; }
@@ -425,7 +425,7 @@ function filVecuJour(){
     } catch (e) {}
     return r;
   }; }
-{ const f = whenLabel; whenLabel = function(i){ const s = f.apply(this, arguments); try { if (i && !i.done && i.moment === "gare") return "✦ en vous garant" + (s ? " · " + s : ""); } catch (e) {} return s; }; }
+{ const f = whenLabel; whenLabel = function(i){ const s = f.apply(this, arguments); try { if (i && !i.done && i.moment === "gare") return "✦ en te garant" + (s ? " · " + s : ""); } catch (e) {} return s; }; }
 /* ce que le téléphone dira en montant en voiture, et en se garant */
 var FILM = { sig: "", tm: null };
 function filMomentsPlanifie(){ if (!filNV43() || FILM.tm) return; FILM.tm = setTimeout(() => { FILM.tm = null; filMomentsSync().catch(() => {}); }, 3000); }
@@ -435,8 +435,8 @@ async function filMomentsSync(){
   const ap = tous.filter(i => i.cat === "appel" && (!i.due || i.due <= t)).sort((a, b) => (+b.u - +a.u) || ((a.time || "99").localeCompare(b.time || "99")));
   const ga = tous.filter(i => i.moment === "gare" && (!i.due || i.due <= t));
   const on = filRouteOn();
-  const route = on && ap.length ? { t: ap.length === 1 ? "Sur la route, un appel possible" : `Sur la route, ${ap.length} appels possibles`, x: ap.slice(0, 3).map(i => i.title).join(" · ") + (ap.length > 3 ? ` · +${ap.length - 3}` : ""), u: "./" } : { t: "", x: "" };
-  const gare = on && ga.length ? { t: "Garé, monsieur", x: ga.slice(0, 4).map(i => i.title).join(" · "), u: ga.length === 1 ? `./?task=${ga[0].id}&sp=${(spaceState("pro").items || []).includes(ga[0]) ? "pro" : "perso"}` : "./" } : { t: "", x: "" };
+  const route = on && ap.length && !l1Susp() ? { calme: l1CalmeTxt(), t: ap.length === 1 ? "Sur la route, un appel possible" : `Sur la route, ${ap.length} appels possibles`, x: ap.slice(0, 3).map(i => i.title).join(" · ") + (ap.length > 3 ? ` · +${ap.length - 3}` : ""), u: "./" } : { t: "", x: "" };
+  const gare = on && ga.length ? { t: "Garé", x: ga.slice(0, 4).map(i => i.title).join(" · "), u: ga.length === 1 ? `./?task=${ga[0].id}&sp=${(spaceState("pro").items || []).includes(ga[0]) ? "pro" : "perso"}` : "./" } : { t: "", x: "" };
   const sig = JSON.stringify([route, gare]); if (sig === FILM.sig) return;
   const r = await tn("filMoments", { route: JSON.stringify(route), gare: JSON.stringify(gare) });
   if (r && r.ok) FILM.sig = sig;

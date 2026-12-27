@@ -252,6 +252,7 @@ async function moPasse(main){
 }
 /* la passe toute seule : appli ouverte et au premier plan, en charge, hors conversation, au plus une fois par 24 h */
 async function moTick(){
+  if (l1Susp()) return;
   try {
     if (CFG.memoAuto !== false && !MOR.busy && !document.hidden && MEM.key && CFG.key && navigator.onLine !== false
       && !JV.busy && !cvVisible() && !(typeof jvFcOn === "function" && jvFcOn()) && Date.now() - (JV.at || 0) > 10 * 60e3) {
@@ -267,7 +268,7 @@ function moRecap(force){
   if (!force && Date.now() - (LS.get(MO_RECAP, 0) || 0) < 7 * 864e5) return false;
   if (regVu("memoire")) return false;
   LS.set(MO_RECAP, Date.now());
-  toast(`Le mémorialiste a ${A.length} proposition${A.length > 1 ? "s" : ""} pour votre mémoire`, "voir", moVoir, 9000);
+  toast(`Le mémorialiste a ${A.length} proposition${A.length > 1 ? "s" : ""} pour ta mémoire`, "voir", moVoir, 9000);
   return true;
 }
 /* ouvrir Mémoire sur sa rubrique (les rubriques des réglages sont repliées) */
@@ -321,7 +322,7 @@ async function moDecide(lotId, pi, oui, texte){
   }
   if (typeof texte === "string") { const t = moCut(texte, q.ty === "profil" ? 140 : 400); if (t.length < 3) { toast("le texte est vide"); return null; } if (t !== q.t) { q.t = t; q.mod = 1; } }
   const r = await moApplique(q);
-  if (r.st === "pleine") { toast(q.ty === "skill" ? "trop de skills : retirez-en un d'abord" : q.ty === "lexique" ? "le lexique est plein : retirez-y un mot d'abord" : `la rubrique « ${MO_SEC_NOM[q.sec]} » est pleine : retirez-y une ligne d'abord`); return "pleine"; }
+  if (r.st === "pleine") { toast(q.ty === "skill" ? "trop de skills : retires-en un d'abord" : q.ty === "lexique" ? "le lexique est plein : retires-y un mot d'abord" : `la rubrique « ${MO_SEC_NOM[q.sec]} » est pleine : retires-y une ligne d'abord`); return "pleine"; }
   if (r.st === "existe") { q.st = "perimee"; q.dec = Date.now(); await moEcrit(lotId, lot); toast("déjà connu : proposition retirée"); try { paintMem(); } catch (e) {} return "perimee"; }
   if (r.st === "perimee") { q.st = "perimee"; q.dec = Date.now(); await moEcrit(lotId, lot); toast("ce souvenir a changé depuis : proposition retirée"); try { paintMem(); } catch (e) {} return "perimee"; }
   q.st = "ok"; q.dec = Date.now(); await moEcrit(lotId, lot);
@@ -341,11 +342,11 @@ function moPaint(){
   if (!MEM.key) { box.innerHTML = ""; return; }
   const S2 = s => esc(String(s == null ? "" : s)), st = moEtat(), A = moAttente(), prof = moProfilS(), arch = moArchives();
   const quand = t => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " à");
-  const etat = MOR.busy ? "je relis votre mémoire…" : (st.at ? `dernière relecture le ${quand(st.at)}${st.rien ? " · rien de neuf" : ` · ${st.n || 0} proposition${(st.n || 0) > 1 ? "s" : ""}`}${st.usd >= 0.005 ? " · " + cvMoney(st.usd) : ""}` : "pas encore relue") + (st.err && (st.essai || 0) > (st.at || 0) ? ` · dernier essai : ${S2(st.err)}` : "");
+  const etat = MOR.busy ? "je relis ta mémoire…" : (st.at ? `dernière relecture le ${quand(st.at)}${st.rien ? " · rien de neuf" : ` · ${st.n || 0} proposition${(st.n || 0) > 1 ? "s" : ""}`}${st.usd >= 0.005 ? " · " + cvMoney(st.usd) : ""}` : "pas encore relue") + (st.err && (st.essai || 0) > (st.at || 0) ? ` · dernier essai : ${S2(st.err)}` : "");
   const cible = r => MEM.items.get(r.id);
   const carte = ({ l, p }) => {
     const n = (p.refs || []).length;
-    const head = p.ty === "ajouter" ? `Ajouter · ${p.d}` : p.ty === "corriger" ? "Corriger" : p.ty === "fusionner" ? `Fusionner ${n} souvenirs` : p.ty === "archiver" ? `Archiver ${n > 1 ? n + " souvenirs" : "un souvenir"}` : p.ty === "skill" ? "Skill · une demande qui revient" : p.ty === "lexique" ? "Lexique · un mot à vous" : `Fiche · ${MO_SEC_NOM[p.sec] || p.sec}${p.old ? " · remplace une ligne" : ""}`;
+    const head = p.ty === "ajouter" ? `Ajouter · ${p.d}` : p.ty === "corriger" ? "Corriger" : p.ty === "fusionner" ? `Fusionner ${n} souvenirs` : p.ty === "archiver" ? `Archiver ${n > 1 ? n + " souvenirs" : "un souvenir"}` : p.ty === "skill" ? "Skill · une demande qui revient" : p.ty === "lexique" ? "Lexique · un mot à toi" : `Fiche · ${MO_SEC_NOM[p.sec] || p.sec}${p.old ? " · remplace une ligne" : ""}`;
     const avant = (p.refs || []).map(r => { const i = cible(r); return `<div class="sub" style="margin:2px 0">${i ? (p.ty === "archiver" ? "" : "avant : ") + S2(String(i.t).slice(0, 220)) : "(ce souvenir n'existe plus)"}</div>`; }).join("") + (p.old ? `<div class="sub" style="margin:2px 0">avant : ${S2(p.old)}</div>` : "");
     const ed = MOR.edit === l.id + "|" + p.i;
     const corps = ed ? `<textarea class="moEd" rows="3">${S2(p.t)}</textarea>` : p.t ? `<div class="moT">${S2(p.t)}</div>` : "";
@@ -358,9 +359,9 @@ function moPaint(){
   const props = A.length ? [...sem.keys()].sort().reverse().map(k => `<div class="sub" style="margin-top:12px">${k === cette ? "cette semaine" : "semaine du " + k.slice(8, 10) + "/" + k.slice(5, 7)} · ${sem.get(k).length}</div>` + sem.get(k).map(carte).join("")).join("") : `<p class="small" style="margin:6px 0">Rien à valider.</p>`;
   const nL = MO_SEC.reduce((a, [k]) => a + prof[k].length, 0);
   const fiche = `<details id="moFiche" style="margin-top:12px"${MOR.ficheOuverte ? " open" : ""}><summary class="small">Ma fiche · ${nL} ligne${nL > 1 ? "s" : ""}</summary>` + MO_SEC.map(([k, nom]) => `<div class="sub" style="margin-top:10px">${nom}</div>` + (prof[k].length ? prof[k].map((x, j) => `<p class="small" style="margin:4px 0">${S2(x.t)} <button data-mof="${k}|${j}" style="margin-left:10px">retirer</button></p>`).join("") : `<p class="small" style="margin:4px 0;opacity:.6">—</p>`)).join("")
-    + `<div class="foot" style="margin-top:10px;gap:8px"><select id="moSec" style="width:auto">${MO_SEC.map(([k, nom]) => `<option value="${k}">${nom}</option>`).join("")}</select><button class="ok" id="moAddGo">ajouter</button></div><input id="moAdd" placeholder="une ligne courte, dans vos mots" maxlength="140"></details>`;
+    + `<div class="foot" style="margin-top:10px;gap:8px"><select id="moSec" style="width:auto">${MO_SEC.map(([k, nom]) => `<option value="${k}">${nom}</option>`).join("")}</select><button class="ok" id="moAddGo">ajouter</button></div><input id="moAdd" placeholder="une ligne courte, dans tes mots" maxlength="140"></details>`;
   const archives = arch.length ? `<details id="moArch" style="margin-top:8px"${MOR.archOuverte ? " open" : ""}><summary class="small">Archivés · ${arch.length}</summary>${arch.map(o => `<p class="small" style="margin:6px 0">${S2(String(o.t).slice(0, 220))} <button data-mor="${o.id}" style="margin-left:10px">remettre</button></p>`).join("")}</details>` : "";
-  box.innerHTML = `<p class="small" style="margin-top:0">Il relit votre journal et vos souvenirs, ici sur le téléphone, et vous propose quoi ajouter, corriger, fusionner ou archiver. Rien ne change sans vous. Jamais de mot de passe, de code ni de numéro.</p>
+  box.innerHTML = `<p class="small" style="margin-top:0">Il relit ton journal et tes souvenirs, ici sur le téléphone, et te propose quoi ajouter, corriger, fusionner ou archiver. Rien ne change sans toi. Jamais de mot de passe, de code ni de numéro.</p>
     <p class="small" id="moEtat" style="margin:4px 0">${etat}</p>
     <div class="lab" style="margin-top:10px;font-size:13px">À valider${A.length ? " · " + A.length : ""}</div>${props}${fiche}${archives}
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="moAuto" style="width:auto"${CFG.memoAuto !== false ? " checked" : ""}> relire tout seul, une fois par jour, quand le téléphone charge et que Nestor est ouvert</label>
@@ -389,7 +390,7 @@ function moPaint(){
   $("moAuto").onchange = e => { CFG.memoAuto = !!e.target.checked; saveCfg(); };
   $("moGo").onclick = async () => {
     const r = await moPasse(true);
-    if (r.st === "ok") toast(r.n ? `${r.n} proposition${r.n > 1 ? "s" : ""} à valider` : "rien à proposer : votre mémoire est en ordre");
+    if (r.st === "ok") toast(r.n ? `${r.n} proposition${r.n > 1 ? "s" : ""} à valider` : "rien à proposer : ta mémoire est en ordre");
     else if (r.st === "rien") toast("rien de neuf depuis la dernière relecture");
     else if (r.st === "plafond") toast(`plafond du mois atteint (${cvMoney(cvCap())})`);
     else if (r.st === "sans clé") toast("il faut la clé Claude dans les réglages");
@@ -516,7 +517,7 @@ function pfPaint(){
   const maxU = Math.max(0.0001, ...S.L.map(x => x.u)), maxP = Math.max(1, ...S.L.map(x => x.p90 || 0));
   const proj = `<div class="pfAl">ce mois : <b>${cvMoney(pr.usd)}</b> sur ${cvMoney(pr.cap)} · fin de mois prévue <b>${cvMoney(pr.fin)}</b> (${pr.pct} %)</div>
     <div class="pfBar" aria-hidden="true"><i style="width:${Math.min(100, pr.usd / pr.cap * 100).toFixed(1)}%"></i><b style="left:${Math.min(99, pr.pct)}%"></b></div>
-    <p class="small" style="margin:2px 0 8px">${pr.deja ? "plafond atteint : Nestor se tait jusqu'au mois prochain (ou montez le plafond ci-dessus)" : pr.jourPlein ? `à ce rythme, le plafond sera atteint vers le ${pr.jourPlein}` : "à ce rythme, le plafond tient"} · rythme ${cvMoney(pr.rythme)} par jour (${S2(pr.base)})</p>`;
+    <p class="small" style="margin:2px 0 8px">${pr.deja ? "plafond atteint : Nestor se tait jusqu'au mois prochain (ou monte le plafond ci-dessus)" : pr.jourPlein ? `à ce rythme, le plafond sera atteint vers le ${pr.jourPlein}` : "à ce rythme, le plafond tient"} · rythme ${cvMoney(pr.rythme)} par jour (${S2(pr.base)})</p>`;
   const al = A.length ? A.map(a => `<div class="pfAl" data-pfa="${a.k}">${S2(a.t)} <span>· ${S2(a.d)}</span></div>`).join("") : `<p class="small" style="margin:4px 0">Rien à signaler.</p>`;
   const lignes = S.L.length ? S.L.map(x => `<div class="pfR" data-pfc="${S2(x.k)}"><div class="pfH"><span class="pfN">${S2(x.k)}${x.h ? " <span class=\"pfV\">· hors plafond</span>" : ""}</span><span class="pfV">${x.n} · ${x.med != null ? pfSec(x.med) + " / " + pfSec(x.p90) : "—"}</span><span class="pfV">${cvMoney(x.u)}</span></div>
       <div class="pfBar" aria-hidden="true"><i style="width:${(x.u / maxU * 100).toFixed(1)}%"></i></div>${x.p90 != null ? `<div class="pfBar lat" aria-hidden="true"><i style="width:${(x.p90 / maxP * 100).toFixed(1)}%"></i></div>` : ""}</div>`).join("")
@@ -529,10 +530,10 @@ function pfPaint(){
   box.innerHTML = `<p class="small" style="margin-top:0">Mesuré ici, sur le téléphone : la durée et le coût de chaque appel, par usage. Aucun texte, aucune clé, rien n'est envoyé.</p>
     ${proj}${al}
     <div class="sub" style="margin-top:12px">Par usage · 30 jours · appels · médiane / 9 sur 10 · coût</div>${lignes}
-    <div class="sub" style="margin-top:12px">Par jour · 14 jours (touchez un jour)</div>${jours}
+    <div class="sub" style="margin-top:12px">Par jour · 14 jours (touche un jour)</div>${jours}
     <div class="foot" style="margin-top:8px"><span></span><button id="pfRaz">effacer les mesures</button></div>`;
   box.querySelectorAll("[data-pfj]").forEach(b => b.onclick = () => { PFR.jour = b.dataset.pfj; pfPaint(); });
-  $("pfRaz").onclick = () => { const b = $("pfRaz"); if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ? touchez encore"; return; } LS.set(PF_LS, { v: 1, j: {} }); pfPaint(); toast("mesures effacées"); };
+  $("pfRaz").onclick = () => { const b = $("pfRaz"); if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ? touche encore"; return; } LS.set(PF_LS, { v: 1, j: {} }); pfPaint(); toast("mesures effacées"); };
 }
 function pfReglages(){
   if ($("pfBox")) return;

@@ -245,7 +245,7 @@ function paintColis(focusId){
     return `<div class="cc${colisHot(c) ? " hot" : ""}" data-c="${c.id}"><div class="ccN">${esc(colisName(c))}${c.art ? " · " + esc(c.art) : ""}</div>${c.code ? `<button class="ccC" data-ca="copy">${esc(fmtCode(c.code))}</button>` : `<div class="ccC none">pas de code dans le message${ap ? " · il est dans " + esc(ap.label) : ""}</div>`}<div class="small">${esc([c.place, c.until ? "jusqu'à " + dayLab(c.until) : "", "arrivé " + agoLab(c.firstAt), c.n > 1 ? "prévenu " + c.n + " fois" : ""].filter(Boolean).join(" · "))}</div><div class="foot"><div class="l"><button data-ca="done" style="color:var(--fg)">retiré ✓</button>${ap ? `<button data-ca="app">ouvrir ${esc(ap.label)}</button>` : ""}${c.place ? `<button data-ca="map">y aller</button>` : ""}<button data-ca="del">supprimer</button></div></div></div>`; }).join("");
   if (w.length) h += `<div class="lab">en route · ${w.length}</div>` + w.map(c => `<div class="cc dim" data-c="${c.id}"><div class="ccN">${esc(colisName(c))}${c.art ? " · " + esc(c.art) : ""}</div><div class="small">expédié ${esc(agoLab(c.firstAt))}${c.ref ? " · n° " + esc(c.ref) : ""} · <button data-ca="del" style="font-size:12.5px;color:var(--mut)">supprimer</button></div></div>`).join("");
   if (past.length) h += `<div class="lab">retirés · livrés</div>` + past.map(c => `<div class="cc dim" data-c="${c.id}"><div class="ccN">${esc(colisName(c))}${c.art ? " · " + esc(c.art) : ""}</div><div class="small">${c.st === "livre" ? "livré" : "retiré"} ${esc(agoLab(c.doneAt || c.lastAt))} · <button data-ca="undo" style="font-size:12.5px;color:var(--mut)">pas encore retiré</button></div></div>`).join("");
-  h += `<p class="small" style="margin-top:20px">Nestor lit les SMS${NATIVE ? " et les notifications" : ""} des transporteurs${gMailOk() ? " et vos mails Gmail" : ""}. Un colis = une ligne : les relances la mettent juste à jour. Touchez le code pour le copier. Dites « j'ai récupéré le colis » pour le cocher.</p>`;
+  h += `<p class="small" style="margin-top:20px">Nestor lit les SMS${NATIVE ? " et les notifications" : ""} des transporteurs${gMailOk() ? " et tes mails Gmail" : ""}. Un colis = une ligne : les relances la mettent juste à jour. Touche le code pour le copier. Dis « j'ai récupéré le colis » pour le cocher.</p>`;
   $("cBody").innerHTML = h;
   $("cGmail").style.display = gMailOk() ? "" : "none";
   if (focusId) { const el = document.querySelector(`#cBody [data-c="${focusId}"]`); if (el) setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 350); }
@@ -291,7 +291,7 @@ function colisIntent(text){
     const named = d.filter(c => [c.shop, c.carrier, c.place].some(x => x && norm(x).split(" ")[0].length > 2 && n.includes(norm(x).split(" ")[0])));
     const all = /\b(?:les|mes|tous|deux|trois)\b[^.]{0,15}\bcolis\b/.test(n);
     const pick = all ? d : named.length ? named : d.length === 1 ? d : null;
-    if (!pick) { idle(); openColis(); toast("lequel ? touchez « retiré ✓ »"); if (shouldSpeak()) speak("Lequel ?"); return true; }
+    if (!pick) { idle(); openColis(); toast("lequel ? touche « retiré ✓ »"); if (shouldSpeak()) speak("Lequel ?"); return true; }
     colisDone(pick, true); flashOk(); idle(); vib([12, 50, 18]);
     toast(pick.length > 1 ? `${IC.colis} ${pick.length} colis retirés ✓` : `${IC.colis} ${colisName(pick[0])} retiré ✓`, "annuler", () => colisDone(pick, false));
     if (shouldSpeak()) speak(pick.length > 1 ? "C'est noté, colis retirés." : "C'est noté, colis retiré.");
@@ -347,7 +347,8 @@ async function gmailBookings(t, cache){
 }
 let gmBusy = false;
 async function gmailColis(manual){
-  if (!gMailOk()) { if (manual) toast(gOn() ? "autorisez Gmail : ··· > réglages > Colis" : "connectez Google : ··· > réglages"); return; }
+  if (!manual && l1Susp()) return;
+  if (!gMailOk()) { if (manual) toast(gOn() ? "autorise Gmail : ··· > réglages > Colis" : "connecte Google : ··· > réglages"); return; }
   if (gmBusy || (!manual && Date.now() - LS.get("tempo_gmlast", 0) < 20 * 60000)) return;
   gmBusy = true; LS.set("tempo_gmlast", Date.now());
   try {
@@ -359,7 +360,7 @@ async function gmailColis(manual){
       let why = ""; try { why = ((await r.json()).error || {}).message || ""; } catch (er) {}
       const api = /has not been used|is disabled|not enabled|SERVICE_DISABLED/i.test(why);
       G.lastErr = "Gmail " + r.status + (api ? " (API Gmail pas activée)" : ""); saveG();
-      if (manual) toast(api ? "activez « Gmail API » dans la console Google (voir le mémo)" : "Gmail refusé : reconnectez Google en cochant Gmail", "", null, 9000);
+      if (manual) toast(api ? "active « Gmail API » dans la console Google (voir le mémo)" : "Gmail refusé : reconnecte Google en cochant Gmail", "", null, 9000);
       return;
     }
     if (!r.ok) return;
@@ -415,7 +416,7 @@ async function openFiche(it){
   paint(); show("fiche");
   if (CFG.key && rel.length) {
     try {
-      FICHE.sum = await claudeText(`Prépare ${myName()} avant ce rendez-vous ou cette tâche, en 2 phrases courtes (35 mots max) : ce qu'il doit avoir en tête et la question ou la chose à ne pas oublier. Uniquement à partir des éléments fournis, n'invente rien. Vouvoiement, à la manière de Jarvis, le majordome de Tony Stark (« monsieur » au plus une fois, jamais son prénom, pas d'exclamation), direct, sans emoji, texte brut.`,
+      FICHE.sum = await claudeText(`Prépare ${myName()} avant ce rendez-vous ou cette tâche, en 2 phrases courtes (35 mots max) : ce qu'il doit avoir en tête et la question ou la chose à ne pas oublier. Uniquement à partir des éléments fournis, n'invente rien. Tutoiement, à la manière de Jarvis, le majordome de Tony Stark (jamais « monsieur » ni de vouvoiement, pas d'exclamation), direct, sans emoji, texte brut.`,
         `À VENIR : ${it.title}${it.ch ? " (" + it.ch + ")" : ""}${it.note ? " — " + it.note : ""}\nENCORE OUVERT :\n${open.map(i => "- " + i.title + (i.note ? " (" + i.note + ")" : "")).join("\n") || "rien"}\nDÉJÀ FAIT :\n${done.map(i => "- " + fdt(i.doneAt || i.created) + " " + i.title + (i.note ? " (" + i.note + ")" : "")).join("\n") || "rien"}\nINFOS :\n${infos.map(i => "- " + i.title).join("\n") || "rien"}`, 160);
     } catch (e) { FICHE.sum = ""; }
     if (FICHE && FICHE.it === it && $("fiche").classList.contains("show")) paint();

@@ -2,15 +2,15 @@
 const JV_THEMES = ["proches", "table", "films", "musique", "journees", "loisirs", "gens", "travail", "envies"];
 const JV_THEME_NOM = { proches: "proches", table: "table", films: "films et séries", musique: "musique", journees: "journées", loisirs: "loisirs", gens: "les gens", travail: "travail", envies: "envies" };
 const JV_FC_QUESTIONS = {
-  proches: ["Qui voyez-vous le plus souvent en ce moment, monsieur ?", "Parlez-moi de votre famille : par qui commencez-vous ?"],
-  table: ["Quel est le plat que vous ne refusez jamais, monsieur ?", "Quand vous allez au restaurant, où allez-vous, et avec qui ?"],
-  films: ["Quel film revoyez-vous sans vous lasser, monsieur ?", "Quelles séries suivez-vous, et à quel moment ?"],
-  musique: ["Qu'écoutez-vous le plus, monsieur ?", "À quels moments mettez-vous de la musique, et combien de temps ?"],
-  journees: ["À quoi ressemble une matinée ordinaire, monsieur ?", "Que faites-vous d'habitude le vendredi soir ?"],
-  loisirs: ["Quand vous avez deux heures à vous, que faites-vous, monsieur ?"],
-  gens: ["Avec qui aimez-vous passer une soirée, monsieur, hors famille ?"],
-  travail: ["Qu'est-ce qui vous prend le plus de temps au travail, monsieur ?"],
-  envies: ["Qu'avez-vous envie de faire cette année et que vous repoussez, monsieur ?"] };
+  proches: ["Qui vois-tu le plus souvent en ce moment ?", "Parle-moi de ta famille : par qui commences-tu ?"],
+  table: ["Quel est le plat que tu ne refuses jamais ?", "Quand tu vas au restaurant, où vas-tu, et avec qui ?"],
+  films: ["Quel film revois-tu sans te lasser ?", "Quelles séries suis-tu, et à quel moment ?"],
+  musique: ["Qu'écoutes-tu le plus ?", "À quels moments mets-tu de la musique, et combien de temps ?"],
+  journees: ["À quoi ressemble une matinée ordinaire ?", "Que fais-tu d'habitude le vendredi soir ?"],
+  loisirs: ["Quand tu as deux heures à toi, que fais-tu ?"],
+  gens: ["Avec qui aimes-tu passer une soirée, hors famille ?"],
+  travail: ["Qu'est-ce qui te prend le plus de temps au travail ?"],
+  envies: ["Qu'as-tu envie de faire cette année et que tu repousses ?"] };
 function jvPortrait(){ return [...MEM.items.values()].filter(i => i && i.po && i.po.th); }
 async function jvPortraitApply(x){
   if (!MEM.key || !x) return null;
@@ -35,7 +35,7 @@ function jvFcThemeVide(){
 function jvFcRelance(){
   const n = jvFcThemeVide(), deja = new Set((LS.get(FC_Q_LS, []) || []).map(z => busKey(z.q)));
   for (const th of JV_THEMES.slice().sort((a, b) => n[a] - n[b])) { const q = JV_FC_QUESTIONS[th].find(q => !deja.has(busKey(q))); if (q) return q; }
-  return "De quoi voulez-vous me parler à présent, monsieur ?";
+  return "De quoi veux-tu me parler à présent ?";
 }
 jvFcThemes = function(){ const n = jvFcThemeVide(); return `<themes>${JV_THEMES.map(k => `${JV_THEME_NOM[k]} : ${n[k]}`).join(" · ")}</themes>\n`; };
 const jvSansNum = t => String(t || "").replace(/(?:\s*·\s*)?(?:tél\.\s*)?\(?(?:\+33|\b0)[\s.]?[1-9](?:[\s.]?\d{2}){4}\)?/g, "");
@@ -84,7 +84,7 @@ const jvUnSeul = async n => { if (!NATIVE || !n) return ""; try { const r = awai
         JV.msgs.forEach(m => { if (m.role === "assistant" && typeof m.content === "string") m.content = jvSansNum(m.content); });
         if (jvFcOn() && !neufs.some(v => v.r === "e")) {
           const A = neufs.filter(v => v.r === "a" && v.t), der = A[A.length - 1];
-          if (der && /referme l'entretien/i.test(der.t)) der.t = "Je vous écoute toujours, monsieur.";
+          if (der && /referme l'entretien/i.test(der.t)) der.t = "Je t'écoute toujours.";
           if (!der || !/\?\s*[»"”)]?\s*$/.test(der.t)) jvFcRepose(opt);
         }
         cvPaint(); cvSave();
@@ -187,7 +187,7 @@ function jvReunir(sp, aId, bId){
   return { a, annuler(){ const s2 = spaceState(sp), z = s2.items.find(i => i.id === aId); if (z) { Object.keys(z).forEach(k => delete z[k]); Object.assign(z, avant); calSync(z); } s2.items.unshift(retire); putSpace(sp, s2); calSync(retire); render(); } };
 }
 var JV_TABLE = null;
-const JV_TABLE_Q = "Même table, monsieur ?";
+const JV_TABLE_Q = "Même table ?";
 function jvTableToast(){ const T = JV_TABLE; if (!T) return; toast(`${JV_TABLE_Q} « ${T.titre} »`, "même table", () => { jvReunir(T.sp, T.a, T.b); if (JV_TABLE === T) JV_TABLE = null; }, 12000); }
 { const f = jvNoterApply; jvNoterApply = function(x){
     let D = [];
@@ -203,7 +203,7 @@ function jvTableToast(){ const T = JV_TABLE; if (!T) return; toast(`${JV_TABLE_Q
       const oui = /^(?:oui|ouais|meme table|c est la meme|c'est la meme|exact|tout a fait|ensemble)(?: (?:monsieur|c'est la meme table|la meme|meme table))?$/.test(n), non = /^(?:non|pas du tout|separement|ce sont deux (?:tables|rendez-vous))$/.test(n);
       if (oui || non) {
         JV_TABLE = null; let m;
-        if (oui) { const r = jvReunir(T.sp, T.a, T.b); m = r ? `Réunis : ${r.a.title}.` : "Je ne retrouve plus les deux entrées, monsieur."; }
+        if (oui) { const r = jvReunir(T.sp, T.a, T.b); m = r ? `Réunis : ${r.a.title}.` : "Je ne retrouve plus les deux entrées."; }
         else { const st = spaceState(T.sp), b = st.items.find(i => i.id === T.b); if (b) { delete b.table; putSpace(T.sp, st); } m = "Deux tables, donc. Je garde les deux."; }
         JV.view.push({ r: "u", t }, { r: "a", t: m, usd: 0, loc: 1 });
         if (opt && typeof opt.phrase === "function") opt.phrase(m); if (opt && opt.voix) { try { jvVoixPhrase(m); } catch (e) {} }
@@ -264,7 +264,7 @@ function jvSepare(sp, id, gid){
     } catch (e) {}
     return r;
   }; }
-{ const f = jvSysUnique; jvSysUnique = function(){ const t = f.apply(this, arguments); return t ? t + "\n- Un rendez-vous peut réunir plusieurs convives : une seule entrée avec leurs noms (« Dîner avec Julie et Marc »). Deux noms différents au même repas sans certitude : note, sans poser la question ; le téléphone demande « Même table, monsieur ? »." : t; }; }
+{ const f = jvSysUnique; jvSysUnique = function(){ const t = f.apply(this, arguments); return t ? t + "\n- Un rendez-vous peut réunir plusieurs convives : une seule entrée avec leurs noms (« Dîner avec Julie et Marc »). Deux noms différents au même repas sans certitude : note, sans poser la question ; le téléphone demande « Même table ? »." : t; }; }
 
 /* --- les transcriptions lentes : on mesure chaque étape avant de toucher à la dictée --- */
 var JV_VOXM = null;
@@ -612,14 +612,14 @@ function jvReflexe(t){
     it = jvReflexeUn(m[1]); if (!it) return false;
     const snap = JSON.parse(JSON.stringify(it)); markDone(it);
     undo = () => { if (it.done) unDone(it); Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); };
-    base = "C'est fait, monsieur."; cat = "fait"; trace = "coché fait : " + it.title;
+    base = "C'est fait."; cat = "fait"; trace = "coché fait : " + it.title;
   } else if ((m = n.match(JV_RX_REPORT))) {
     const w = parseWhen(m[2]); if (!w.due && !w.time) return false;
     it = jvReflexeUn(m[1]); if (!it) return false;
     const snap = JSON.parse(JSON.stringify(it));
     if (w.due) it.due = w.due; if (w.time) { it.time = w.time; if (!it.due) it.due = today(); } it.notified = false; it.ppN = (+it.ppN || 0) + 1; calSync(it);
     undo = () => { Object.keys(it).forEach(k => delete it[k]); Object.assign(it, snap); calSync(it); };
-    base = "Reporté, monsieur."; cat = "report"; trace = "reporté : " + it.title + " → " + (it.due || "") + (it.time ? " " + it.time : "");
+    base = "Reporté."; cat = "report"; trace = "reporté : " + it.title + " → " + (it.due || "") + (it.time ? " " + it.time : "");
   } else if ((m = n.match(JV_RX_RAPPEL))) {
     const w = parseWhen(t); if (!w.due && !w.time) return false;
     const P = localParse(t); if (!P || P.length !== 1 || !P[0].title || P[0].title.length < 3 || !(P[0].due || P[0].time)) return false;
@@ -628,7 +628,7 @@ function jvReflexe(t){
     if (it.time && !it.due) it.due = today();
     S.items.unshift(it); calSync(it); LAST = { ids: [it.id], at: Date.now() };
     undo = () => { try { calDel(it); } catch (e) {} S.items = S.items.filter(i => i.id !== it.id); };
-    base = "Noté, monsieur."; cat = jvCatSecours(t, true); trace = "noté : " + it.title + " (" + (it.due || "") + (it.time ? " " + it.time : "") + ", id=" + it.id + ")";
+    base = "Noté."; cat = jvCatSecours(t, true); trace = "noté : " + it.title + " (" + (it.due || "") + (it.time ? " " + it.time : "") + ", id=" + it.id + ")";
   } else return false;
   save(); try { render([it.id]); } catch (e) {}
   const l = jvTourPique() ? String(jvPique(cat, it, true) || jvPique("note", it, true) || "").replace("{h}", (it.time || nowHM()).replace(":", " h ")) : "";
@@ -653,7 +653,7 @@ function jvReflexe(t){
     const r = f.apply(this, arguments);
     try {
       let l = $("vDirectL"); const box = $("vBox");
-      if (!l && box) { l = document.createElement("label"); l.id = "vDirectL"; l.className = "small"; l.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:12px"; l.innerHTML = `<input type="checkbox" id="vDirect" style="width:auto"> dictée en direct : Nestor réfléchit pendant que vous finissez (relais Mistral temps réel, environ 0,008 $ la minute)`; box.appendChild(l); $("vDirect").onchange = () => { CFG.vDirect = $("vDirect").checked; saveCfg(); }; }
+      if (!l && box) { l = document.createElement("label"); l.id = "vDirectL"; l.className = "small"; l.style.cssText = "display:flex;gap:10px;align-items:center;margin-top:12px"; l.innerHTML = `<input type="checkbox" id="vDirect" style="width:auto"> dictée en direct : Nestor réfléchit pendant que tu finis (relais Mistral temps réel, environ 0,008 $ la minute)`; box.appendChild(l); $("vDirect").onchange = () => { CFG.vDirect = $("vDirect").checked; saveCfg(); }; }
       if ($("vDirect")) $("vDirect").checked = !!CFG.vDirect;
     } catch (e) {}
     return r;

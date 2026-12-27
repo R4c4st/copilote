@@ -175,7 +175,7 @@ body.maison.tiroir-ouvert #mnLay [class^=tb],body.maison:has(#acts.show) #mnLay 
   async function micro(){
     if (!NATIVE) { $("ring").click(); return; }
     const r = await tn("assistant");
-    if (!r) toast("installez la nouvelle version de l'appli Nestor");
+    if (!r) toast("installe la nouvelle version de l'appli Nestor");
     else if (r.etat === "absente") toast("l'appli Claude n'est pas installée");
   }
 

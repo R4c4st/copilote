@@ -407,7 +407,7 @@ body.maison:has(#acts.show) #mnLay .mnChauf,body.maison:has(.sheet.show) #mnLay 
    L'écran devient noir (animations arrêtées) quand monsieur est parti ou dort ; il se rallume au retour, au réveil, au toucher.
    Les appareils pilotés sont ceux autorisés dans Réglages › Connexions › Maison (la liste suit par la mémoire chiffrée). */
 const DORT_LS = "copilote_dort";
-const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas votre maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
+const haErrCourt = r => ({ mixte: "adresse du dehors manquante", cleartext: "adresse du dehors manquante", jeton: "jeton refusé", injoignable: "injoignable", delai: "injoignable", pas_maison: "ce n'est pas ta maison", non_configure: "non reliée", introuvable: "appareil inconnu" })[r && r.err] || (r && r.status === 400 ? "action non prise en charge" : "erreur");
 /* v171 · quelques commandes par le WebSocket de Home Assistant (lectures permises sans droits administrateur) ;
    une commande peut être une fonction des résultats précédents (null = on s'arrête) */
 async function haWs(cmds, ms){
@@ -491,16 +491,16 @@ const haSceneLance = x => x.g ? haServ("hue", "activate_scene", { entity_id: x.e
 /* à la voix : par son nom, avec ou sans la pièce, sans tenir compte des accents */
 async function haSceneVoix(q){
   const r = await haReq("GET", "/api/states", undefined, 9000);
-  if (!r.ok || !Array.isArray(r.data)) return { err: "Home Assistant ne répond pas, monsieur." };
+  if (!r.ok || !Array.isArray(r.data)) return { err: "Home Assistant ne répond pas." };
   const S = {}; for (const x of r.data) if (x && x.entity_id) S[x.entity_id] = x;
   const k = t => haN(t).replace(/\b(?:dans|de|du|la|le|au|l|d) /g, ""), v = k(q);
   const L = haScenesDe(S).filter(x => [x.n, x.f, x.g + " " + x.n, x.n + " " + x.g].some(n => k(n) === v) || k(x.f).endsWith(" " + v));
-  if (!L.length) return { err: `La scène « ${q} » n'existe pas dans Home Assistant, monsieur.` };
-  if (L.length > 1) return { err: `Il y a plusieurs scènes « ${q} » (${L.map(x => x.g || x.f).join(", ")}) : précisez la pièce, monsieur.` };
+  if (!L.length) return { err: `La scène « ${q} » n'existe pas dans Home Assistant.` };
+  if (L.length > 1) return { err: `Il y a plusieurs scènes « ${q} » (${L.map(x => x.g || x.f).join(", ")}) : précise la pièce.` };
   const rs = await haSceneLance(L[0]);
-  if (!rs || !rs.ok) return { err: "Home Assistant n'a pas pu lancer la scène, monsieur." };
+  if (!rs || !rs.ok) return { err: "Home Assistant n'a pas pu lancer la scène." };
   LS.set(SCN_ACT, L[0].e);
-  return { dit: `Scène ${L[0].n} lancée, monsieur.` };
+  return { dit: `Scène ${L[0].n} lancée.` };
 }
 /* les scènes : à la voix (« je pars », « je rentre », « bonne nuit », « bonjour »), sur le téléphone comme sur l'iPad, ou par les boutons */
 async function maisonScene(nom){
@@ -521,22 +521,22 @@ async function maisonScene(nom){
     if (cx) await toutEteindre();
     try { if (jvNetOn()) { const hg = typeof plHorsGel === "function" ? plHorsGel() : null;   // lot 98 : des nuits dehors → hors-gel jusqu'au retour
       const r = await toolChauffageMode(hg ? { mode: "hors_gel", jusqua: hg } : { mode: "absent" }); (r && r.fait ? fait : rate).push(hg ? "chauffage hors-gel" : "chauffage absent"); } } catch (e) {}
-    return { dit: "Bonne journée, monsieur. " + (fait.length ? "J'ai tout éteint." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+    return { dit: "Bonne journée. " + (fait.length ? "J'ai tout éteint." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "rentre") {
     dortPose(false, "retour"); partiPose(false);
     let chauf = ""; try { if (jvNetOn()) { const r = await jvChauffeRetour(); chauf = r.dit; if (!r.ok) rate.push(r.dit); } } catch (e) { rate.push("le chauffage n'a pas pu repasser en marche"); }
-    return { dit: "Bon retour, monsieur." + (chauf && !rate.length ? " " + chauf[0].toUpperCase() + chauf.slice(1) + "." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+    return { dit: "Bon retour." + (chauf && !rate.length ? " " + chauf[0].toUpperCase() + chauf.slice(1) + "." : "") + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "nuit") {
     if (cx) await toutEteindre();
     dortPose(true, "bonne nuit");
-    return { dit: "Bonne nuit, monsieur." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
+    return { dit: "Bonne nuit." + (rate.length ? " Je n'ai pas pu : " + rate.join(", ") + "." : "") };
   }
   if (nom === "jour") {
     dortPose(false, "bonjour"); partiPose(false);
     try { if (cx && typeof haBonjour === "function" && haBonjourCfg().on) await haBonjour(); } catch (e) {}   // lot 1 : le bon réglage
-    return { dit: "Bonjour, monsieur." };
+    return { dit: "Bonjour." };
   }
   return { dit: "" };
 }
@@ -571,7 +571,7 @@ function sceneDe(text){
     if (sc !== "nuit" && sc !== "jour") return f.apply(this, arguments);   // « je pars », « je rentre » : les raccourcis de la conversation s'en chargent déjà
     JV.busy = true; try { cvStatus("je m'en occupe…"); } catch (e) {}
     let r = { dit: "" }; try { r = await maisonScene(sc); } catch (e) {} finally { JV.busy = false; try { cvStatus(""); } catch (e) {} }
-    const q = String(text || "").trim(), d = r.dit || "C'est noté, monsieur.";
+    const q = String(text || "").trim(), d = r.dit || "C'est noté.";
     JV.view.push({ r: "u", t: q }, { r: "a", t: d, usd: 0 });
     JV.msgs.push({ role: "user", content: q }, { role: "assistant", content: d });
     if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(d)); } catch (e) {} }
@@ -651,7 +651,7 @@ function sceneDe(text){
     const tr = ((pers[0].attributes && pers[0].attributes.device_trackers) || []).map(x => String(x).replace(/^device_tracker\./, "")).filter(x => /^[a-z0-9_]+$/.test(x));
     if (!tr.length) return;
     LS.set("copilote_noir_prevenu", Date.now());
-    tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : vous êtes sorti, monsieur. Il vous attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
+    tr.forEach(x => haReq("POST", "/api/services/notify/mobile_app_" + x, { title: "Écran maison", message: "Coupé : tu es sorti. Il t'attendra.", data: { tag: "nestor-ecran" } }).catch(() => {}));
   }
   function applique(){
     if (!document.body.classList.contains("maison")) { const v0 = document.getElementById("mnNoir"); if (v0) v0.remove(); window.__cvPause = false; return; }
@@ -927,16 +927,16 @@ function sceneDe(text){
   function appsHtml(A, src){
     if (!src.length) return "";
     const sel = LS.get(APPS_LS, null), choix = Array.isArray(sel) ? sel : null;
-    if (choixApps) return `<div class="apps">${src.map(s => { const i = choix ? choix.indexOf(s) : -1; return `<button data-a="appT" data-v="${S2e(s)}" class="${i >= 0 ? "on" : ""}">${i >= 0 ? (i + 1) + " · " : ""}${S2e(s)}</button>`; }).join("")}<button data-a="appsOk" class="ok">terminé</button></div><p class="aide">Touchez les applis à garder, dans l'ordre où vous les voulez.</p>`;
+    if (choixApps) return `<div class="apps">${src.map(s => { const i = choix ? choix.indexOf(s) : -1; return `<button data-a="appT" data-v="${S2e(s)}" class="${i >= 0 ? "on" : ""}">${i >= 0 ? (i + 1) + " · " : ""}${S2e(s)}</button>`; }).join("")}<button data-a="appsOk" class="ok">terminé</button></div><p class="aide">Touche les applis à garder, dans l'ordre où tu les veux.</p>`;
     const L = choix ? choix.filter(s => src.includes(s)) : src;
     return `<div class="apps">${L.map(s => `<button data-a="app" data-v="${S2e(s)}" class="${A.source === s || A.app_name === s ? "on" : ""}">${S2e(s)}</button>`).join("")}<button data-a="appsChoix" class="ch">${choix ? "modifier" : "choisir"}</button></div>`;
   }
   function bibHtml(){
     if (!MA) return `<p class="vide">Je cherche Music Assistant…</p>`;
-    if (!MA.c) return `<p class="vide">${MA.err ? "Music Assistant indisponible : " + S2e(MA.err) + "." : "Vos playlists apparaîtront ici quand Music Assistant sera relié à Home Assistant."}</p>`;
+    if (!MA.c) return `<p class="vide">${MA.err ? "Music Assistant indisponible : " + S2e(MA.err) + "." : "Tes playlists apparaîtront ici quand Music Assistant sera relié à Home Assistant."}</p>`;
     if (!BIB) return `<p class="vide">Je charge la bibliothèque…</p>`;
     if (BIB.err) return `<p class="vide">Bibliothèque illisible : ${S2e(BIB.pq || "erreur")}.</p>`;
-    if (!BIB.p.length && !BIB.a.length) return `<p class="vide">Bibliothèque vide : reliez Apple Music dans Music Assistant (le jeton), puis rouvrez cette fenêtre.</p>`;
+    if (!BIB.p.length && !BIB.a.length) return `<p class="vide">Bibliothèque vide : relie Apple Music dans Music Assistant (le jeton), puis rouvre cette fenêtre.</p>`;
     const grille = (L, t) => `<div class="bgr">${L.map(x => `<div class="bc"><button data-a="joue" data-v="${S2e(x.u)}" data-t="${t}"><span class="im"${fond(imUrl(x.i))}>${x.i ? "" : ICO.mus}</span><span class="n">${S2e(x.n)}</span></button><button data-a="joueAlea" data-v="${S2e(x.u)}" data-t="${t}" class="pl" aria-label="lecture aléatoire">Aléatoire</button></div>`).join("")}</div>`;
     return (BIB.p.length ? `<i>Playlists</i>${grille(BIB.p, "playlist")}` : "") + (BIB.a.length ? `<i>Albums récents</i>${grille(BIB.a, "album")}` : "");
   }
@@ -955,7 +955,7 @@ function sceneDe(text){
         ${curseurs(P, G)}
         <i>Enceintes</i>
         <div class="mnChips">${P.map(x => `<button data-a="enc" data-v="${S2e(x.e)}" class="${G.includes(x.e) ? "on" : ""}">${S2e(x.n)}</button>`).join("")}</div>
-        ${faHtml()}<div class="mnChips"><button data-a="vers" data-v="np">Plein écran</button></div><p class="aide">${joue ? "Touchez une enceinte pour l'ajouter ou la retirer." : "Touchez l'enceinte où écouter."}</p>${joue && !pim && window.__mnImgDiag ? `<p class="aide" style="font-size:11px;color:#888">image : ${S2e(window.__mnImgDiag)}</p>` : ""}
+        ${faHtml()}<div class="mnChips"><button data-a="vers" data-v="np">Plein écran</button></div><p class="aide">${joue ? "Touche une enceinte pour l'ajouter ou la retirer." : "Touche l'enceinte où écouter."}</p>${joue && !pim && window.__mnImgDiag ? `<p class="aide" style="font-size:11px;color:#888">image : ${S2e(window.__mnImgDiag)}</p>` : ""}
       </div><div class="md"><div class="rq"><input id="mnQ" type="search" enterkeyhint="search" placeholder="Chercher un titre, un artiste, un album" value="${S2e(REC ? REC.q : "")}" autocomplete="off"><button data-a="cherche">Chercher</button>${REC ? `<button data-a="rq0" aria-label="effacer">✕</button>` : ""}</div>${REC ? recHtml() : bibHtml()}</div></div>`;
   }
   async function agit(a, v, t){
@@ -984,7 +984,7 @@ function sceneDe(text){
     else if (a === "enc") {
       const J = st(joueur), G = groupe();
       if (!joueur || !J || !["playing", "paused"].includes(J.state)) { joueur = v; peint(); return; }
-      if (v === joueur) { if (G.length > 1) toast("c'est l'enceinte principale : retirez d'abord les autres"); return; }
+      if (v === joueur) { if (G.length > 1) toast("c'est l'enceinte principale : retire d'abord les autres"); return; }
       r = G.includes(v) ? await haServ("media_player", "unjoin", { entity_id: v }) : await haServ("media_player", "join", { entity_id: joueur, group_members: [v] });
     }
     else if (a === "suite" && joueur && /^(track|album|playlist)$/.test(t)) { r = await haServ("music_assistant", "play_media", { entity_id: joueur, media_id: v, media_type: t, enqueue: "next" }); if (r && r.ok) toast("Ajouté à la suite"); setTimeout(faLit, 1500); }
@@ -1576,9 +1576,9 @@ async function clesApplique(){
 /* 13/12/2026 · l'écran maison n'a plus les clés Claude ni Mistral (le téléphone ne les lui transmet plus, celles qu'il avait sont effacées) :
    il pilote la maison et range ce qu'on y note au tri simple ; parler à Nestor, c'est sur le téléphone */
 { const f = jvPourNestor; jvPourNestor = function(text){
-    if (recepteur() && !CFG.key) { const reste = jvAppel(text); if (reste !== null && !(reste && jvRaccourci(reste))) { try { idle(); } catch (e) {} toast("pour me parler, monsieur : le téléphone. Ici, la maison et la liste.", "", null, 5000); return true; } }
+    if (recepteur() && !CFG.key) { const reste = jvAppel(text); if (reste !== null && !(reste && jvRaccourci(reste))) { try { idle(); } catch (e) {} toast("pour me parler : le téléphone. Ici, la maison et la liste.", "", null, 5000); return true; } }
     return f.apply(this, arguments); }; }
-{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key && MEM.key) { toast("pour me parler, monsieur : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
+{ const f = openConv; openConv = function(){ if (recepteur() && !CFG.key && MEM.key) { toast("pour me parler : le téléphone.", "", null, 4000); return Promise.resolve(); } return f.apply(this, arguments); }; }
 
 window.__nestorPret = true;   // v114 : le filet de secours n'intervient pas
 

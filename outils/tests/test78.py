@@ -85,7 +85,7 @@ async def main():
         await ev("syncReminders()"); await pg.wait_for_timeout(1500)
         r["journal_ok"] = await ev("(() => { const o = LS.get('copilote_ln_ok', null); return o && [o.prog > 0, o.visees === o.prog, o.briefs > 0]; })()")
         r["canal_briefs"] = await ev("(() => [...new Set(__ln.sched.filter(n => /^(Votre journée|Demain ·)/.test(n.title)).map(n => n.channelId))])()")
-        r["briefs_programmes"] = await ev("__ln.sched.filter(n => /^(Votre journée|Demain ·|Votre point|On ferme)/.test(n.title)).length")
+        r["briefs_programmes"] = await ev("__ln.sched.filter(n => /^(Ta journée|Demain ·|Ton point|On ferme)/.test(n.title)).length")
         await ev("__ln.fail = true"); await ev("syncReminders()"); await pg.wait_for_timeout(1500)
         r["journal_erreur"] = await ev("(() => { const e = LS.get('copilote_ln_err', null); return e && [e.msg, e.etape, e.visees > 0, e.prog, e.briefs > 0, e.t > 0]; })()")
         await ev("(() => { __ln.fail = false; __ln.perm = 'denied'; lnReady = false; })()"); await ev("syncReminders()"); await pg.wait_for_timeout(1000)

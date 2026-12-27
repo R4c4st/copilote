@@ -23,7 +23,7 @@ button:focus{background:#2eb8c4;color:#05080f;outline:none}
 </style>
 </head>
 <body>
-<div id="tete"><h1>TEST DE LA TV · NESTOR</h1><div>Télécommande : flèches pour choisir, OK pour appuyer. Notez le récapitulatif en bas (photo avec le téléphone).</div></div>
+<div id="tete"><h1>TEST DE LA TV · NESTOR</h1><div>Télécommande : flèches pour choisir, OK pour appuyer. Note le récapitulatif en bas (photo avec le téléphone).</div></div>
 <div id="lignes"></div>
 <div id="boutons">
   <button id="bPlein">1 · plein écran</button><button id="bSon">2 · jouer un son</button><button id="bVoix">3 · voix du navigateur</button><button id="bTts">4 · voix de Home Assistant</button><button id="b4k">5 · fluidité</button>
@@ -85,8 +85,8 @@ button:focus{background:#2eb8c4;color:#05080f;outline:none}
     var cle = auto ? "son_auto" : "son_appui", nom = auto ? "3. son sans appui (autoplay)" : "3. son après appui";
     try {
       var p = a.play();
-      if (p && p.then) p.then(function () { ligne(cle, nom, "joué : l'avez-vous entendu ?", "ok"); }, function (e) { ligne(cle, nom, "bloqué (" + (e && e.name) + ")", "ko"); });
-      else ligne(cle, nom, "lancé (ancien navigateur, pas de réponse) : l'avez-vous entendu ?", "att");
+      if (p && p.then) p.then(function () { ligne(cle, nom, "joué : tu l'as entendu ?", "ok"); }, function (e) { ligne(cle, nom, "bloqué (" + (e && e.name) + ")", "ko"); });
+      else ligne(cle, nom, "lancé (ancien navigateur, pas de réponse) : tu l'as entendu ?", "att");
     } catch (e) { ligne(cle, nom, "erreur : " + e.message, "ko"); }
   }
   setTimeout(function () { joue(true); }, 1200);
@@ -95,8 +95,8 @@ button:focus{background:#2eb8c4;color:#05080f;outline:none}
   ligne("voix_nav", "voix du navigateur", vx ? "disponible (bouton 3 pour l'entendre)" : "absente : la voix viendra de Home Assistant", vx ? "att" : "ko");
   $("bVoix").onclick = function () {
     if (!vx) return;
-    var u = new SpeechSynthesisUtterance("Bonjour monsieur. Ceci est un test de la voix de Nestor."); u.lang = "fr-FR";
-    u.onend = function () { ligne("voix_nav", "voix du navigateur", "lue jusqu'au bout : l'avez-vous entendue ?", "ok"); };
+    var u = new SpeechSynthesisUtterance("Bonjour. Ceci est un test de la voix de Nestor."); u.lang = "fr-FR";
+    u.onend = function () { ligne("voix_nav", "voix du navigateur", "lue jusqu'au bout : tu l'as entendue ?", "ok"); };
     u.onerror = function () { ligne("voix_nav", "voix du navigateur", "erreur de lecture", "ko"); };
     window.speechSynthesis.speak(u);
   };
@@ -110,12 +110,12 @@ button:focus{background:#2eb8c4;color:#05080f;outline:none}
   }
   api("GET", "/api/", null, function (st) { ligne("acces_ha", "accès à Home Assistant", st === 200 ? "oui" : st === 0 ? "ni session ni jeton (normal au premier essai)" : "refusé ou injoignable (" + st + ")", st === 200 ? "ok" : st === 0 ? "att" : "ko"); });
   $("bTts").onclick = function () {
-    if (!C.tts_moteur) { ligne("voix_ha", "voix de Home Assistant", "renseignez tts_moteur dans nestor-tv-config.js", "att"); return; }
-    api("POST", "/api/tts_get_url", JSON.stringify({ engine_id: C.tts_moteur, message: "Bonjour monsieur. Test de la voix de Home Assistant.", language: "fr" }), function (st, d) {
+    if (!C.tts_moteur) { ligne("voix_ha", "voix de Home Assistant", "renseigne tts_moteur dans nestor-tv-config.js", "att"); return; }
+    api("POST", "/api/tts_get_url", JSON.stringify({ engine_id: C.tts_moteur, message: "Bonjour. Test de la voix de Home Assistant.", language: "fr" }), function (st, d) {
       if (st !== 200 || !d || !d.url) { ligne("voix_ha", "voix de Home Assistant", "son non fabriqué (" + st + ")", "ko"); return; }
       var a = $("aud"); a.src = d.url; var p = a.play();
-      if (p && p.then) p.then(function () { ligne("voix_ha", "voix de Home Assistant", "jouée : l'avez-vous entendue ?", "ok"); }, function () { ligne("voix_ha", "voix de Home Assistant", "bloquée par le navigateur", "ko"); });
-      else ligne("voix_ha", "voix de Home Assistant", "lancée : l'avez-vous entendue ?", "att");
+      if (p && p.then) p.then(function () { ligne("voix_ha", "voix de Home Assistant", "jouée : tu l'as entendue ?", "ok"); }, function () { ligne("voix_ha", "voix de Home Assistant", "bloquée par le navigateur", "ko"); });
+      else ligne("voix_ha", "voix de Home Assistant", "lancée : tu l'as entendue ?", "att");
     });
   };
   // (4) fluidité : le même ciel en 1080p puis à la taille de l'écran, images par seconde mesurées 6 s chacun

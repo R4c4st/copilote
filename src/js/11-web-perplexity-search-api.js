@@ -209,7 +209,7 @@ function jvBetaBrief(d, quand){
   const w = new Date(d + "T12:00").getDay(), out = [];
   if (jvBetaMatchOn() && ((quand === "soir" && w === 4) || (quand === "matin" && w === 5))) {
     const st = LS.get("copilote_beta_match", null), ch = LS.get("copilote_beta_choix", null), v = jvVendredi(d);
-    if (ch && ch.sem === v) out.push("Cote & Match · votre pari : " + ch.pari);
+    if (ch && ch.sem === v) out.push("Cote & Match · ton pari : " + ch.pari);
     else if (st && st.sem === v && st.txt) out.push("Cote & Match" + (quand === "matin" ? " · annonce avant midi" : "") + " :", ...st.txt.split("\n").filter(Boolean).slice(0, 4));
   }
   if (jvBetaCineOn() && ((quand === "soir" && w === 5) || (quand === "matin" && w === 6))) {
@@ -223,7 +223,7 @@ function jvCoteRelance(){
   if (!jvBetaMatchOn()) return null;
   const tod = ymd(new Date()), v = jvVendredi(tod), ch = LS.get("copilote_beta_choix", null), st = LS.get("copilote_beta_match", null);
   if (v < tod || (ch && ch.sem === v)) return null;
-  return { at: new Date(v + "T11:00:00").toISOString(), title: "Cote & Match · annonce avant midi", body: st && st.sem === v && st.txt ? st.txt.split("\n")[0] : "Votre pari de la semaine n'est pas encore choisi", url: "./", tag: "cm-" + v };
+  return { at: new Date(v + "T11:00:00").toISOString(), title: "Cote & Match · annonce avant midi", body: st && st.sem === v && st.txt ? st.txt.split("\n")[0] : "Ton pari de la semaine n'est pas encore choisi", url: "./", tag: "cm-" + v };
 }
 /* ce que Nestor sait dans la conversation, aux bons moments */
 function jvBetaContexte(){
@@ -246,7 +246,7 @@ async function toolCoteChoix(x){
   return { ok: "noté pour la semaine du vendredi " + v + " ; plus de relance" };
 }
 JV_LOCAL.cote_match_choix = toolCoteChoix;
-JV_ATTENTE.cote_match_choix = "je note votre pari…";
+JV_ATTENTE.cote_match_choix = "je note ton pari…";
 /* ---------- lot 18 · santé : sa montre (Garmin) et sa balance (Withings), lues dans Health Connect ----------
    Tout est lu et calculé dans le téléphone, et la lecture reste en mémoire (rien n'est rangé ailleurs).
    Le brief n'en parle que si quelque chose sort de ses habitudes : calcul local, rien n'est envoyé.
@@ -312,7 +312,7 @@ function jvSanteAlertes(d, tod){
   const base = pv.filter(x => x.jour < jvAjoute(tod, -1) && x.jour >= jvAjoute(tod, -29)).map(x => x.bpm);
   if (base.length >= 7 && der.length === 2 && der[1].jour >= jvAjoute(tod, -1) && jvEcart(der[0].jour, der[1].jour) === 1) {
     const b = jvMed(base);
-    if (der.every(x => x.bpm >= b + 7)) out.push({ k: "pouls", p: 1, t: `${P.src === "repos" ? "Pouls au repos" : "Pouls de nuit"} à ${Math.round(der[1].bpm)} au lieu de ${Math.round(b)} depuis 2 jours : souvent de la fatigue ou un rhume qui arrive : levez le pied` });
+    if (der.every(x => x.bpm >= b + 7)) out.push({ k: "pouls", p: 1, t: `${P.src === "repos" ? "Pouls au repos" : "Pouls de nuit"} à ${Math.round(der[1].bpm)} au lieu de ${Math.round(b)} depuis 2 jours : souvent de la fatigue ou un rhume qui arrive : lève le pied` });
   }
   // poids : la moyenne de la semaine contre celle d'avant (le poids d'un seul jour varie trop pour dire quelque chose)
   const W = jvSantePoids(d), s1 = W.filter(x => x.jour > jvAjoute(tod, -7) && x.jour <= tod).map(x => x.kg), s0 = W.filter(x => x.jour > jvAjoute(tod, -14) && x.jour <= jvAjoute(tod, -7)).map(x => x.kg);
@@ -394,7 +394,7 @@ async function toolSanteBilan(x){
   return jvSanteResume(d, jours);
 }
 JV_LOCAL.sante_bilan = toolSanteBilan;
-JV_ATTENTE.sante_bilan = "je regarde votre montre…";
+JV_ATTENTE.sante_bilan = "je regarde ta montre…";
 /* en une ligne, pour les réglages */
 function jvSanteCourt(d){
   const tod = ymd(new Date()), N = jvSanteNuits(d), n = N[N.length - 1], W = jvSantePoids(d), w = W[W.length - 1], pas = ((d && d.pas) || []).find(x => x.d === jvAjoute(tod, -1)), L = [];
@@ -402,9 +402,9 @@ function jvSanteCourt(d){
   if (pas) L.push(`${pas.n.toLocaleString("fr-FR")} pas hier`);
   if (w) L.push(`dernière pesée ${jvKg(w.kg)} kg (${jvJourTxt(w.jour)})`);
   const aide = [];
-  if (!N.length) aide.push("aucune nuit trouvée : dans Garmin Connect, activez Health Connect (Paramètres > Partenaires connectés)");
-  if (!W.length) aide.push("aucune pesée : activez Health Connect dans l'appli Withings");
-  if (Object.values((d && d.manque) || {}).includes("refus")) aide.push("des accès manquent : touchez « autorisations »");
+  if (!N.length) aide.push("aucune nuit trouvée : dans Garmin Connect, active Health Connect (Paramètres > Partenaires connectés)");
+  if (!W.length) aide.push("aucune pesée : active Health Connect dans l'appli Withings");
+  if (Object.values((d && d.manque) || {}).includes("refus")) aide.push("des accès manquent : touche « autorisations »");
   return (L.length ? "Relié ✓ · " + L.join(" · ") : "Relié ✓") + (aide.length ? ". " + aide.join(". ") + "." : "");
 }
 function jvBriefNotif(d, quand){
@@ -428,11 +428,12 @@ function jvBriefNotif(d, quand){
     const m = jvMeteoJour(jour); if (m) L.push(m);
     try { if (quand === "matin" && jour === tod) { const s = jvSanteBriefTxt(); if (s) L.push(s); } } catch (e) {}
     try { L.push(...jvBetaBrief(d, quand)); } catch (e) {}
-    return { title: (quand === "soir" ? "Demain · " : "Votre journée · ") + jvJourTxt(jour), body: L.join("\n") || (quand === "soir" ? "Rien de prévu demain" : "Rien de prévu aujourd'hui") };
+    return { title: (quand === "soir" ? "Demain · " : "Ta journée · ") + jvJourTxt(jour), body: L.join("\n") || (quand === "soir" ? "Rien de prévu demain" : "Rien de prévu aujourd'hui") };
   } catch (e) { return null; }
 }
 /* tâches de fond : au démarrage puis toutes les 30 min (anniversaires une fois par jour, mails toutes les 6 h) */
 async function jvJournalier(){
+  if (l1Susp()) return;
   try { await jvWebEtat(); } catch (e) {}
   try { if (MEM.key) { await jvAnnivAgenda(); jvAnnivTaches(); } } catch (e) {}
   try { await jvEchMails(false); } catch (e) {}
@@ -465,9 +466,9 @@ function paintLieux(){
   const box = $("cvLieux"); if (!box) return;
   const L = jvLieux().sort((a, b) => (a.g.type === "maison" ? -1 : 0) - (b.g.type === "maison" ? -1 : 0) || a.g.nom.localeCompare(b.g.nom));
   box.innerHTML = L.length ? L.map(l => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1"><div class="tt" style="font-size:15.5px">${esc(l.g.nom)}</div><div class="sub">${esc(JV_TYPES[l.g.type] || "lieu")} · ${esc(l.g.label || "")}</div><div class="sub" style="display:flex;gap:18px;margin-top:6px"><button data-wz="${l.id}">Waze</button><button data-del="${l.id}">oublier</button></div></div></div>`).join("")
-    : `<p class="small">Aucun lieu pour l'instant. Ajoutez votre maison, votre arrêt, le golf, votre médecin… ou dites-les simplement à Nestor.</p>`;
+    : `<p class="small">Aucun lieu pour l'instant. Ajoute ta maison, ton arrêt, le golf, ton médecin… ou dis-les simplement à Nestor.</p>`;
   box.querySelectorAll("[data-wz]").forEach(b => b.onclick = () => { const l = MEM.items.get(b.dataset.wz); if (l) jvWaze(l.g.nom); });
-  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (b.dataset.sure) { memForget([b.dataset.del]).then(() => { paintLieux(); jvGeoSync(); }); } else { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; b.style.color = "var(--u3)"; } });
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (b.dataset.sure) { memForget([b.dataset.del]).then(() => { paintLieux(); jvGeoSync(); }); } else { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; } });
   $("cvProChk").checked = !!CFG.jvPro;
   $("cvBriefChk").checked = CFG.jvBrief !== false;
   $("cvBnChk").checked = CFG.jvBriefAuto !== false; $("cvMeteoChk").checked = !!CFG.jvMeteo;
@@ -525,8 +526,8 @@ function jvCommandeVoix(text){
   const n = cvNorm(String(text).replace(/[’`]/g, "'")).replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim().replace(new RegExp("^(?:" + [jvNom(), "jarvis", "nestor", "vega"].map(x => cvNorm(x)).join("|") + ")\\s+"), "");
   const off = /^(?:(?:passe|mets toi|reste) )?(?:en )?mode (?:discret|silencieux)(?: s'il te plait)?$|^(?:active|mets) (?:le )?mode (?:discret|silencieux)$|^silence(?: s'il te plait)?$/;
   const on = /^(?:tu peux (?:re)?parler|reparle|mode (?:normal|vocal)|(?:fin|sors) du mode (?:discret|silencieux)|(?:desactive|coupe) le mode (?:discret|silencieux))(?: s'il te plait)?$/;
-  if (off.test(n)) { CFG.jvDiscret = true; saveCfg(); try { hush(); } catch (e) {} toast("mode discret : je ne parle plus · dites « tu peux parler » pour que je reprenne", "", null, 5000); return true; }
-  if (on.test(n)) { CFG.jvDiscret = false; saveCfg(); toast("je peux de nouveau vous répondre à voix haute", "", null, 4000); return true; }
+  if (off.test(n)) { CFG.jvDiscret = true; saveCfg(); try { hush(); } catch (e) {} toast("mode discret : je ne parle plus · dis « tu peux parler » pour que je reprenne", "", null, 5000); return true; }
+  if (on.test(n)) { CFG.jvDiscret = false; saveCfg(); toast("je peux de nouveau te répondre à voix haute", "", null, 4000); return true; }
   return false;
 }
 /* ---------- correctif du 25/11 : une longue dictée n'est jamais découpée à l'aveugle ----------
@@ -542,7 +543,7 @@ function jvARanger(text, src, err, muet){
   S.items.unshift(it); save(); if (!muet) idle(); render([it.id]); if (!muet) vib([12, 50, 12]);
   const L = LS.get(JV_RANGER_LS, null) || []; L.push({ id: it.id, sp: SPACE, text, src: src || "voix", at: now, essai: now }); LS.set(JV_RANGER_LS, L);
   try { jvFriction("à ranger", text); } catch (e) {}
-  if (!muet) { const pourquoi = aiRaison(err); if (jvCreditVide(err && err.message)) toast("Crédit Claude épuisé : votre dictée reste entière, je la range dès qu'il est rechargé", "recharger", () => { try { if (NATIVE) tn("openUrl", { url: JV_CONSOLE }); else window.open(JV_CONSOLE, "_blank"); } catch (e) {} }, 12000); else toast(`Claude : ${pourquoi}. Votre dictée reste entière, je la range dès qu'il répond.`, "", null, 9000); }
+  if (!muet) { const pourquoi = aiRaison(err); if (jvCreditVide(err && err.message)) toast("Crédit Claude épuisé : ta dictée reste entière, je la range dès qu'il est rechargé", "recharger", () => { try { if (NATIVE) tn("openUrl", { url: JV_CONSOLE }); else window.open(JV_CONSOLE, "_blank"); } catch (e) {} }, 12000); else toast(`Claude : ${pourquoi}. Ta dictée reste entière, je la range dès qu'il répond.`, "", null, 9000); }
 }
 function jvRangeFin(id){
   for (const sp of ["pro", "perso"]) { const st = spaceState(sp); if ((st.items || []).some(i => i.id === id)) { st.items = st.items.filter(i => i.id !== id); putSpace(sp, st); } }
@@ -637,6 +638,7 @@ async function jvMailNestor(force){
       const lignes = jvLignesMail(corps.slice(0, 4000));
       let textes = lignes.length ? lignes.map(l => sr ? `${sr} : ${l}` : l) : sr ? [sr] : [];
       if (!textes.length) continue;
+      { const n0 = textes.length; textes = textes.filter(t => !l1Piege(t)); if (textes.length < n0) l1PiegeNote("mail", ""); if (!textes.length) continue; }   // lot 1 : un mail transféré peut contenir un piège
       if (textes.length > 12) { const k = Math.ceil(textes.length / 12), g = []; for (let i = 0; i < textes.length; i += k) g.push(textes.slice(i, i + k).join("\n")); textes = g; }
       const avant = jvIdsTous(); let ok = false;
       for (const t of textes) if (await capture(t, "mail", undefined, { fond: true, muet: true, ligneMail: true }) !== false) ok = true;
@@ -722,8 +724,8 @@ async function jvAuCercle(reste){
     vib(18); B.dire(o.dit); B.fin(nvr); parle(o.dit);
     return;
   }
-  if (!CFG.key) { idle(); toast("il me faut votre clé Claude pour vous répondre (réglages)", "", null, 6000); return; }
-  if (JV.busy) { idle(); toast("je réponds déjà à autre chose, réessayez dans un instant", "", null, 5000); return; }
+  if (!CFG.key) { idle(); toast("il me faut ta clé Claude pour te répondre (réglages)", "", null, 6000); return; }
+  if (JV.busy) { idle(); toast("je réponds déjà à autre chose, réessaie dans un instant", "", null, 5000); return; }
   const n0 = JV.view.length;
   // lot 23 : la réponse s'écrit dans la bulle, au rythme de la voix ; la conversation ne s'ouvre que s'il la touche
   const B = jvBulle(reste);

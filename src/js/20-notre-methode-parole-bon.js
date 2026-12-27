@@ -141,10 +141,10 @@ function promAnneau(s){
 function promMot(s, lui, eux){
   const rl = lui.filter(promRetard), re = eux.filter(promRetard);
   if (rl.length) return "Une promesse a pris du retard. Rien d'irréparable, si l'on s'y met aujourd'hui.";
-  if (re.length) return `${re[0].qui.split(" ")[0]} vous doit encore ${re[0].quoi}. Une relance discrète, monsieur ?`;
-  if (s.n >= 3 && s.t === s.n) return "Une parole sans faille ce mois-ci, monsieur. Je commence à m'ennuyer.";
+  if (re.length) return `${re[0].qui.split(" ")[0]} te doit encore ${re[0].quoi}. Une relance discrète ?`;
+  if (s.n >= 3 && s.t === s.n) return "Une parole sans faille ce mois-ci. Je commence à m'ennuyer.";
   if (!lui.length && !eux.length) return "Aucune dette, dans un sens comme dans l'autre. C'est reposant.";
-  return `${lui.length ? `${lui.length} promesse${lui.length > 1 ? "s" : ""} de votre part en cours` : "Rien de votre côté"}. Je veille à ce qu'aucune ne s'égare.`;
+  return `${lui.length ? `${lui.length} promesse${lui.length > 1 ? "s" : ""} de ta part en cours` : "Rien de ton côté"}. Je veille à ce qu'aucune ne s'égare.`;
 }
 function promFeuille(focus){
   try { promMaj(); } catch (e) {}
@@ -156,21 +156,21 @@ function promFeuille(focus){
     const r = promRetard(p), q = promQuand(p);
     return `<div class="promL${r ? " retard" : ""}${p.id === focus ? " focus" : ""}" data-id="${esc(p.id)}"><div class="tx"><b>${esc(p.quoi)}</b><span class="small">${esc(p.sens === "lui" ? "à " + p.qui : "de " + p.qui)}${q ? " · " + esc(q) : p.sens === "lui" ? " · au premier moment libre" : ""}${r ? " · en retard" : ""}</span></div><div class="promB">${p.sens === "lui" ? `<button data-a="tenue">tenue</button><button data-a="lacher" class="cote">lâcher</button>` : `<button data-a="relancer">relancer</button><button data-a="arrive">reçu</button><button data-a="oublier" class="cote">oublier</button>`}</div></div>`;
   };
-  sh.innerHTML = `<div class="lab" style="margin-top:0">Votre parole</div>
+  sh.innerHTML = `<div class="lab" style="margin-top:0">Ta parole</div>
     <div class="promSc">${promAnneau(s)}<div><b>${s.n ? `${s.t} sur ${s.n}` : "—"}</b><span class="small">${s.n ? "promesses tenues ce mois-ci" : "aucune promesse échue ce mois-ci"}</span></div></div>
     <p class="promMot">${esc(promMot(s, lui, eux))}</p>
-    <div class="lab">Ce que vous avez promis</div>${lui.length ? lui.map(ligne).join("") : `<p class="small" style="margin:4px 0 0">Rien en cours.</p>`}
-    <div class="lab">Ce qu'on vous a promis</div>${eux.length ? eux.map(ligne).join("") : `<p class="small" style="margin:4px 0 0">Personne ne vous doit rien. Profitez-en.</p>`}
+    <div class="lab">Ce que tu as promis</div>${lui.length ? lui.map(ligne).join("") : `<p class="small" style="margin:4px 0 0">Rien en cours.</p>`}
+    <div class="lab">Ce qu'on t'a promis</div>${eux.length ? eux.map(ligne).join("") : `<p class="small" style="margin:4px 0 0">Personne ne te doit rien. Profites-en.</p>`}
     ${tenues.length ? `<div class="lab">Tenues cette semaine</div>${tenues.map(p => `<div class="promL tenue"><div class="tx"><b>✦ ${esc(p.quoi)}</b><span class="small">${esc(p.sens === "lui" ? "à " + p.qui : "de " + p.qui)}</span></div></div>`).join("")}` : ""}
     <textarea id="promIn" rows="2" placeholder="j'ai promis à… · … doit m'envoyer…" style="margin-top:16px"></textarea>
     <div class="lnRepB" style="margin-top:10px"><button id="promGo">noter</button></div>
-    <p class="small" style="margin-top:12px">Nestor les relève dans vos conversations. Elles se ferment seules quand le fil montre que c'est fait ; ce qu'on vous doit revient au bon moment si rien ne vient.</p>`;
+    <p class="small" style="margin-top:12px">Nestor les relève dans tes conversations. Elles se ferment seules quand le fil montre que c'est fait ; ce qu'on te doit revient au bon moment si rien ne vient.</p>`;
   sh.onclick = e => {
     const b = e.target.closest("button[data-a]"); if (!b) return;
     const row = b.closest("[data-id]"), p = row && promId(row.dataset.id); if (!p) return;
     const a = b.dataset.a;
     if (a === "tenue") { const t = promDe(p); if (t && !t.it.done) { markDone(t.it); if (t.sp !== SPACE) putSpace(t.sp, t.st); } promTenue(p, "main"); promBravo(); render(); promFeuille(); }
-    else if (a === "arrive") { promTenue(p, "main"); render(); promFeuille(); toast("noté, monsieur"); }
+    else if (a === "arrive") { promTenue(p, "main"); render(); promFeuille(); toast("noté"); }
     else if (a === "lacher" || a === "oublier") {
       if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ?"; return; }
       p.etat = a === "lacher" ? "lachee" : "oubliee"; p.fin = Date.now(); if (a === "lacher") promRetireTache(p); promSauve(); render(); promFeuille();
@@ -181,7 +181,7 @@ function promFeuille(focus){
     const tx = $("promIn").value.trim(); if (!tx) return;
     $("promGo").textContent = "…";
     const p = await promDit(tx);
-    if (p) { render(); promFeuille(p.id); toast(p.sens === "lui" ? "noté : votre promesse à " + p.qui : "noté : " + p.qui + " vous doit " + p.quoi); }
+    if (p) { render(); promFeuille(p.id); toast(p.sens === "lui" ? "noté : ta promesse à " + p.qui : "noté : " + p.qui + " te doit " + p.quoi); }
     else { $("promGo").textContent = "noter"; toast("je n'ai pas compris qui promet quoi"); }
   };
   document.querySelectorAll(".sheet.show").forEach(z => { if (z !== sh) z.classList.remove("show"); });
@@ -215,7 +215,7 @@ async function promRelance(p, b){
   tx = String(tx || "").trim().replace(/^["«]\s*|\s*["»]$/g, "") || `Bonjour ${String(p.qui).split(" ")[0]}, as-tu pu avancer sur ${p.quoi} ?`;
   p.relT = Date.now(); promSauve();
   const conv = promConv(p);
-  if (conv && NATIVE && (NV || 0) >= 41 && !String(conv).startsWith("gm_")) { hide(); try { await tn("repOuvrir", { id: conv, texte: tx }); } catch (e) {} toast("relance copiée : collez-la dans la conversation", "", null, 5000); return; }
+  if (conv && NATIVE && (NV || 0) >= 41 && !String(conv).startsWith("gm_")) { hide(); try { await tn("repOuvrir", { id: conv, texte: tx }); } catch (e) {} toast("relance copiée : colle-la dans la conversation", "", null, 5000); return; }
   try { await navigator.clipboard.writeText(tx); } catch (e) {}
   if (b) b.textContent = "copiée";
   toast("relance copiée · " + tx.slice(0, 60), "", null, 6000);
@@ -226,14 +226,14 @@ function promBande(){
     let b = $("promB");
     if (!b) { const pt = $("point"); if (!pt) return; b = document.createElement("button"); b.id = "promB"; b.className = "veilB promB"; b.hidden = true; pt.parentNode.insertBefore(b, pt); b.onclick = () => promFeuille(); }
     const ref = $("veilB") || $("sejB"); if (ref && ref.parentNode === b.parentNode && ref.nextSibling !== b) ref.parentNode.insertBefore(b, ref.nextSibling);
-    if (!promOn()) { b.hidden = true; return; }
+    if (!promOn() || l1Susp()) { b.hidden = true; return; }
     const sp = typeof SPACE !== "undefined" ? SPACE : "perso", t = today();
     const L = promOuv().filter(p => jourVue() || (p.sp || "perso") === sp);
     const or = PROM.L.filter(p => p.sens === "lui" && p.etat === "tenue" && (jourVue() || (p.sp || "perso") === sp) && p.fin && ymd(new Date(p.fin)) === t);
     const chaud = L.filter(p => promRetard(p) || (p.sens === "lui" && p.date && p.date <= t));
     if (!chaud.length && !or.length) { b.hidden = true; return; }
     b.classList.toggle("ar", !chaud.length);
-    const txt = p => p.sens === "lui" ? `${p.quoi}${p.date ? " · " + promQuand(p) : ""}` : `${p.qui.split(" ")[0]} vous doit ${p.quoi}`;
+    const txt = p => p.sens === "lui" ? `${p.quoi}${p.date ? " · " + promQuand(p) : ""}` : `${p.qui.split(" ")[0]} te doit ${p.quoi}`;
     b.innerHTML = chaud.length
       ? `${PROM_IC}parole <span class="sejS">·</span> ${chaud.slice(0, 2).map(p => esc(txt(p))).join(' <span class="sejS">·</span> ')}${chaud.length > 2 ? ` <span class="sejS">·</span> +${chaud.length - 2}` : ""}`
       : `${PROM_IC}parole tenue <span class="sejS">·</span> ${esc(or[0].quoi)}${or.length > 1 ? ` <span class="sejS">·</span> +${or.length - 1}` : ""}`;
@@ -312,8 +312,8 @@ function bmRappels(){
     const g = par.get(at) || []; g.push({ i, sp }); par.set(at, g);
   }
   for (const [at, g] of par) {
-    if (g.length === 1) out.push({ at: new Date(at).toISOString(), title: g[0].i.title, body: "un moment devant vous, monsieur", url: `./?task=${g[0].i.id}&sp=${g[0].sp}`, tag: g[0].i.id + "-libre" });
-    else out.push({ at: new Date(at).toISOString(), title: `Un moment devant vous · ${g.length} choses`, body: g.slice(0, 3).map(x => x.i.title).join(" · "), inbox: g.slice(0, 6).map(x => x.i.title), url: "./", tag: "libre-" + at, canal: "n_normal" });
+    if (g.length === 1) out.push({ at: new Date(at).toISOString(), title: g[0].i.title, body: "un moment devant toi", url: `./?task=${g[0].i.id}&sp=${g[0].sp}`, tag: g[0].i.id + "-libre" });
+    else out.push({ at: new Date(at).toISOString(), title: `Un moment devant toi · ${g.length} choses`, body: g.slice(0, 3).map(x => x.i.title).join(" · "), inbox: g.slice(0, 6).map(x => x.i.title), url: "./", tag: "libre-" + at, canal: "n_normal" });
   }
   if (promOn()) for (const p of promOuv()) {
     if (p.sens !== "eux" || (p.relN || 0) >= 2) continue;
@@ -342,12 +342,12 @@ function bmTrie(out){
     else res.push({ at, title: `Après ${quoi} · ${g.L.length} choses`, body: g.L.slice(0, 3).map(x => x.title).join(" · "), inbox: g.L.slice(0, 6).map(x => x.title), resume: g.L.length > 6 ? `et ${g.L.length - 6} autres` : "", url: "./", tag: "apres-" + e, canal: "n_normal" });
   }
   const d = today();
-  if (bmFatigue(d)) {
+  if (bmFatigue(d) && !l1Susp()) {   // lot 1 : suspendu, il ne retient aucun rappel
     const soir = new Date(`${d}T20:30:00`).getTime();
     if (soir > n) {
       const garde = [], reste = [];
       for (const x of res) { const t = Date.parse(x.at), o = x.it ? idx.get(x.it) : null; if (o && t > soir && ymd(new Date(t)) === d && o.it.cat !== "rdv" && x.canal !== "n_urgent" && o.it.u !== 3) garde.push(x); else reste.push(x); }
-      if (garde.length) { reste.push({ at: new Date(soir).toISOString(), title: "Nuit courte, monsieur", body: `ce soir, rien ne sonnera : ${garde.slice(0, 3).map(x => x.title).join(" · ")}`, inbox: garde.slice(0, 6).map(x => x.title), url: "./", tag: "fatigue-" + d, canal: "n_info" }); return reste; }
+      if (garde.length) { reste.push({ at: new Date(soir).toISOString(), title: "Nuit courte", body: `ce soir, rien ne sonnera : ${garde.slice(0, 3).map(x => x.title).join(" · ")}`, inbox: garde.slice(0, 6).map(x => x.title), url: "./", tag: "fatigue-" + d, canal: "n_info" }); return reste; }
     }
   }
   return res;
@@ -363,9 +363,9 @@ function bmPose(it, m, o){
     if (avant === "maison" && h && it.lieuId === h.id) delete it.lieuId;
     it.moment = "libre"; it.time = null; if (!it.due) it.due = today(); it.notified = false;
   } else if (m === "maison") {
-    if (!h) { toast("je ne connais pas encore votre maison, monsieur : dites-moi « ma maison, c'est … »", "", null, 6000); return false; }
+    if (!h) { toast("je ne connais pas encore ta maison : dis-moi « ma maison, c'est … »", "", null, 6000); return false; }
     it.moment = "maison"; it.lieuId = h.id; it.time = null; it.notified = false;
-    if (!CFG.jvAlertes) setTimeout(() => toast("pour vous prévenir en arrivant, activez les alertes de lieu dans les réglages", "", null, 6000), 1800);
+    if (!CFG.jvAlertes) setTimeout(() => toast("pour te prévenir en arrivant, active les alertes de lieu dans les réglages", "", null, 6000), 1800);
   }
   if ($("edit") && $("edit").classList.contains("show") && $("eTime") && it.moment) $("eTime").value = "";
   if (o && o.st) putSpace(o.sp, o.st); else save();
@@ -411,15 +411,15 @@ function ffDonnees(sauf){
   for (const p of promOuv()) {
     if ((p.it && p.it === sauf) || (p.g && lecN(p.qui) === lecN(p.conv ? "" : p.qui))) continue;
     const o = get(p.qui, p.sp); if (!o) continue;
-    o.seg.push(p.sens === "lui" ? [0, `vous lui avez promis : ${ffSans(p.quoi, p.qui)}${p.date ? " (" + promQuand(p) + ")" : ""}`] : [1, `vous doit : ${p.quoi}${p.date ? " (" + promQuand(p) + ")" : ""}${promRetard(p) ? ", en retard" : ""}`]);
+    o.seg.push(p.sens === "lui" ? [0, `tu lui as promis : ${ffSans(p.quoi, p.qui)}${p.date ? " (" + promQuand(p) + ")" : ""}`] : [1, `te doit : ${p.quoi}${p.date ? " (" + promQuand(p) + ")" : ""}${promRetard(p) ? ", en retard" : ""}`]);
   }
   for (const sp of ["pro", "perso"]) for (const i of spaceState(sp).items || []) {
     if (i.done || i.id === sauf || i.prom || isMemo(i) || isList(i) || i.convG) continue;
     const nom = i.convNom || (i.mail && i.mail.to) || ""; if (!nom) continue;
     const o = get(nom, sp); if (!o) continue;
-    o.seg.push(i.cat === "message" && /^répondre à /i.test(i.title || "") ? [2, "attend votre réponse"] : [2, `à faire : ${ffSans(i.title, nom)}${i.due && i.due >= t ? " (" + (i.due === t ? "aujourd'hui" : jvJourTxt(i.due)) + ")" : ""}`]);
+    o.seg.push(i.cat === "message" && /^répondre à /i.test(i.title || "") ? [2, "attend ta réponse"] : [2, `à faire : ${ffSans(i.title, nom)}${i.due && i.due >= t ? " (" + (i.due === t ? "aujourd'hui" : jvJourTxt(i.due)) + ")" : ""}`]);
   }
-  try { for (const v of veilEnCours()) for (const q of v.qui || []) { const o = get(q, v.sp); if (o) o.seg.push([3, `vous guettez : ${veilNom(v)}`]); } } catch (e) {}
+  try { for (const v of veilEnCours()) for (const q of v.qui || []) { const o = get(q, v.sp); if (o) o.seg.push([3, `tu guettes : ${veilNom(v)}`]); } } catch (e) {}
   try {
     for (const r of jvProches()) {
       const pe = r.pe, noms = [pe.nom, pe.surnom, ...(pe.alias || [])].filter(Boolean), keys = [...new Set(noms.map(lecN).filter(k => k && k.length > 1))];
@@ -449,9 +449,9 @@ function ffLigne(nom, sauf){
 function ffPlanifie(){ if (!NATIVE || FF.tm) return; FF.tm = setTimeout(() => { FF.tm = null; ffSync().catch(() => {}); }, 3000); }   // au plus tard 3 s après le premier changement
 async function ffSync(){
   if (!NATIVE || (NV || 0) < 42) return;
-  const L = ffOn() ? ffDonnees() : [], sig = JSON.stringify(L);
+  const L = ffOn() && !l1Susp() ? ffDonnees() : [], calme = l1CalmeTxt(), sig = JSON.stringify([L, calme]);
   if (sig === FF.sig) return;
-  const r = await tn("fichesFlash", { json: JSON.stringify({ t: Date.now(), l: L }) });
+  const r = await tn("fichesFlash", { json: JSON.stringify({ t: Date.now(), l: L, calme }) });
   if (r && r.ok) FF.sig = sig;
 }
 /* dans la fiche d'une tâche liée à quelqu'un : le reste de ce qui est en cours avec lui */
@@ -540,13 +540,13 @@ function cielEtoiles(){
 const cielHash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
 const cielTous = r => r === 1 ? "tous les jours" : `tous les ${r} jours`;
 function cielMot(E, ral){
-  if (ral.length) return `${ral[0].nom} brille de nouveau. Il suffisait de peu, monsieur.`;
+  if (ral.length) return `${ral[0].nom} brille de nouveau. Il suffisait de peu.`;
   const z = E.filter(s => s.fiche && s.etat === "s'endort" && s.since >= 6).sort((a, b) => a.eclat - b.eclat)[0] || E.filter(s => s.etat === "s'endort" && s.since >= 8).sort((a, b) => a.eclat - b.eclat)[0];
-  if (z) return `${z.nom} pâlit dans votre ciel : ${z.since} jours sans nouvelles${z.n60 >= 3 ? `, quand d'ordinaire c'est ${cielTous(z.rythme)}` : ""}. Un mot suffirait à rallumer l'étoile.`;
+  if (z) return `${z.nom} pâlit dans ton ciel : ${z.since} jours sans nouvelles${z.n60 >= 3 ? `, quand d'ordinaire c'est ${cielTous(z.rythme)}` : ""}. Un mot suffirait à rallumer l'étoile.`;
   const p = E.filter(s => s.etat === "pâlit");
   if (p.length) return `${p.slice(0, 2).map(s => s.nom).join(" et ")} ${p.length > 1 ? "pâlissent" : "pâlit"} un peu. Rien d'alarmant, je préférais le signaler.`;
-  if (E.some(s => s.etat === "brille")) return "Votre ciel est au complet, monsieur. Toutes les étoiles brillent ; c'est presque suspect.";
-  return E.length ? "Votre ciel s'éclairera à mesure que je lirai vos conversations." : "";
+  if (E.some(s => s.etat === "brille")) return "Ton ciel est au complet. Toutes les étoiles brillent ; c'est presque suspect.";
+  return E.length ? "Ton ciel s'éclairera à mesure que je lirai tes conversations." : "";
 }
 const CIEL_AST = "M0,-10 C1.4,-2.2 2.2,-1.4 10,0 C2.2,1.4 1.4,2.2 0,10 C-1.4,2.2 -2.2,1.4 -10,0 C-2.2,-1.4 -1.4,-2.2 0,-10Z";
 async function cielOuvre(focus){
@@ -573,9 +573,9 @@ async function cielOuvre(focus){
     + Array.from({ length: 70 }, () => `<circle cx="${(alea() * W).toFixed(1)}" cy="${(alea() * H).toFixed(1)}" r="${(0.25 + alea() * 0.8).toFixed(2)}" fill="#c9d2e6" fill-opacity="${(0.08 + alea() * 0.4).toFixed(2)}"/>`).join("");
   sh.innerHTML = `<div class="cielHaut"><span class="cielT">Constellation des proches</span><button class="cielX" id="cielX">fermer</button></div>
     <p class="cielMot">${esc(cielMot(E, ral))}</p>
-    ${E.length ? `<svg class="cielSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="vos proches">${fond}${rayons}<circle cx="${cx}" cy="${cy}" r="3.2" fill="#e0b24d"/><circle cx="${cx}" cy="${cy}" r="9" fill="#e0b24d" fill-opacity=".12"/><text x="${cx}" y="${cy + 20}" class="vous">vous</text>${etoiles}</svg>` : ""}
+    ${E.length ? `<svg class="cielSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="tes proches">${fond}${rayons}<circle cx="${cx}" cy="${cy}" r="3.2" fill="#e0b24d"/><circle cx="${cx}" cy="${cy}" r="9" fill="#e0b24d" fill-opacity=".12"/><text x="${cx}" y="${cy + 20}" class="vous">toi</text>${etoiles}</svg>` : ""}
     <div class="cielCarte" id="cielCarte" hidden></div>
-    <p class="cielPied">${E.length ? "Plus on se parle, plus l'étoile brille. Elle pâlit quand le lien s'endort." : "Votre ciel se remplira à mesure que Nestor lit vos conversations et apprend qui sont vos proches (« Faisons connaissance »)."}</p>`;
+    <p class="cielPied">${E.length ? "Plus on se parle, plus l'étoile brille. Elle pâlit quand le lien s'endort." : "Ton ciel se remplira à mesure que Nestor lit tes conversations et apprend qui sont tes proches (« Faisons connaissance »)."}</p>`;
   $("cielX").onclick = () => hide();
   const svg = sh.querySelector(".cielSvg");
   if (svg) svg.onclick = e => { const g = e.target.closest(".cE"); if (!g) return; svg.querySelectorAll(".cE.sel").forEach(x => x.classList.remove("sel")); g.classList.add("sel"); const s = E.find(z => z.k === g.dataset.k); if (s) cielCarte(s); };
@@ -606,10 +606,10 @@ function cielBande(){
     let b = $("cielB");
     if (!b) { const pt = $("point"); if (!pt) return; b = document.createElement("button"); b.id = "cielB"; b.className = "veilB cielB"; b.hidden = true; pt.parentNode.insertBefore(b, pt); }
     const ref = $("promB") || $("veilB") || $("sejB"); if (ref && ref.parentNode === b.parentNode && ref.nextSibling !== b) ref.parentNode.insertBefore(b, ref.nextSibling);
-    if (typeof SPACE === "undefined" || (SPACE !== "perso" && !jourVue())) { b.hidden = true; return; }
+    if (l1Susp() || typeof SPACE === "undefined" || (SPACE !== "perso" && !jourVue())) { b.hidden = true; return; }
     const z = cielEtoiles().filter(s => s.fiche && s.etat === "s'endort" && s.since >= 7 && Date.now() - (LIENS.mot[s.k] || 0) > 3 * 864e5).sort((a, c) => a.eclat - c.eclat)[0];
     if (!z) { b.hidden = true; return; }
-    b.innerHTML = `<span class="cielBe">✦</span>${esc(z.nom)} pâlit dans votre ciel <span class="sejS">·</span> un mot ?`;
+    b.innerHTML = `<span class="cielBe">✦</span>${esc(z.nom)} pâlit dans ton ciel <span class="sejS">·</span> un mot ?`;
     b.onclick = () => { LIENS.mot[z.k] = Date.now(); LS.set("copilote_liens", LIENS); b.hidden = true; cielOuvre(z.full); };
     b.hidden = false;
   } catch (e) {}
@@ -623,7 +623,7 @@ function cielBande(){
     try {
       if (PROM.bravo.length) promBravo();
       const N = PROM.neuves.splice(0);
-      if (N.length && !document.hidden) setTimeout(() => toast(`✦ parole notée : ${N.slice(0, 2).map(p => p.sens === "lui" ? p.quoi : p.qui.split(" ")[0] + " vous doit " + p.quoi).join(" · ")}`, "voir", () => promFeuille(N[0].id), 6500), LEC.auto && LEC.auto.length ? 4800 : 0);
+      if (N.length && !document.hidden) setTimeout(() => toast(`✦ parole notée : ${N.slice(0, 2).map(p => p.sens === "lui" ? p.quoi : p.qui.split(" ")[0] + " te doit " + p.quoi).join(" · ")}`, "voir", () => promFeuille(N[0].id), 6500), LEC.auto && LEC.auto.length ? 4800 : 0);
       ffPlanifie();
     } catch (e) {}
     return r;
@@ -645,7 +645,7 @@ function cielBande(){
     try {
       let m = "";
       if (i && !i.done && i.moment === "libre" && !i.time) m = "✦ au premier moment libre" + (BM.prevu[i.id] ? " · vers " + bmHH(BM.prevu[i.id]) : "");
-      else if (i && !i.done && i.moment === "maison" && i.lieuId) m = "✦ en rentrant chez vous";
+      else if (i && !i.done && i.moment === "maison" && i.lieuId) m = "✦ en rentrant chez toi";
       if (i && i.prom && !i.done) { const p = promId(i.prom); if (p && p.etat === "ouverte") m = (m ? m + " · " : "") + "parole donnée"; }
       if (m) return s ? m + " · " + s : m;
     } catch (e) {}
@@ -675,7 +675,7 @@ function cielBande(){
   }; }
 { const f = lnDecale; lnDecale = function(o, k){
     if (k === "libre" || k === "maison") {
-      if (bmPose(o.it, k, { force: true, sp: o.sp, st: o.st })) { try { render(); } catch (e) {} toast(`« ${o.it.title} » : ${k === "libre" ? "au premier moment libre" : "en rentrant chez vous"}`); }
+      if (bmPose(o.it, k, { force: true, sp: o.sp, st: o.st })) { try { render(); } catch (e) {} toast(`« ${o.it.title} » : ${k === "libre" ? "au premier moment libre" : "en rentrant chez toi"}`); }
       return;
     }
     return f.apply(this, arguments);
@@ -719,7 +719,7 @@ try {
   const m = document.querySelector("#menu .menu"), s = $("mSet");
   if (m && !$("mCiel")) {
     const mk = (id, t, fn) => { const b = document.createElement("button"); b.id = id; b.textContent = t; b.onclick = () => { hide(); setTimeout(fn, 320); }; m.insertBefore(b, s && s.parentNode === m ? s : null); };
-    mk("mParole", "votre parole", () => promFeuille());
+    mk("mParole", "ta parole", () => promFeuille());
     mk("mCiel", "constellation des proches", () => cielOuvre());
   }
 } catch (e) {}

@@ -57,7 +57,7 @@ def faux_claude(q):
     if q.get("tools"):   # la conversation avec Nestor (un seul Nestor : la dictée passe aussi par là, outil noter)
         der = msgs[-1]["content"] if msgs else ""
         if isinstance(der, list) and any(isinstance(x, dict) and x.get("type") == "tool_result" for x in der):
-            return claude_reponse("C'est fait, monsieur.")
+            return claude_reponse("C'est fait.")
         txt = der if isinstance(der, str) else "\n".join(x.get("text", "") for x in der if isinstance(x, dict))
         phrase = txt.split("</contexte>")[-1].strip().lower()
         ids = {m.group(2).strip(): m.group(1) for m in re.finditer(r"- id=(\S+) : ([^\n(]+)", txt)}
@@ -70,7 +70,7 @@ def faux_claude(q):
             return claude_reponse(None, [("noter_planning", {"jours": [{"date": DEMAIN, "journee": "chantiers", "chantiers": [{"nom": "Chantier Filet"}]}]})])
         if "sœur" in phrase:
             return claude_reponse(None, [("noter", {"items": [], "updates": [{"id": trouve("Rappeler ma sœur"), "done": True}]})])
-        return claude_reponse("Demain, monsieur : relancer le client pour le PV à 9 h 30.")
+        return claude_reponse("Demain : relancer le client pour le PV à 9 h 30.")
     return claude_reponse("{}")
 
 def route(rt):

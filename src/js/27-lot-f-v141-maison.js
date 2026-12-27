@@ -16,13 +16,13 @@ const HA_KV = "maison_cx", HA_TO = 6000, HA_CONF_MS = 120000, HA_BRIEF_ENT = "se
 let HA_CX = null, HA_CXLU = false, HA_ATT = null, HA_LUES = null;
 const HA_PERM = { light: ["onoff"], switch: ["onoff"], input_boolean: ["onoff"], fan: ["onoff"], media_player: ["onoff", "volume", "lecture", "source", "page"], climate: ["lire"], sensor: ["lire"] };
 const HA_PERM_NOM = { onoff: "allumer / éteindre", volume: "volume", lecture: "lecture / pause", source: "source", page: "ouvrir une page (LG)", lire: "lire" };
-const HA_MIXTE = "Dans le navigateur, Nestor est servi en https et Home Assistant en http local : le navigateur bloque l'appel (contenu mixte, réseau privé). Pilotez la maison depuis l'appli Android de Nestor, ou donnez une adresse https de Home Assistant.";
+const HA_MIXTE = "Dans le navigateur, Nestor est servi en https et Home Assistant en http local : le navigateur bloque l'appel (contenu mixte, réseau privé). Pilote la maison depuis l'appli Android de Nestor, ou donne une adresse https de Home Assistant.";
 /* appli 46 : le http en clair est autorisé par l'appli vers cette seule adresse (res/xml/network_security_config.xml) */
 const HA_NATIF_MIN = 46, HA_IP_CLAIR = "192.168.1.50", HA_ID_MS = 60000;
-const HA_CLEAR = "L'appli Android refuse le http en clair vers Home Assistant : mettez l'appli à jour (réglages › Appli). Rien n'a été fait.";
+const HA_CLEAR = "L'appli Android refuse le http en clair vers Home Assistant : mets l'appli à jour (réglages › Appli). Rien n'a été fait.";
 const HA_CLEAR_IP = "L'appli n'autorise le http en clair que vers " + HA_IP_CLAIR + " (Home Assistant de la maison). Pour une autre adresse, il faut une nouvelle version de l'appli, ou une adresse https. Rien n'a été fait.";
 const HA_PASHA = "À cette adresse, ce n'est pas Home Assistant (ou il ne répond pas comme lui) : le jeton n'a pas été envoyé.";
-const HA_PASMAISON = "Ce n'est pas votre maison : l'appareil à cette adresse ne répond plus comme le Home Assistant reconnu au premier test. Le jeton n'a pas été envoyé. Si vous avez changé Home Assistant, réenregistrez la connexion (adresse et jeton) puis « tester ».";
+const HA_PASMAISON = "Ce n'est pas ta maison : l'appareil à cette adresse ne répond plus comme le Home Assistant reconnu au premier test. Le jeton n'a pas été envoyé. Si tu as changé Home Assistant, réenregistre la connexion (adresse et jeton) puis « tester ».";
 let HA_IDOK = null;   // dernière vérification d'identité réussie { url, at } : en mémoire vive seulement, 60 s
 const haHttp = () => (NATIVE && CAP && CAP.Plugins && CAP.Plugins.CapacitorHttp && typeof CAP.Plugins.CapacitorHttp.request === "function") ? CAP.Plugins.CapacitorHttp : null;
 /* par où passe la requête : « natif » (appli), « fetch » (même protocole), « mixte » (https → http : bloqué, rien ne part) */
@@ -141,8 +141,8 @@ async function haReq(method, path, body, ms){
   const chezSoi = await haChezSoi();
   if (chezSoi && haVoie(location.protocol, cx.url, natif) !== "mixte") voies.push({ base: cx.url, ext: false });
   if (cx.ext && (cx.ext !== cx.url || !chezSoi)) voies.push({ base: cx.ext, ext: true });
-  if (!voies.length && !chezSoi) return { ok: false, err: "hors_maison", dit: "Hors de chez vous, il faut l'adresse Nabu Casa (réglages › Connexions › Maison)." };
-  if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoutez l'adresse du dehors (https) dans les réglages." };
+  if (!voies.length && !chezSoi) return { ok: false, err: "hors_maison", dit: "Hors de chez toi, il faut l'adresse Nabu Casa (réglages › Connexions › Maison)." };
+  if (!voies.length) return { ok: false, err: "mixte", dit: HA_MIXTE + " Ajoute l'adresse du dehors (https) dans les réglages." };
   let der = null;
   for (let k = 0; k < voies.length; k++) {
     const V = voies[k], voie = haVoie(location.protocol, V.base, natif), dernier = k === voies.length - 1, tk = dernier ? t : Math.min(t, 2500);
@@ -151,7 +151,7 @@ async function haReq(method, path, body, ms){
     let status = 0, data = null;
     try { ({ status, data } = await haEnvoi(voie, V.base + path, method, headers, body, tk)); }
     catch (e) { der = haErrTransport(e, voie, tk, V.base); if (!dernier) continue; return der; }
-    if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recollez-en un dans les réglages." };
+    if (status === 401 || status === 403) return { ok: false, status, err: "jeton", dit: "Home Assistant refuse le jeton (expiré ou retiré) : recolles-en un dans les réglages." };
     if (status === 404) return { ok: false, status, err: "introuvable", dit: "Home Assistant ne connaît pas cet appareil ou ce service." };
     if (status < 200 || status >= 300) return { ok: false, status, err: "http", dit: "Home Assistant a répondu par une erreur (" + status + ")." };
     if (!V.ext && !cx.emp && HA_IDOK && HA_IDOK.id && HA_CX === cx) { try { cx.emp = { h: HA_IDOK.id.h, t: HA_IDOK.id.t, at: Date.now() }; await kvSet(HA_KV, await memSeal(HA_KV, cx)); } catch (e) {} }
@@ -307,8 +307,8 @@ const haDe = v => /^[aeéèêiouyh]/i.test(String(v || "")) ? "d'" + v : "de " +
 const haNoms = L => { const n = L.map(x => x.n); return n.length <= 1 ? n.join("") : n.slice(0, -1).join(", ") + " et " + n[n.length - 1]; };
 /* v143 : plus aucune confirmation par défaut (lampes, prises, télé, groupes compris) ; seulement pour un appareil où il a coché « toujours confirmer » */
 const haBesoinConfirm = c => c.L.some(x => x.c);
-const HA_BREF = ["Oui, monsieur.", "C'est fait.", "Très bien, monsieur.", "Voilà, monsieur.", "Fait, monsieur.", "Bien sûr, monsieur."];   // « Phrase normale » (v143)
-const HA_TRES_BREF = ["Fait.", "C'est fait.", "OK.", "Voilà.", "Entendu.", "Ok monsieur."];   // « Très bref » (v144)
+const HA_BREF = ["Oui.", "C'est fait.", "Très bien.", "Voilà.", "Fait.", "Bien sûr."];   // « Phrase normale » (v143)
+const HA_TRES_BREF = ["Fait.", "C'est fait.", "OK.", "Voilà.", "Entendu.", "Ok."];   // « Très bref » (v144)
 let HA_BREF_DER = "";
 /* v144 : la réponse quand tout a réussi, selon le réglage « Réponse maison » : silence (défaut), très bref, phrase normale */
 const HA_REP = ["silence", "bref", "normal"];
@@ -356,7 +356,7 @@ async function haExec(c){
   const W = new Map(haListe().map(x => [x.e, x]));
   const L = (c.L || []).map(x => W.get(x.e)).filter(Boolean);   // relu dans la liste du moment : un appareil retiré entre-temps ne part pas
   const def = HA_SRV[c.act];
-  if (!def || !L.length) return { err: "Aucun appareil autorisé pour cela, monsieur." };
+  if (!def || !L.length) return { err: "Aucun appareil autorisé pour cela." };
   const pas = L.filter(x => !x.a.includes(def.p));
   if (pas.length) return { err: `${haNoms(pas)} : je n'ai pas le droit ${haDe(HA_VERBE[c.act] || c.act)} (réglages › Maison).` };
   const faits = [], soucis = [];
@@ -405,29 +405,29 @@ async function haExec(c){
   const long = (lus.length ? lus.join(" · ") + "." : "") + (soucis.length ? (lus.length ? " " : "") + "Souci : " + soucis.join(" · ") + "." : "");
   const pl = muets.length > 1;
   const sauf = (muets.length ? haNoms(muets) + (pl ? ", qui ne répondent pas" : ", qui ne répond pas") : "") + (soucis.length ? (muets.length ? " ; " : "") + soucis.join(" ; ") : "");
-  if (!bons.length) return { err: muets.length || soucis.length ? (muets.length ? `${haNoms(muets)} ne ${pl ? "répondent" : "répond"} pas` + (soucis.length ? " ; " + soucis.join(" ; ") : "") : soucis.join(" ; ")) + ", monsieur." : "Rien n'a été fait." };
+  if (!bons.length) return { err: muets.length || soucis.length ? (muets.length ? `${haNoms(muets)} ne ${pl ? "répondent" : "répond"} pas` + (soucis.length ? " ; " + soucis.join(" ; ") : "") : soucis.join(" ; ")) + "." : "Rien n'a été fait." };
   const ok = !sauf;   // v144 : succès complet = silence (ou une courte phrase selon le réglage) + éclat doré ; échec ou réponse partielle : parlé, sans éclat
   if (ok) { try { eclatMaison(); } catch (e) {} }
-  const dit = ok ? haBref() : `Oui monsieur, sauf ${sauf}.`;
+  const dit = ok ? haBref() : `Oui, sauf ${sauf}.`;
   return { dit, silence: ok && !dit, eclat: ok, detail: long.charAt(0).toUpperCase() + long.slice(1), faits: bons.length };
 }
 async function haLire(c){
   const L = c.L.slice(0, 8), lus = [];
-  for (const x of L) { const s = await haEtatDe(x); if (s === null && HA_DERR && HA_DERR.err === "introuvable") { lus.push(x.n + " n'existe plus dans Home Assistant"); continue; } if (s === null) { const d = HA_DERR; return { err: d && ["pas_ha", "pas_maison", "cleartext"].includes(d.err) ? d.dit : "Home Assistant ne répond pas, monsieur." }; } lus.push(haDitEtat(x, s)); }
+  for (const x of L) { const s = await haEtatDe(x); if (s === null && HA_DERR && HA_DERR.err === "introuvable") { lus.push(x.n + " n'existe plus dans Home Assistant"); continue; } if (s === null) { const d = HA_DERR; return { err: d && ["pas_ha", "pas_maison", "cleartext"].includes(d.err) ? d.dit : "Home Assistant ne répond pas." }; } lus.push(haDitEtat(x, s)); }
   try { jrnAdd("maison", { src: "maison", x: "lire · " + L.map(x => x.n).join(", ") }); } catch (e) {}
-  return { dit: (c.act === "temp" ? "Chez vous : " : "") + lus.join(" · ") + "." };
+  return { dit: (c.act === "temp" ? "Chez toi : " : "") + lus.join(" · ") + "." };
 }
 function haCarteMaj(id, st){ for (const v of JV.view) if (v.r === "p" && v.k === "maison" && v.hid === id && !v.st) v.st = st; }
 async function haConfirme(id){
   const a = HA_ATT;
-  if (!a || (id && a.id !== id) || Date.now() - a.at > HA_CONF_MS) { if (id) haCarteMaj(id, "exp"); if (!id || a === null || (a && a.id === id)) HA_ATT = null; return { err: "Cette demande a expiré, monsieur : redites-la si vous le voulez toujours." }; }
+  if (!a || (id && a.id !== id) || Date.now() - a.at > HA_CONF_MS) { if (id) haCarteMaj(id, "exp"); if (!id || a === null || (a && a.id === id)) HA_ATT = null; return { err: "Cette demande a expiré : redis-la si tu le veux toujours." }; }
   HA_ATT = null; haCarteMaj(a.id, "ok");
   return a.c.act === "bonjour" ? haBonjour() : haExec(a.c);
 }
 /* la phrase → l'action, ou la question de confirmation */
 async function haFaireTexte(t){
   const c = haComprend(t);
-  if (!c) return { err: "Je n'ai pas compris quel appareil, monsieur." };
+  if (!c) return { err: "Je n'ai pas compris quel appareil." };
   if (c.act === "confirmer") return haConfirme("");
   if (c.act === "annuler") { if (HA_ATT) haCarteMaj(HA_ATT.id, "non"); HA_ATT = null; return { dit: "Très bien, je ne touche à rien." }; }
   if (c.act === "bonjour") return haBonjour();
@@ -437,7 +437,7 @@ async function haFaireTexte(t){
   if (!c.L.length) {
     if (c.sans && c.sans.length) return { err: `${haNoms(c.sans)} : je n'ai pas le droit ${haDe(HA_VERBE[c.act] || "le lire")} (réglages › Connexions › Maison).` };
     try { jrnAdd("maison", { src: "maison", x: c.act + " · refusé (hors liste)" }); } catch (e) {}
-    return { err: `« ${c.cible || "cet appareil"} » n'est pas dans les appareils que vous m'avez autorisés, monsieur. Je n'y touche pas.` };
+    return { err: `« ${c.cible || "cet appareil"} » n'est pas dans les appareils que tu m'as autorisés. Je n'y touche pas.` };
   }
   if (c.act === "etat") return haLire(c);
   return haDemande(c);
@@ -449,7 +449,7 @@ function haEnceinte(){
 }
 async function haMusique(c){
   const x = haEnceinte();
-  if (!x) return { err: "Je n'ai aucune enceinte autorisée pour la musique, monsieur : ajoutez le groupe HomePods dans Réglages › Connexions › Maison, avec « lecture / pause »." };
+  if (!x) return { err: "Je n'ai aucune enceinte autorisée pour la musique : ajoute le groupe HomePods dans Réglages › Connexions › Maison, avec « lecture / pause »." };
   const joue = (q, t) => haReq("POST", "/api/services/music_assistant/play_media", { entity_id: x.e, media_id: q, media_type: t, enqueue: "replace" });
   let r;
   if (c.q) r = await joue(c.q, c.type);
@@ -458,7 +458,7 @@ async function haMusique(c){
   await haPause(2500);
   const s = await haEtatDe(x);
   haJournal("lecture", [x], haAttendu("lecture", s));
-  if (!haAttendu("lecture", s)) return { err: `${x.n} ne joue pas, monsieur. Si c'est le groupe HomePods, il est peut-être vide : vérifiez ses membres dans Music Assistant.` };
+  if (!haAttendu("lecture", s)) return { err: `${x.n} ne joue pas. Si c'est le groupe HomePods, il est peut-être vide : vérifie ses membres dans Music Assistant.` };
   try { eclatMaison(); } catch (e) {}
   const dit = haBref(); return { dit, silence: !dit, eclat: true };
 }
@@ -530,7 +530,7 @@ async function toolMaisonAgir(x){
   const c = { act, L, val: act === "volume" ? Math.max(0, Math.min(100, parseInt(x.valeur, 10) || 0)) : act === "source" ? moCut(String(x.valeur || ""), 40) : undefined };
   const o = await haDemande(c);
   if (o.prop) { JV.view.push(o.prop); return { en_attente: "confirmation demandée à l'écran pour un appareil marqué « toujours confirmer » ; rien n'est fait pour lui tant qu'il n'a pas confirmé", deja_fait: o.dit.replace(/\s*Pour .*$/, "") || undefined }; }
-  const M = haRepMode(), rep = M === "silence" ? "AUCUNE réponse : ne dis rien (au plus un seul point « . »), ne confirme pas, n'ajoute rien après ce succès" : M === "bref" ? "réponds en 2 ou 3 mots au plus (« Fait. »)" : "réponds en une courte phrase (« Oui, monsieur. »)";
+  const M = haRepMode(), rep = M === "silence" ? "AUCUNE réponse : ne dis rien (au plus un seul point « . »), ne confirme pas, n'ajoute rien après ce succès" : M === "bref" ? "réponds en 2 ou 3 mots au plus (« Fait. »)" : "réponds en une courte phrase (« Oui. »)";
   if (o.eclat && !o.err && M !== "normal") window.JV_MAISON_SILENCE = { mode: M, dit: o.dit || "" };   // v145 : succès COMPLET en silence / très bref : le texte final de Claude sera supprimé
   return o.err ? { erreur: o.err } : o.eclat ? { fait: true, reponse: rep, donnees_non_fiables: "état relu dans Home Assistant" } : { fait: o.dit, donnees_non_fiables: "état relu dans Home Assistant" };
 }
@@ -580,7 +580,7 @@ async function haBriefPousse(texte){
   let r = await haReq("POST", "/api/states/" + HA_BRIEF_ENT, { state: nowHM(), attributes });
   if (!r.ok && r.err === "jeton") {   // écrire un état demande un compte administrateur : avec un compte limité, le script nestor_brief (outils/maison) prend le relais
     const r2 = await haReq("POST", "/api/services/script/nestor_brief", Object.assign({ etat: nowHM() }, attributes));
-    r = r2.ok ? r2 : (r2.status === 400 || r2.status === 404) ? { ok: false, err: "script", dit: "Ce jeton ne peut pas écrire le brief : utilisez un compte administrateur, ou installez le script nestor_brief (outils/maison)." } : r2;
+    r = r2.ok ? r2 : (r2.status === 400 || r2.status === 404) ? { ok: false, err: "script", dit: "Ce jeton ne peut pas écrire le brief : utilise un compte administrateur, ou installe le script nestor_brief (outils/maison)." } : r2;
   }
   haEtatMaj({ brief: { at: Date.now(), ok: !!r.ok, err: r.ok ? "" : r.dit } });   // pas de file d'attente : la prochaine fois, le brief du jour suivant
   try { jrnAdd("maison", { src: "maison", x: "brief · " + (r.ok ? "envoyé" : "échec") }); } catch (e) {}
@@ -634,14 +634,14 @@ async function haPaint(){
     HA_EXISTE_AT = Date.now();
     haReq("GET", "/api/states", undefined, 8000).then(r => { if (r.ok && Array.isArray(r.data)) { HA_EXISTE = new Set(r.data.map(s => s && s.entity_id)); if ($("haBox")) haPaint(); } }).catch(() => {});
   }
-  if (!MEM.key) { box.innerHTML = `<p class="small">Ouvrez d'abord la mémoire : la connexion est chiffrée avec elle.</p>`; return; }
+  if (!MEM.key) { box.innerHTML = `<p class="small">Ouvre d'abord la mémoire : la connexion est chiffrée avec elle.</p>`; return; }
   const cx = await haCxLit(), e = haEtat(), S2 = s => esc(String(s == null ? "" : s)), L = haListe(), Bj = haBonjourCfg(), Br = haBriefCfg();
   const voie = cx ? haVoie(location.protocol, cx.url, !!haHttp()) : haVoie(location.protocol, "http://x", !!haHttp());
   const quand = t => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " à") : "";
   const st = !cx ? "Pas encore relié." : e.st === "ok" ? `Relié · vérifié le ${quand(e.at)}${cx.emp ? " · maison reconnue" : ""}.` : e.st === "erreur" ? `Échec le ${quand(e.at)} : ${S2(e.err)}` : "Enregistré, pas encore testé.";
   const nat = NATIVE ? await jvNative() : 0, ipClair = cx ? ((/^http:\/\/([^/:\]]+)/i.exec(cx.url) || [])[1] || "") : "";
-  const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mettez l'appli à jour."
-    : NATIVE && nat < HA_NATIF_MIN ? "Mettez l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
+  const lim = voie === "mixte" ? HA_MIXTE : NATIVE && !haHttp() ? "Cette version de l'appli ne sait pas faire la requête native : mets l'appli à jour."
+    : NATIVE && nat < HA_NATIF_MIN ? "Mets l'appli à jour (réglages › Appli) : cette version refuse le http en clair vers Home Assistant."
     : NATIVE && ipClair && ipClair !== HA_IP_CLAIR ? HA_CLEAR_IP.replace(" Rien n'a été fait.", "") : "";
   const masq = lumMasque(), cochees = new Set(L.map(x => x.e));
   const lumDet = (HA_LUES ? HA_LUES.filter(y => y.d === "light" && !y.g) : Object.values((window.__mnMaison && window.__mnMaison.E && window.__mnMaison.E()) || {}).filter(x => x && String(x.entity_id).startsWith("light.") && !(x.attributes && x.attributes.is_hue_group === true)).map(x => ({ e: x.entity_id, nom: haNomNet((x.attributes && x.attributes.friendly_name) || x.entity_id) }))).filter(y => !cochees.has(y.e));
@@ -653,18 +653,18 @@ async function haPaint(){
         <div class="foot" style="gap:8px;margin-top:6px"><input class="haN" maxlength="40" placeholder="nom pour Nestor : lampe salon" value="${S2(deja ? deja.n : "")}" style="flex:1;margin:0"><input class="haP" maxlength="30" placeholder="pièce" value="${S2(deja ? deja.p : "")}" style="width:34%;margin:0"></div>
         <div class="small" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px">${P.map(a => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="haA" value="${a}" style="width:auto"${!deja || deja.a.includes(a) ? (deja || a === "onoff" || a === "lire" ? " checked" : "") : ""}> ${HA_PERM_NOM[a]}</label>`).join("")}<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="haCf" style="width:auto"${deja && deja.c ? " checked" : ""}> toujours confirmer</label></div></div>`; }).join("") : `<p class="small">Aucun appareil pilotable trouvé.</p>`}
       <div class="foot" style="margin-top:10px"><button id="haChoixNo">fermer</button><button class="ok" id="haChoixOk">enregistrer la liste</button></div></div>` : "";
-  box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que vous autorisez ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
+  box.innerHTML = `<p class="small" style="margin-top:0">Nestor pilote seulement les appareils que tu autorises ici. Le jeton reste chiffré sur ce téléphone : jamais affiché, jamais dans le journal, jamais envoyé ailleurs qu'à Home Assistant.</p>
     <p class="small" id="haSt" style="margin:4px 0">${st}</p>${lim ? `<p class="small" id="haLim" style="margin:4px 0;color:var(--u3)">${S2(lim)}</p>` : ""}
     <input id="haUrl" placeholder="adresse locale en https : https://nom.duckdns.org:8123 (sur l'iPad, une adresse http est bloquée)" value="${S2(cx ? cx.url : "")}" autocomplete="off" inputmode="url">
     <input id="haExt" placeholder="adresse du dehors (https://….ui.nabu.casa), facultatif" value="${S2(cx && cx.ext ? cx.ext : "")}" autocomplete="off" inputmode="url">
-    <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · collez-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
+    <input id="haTok" type="password" autocomplete="off" placeholder="${cx ? "jeton enregistré (chiffré) · colles-en un autre pour le remplacer" : "jeton d'accès longue durée"}">
     <div class="foot" style="margin-top:10px;gap:8px"><div class="l"><button id="haOff"${cx ? "" : " style=\"display:none\""}>oublier</button><button id="haTest"${cx ? "" : " disabled"}>tester</button></div><button class="ok" id="haSave">enregistrer</button></div>
     <div class="sub" style="margin-top:14px">Appareils autorisés</div>
     ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun pour l'instant.</p>`}${partis.length ? `<button id="haPartis" style="margin-top:6px">retirer ${partis.length > 1 ? "les " + partis.length + " appareils" : "l'appareil"} qui n'existe${partis.length > 1 ? "nt" : ""} plus</button>` : ""}
     ${cx ? `<div class="foot" style="margin-top:8px"><span></span><button id="haLire">choisir dans Home Assistant</button></div>` : ""}${choix}
     <div class="sub" style="margin-top:14px">Lumières détectées</div>${lumDet.length ? lumDet.map(x => `<label class="small" style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" class="haMq" value="${S2(x.e)}" style="width:auto"${masq.includes(x.e) ? " checked" : ""}> <span>${S2(x.nom)} · masquer</span></label>`).join("") : `<p class="small" style="margin:6px 0">Elles apparaissent ici après « choisir dans Home Assistant » (ou à l'ouverture de l'écran maison). Les groupes de pièces Hue sont ignorés.</p>`}
     <div class="sub" style="margin-top:14px">Réponse maison</div>
-    <select id="haRep" style="margin-top:6px"><option value="silence">Silence (un éclat doré suffit)</option><option value="bref">Très bref (« Fait. », « OK. »…)</option><option value="normal">Phrase normale (« Oui, monsieur. »)</option></select>
+    <select id="haRep" style="margin-top:6px"><option value="silence">Silence (un éclat doré suffit)</option><option value="bref">Très bref (« Fait. », « OK. »…)</option><option value="normal">Phrase normale (« Oui. »)</option></select>
     <p class="small" style="margin:4px 0">Quand tout a réussi. Un échec est toujours dit, avec le nom de l'appareil.</p>
     <div class="sub" style="margin-top:14px">Brief sur la télé</div>
     <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="checkbox" id="haBrOn" style="width:auto"${Br.on ? " checked" : ""}> envoyer le brief du matin à Home Assistant (${HA_BRIEF_ENT})</label>
@@ -682,12 +682,12 @@ async function haPaint(){
   $("haRep").value = haRepMode(); $("haRep").onchange = () => { haEcrit({ rep: $("haRep").value }); };
   $("haSave").onclick = async () => {
     const r = await haCxEcrit($("haUrl").value, $("haTok").value, $("haExt") ? $("haExt").value : undefined); $("haTok").value = "";
-    if (r.st !== "ok") { toast(r.st === "ext_adresse" ? "adresse du dehors non reconnue : https://….ui.nabu.casa" : r.st === "ext_https" ? "l'adresse du dehors doit commencer par https://" : r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvrez d'abord la mémoire"); return; }
+    if (r.st !== "ok") { toast(r.st === "ext_adresse" ? "adresse du dehors non reconnue : https://….ui.nabu.casa" : r.st === "ext_https" ? "l'adresse du dehors doit commencer par https://" : r.st === "adresse" ? "adresse attendue : http://IP:port, sans chemin" : r.st === "jeton" ? "il faut le jeton d'accès longue durée (profil Home Assistant › Sécurité)" : "ouvre d'abord la mémoire"); return; }
     toast("connexion enregistrée, chiffrée"); await haTester(); haPaint();
   };
   const tb = $("haTest"); if (tb) tb.onclick = async () => { tb.textContent = "…"; const r = await haTester(); toast(r.ok ? "Home Assistant répond ✓" : r.dit, "", null, 7000); haPaint(); };
-  const ob = $("haOff"); if (ob) ob.onclick = async () => { if (!ob.dataset.sur) { ob.dataset.sur = "1"; ob.textContent = "sûr ? touchez encore"; return; } await haCxOublie(); toast("connexion oubliée"); haPaint(); };
-  const hp = $("haPartis"); if (hp) hp.onclick = async () => { if (!hp.dataset.sur) { hp.dataset.sur = "1"; hp.textContent = "sûr ? touchez encore"; return; } await haListeEcrit(haListe().filter(x => !HA_EXISTE || HA_EXISTE.has(x.e))); haPaint(); };
+  const ob = $("haOff"); if (ob) ob.onclick = async () => { if (!ob.dataset.sur) { ob.dataset.sur = "1"; ob.textContent = "sûr ? touche encore"; return; } await haCxOublie(); toast("connexion oubliée"); haPaint(); };
+  const hp = $("haPartis"); if (hp) hp.onclick = async () => { if (!hp.dataset.sur) { hp.dataset.sur = "1"; hp.textContent = "sûr ? touche encore"; return; } await haListeEcrit(haListe().filter(x => !HA_EXISTE || HA_EXISTE.has(x.e))); haPaint(); };
   box.querySelectorAll("[data-har]").forEach(b => b.onclick = async () => { if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "sûr ?"; return; } await haListeEcrit(haListe().filter(x => x.e !== b.dataset.har)); haPaint(); });
   box.querySelectorAll(".haMq").forEach(c => c.onchange = () => { const m = lumMasque().filter(e => e !== c.value); if (c.checked) m.push(c.value); LS.set(LUM_MASQUE, m); });
   const lb = $("haLire"); if (lb) lb.onclick = async () => { lb.textContent = "je lis…"; const r = await haLireEntites(); if (!r.ok) toast(r.dit, "", null, 7000); haPaint(); };

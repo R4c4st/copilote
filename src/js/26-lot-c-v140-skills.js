@@ -208,6 +208,7 @@ async function vePasse(main){
 }
 /* toute seule : sans un mot, jamais de notification ; en charge, hors conversation, une fois par jour */
 async function veTick(){
+  if (l1Susp()) return;
   try {
     if (CFG.veilleOn === false || VER.busy || !MEM.key || !CFG.key || navigator.onLine === false || !veSujets().length) return;
     if (JV.busy || cvVisible() || (typeof jvFcOn === "function" && jvFcOn()) || Date.now() - (JV.at || 0) < 10 * 60e3) return;
@@ -260,7 +261,7 @@ function skPaint(){
   const ligne = k => `<div class="cv-p" data-sk="${S2(k.id)}" style="margin-top:8px"><div class="sub" style="margin:0 0 4px">${S2(k.nom)}${k.ag ? " · " + (k.ag === "secretaire" ? "secrétaire" : "majordome") : ""}${k.src === "memorialiste" ? " · proposé par le mémorialiste" : ""}${U[k.id] ? ` · servi ${U[k.id][0]} fois` : ""}</div>
     <div class="small">quand : ${S2((k.decl || []).join(" · "))}</div>${LCR.skVu === k.id ? `${(k.entrees || []).length ? `<div class="small">il faut : ${S2(k.entrees.join(", "))}</div>` : ""}<ol class="small" style="margin:4px 0 0 18px;padding:0">${(k.etapes || []).map(e => `<li>${S2(e)}</li>`).join("")}</ol>` : ""}
     <div class="act"><button data-skr="${S2(k.id)}">retirer</button><button data-skv="${S2(k.id)}">${LCR.skVu === k.id ? "replier" : "les étapes"}</button></div></div>`;
-  box.innerHTML = `<p class="small" style="margin-top:0">Ce que Nestor sait faire à votre façon : quand une demande porte un déclencheur, il suit vos étapes et vous demande ce qui manque. Le mémorialiste en propose quand une demande revient ; rien n'est créé sans vous.</p>
+  box.innerHTML = `<p class="small" style="margin-top:0">Ce que Nestor sait faire à ta façon : quand une demande porte un déclencheur, il suit tes étapes et te demande ce qui manque. Le mémorialiste en propose quand une demande revient ; rien n'est créé sans toi.</p>
     ${L.length ? L.map(ligne).join("") : `<p class="small" style="margin:6px 0">Aucun skill pour l'instant.</p>`}
     <details id="skNew" style="margin-top:10px"><summary class="small">Créer un skill</summary>
       <input id="skNom" placeholder="nom : préparer un devis" maxlength="40" style="margin-top:8px">
@@ -287,7 +288,7 @@ function lxPaint(){
   const box = $("lxBox"); if (!box) return;
   if (!MEM.key) { box.innerHTML = ""; return; }
   const S2 = s => esc(String(s == null ? "" : s)), L = lxListe();
-  box.innerHTML = `<p class="small" style="margin-top:0">Vos termes métier, marques, sigles : la dictée les écrit mieux et Nestor les comprend. Le mémorialiste en propose à partir de votre journal ; rien n'entre sans vous.</p>
+  box.innerHTML = `<p class="small" style="margin-top:0">Tes termes métier, marques, sigles : la dictée les écrit mieux et Nestor les comprend. Le mémorialiste en propose à partir de ton journal ; rien n'entre sans toi.</p>
     ${L.length ? L.map(l => `<p class="small" style="margin:6px 0"><span style="color:var(--fg)">${S2(l.t)}</span>${l.s ? " · " + S2(l.s) : ""}${(l.v || []).length ? " · entendu : " + S2(l.v.join(", ")) : ""} <button data-lxr="${S2(l.t)}" style="margin-left:8px">retirer</button></p>`).join("") : `<p class="small" style="margin:6px 0">Lexique vide.</p>`}
     <input id="lxT" placeholder="le mot, bien écrit : 2N, VPI, Verso" maxlength="40" style="margin-top:8px">
     <input id="lxS" placeholder="ce qu'il veut dire (facultatif)" maxlength="100">
@@ -307,7 +308,7 @@ function vePaint(){
   const etat = VER.busy ? "je cherche…" : st.at ? `dernière veille le ${quand(st.at)} · ${st.n || 0} sujet${(st.n || 0) > 1 ? "s" : ""}${st.usd >= 0.005 ? " · " + cvMoney(st.usd) : ""}${st.err ? " · " + S2(st.err) : ""}` : "pas encore de veille";
   const entree = e => `<div style="margin:8px 0"><div class="sub">${S2(new Date(e.at).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }))}${e.rien ? " · rien de notable" : ""}</div>${(e.pts || []).map(p => `<p class="small" style="margin:4px 0;color:var(--fg)">${S2(p.t)} <span style="color:var(--mut)">${p.src.map(k => "[" + k + "]").join("")}</span></p>`).join("")}${(e.src || []).length && !e.rien ? `<div class="sub" style="margin-top:4px">${e.src.map((s, k) => `[${k + 1}] ${s.url ? `<a href="${S2(s.url)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${S2(s.site || s.url)}</a>` : S2(s.site)}${s.date ? " · " + S2(s.date) : ""}`).join("<br>")}</div>` : ""}</div>`;
   const carnet = S.map(su => { const C = veCarnet(su.i); return `<details class="memGrp veGrp" data-ve="${S2(su.i)}"${LCR.veOuvert === su.i ? " open" : ""}><summary>${S2(su.s)} · ${C.filter(e => !e.rien).length}</summary>${C.length ? C.map(entree).join("") : `<p class="small" style="margin:6px 0">Rien encore.</p>`}<p class="small" style="margin:6px 0"><button data-ver="${S2(su.i)}">ne plus suivre</button></p></details>`; }).join("");
-  box.innerHTML = `<p class="small" style="margin-top:0">Nestor suit en silence les sujets que vous choisissez : une recherche par jour au plus, quand le téléphone charge, sans jamais vous déranger. Ce qu'il trouve s'écrit ici, avec la source et la date ; il s'en sert quand vous en parlez. Ce qui vient du web n'est pas vérifié.</p>
+  box.innerHTML = `<p class="small" style="margin-top:0">Nestor suit en silence les sujets que tu choisis : une recherche par jour au plus, quand le téléphone charge, sans jamais te déranger. Ce qu'il trouve s'écrit ici, avec la source et la date ; il s'en sert quand tu en parles. Ce qui vient du web n'est pas vérifié.</p>
     <p class="small" id="veEtat" style="margin:4px 0">${etat}</p>
     ${carnet || `<p class="small" style="margin:6px 0">Aucun sujet suivi.</p>`}
     ${S.length < VE_MAX_SUJ ? `<div class="foot" style="margin-top:10px;gap:8px"><input id="veS" placeholder="un sujet : courant faible, interphonie IP…" maxlength="60" style="flex:1;margin:0"><button class="ok" id="veAdd">suivre</button></div>` : `<p class="small">${VE_MAX_SUJ} sujets au plus.</p>`}

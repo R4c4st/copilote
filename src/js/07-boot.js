@@ -48,7 +48,7 @@ function handleShare(){
   }
   else if (p.get("focus")) { history.replaceState(null, "", location.pathname); const F = LS.get("tempo_focus", null); if (F) { startFocus(F.id, F.sp); } }
   else if (p.get("waze")) { history.replaceState(null, "", location.pathname); const q = p.get("waze"); setTimeout(() => jvWaze(q), 300); }
-  else if (p.get("chauffe")) { history.replaceState(null, "", location.pathname); const m = p.get("chauffe"); setTimeout(() => toast(m === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur votre planning ?", "oui", () => jvChauffeLien(m), 12000), 300); }   // lot 2 : confirmation
+  else if (p.get("chauffe")) { history.replaceState(null, "", location.pathname); const m = p.get("chauffe"); setTimeout(() => toast(m === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur ton planning ?", "oui", () => jvChauffeLien(m), 12000), 300); }   // lot 2 : confirmation
   else return false;
   return true;
 }
@@ -105,14 +105,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) onHid
 async function paintApp(){
   if (NATIVE) {
     const r = (await tn("info")) || {};
-    $("appState").textContent = `Appli ${r.versionName || ""} · Nestor v${TEMPO_BUILD}${r.web ? " (mis à jour)" : ""}. Les nouveautés de l'écran arrivent toutes seules ; quand l'appli elle-même change, Nestor vous propose de l'installer.`;
+    $("appState").textContent = `Appli ${r.versionName || ""} · Nestor v${TEMPO_BUILD}${r.web ? " (mis à jour)" : ""}. Les nouveautés de l'écran arrivent toutes seules ; quand l'appli elle-même change, Nestor te propose de l'installer.`;
     $("appGet").style.display = "none"; $("appUpd").style.display = ""; $("appUpd").textContent = "chercher une mise à jour";
     return;
   }
-  $("appState").textContent = "Nestor existe en vraie appli Android : widget, réveils, appels manqués et messages lus directement, rappels même sans réseau. Une fois l'appli installée, coupez ici les rappels de Chrome pour ne pas les recevoir en double.";
+  $("appState").textContent = "Nestor existe en vraie appli Android : widget, réveils, appels manqués et messages lus directement, rappels même sans réseau. Une fois l'appli installée, coupe ici les rappels de Chrome pour ne pas les recevoir en double.";
   $("appGet").style.display = ""; $("appUpd").style.display = ""; $("appUpd").textContent = "couper les rappels ici";
 }
-$("appGet").onclick = () => { location.href = APK_URL; toast("téléchargement de Nestor… ouvrez-le depuis la notification", "", null, 8000); };
+$("appGet").onclick = () => { location.href = APK_URL; toast("téléchargement de Nestor… ouvre-le depuis la notification", "", null, 8000); };
 $("appUpd").onclick = async () => {
   if (NATIVE) { webUpdate(true); return; }
   LS.set("tempo_push", false); paintPush();
@@ -139,7 +139,7 @@ async function webUpdate(manual){
 function openInternal(url){ try {
   const u = new URL(url || "./", location.href); ["text", "title", "url"].forEach(k => u.searchParams.delete(k));
   const ch = u.searchParams.get("chauffe");
-  if (ch) { u.searchParams.delete("chauffe"); setTimeout(() => toast(ch === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur votre planning ?", "oui", () => jvChauffeLien(ch), 12000), 400); }
+  if (ch) { u.searchParams.delete("chauffe"); setTimeout(() => toast(ch === "absent" ? "passer le chauffage en mode absent ?" : "remettre le chauffage sur ton planning ?", "oui", () => jvChauffeLien(ch), 12000), 400); }
   history.replaceState(null, "", location.pathname + u.search); handleShare(); } catch (e) {} }
 function appUrl(url){
   let u; try { u = new URL(url); } catch (e) { return; }
@@ -592,7 +592,7 @@ async function depPartage(text){
   if (!rec || !depChamps(rec)) { toast("synthèse illisible : il faut au moins « sujet: … »", "", null, 5000); return true; }
   try { await memUnlock(); } catch (e) {}
   if (!MEM.key) { toast("mémoire verrouillée : synthèse non rangée", "", null, 5000); return true; }
-  let x = null; try { x = await depRange(rec, "partage"); } catch (e) { toast("je n'ai pas pu la ranger, monsieur", "", null, 5000); return true; }
+  let x = null; try { x = await depRange(rec, "partage"); } catch (e) { toast("je n'ai pas pu la ranger", "", null, 5000); return true; }
   if (x.st === "vieux") { toast("déjà à jour · " + ((MEM.items.get(x.id) || {}).cl || {}).sujet, "", null, 4000); return true; }
   memSync(); flashOk(); vib(14);
   try { if (regVu("memoire")) paintMem(); } catch (e) {}

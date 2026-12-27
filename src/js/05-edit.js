@@ -182,7 +182,7 @@ async function agendaFile(o){
   const f = icsFile(o);
   try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: o.title }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = "rdv.ics"; a.click();
-  toast("fichier agenda téléchargé · ouvrez-le depuis la notification");
+  toast("fichier agenda téléchargé · ouvre-le depuis la notification");
 }
 function openAgenda(o){
   if (NATIVE) {
@@ -230,7 +230,7 @@ function paintMemos(){
   if (mRb === "depense") {
     const open = all.filter(i => !i.done), paid = all.filter(i => i.done);
     const tot = open.reduce((a, i) => a + (+i.amount || 0), 0);
-    head = `<div style="font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mut)">${SPACE === "pro" ? "à vous faire rembourser" : "en cours"}</div>
+    head = `<div style="font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mut)">${SPACE === "pro" ? "à te faire rembourser" : "en cours"}</div>
       <div style="font-size:40px;font-weight:200;margin:4px 0 14px">${eur(tot)}</div>
       ${open.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px;white-space:nowrap"><button id="mSend" style="color:rgb(var(--glow));font-weight:500">envoyer la note de frais</button><button id="mCopy" style="color:var(--mut)">copier</button><button id="mPaid" style="color:var(--mut)">tout remboursé</button></div>` : ""}`;
     list = mShowPaid ? open.concat(paid) : open;
@@ -244,7 +244,7 @@ function paintMemos(){
     return `<div class="it${i.done ? " done" : ""}" data-id="${i.id}">${i.rb === "depense" ? `<button class="dot" data-a="done" aria-label="remboursé"></button>` : `<span class="dot" style="opacity:.5"></span>`}
       <div class="tx" data-a="edit"><div class="tt">${esc(i.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${i.rb === "depense" ? `<div style="font-size:17px;font-weight:300;white-space:nowrap">${eur(i.amount)}</div>` : ""}</div>`;
-  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dites « j'ai payé 45 € d'essence pour Ville Lambda »." : mRb === "info" ? "aucune info. dites « note que… »." : "aucune idée. dites « idée : … »."}</p>`;
+  }).join("") : `<p class="empty" style="margin-top:30px">${mRb === "depense" ? "aucun frais en attente. dis « j'ai payé 45 € d'essence pour Ville Lambda »." : mRb === "info" ? "aucune info. dis « note que… »." : "aucune idée. dis « idée : … »."}</p>`;
 }
 function noteDeFrais(){
   const open = S.items.filter(i => isMemo(i) && i.rb === "depense" && !i.done).sort((a, b) => (a.due || "").localeCompare(b.due || ""));
@@ -270,10 +270,10 @@ $("mClose").onclick = hide;
 function paintColisSet(){
   const n = colisOpen().length;
   $("cState").textContent = (n ? `${n} colis à retirer. ` : "") + "Nestor lit les SMS et notifications des transporteurs (Mondial Relay, InPost, Relais Colis, Vinted Go, Amazon…) et ne note chaque colis qu'une fois, avec son code ; les relances mettent juste la ligne à jour."
-    + (gMailOk() ? " Gmail : lu ✓ (seulement les mails de colis)." : CFG.gmail ? (gOn() ? " Gmail : touchez « autoriser Gmail » et cochez l'accès aux e-mails." : " Gmail : connectez d'abord Google (plus haut).") : "");
+    + (gMailOk() ? " Gmail : lu ✓ (seulement les mails de colis)." : CFG.gmail ? (gOn() ? " Gmail : touche « autoriser Gmail » et coche l'accès aux e-mails." : " Gmail : connecte d'abord Google (plus haut).") : "");
   $("cGm").checked = !!CFG.gmail; $("cGmGo").style.display = CFG.gmail && !gMailOk() ? "" : "none";
 }
-$("cGm").onchange = () => { CFG.gmail = $("cGm").checked; saveCfg(); paintColisSet(); if (CFG.gmail && !gMailOk()) toast("touchez « autoriser Gmail »"); };
+$("cGm").onchange = () => { CFG.gmail = $("cGm").checked; saveCfg(); paintColisSet(); if (CFG.gmail && !gMailOk()) toast("touche « autoriser Gmail »"); };
 $("cGmGo").onclick = () => { CFG.gmail = true; saveCfg(); gLogin(); };
 $("cSee").onclick = () => openColis();
 const APP_SUGG = /snapchat|vinted|amazon|mondial|relay|inpost|relais|colis|chronopost|colissimo|la poste|laposte|dpd|\bgls\b|\bups\b|dhl|fedex|pickup|cainiao|leboncoin|temu|shein|aliexpress|cdiscount|outlook|teams|messenger|instagram|telegram|signal|doctolib|sncf|17track|parcel/i;
@@ -310,14 +310,14 @@ $("mSet").onclick = () => openReglages();
 const openSettings = () => {
   $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
   $("sMsId").value = CFG.msId || ""; $("sBook").value = CFG.bookWords == null ? "golf" : CFG.bookWords; $("sCal").checked = CFG.calSync !== false; paintG();
-  $("sMsState").textContent = MS.rt || MS.at ? `connecté : ${MS.user || "Outlook"}. En espace perso, Nestor relève vos mails à l'ouverture (toutes les 20 min max) et via « mails » sous le rond. Les réservations sont lues dans tous les cas.` : "Collez l'ID de votre autorisation Microsoft (voir le guide), puis « connecter Outlook ». Nestor lit vos mails sans jamais en envoyer, déplacer ni supprimer.";
+  $("sMsState").textContent = MS.rt || MS.at ? `connecté : ${MS.user || "Outlook"}. En espace perso, Nestor relève tes mails à l'ouverture (toutes les 20 min max) et via « mails » sous le rond. Les réservations sont lues dans tous les cas.` : "Colle l'ID de ton autorisation Microsoft (voir le guide), puis « connecter Outlook ». Nestor lit tes mails sans jamais en envoyer, déplacer ni supprimer.";
   const P = SPACE === "perso";
   $("lProf").textContent = (P ? "Qui je suis — vie privée" : "Qui je suis — travail") + " (lu par Claude à chaque tri)";
   $("lChs").textContent = P ? "Mes thèmes — Nom : mots-clés" : "Mes chantiers — Nom : mots-clés";
-  $("lTeam").textContent = P ? "Mes proches (Nestor complète avec votre mémoire)" : "Mon équipe";
+  $("lTeam").textContent = P ? "Mes proches (Nestor complète avec ta mémoire)" : "Mon équipe";
   $("lStyle").textContent = P ? "Ma façon d'écrire mes textos et mails perso" : "Ma façon d'écrire mes mails";
   $("sContacts").value = CFG.contacts; $("sPick").style.display = PICK ? "" : "none"; $("sStyle").value = CFG.style; $("sSil").value = String(CFG.silence); { const R = RIT(); $("rOn").checked = R.on; $("rM").value = R.matin; $("rS").value = R.soir; $("rW").value = R.semaine; $("sFoc").value = String(CFG.focusMin || 25); } $("sVis").value = CFG.visual === "rond" ? "rond" : "const"; $("sAg").checked = CFG.agenda !== false;
-  const n = (CFG.learn || []).length; $("sLearn").textContent = n ? `Nestor a retenu ${n} correction${n > 1 ? "s" : ""} de votre part.` : "Quand vous corrigez un classement, Nestor le retient pour la suite.";
+  const n = (CFG.learn || []).length; $("sLearn").textContent = n ? `Nestor a retenu ${n} correction${n > 1 ? "s" : ""} de ta part.` : "Quand tu corriges un classement, Nestor le retient pour la suite.";
   $("vMode").value = CFG.vMode === "voxtral" ? "voxtral" : "google"; $("vKey").value = CFG.mkey || ""; $("vCap").value = String(CFG.vCap || 2); $("vMax").value = String(CFG.vMax || 120);
   $("vSay").value = ["auto", "1", "0"].includes(CFG.vSay) ? CFG.vSay : "auto"; $("vAuto").checked = !!CFG.vAuto;
   paintVox(); if (CFG.mkey) voxSync().then(paintVox);

@@ -603,3 +603,9 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 .ppPq .fiPlus{border-style:dashed}
 .fiIn{width:100%;font-size:16px;padding:9px 13px;border-radius:999px;border:1px solid var(--faint);background:transparent;color:var(--fg);margin:2px 0 6px}
 .fiLien{font-size:12px;letter-spacing:.04em;color:rgb(var(--glow));background:transparent;border:0;padding:0 0 0 6px;text-transform:none}
+/* lot 1 (v221) : Nestor suspendu (pastille pour réactiver), tableau de la mesure 14 jours */
+#l1Pause{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:60;width:auto;padding:7px 14px;border-radius:999px;border:1px solid var(--u3,#d69e3a);background:rgba(10,14,24,.92);color:var(--u3,#d69e3a);font-size:13px}
+#l1Pause[hidden]{display:none}
+.l1T{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.l1T th,.l1T td{text-align:right;padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.07);font-weight:400}
+.l1T th{color:var(--mut)}.l1T th:first-child,.l1T td:first-child{text-align:left}

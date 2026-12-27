@@ -114,7 +114,7 @@ function jvSecours(t, then, why){
   const p = CFG.jvPitch, v = CFG.jvVoix; CFG.jvPitch = 1; CFG.jvVoix = "";
   try { return _jvSpeak(t, then); } finally { CFG.jvPitch = p; CFG.jvVoix = v; }
 }
-/* les petites phrases de David qui reviennent (« Très bien, monsieur, je regarde. ») : une bonne prise, gardée 7 jours et rejouée sans attendre */
+/* les petites phrases de David qui reviennent (« Très bien, je regarde. ») : une bonne prise, gardée 7 jours et rejouée sans attendre */
 const jvVcCle = async k => "vc|" + b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", TE.encode(k)))).slice(0, 24);
 async function jvVcGet(k){ try { const v = await kvGet(await jvVcCle(k)); return v && Date.now() - v.at < 7 * 864e5 ? v.s : null; } catch (e) { return null; } }
 async function jvVcSet(k, s){
@@ -269,8 +269,8 @@ async function cvSend(text, opt){
   if (!jvFcOn() && jvFcDemande(text)) jvFcDebut();   // lot 28 : « faisons connaissance » → l'entretien, mené par Haiku
   if (jvFcOn()) { JV_FC.at = Date.now(); JV_FC.cible = JV_FC.piste || []; JV_FC.piste = []; }
   if (secours && (!CFG.key || cvMonth().usd >= cvCap())) return false;   // le tri rapide (Haiku, hors plafond) prend le relais
-  if (!CFG.key) { JV.view.push({ r: "a", t: "Il me faut votre clé Claude, monsieur : réglages > Claude." }); cvPaint(); return; }
-  if (cvMonth().usd >= cvCap()) { JV.view.push({ r: "a", t: `J'ai bien peur que le plafond du mois soit atteint (${cvMoney(cvCap())}), monsieur. Vous pouvez le changer dans l'onglet mémoire.` }); cvPaint(); return; }
+  if (!CFG.key) { JV.view.push({ r: "a", t: "Il me faut ta clé Claude : réglages > Claude." }); cvPaint(); return; }
+  if (cvMonth().usd >= cvCap()) { JV.view.push({ r: "a", t: `J'ai bien peur que le plafond du mois soit atteint (${cvMoney(cvCap())}). Tu peux le changer dans l'onglet mémoire.` }); cvPaint(); return; }
   cvFraiche();
   const val = JV.notes.length ? `<validations>\n${JV.notes.join("\n")}\n</validations>\n` : "";
   JV.notes = [];
@@ -340,7 +340,7 @@ async function cvSend(text, opt){
     const sil = maisonSil();
     let txt = sil ? (sil.mode === "bref" ? sil.dit : "") : texts.join("\n\n").trim();   // v145 : silence = aucune bulle, aucune voix ; très bref = seulement la phrase locale
     if (sil && txt && (voix || bul)) dire(dec.ajoute(txt));
-    const aMsg = { role: "assistant", content: txt || (sil ? "(fait, sans réponse parlée)" : "(je vous propose quelque chose ci-dessous)") };
+    const aMsg = { role: "assistant", content: txt || (sil ? "(fait, sans réponse parlée)" : "(je te propose quelque chose ci-dessous)") };
     try { aMsg.ag = fcm ? "entretien" : (JV_ROUTE && JV_ROUTE.ag) || "majordome"; const n = jvRechNote(rech); if (n) aMsg.rech = n; } catch (e) {}   // lot 47 : pour le chef d'orchestre
     JV.msgs.push(aMsg);
     if (txt) { if (vivant) { vivant.t = txt; delete vivant.live; vivant.usd = usd; vivant.ch = JV_CHRONO && JV_CHRONO.id; } else JV.view.push({ r: "a", t: txt, usd, ch: JV_CHRONO && JV_CHRONO.id }); }
@@ -394,11 +394,11 @@ async function cvSend(text, opt){
       JV.busy = false; cvStatus(""); cvPaint(); return false;
     }
     const s = e && e.status, m = e && e.j && e.j.error && e.j.error.message || "";
-    const why = !s ? "pas de réseau" : s === 401 ? "clé Claude refusée" : s === 429 ? "Claude est saturé, réessayez dans un instant" : s === 529 ? "Claude est surchargé, réessayez dans un instant" : `erreur ${s}${m ? " : " + m.slice(0, 120) : ""}`;
-    if (jvCreditVide(m)) { JV.view.push({ r: "e", t: "J'ai bien peur que le crédit Claude soit épuisé, monsieur. Rechargez votre compte dans la console Claude (Plans & Billing), puis réessayez.", retry: text }); jvCreditAlerte(); }
+    const why = !s ? "pas de réseau" : s === 401 ? "clé Claude refusée" : s === 429 ? "Claude est saturé, réessaie dans un instant" : s === 529 ? "Claude est surchargé, réessaie dans un instant" : `erreur ${s}${m ? " : " + m.slice(0, 120) : ""}`;
+    if (jvCreditVide(m)) { JV.view.push({ r: "e", t: "J'ai bien peur que le crédit Claude soit épuisé. Recharge ton compte dans la console Claude (Plans & Billing), puis réessaie.", retry: text }); jvCreditAlerte(); }
     else JV.view.push({ r: "e", t: `Je n'ai pas pu répondre (${why}).`, retry: text });
     try { if (s && s !== 401) jvBN("erreur", "réflexion", "détail " + s + " : " + m.slice(0, 160)); } catch (e2) {}
-    try { if (voix && CFG.jvParle !== false && CFG.vSay !== "0") jvVoixPhrase(!s ? "Pas de réseau, monsieur : je n'ai pas pu répondre." : "Je n'ai pas pu répondre, monsieur. Vérifiez que rien n'est resté à faire."); } catch (e2) {}   // v151 : jamais muet
+    try { if (voix && CFG.jvParle !== false && CFG.vSay !== "0") jvVoixPhrase(!s ? "Pas de réseau : je n'ai pas pu répondre." : "Je n'ai pas pu répondre. Vérifie que rien n'est resté à faire."); } catch (e2) {}   // v151 : jamais muet
   }
   JV.busy = false; cvStatus(""); await cvSave(); cvPaint();
   return reussi;
@@ -418,7 +418,7 @@ async function cvDecide(i, ok){
   if (ok && p.k === "courses") { const its = jvAddCourses(p); p.tids = its.map(x => x.id); JV.notes.push(`liste de courses créée (${its.length} articles${p.t ? ", " + p.t : ""})`); }
   if (ok && p.k === "ici") {
     const l = jvLieu(p.lieu);
-    if (!l) { toast("ce lieu n'est pas encore dans vos lieux habituels"); return; }
+    if (!l) { toast("ce lieu n'est pas encore dans tes lieux habituels"); return; }
     p.tid = jvAddTask({ t: p.t, sp: p.sp, lieuId: l.id, lieu: l.g.nom }).id; JV.notes.push(`rappel de lieu ajouté : « ${p.t} » à ${l.g.nom}`);
   }
   if (ok && p.k === "vtc") { jvVtc(ok, p.t); JV.notes.push(`VTC ouvert (${ok}) vers « ${p.t} »`); }
@@ -704,5 +704,5 @@ async function toolMeteo(x){
   return { lieu: p.nom, date: day, heures, source: "Open-Meteo" };
 }
 const JV_LOCAL = { horaires_bus: toolBus, meteo: toolMeteo, trajet_voiture: toolVoiture, derniers_messages: toolMessages, mails: toolMails, lire_mail: toolLireMail, agenda: toolAgenda, taches: toolTaches, modifier_tache: toolModifierTache };
-const JV_ATTENTE = { horaires_bus: "je regarde les bus…", meteo: "je regarde la météo…", trajet_voiture: "je calcule le trajet…", derniers_messages: "je regarde vos messages…", mails: "je regarde vos mails…", lire_mail: "je lis le mail…", agenda: "je regarde votre agenda…", taches: "je regarde vos tâches…" , modifier_tache: "je corrige…"};
+const JV_ATTENTE = { horaires_bus: "je regarde les bus…", meteo: "je regarde la météo…", trajet_voiture: "je calcule le trajet…", derniers_messages: "je regarde tes messages…", mails: "je regarde tes mails…", lire_mail: "je lis le mail…", agenda: "je regarde ton agenda…", taches: "je regarde tes tâches…" , modifier_tache: "je corrige…"};
 

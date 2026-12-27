@@ -66,7 +66,7 @@ Ce qu'il dit au rond : un seul ${jvNom()}
 - Tout ce qu'il dit au rond t'arrive, avec ou sans ton nom. À toi de comprendre s'il veut noter quelque chose, te poser une question, te faire agir, ou plusieurs à la fois.
 - Une chose à noter (tâche, appel, rendez-vous, mail ou texto à préparer, mémo, idée, dépense, courses, « c'est fait », correction d'une chose déjà notée) : appelle noter, SANS écrire de texte. L'appli confirme d'elle-même, en silence. N'écris du texte que si tu as vraiment quelque chose à ajouter : un conflit d'horaire, un doublon, une info liée utile, ou la réponse à sa question.
 - Une question ou une demande d'action : réponds comme d'habitude, avec tes autres outils. Une phrase peut mélanger les deux : range avec noter et réponds en une phrase.
-- Un vrai doute qui change le rangement (pro ou perso, quel chantier, quelle date, quelle personne) : ne note rien et pose UNE question très courte (« Pro ou perso, monsieur ? », « Pour quel chantier ? »). Sa réponse t'arrive au rond : range alors le tout. Un petit doute : range quand même, dans l'espace ouvert.
+- Un vrai doute qui change le rangement (pro ou perso, quel chantier, quelle date, quelle personne) : ne note rien et pose UNE question très courte (« Pro ou perso ? », « Pour quel chantier ? »). Sa réponse t'arrive au rond : range alors le tout. Un petit doute : range quand même, dans l'espace ouvert.
 - Une phrase incompréhensible, coupée, ou qui ressemble à une conversation captée autour de lui (radio, télé, quelqu'un d'autre) : ne note pas une bêtise, demande-lui en une phrase ce qu'il voulait.
 - Il réfléchit souvent à voix haute : ne garde que ce qui sert à faire la chose (quoi, qui, où, quand, combien). Hésitations, justifications et récits ne se notent pas.
 - Ce qu'il dicte se range avec noter. Garde proposer_rappel pour les rappels que tu poses toi-même en anticipant (heure de départ, bus), proposer_courses pour une liste de courses par rayon liée à un magasin, noter_idee_cadeau pour une idée de cadeau.
@@ -94,7 +94,7 @@ ${CFG.style || "(simple et direct)"}${learn ? "\nSes corrections passées (respe
    Migration : la valeur = max(humour, impertinence) des anciennes ; le mot « humour » vise toujours le curseur unique. */
 var JV_CURSEURS = { impertinence: "impertinence", concision: "concision", initiative: "initiative" };
 var JV_CURS_ALIAS = { humour: "impertinence", impertinent: "impertinence", impertinence: "impertinence", concision: "concision", initiative: "initiative" };
-var JV_CURS_DEF = { impertinence: 75, concision: 75, initiative: 75 };
+var JV_CURS_DEF = { impertinence: 0, concision: 75, initiative: 75 };
 function jvCurseurs(){
   const raw = CFG.jvCurseurs || {};
   if (Object.keys(raw).includes("humour")) {   // ancien double curseur : migré une fois, puis rangé sans « humour »
@@ -162,7 +162,7 @@ async function jvPartager(x){
     const d = String(x.destinataire || "").trim(), c = d && !/@/.test(d) ? findContact(d) : null;
     const to = /@/.test(d) ? d : c && c.email ? c.email : "";
     location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(titre)}&body=${encodeURIComponent(txt)}`;
-    if (d && !to) setTimeout(() => toast(`pas d'adresse pour ${d} : complétez-la dans le mail`, "", null, 5000), 400);
+    if (d && !to) setTimeout(() => toast(`pas d'adresse pour ${d} : complète-la dans le mail`, "", null, 5000), 400);
     return;
   }
   if (x.comment === "fichier") {
@@ -271,12 +271,12 @@ function jvSysApprend(){
 function paintApprend(){
   const box = $("cvApprend"); if (!box) return;
   const R = jvRegles(), M = CFG.jvLexique || [];
-  box.innerHTML = (R.length ? R.map((r, i) => `<div class="sub" style="padding:6px 0;border-bottom:1px solid var(--faint);display:flex;gap:10px"><span style="flex:1;min-width:0"><span style="color:var(--fg)">${esc(r.s)}</span> · ${esc(r.t)}</span><button data-rdel="${i}">retirer</button></div>`).join("") : `<p class="small" style="margin:0 0 4px">Aucune règle. Dites par exemple : « Nestor, Vinted : seulement quand le colis est arrivé, avec le code ».</p>`)
-    + `<div class="sub" style="margin-top:10px">Mots qu'il doit bien entendre : ${M.length ? M.map((m, i) => `<span style="color:var(--fg)">${esc(m)}</span> <button data-mdel="${i}" aria-label="retirer">×</button>`).join(" · ") : "aucun pour l'instant (dites « retiens le mot Verso »)"}</div>`;
+  box.innerHTML = (R.length ? R.map((r, i) => `<div class="sub" style="padding:6px 0;border-bottom:1px solid var(--faint);display:flex;gap:10px"><span style="flex:1;min-width:0"><span style="color:var(--fg)">${esc(r.s)}</span> · ${esc(r.t)}</span><button data-rdel="${i}">retirer</button></div>`).join("") : `<p class="small" style="margin:0 0 4px">Aucune règle. Dis par exemple : « Nestor, Vinted : seulement quand le colis est arrivé, avec le code ».</p>`)
+    + `<div class="sub" style="margin-top:10px">Mots qu'il doit bien entendre : ${M.length ? M.map((m, i) => `<span style="color:var(--fg)">${esc(m)}</span> <button data-mdel="${i}" aria-label="retirer">×</button>`).join(" · ") : "aucun pour l'instant (dis « retiens le mot Verso »)"}</div>`;
   box.querySelectorAll("[data-rdel]").forEach(b => b.onclick = () => { const r = jvRegles()[+b.dataset.rdel]; if (r) jvRegleApply({ sujet: r.s, action: "retirer" }); });
   box.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => { const m = (CFG.jvLexique || [])[+b.dataset.mdel]; if (m) jvMotApply({ mot: m, action: "retirer" }); });
   const H = jvHumour(), hb = document.createElement("div"); hb.className = "sub"; hb.style.marginTop = "10px";
-  hb.innerHTML = "Son humour : " + (H.length ? H.map((h, i) => `<span style="color:var(--fg)">${esc(h.r)}</span> (${h.v === "drole" ? "drôle" : h.v === "trop" ? "trop" : "pas drôle"}) <button data-hdel="${i}" aria-label="retirer">×</button>`).join(" · ") : "rien encore (dites « ça, c'était drôle » ou « trop » après une remarque)");
+  hb.innerHTML = "Son humour : " + (H.length ? H.map((h, i) => `<span style="color:var(--fg)">${esc(h.r)}</span> (${h.v === "drole" ? "drôle" : h.v === "trop" ? "trop" : "pas drôle"}) <button data-hdel="${i}" aria-label="retirer">×</button>`).join(" · ") : "rien encore (dis « ça, c'était drôle » ou « trop » après une remarque)");
   box.appendChild(hb); hb.querySelectorAll("[data-hdel]").forEach(b => b.onclick = () => { const h = jvHumour()[+b.dataset.hdel]; if (h) jvHumourApply({ remarque: h.r, verdict: h.v, action: "retirer" }); });
 }
 /* ---------- lot 26 · le journal de bord : où il était, ce qu'il a fait ----------
@@ -364,7 +364,7 @@ async function jrInverse(lat, lon){
 }
 function jrConnu(v){
   let best = null; for (const l of jvLieux()) { const km = jvKm({ lat: v[2], lon: v[3] }, l.g); if (km < 0.25 && (!best || km < best.km)) best = { km, nom: l.g.nom }; }
-  return best ? best.nom : v[6] || (v[5] === "maison" ? "chez vous" : v[5] === "travail" ? "au travail" : "");
+  return best ? best.nom : v[6] || (v[5] === "maison" ? "chez toi" : v[5] === "travail" ? "au travail" : "");
 }
 async function jrNoms(V){
   const G = await jrGeoCharge(), k = v => v[2].toFixed(3) + "," + v[3].toFixed(3), out = new Map(), manque = [], nb = new Map();
@@ -434,14 +434,14 @@ JV_LOCAL.journal = toolJournal; JV_ATTENTE.journal = "j'ouvre le journal…";
 function paintJournal(){
   const box = $("cvJournal"); if (!box) return;
   const m = Object.entries(jrIdx().m).sort(), n = m.reduce((s, [, x]) => s + x, 0);
-  box.innerHTML = `<p class="small" style="margin:4px 0 6px">${m.length ? `${n.toLocaleString("fr-FR")} lieux, de ${m[0][0]} à ${m[m.length - 1][0]}. Demandez-lui « où j'étais le 12 mars ? » ou « quand suis-je allé à Metz ? ».` : "Vide pour l'instant. Importez votre Timeline Google pour remonter le temps ; ensuite, il note où vous êtes quand il vous sert."}</p>`
+  box.innerHTML = `<p class="small" style="margin:4px 0 6px">${m.length ? `${n.toLocaleString("fr-FR")} lieux, de ${m[0][0]} à ${m[m.length - 1][0]}. Demande-lui « où j'étais le 12 mars ? » ou « quand suis-je allé à Metz ? ».` : "Vide pour l'instant. Importe ta Timeline Google pour remonter le temps ; ensuite, il note où tu es quand il te sert."}</p>`
     + `<label class="small" style="display:flex;gap:10px;align-items:center;margin-top:4px"><input type="checkbox" id="cvJrChk" style="width:auto"${CFG.jvJournal !== false ? " checked" : ""}> il note où je suis quand il me sert (chiffré, dans le téléphone)</label>`
     + `<div class="foot" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button id="cvJrImp">importer ma Timeline</button><button id="cvJrAide">comment l'exporter ?</button>${m.length ? '<button id="cvJrDel">tout effacer</button>' : ""}</div><p class="small" id="cvJrSt" style="margin:6px 0 0"></p>`;
   $("cvJrChk").onchange = () => { CFG.jvJournal = $("cvJrChk").checked; saveCfg(); };
-  $("cvJrImp").onclick = () => { if (!MEM.key) return toast("ouvrez d'abord sa mémoire"); $("cvJrIn").value = ""; $("cvJrIn").click(); };
-  $("cvJrAide").onclick = () => { $("cvJrSt").textContent = "Sur le téléphone : Paramètres → Localisation → Services de localisation → Timeline → Exporter les données de la Timeline. Ça crée un fichier Timeline.json : importez-le ici. Les anciens exports Takeout (un fichier par mois) marchent aussi."; };
+  $("cvJrImp").onclick = () => { if (!MEM.key) return toast("ouvre d'abord sa mémoire"); $("cvJrIn").value = ""; $("cvJrIn").click(); };
+  $("cvJrAide").onclick = () => { $("cvJrSt").textContent = "Sur le téléphone : Paramètres → Localisation → Services de localisation → Timeline → Exporter les données de la Timeline. Ça crée un fichier Timeline.json : importe-le ici. Les anciens exports Takeout (un fichier par mois) marchent aussi."; };
   const del = $("cvJrDel"); if (del) del.onclick = async () => {
-    if (!del.dataset.sur) { del.dataset.sur = 1; del.textContent = "sûr ? touchez encore"; setTimeout(() => { if (del.isConnected) { delete del.dataset.sur; del.textContent = "tout effacer"; } }, 4000); return; }
+    if (!del.dataset.sur) { del.dataset.sur = 1; del.textContent = "sûr ? touche encore"; setTimeout(() => { if (del.isConnected) { delete del.dataset.sur; del.textContent = "tout effacer"; } }, 4000); return; }
     for (const k of Object.keys(jrIdx().m)) { try { await kvDel("jr|" + k); } catch (e) {} }
     try { await kvDel("jrgeo"); } catch (e) {} JR.mois.clear(); JR.geo = null; LS.set("copilote_jr", { m: {} }); paintJournal(); toast("journal effacé");
   };
@@ -467,7 +467,7 @@ const JV_TEL_DIT = {
   sonnerie: v => v === "silence" ? "Téléphone en silencieux." : v === "vibreur" ? "Téléphone en vibreur." : "Sonnerie remise.",
   lampe: v => v === "off" ? "Lampe éteinte." : "Lampe allumée.",
   musique: v => v === "pause" ? "Musique en pause." : v === "suivant" ? "Morceau suivant." : v === "precedent" ? "Morceau précédent." : "Musique relancée.",
-  reglage: v => "Je vous ouvre le panneau " + ({ wifi: "Wi-Fi", internet: "Internet", bluetooth: "Bluetooth", son: "du son", batterie: "de la batterie", localisation: "de localisation", affichage: "d'affichage", ne_pas_deranger: "d'autorisation" }[v] || "des réglages") + "."
+  reglage: v => "Je t'ouvre le panneau " + ({ wifi: "Wi-Fi", internet: "Internet", bluetooth: "Bluetooth", son: "du son", batterie: "de la batterie", localisation: "de localisation", affichage: "d'affichage", ne_pas_deranger: "d'autorisation" }[v] || "des réglages") + "."
 };
 async function jvTel(action, valeur){
   if (!NATIVE) return { erreur: "seulement dans l'appli Android" };
@@ -478,7 +478,7 @@ async function jvTel(action, valeur){
   }
   if ((await jvNative()) < 17) return { erreur: "il faut la nouvelle appli Android (0.4.0) pour ça : elle se propose à l'ouverture, ou Réglages → appli Android" };
   let r = null; try { r = await tn("agir", { quoi: action, valeur: v }); } catch (e) { return { erreur: "le téléphone a refusé (" + String((e && e.message) || e).slice(0, 60) + ")" }; }
-  if (r && r.besoin === "ndp") { try { await tn("agir", { quoi: "reglage", valeur: "ne_pas_deranger" }); } catch (e) {} return { erreur: "Android veut d'abord que vous autorisiez Nestor pour Ne pas déranger : je vous ouvre l'écran, activez Nestor puis redemandez." }; }
+  if (r && r.besoin === "ndp") { try { await tn("agir", { quoi: "reglage", valeur: "ne_pas_deranger" }); } catch (e) {} return { erreur: "Android veut d'abord que tu autorises Nestor pour Ne pas déranger : je t'ouvre l'écran, active Nestor puis redemande." }; }
   if (!r || !r.ok) return { erreur: (r && r.erreur) || "le téléphone n'a pas répondu" };
   if (action === "volume") return { ok: true, dit: `Volume à ${r.niveau} %.` };
   if (action === "batterie") return { ok: true, dit: `Batterie à ${r.niveau} %${r.charge ? ", en charge" : ""}.` };
@@ -489,7 +489,7 @@ const JV_TEL_TOOLS = [{ name: "telephone", description: "Agir sur son téléphon
   valeur: { type: "string", description: "nom de l'appli ; on/off ; normal/vibreur/silence ; 0-100, plus, moins ; lecture/pause/suivant/precedent ; wifi/bluetooth/internet/son/batterie/localisation/affichage" } }, required: ["action"] } }];
 JV_LOCAL.telephone = x => jvTel(String(x.action || ""), x.valeur); JV_ATTENTE.telephone = "je m'en occupe…";
 /* les ordres directs : instantanés, sans passer par Claude */
-const jvTelR = (nom, rx, action, valeur) => ({ nom, rx, pret: () => NATIVE, faire: async () => { const o = await jvTel(action, valeur); return o.erreur ? { err: o.erreur } : { dit: "Très bien, monsieur. " + o.dit }; } });
+const jvTelR = (nom, rx, action, valeur) => ({ nom, rx, pret: () => NATIVE, faire: async () => { const o = await jvTel(action, valeur); return o.erreur ? { err: o.erreur } : { dit: "Très bien. " + o.dit }; } });
 JV_RACCOURCIS.push(
   jvTelR("lampe", /^(?:(?:allume|mets|active) (?:la )?(?:lampe(?: torche)?|torche)|lampe torche)$/, "lampe", "on"),
   jvTelR("lampe off", /^(?:eteins|coupe|arrete|desactive) (?:la )?(?:lampe(?: torche)?|torche)$/, "lampe", "off"),
@@ -584,7 +584,7 @@ const jvFcOn = () => JV_FC.on && Date.now() - JV_FC.at < 15 * 60e3;   // un quar
 const jvFcDemande = t => { const n = jvNorm34(t); return n.split(" ").length <= 8 && /^(?:(?:nestor|jarvis|bon|alors|allez|ok|et si|si) )*(?:(?:faisons|on fait|on pourrait faire|fais|faire|on va faire) (?:plus ample )?connaissance(?: (?:maintenant|un peu|ensemble))?|apprends? a me connaitre|parlons de mes proches)$/.test(n); };   // « rappelle-moi de faire connaissance avec le voisin » reste une tâche
 function jvFcDebut(){ Object.assign(JV_FC, { on: true, from: JV.msgs.length, at: Date.now(), n: 0 }); }
 function jvFcFin(){ JV_FC.on = false; try { paintProches(); } catch (e) {} }
-const JV_FC_SYS = `Tu es Nestor, son majordome : vouvoiement, « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends à le connaître, lui et ses fréquentations, pour anticiper ensuite.
+const JV_FC_SYS = `Tu es Nestor, son majordome : tutoiement, jamais « monsieur », phrases courtes, à l'oral, flegme britannique. C'est l'entretien « Faisons connaissance » : tu apprends à le connaître, lui et ses fréquentations, pour anticiper ensuite.
 Comment tu mènes l'entretien
 - Une seule question courte à la fois, et ta réponse finit toujours par elle, avec un point d'interrogation : son micro se rouvre tout seul.
 - Range chaque réponse : une personne avec fiche_proche (une fiche par personne) ; tout ce qui le concerne lui (goûts, habitudes, rythme) avec portrait (un fait par appel, dans ses mots). Les deux si la réponse parle des deux. Dans la même réponse que la question, jamais l'outil seul.
@@ -621,9 +621,9 @@ JV_LOCAL.chercher_contact = async x => {
   const r = await tn("searchContacts", { q }), L = ((r && r.contacts) || []).filter(c => c.phones && c.phones.length).slice(0, 5);
   return L.length ? { contacts: L.map(c => ({ nom: c.name, telephone: c.phones[0] })) } : { contacts: [], remarque: "personne de ce nom dans ses contacts" };
 };
-JV_ATTENTE.chercher_contact = "je regarde vos contacts…";
+JV_ATTENTE.chercher_contact = "je regarde tes contacts…";
 function jvSysProches(){
-  return "\n\nSes proches\n- Le <contexte> liste ses proches avec leurs surnoms : un surnom (« Titi »), « ma sœur », « mon pote du golf » désignent quelqu'un de cette liste. Pour appeler ou écrire, sers-toi de son nom complet.\n- Quand il te dit quelque chose d'utile sur quelqu'un (qui c'est, son surnom, son anniversaire, une habitude), range-le avec fiche_proche ; pour son numéro, chercher_contact, jamais dicté.\n- Au fil de l'eau : quand un prénom absent de cette liste revient dans ses messages ou ses dictées et que ça compte, demande-lui une seule fois, en fin de réponse, « Qui est X, monsieur ? », puis range sa réponse (« laisse tomber » : fiche_proche avec action ignorer). Une seule question de ce genre par conversation, jamais pendant une urgence.\n- « Faisons connaissance » lance un entretien à part, mené par une autre partie de Nestor : n'y réponds pas toi-même.";
+  return "\n\nSes proches\n- Le <contexte> liste ses proches avec leurs surnoms : un surnom (« Titi »), « ma sœur », « mon pote du golf » désignent quelqu'un de cette liste. Pour appeler ou écrire, sers-toi de son nom complet.\n- Quand il te dit quelque chose d'utile sur quelqu'un (qui c'est, son surnom, son anniversaire, une habitude), range-le avec fiche_proche ; pour son numéro, chercher_contact, jamais dicté.\n- Au fil de l'eau : quand un prénom absent de cette liste revient dans ses messages ou ses dictées et que ça compte, demande-lui une seule fois, en fin de réponse, « Qui est X ? », puis range sa réponse (« laisse tomber » : fiche_proche avec action ignorer). Une seule question de ce genre par conversation, jamais pendant une urgence.\n- « Faisons connaissance » lance un entretien à part, mené par une autre partie de Nestor : n'y réponds pas toi-même.";
 }
 /* réglages → Mémoire et journal → Mes proches */
 let JV_PR_EDIT = null;
@@ -633,7 +633,7 @@ function paintProches(){
   box.innerHTML = `<div class="foot" style="margin-top:4px"><p class="small" style="margin:0;flex:1;min-width:0">${L.length ? `${L.length} fiche${L.length > 1 ? "s" : ""}.` : "Aucune fiche pour l'instant."} Le plus simple : un entretien à la voix, une question à la fois.</p><button class="ok" id="cvFcGo">faire connaissance</button></div>`
     + (L.length ? L.map(i => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1;min-width:0"><div class="tt" style="font-size:15.5px">${esc(i.pe.nom)}${i.pe.surnom ? ` <span style="color:var(--mut)">« ${esc(i.pe.surnom)} »</span>` : ""}</div><div class="sub">${esc([i.pe.lien || i.pe.cat, i.pe.tel, i.pe.anniv ? "anniv. " + i.pe.anniv : "", i.pe.notes].filter(Boolean).join(" · "))}</div><div class="sub" style="margin-top:4px"><button data-pre="${i.id}">modifier</button> <button data-prd="${i.id}" style="margin-left:14px">oublier</button></div></div></div>`).join("") : "")
     + `<div class="lab" style="margin-top:14px">${JV_PR_EDIT ? "Modifier la fiche" : "Ajouter un proche"}</div>
-      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnom (comment vous l'appelez)" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour vous (ex. ma sœur aînée)" style="margin-top:6px">
+      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnom (comment tu l'appelles)" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour toi (ex. ma sœur aînée)" style="margin-top:6px">
       <div class="two"><div><input id="cvPrTel" placeholder="téléphone" inputmode="tel" style="margin-top:6px"></div><div><input id="cvPrAn" placeholder="anniversaire (JJ/MM)" style="margin-top:6px"></div></div>
       <select id="cvPrCat" style="margin-top:6px">${JV_PROCHE_CATS.map(c => `<option value="${c}">${c}</option>`).join("")}</select>
       <div class="foot" style="margin-top:10px"><div class="l">${NATIVE ? '<button id="cvPrPick">depuis mes contacts</button>' : ""}${JV_PR_EDIT ? '<button id="cvPrNo">annuler</button>' : ""}</div><button class="ok" id="cvPrOk">${JV_PR_EDIT ? "enregistrer" : "ajouter"}</button></div>`;
@@ -641,7 +641,7 @@ function paintProches(){
   if (e && e.pe) { $("cvPrNom").value = e.pe.nom || ""; $("cvPrSur").value = e.pe.surnom || ""; $("cvPrLien").value = e.pe.lien || ""; $("cvPrTel").value = e.pe.tel || ""; $("cvPrAn").value = e.an ? `${pad(e.an.j)}/${pad(e.an.m)}` : ""; $("cvPrCat").value = e.pe.cat || "autre"; }
   $("cvFcGo").onclick = () => jvFcLance();
   box.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { JV_PR_EDIT = b.dataset.pre; paintProches(); try { $("cvPrNom").focus(); } catch (er) {} });
-  box.querySelectorAll("[data-prd]").forEach(b => b.onclick = () => { if (b.dataset.sure) memForget([b.dataset.prd]).then(paintProches); else { b.dataset.sure = "1"; b.textContent = "sûr ? touchez encore"; } });
+  box.querySelectorAll("[data-prd]").forEach(b => b.onclick = () => { if (b.dataset.sure) memForget([b.dataset.prd]).then(paintProches); else { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; } });
   const no = $("cvPrNo"); if (no) no.onclick = () => { JV_PR_EDIT = null; paintProches(); };
   const pk = $("cvPrPick"); if (pk) pk.onclick = async () => { try { const k = await tn("pickContact"); if (k && !k.cancelled && k.name) { $("cvPrNom").value = k.name; if (k.phone) $("cvPrTel").value = k.phone; } } catch (er) {} };
   $("cvPrOk").onclick = async () => {
@@ -652,9 +652,9 @@ function paintProches(){
     JV_PR_EDIT = null; const r = await jvProcheApply(x); if (r) toast(r);
   };
 }
-/* le bouton : Nestor ouvre l'entretien à la voix, comme si vous lui aviez dit « faisons connaissance » */
+/* le bouton : Nestor ouvre l'entretien à la voix, comme si tu lui avais dit « faisons connaissance » */
 async function jvFcLance(){
-  if (!CFG.key) return toast("il faut votre clé Claude");
+  if (!CFG.key) return toast("il faut ta clé Claude");
   try { hide(); } catch (e) {}
   setTimeout(async () => { try { const ok = await jvCerveau("Faisons connaissance.", "voix"); if (!ok) { openConv(); setTimeout(() => cvSend("Faisons connaissance."), 300); } } catch (e) {} }, 120);
 }
@@ -674,7 +674,7 @@ async function paintFond(){
   $("fdList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FD_SEL = b.dataset.fd; paintFond(); });
   const enPlace = st && st.actif && (st.scene || st.fichier) ? FD_LISTE.find(f => f.id === st.nom) : null;
   if (!FD_OCC) $("fdSt").textContent = nv < 18 ? "Il faut la nouvelle appli Android (0.5.0) : elle se propose à l'ouverture, ou « mettre à jour » ci-dessus."
-    : enPlace ? `En place : ${enPlace.nom}. Choisissez-en un autre pour le remplacer.` : nv >= 19 ? "Il vit et réagit à Nestor : une étoile d'or par chose réglée aujourd'hui, une lueur avant un rappel, des influx pour les messages en attente. En pause dès que l'écran d'accueil n'est plus visible." : "Une boucle de 12 secondes, en pause dès que l'écran d'accueil n'est plus visible.";
+    : enPlace ? `En place : ${enPlace.nom}. Choisis-en un autre pour le remplacer.` : nv >= 19 ? "Il vit et réagit à Nestor : une étoile d'or par chose réglée aujourd'hui, une lueur avant un rappel, des influx pour les messages en attente. En pause dès que l'écran d'accueil n'est plus visible." : "Une boucle de 12 secondes, en pause dès que l'écran d'accueil n'est plus visible.";
   $("fdGo").disabled = nv < 18 || FD_OCC;
   $("fdGo").textContent = enPlace && enPlace.id === FD_SEL ? "remettre ce fond" : "mettre en fond d'écran";
 }
@@ -684,15 +684,15 @@ async function fondPoser(){
   FD_OCC = true; $("fdGo").disabled = true; $("fdSt").textContent = `Je télécharge « ${f.nom} »…`;
   try {
     const v2 = (await jvNative()) >= 19;   // lot 30 : le fond qui se dessine en direct ; avant, la boucle vidéo
-    if (!v2) throw new Error("mettez l'appli à jour pour ce fond");   // lot 41 : la boucle vidéo des premières versions est retirée
+    if (!v2) throw new Error("mets l'appli à jour pour ce fond");   // lot 41 : la boucle vidéo des premières versions est retirée
     const r = !TN ? null : await TN.fondScene({ decor: FD_V2 + f.id + ".jpg", scene: FD_V2 + f.id + ".json", nom: f.id });   // directement : tn() avalerait l'erreur
     if (v2) fondSync(true);
     if (!r || !r.ok) throw new Error("le téléchargement n'a pas abouti");
     CFG.fondNom = f.id; saveCfg();
     const st = await tn("fondEtat");
-    if (st && st.actif) $("fdSt").textContent = `C'est fait : « ${f.nom} » prend place dès votre retour sur l'écran d'accueil.`;
-    else if (await tnOk("fondChoisir")) $("fdSt").textContent = `« ${f.nom} » est prêt. Dans l'écran qui s'ouvre, touchez « Appliquer ».`;
-    else $("fdSt").textContent = `« ${f.nom} » est prêt. Choisissez « Nestor » dans les fonds d'écran animés du téléphone.`;
+    if (st && st.actif) $("fdSt").textContent = `C'est fait : « ${f.nom} » prend place dès ton retour sur l'écran d'accueil.`;
+    else if (await tnOk("fondChoisir")) $("fdSt").textContent = `« ${f.nom} » est prêt. Dans l'écran qui s'ouvre, touche « Appliquer ».`;
+    else $("fdSt").textContent = `« ${f.nom} » est prêt. Choisis « Nestor » dans les fonds d'écran animés du téléphone.`;
   } catch (e) { $("fdSt").textContent = "Raté : " + String((e && e.message) || e).slice(0, 140); }
   FD_OCC = false; $("fdGo").disabled = false;
 }

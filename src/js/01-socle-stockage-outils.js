@@ -51,6 +51,10 @@ const PER = ["ch", "team", "contacts", "style", "profile", "learn"];
 /* ton prénom et ta signature viennent de ta fiche « Qui je suis » (dans le téléphone), jamais du code */
 const fullName = () => { const sp = (typeof CFG !== "undefined" && CFG.sp) || {}; const pr = ((sp.pro && sp.pro.profile) || (typeof CFG !== "undefined" && CFG.profile) || ""); return (pr.split(/[,\n(]/)[0] || "").trim().slice(0, 40); };
 const myName = () => (fullName().split(/\s+/)[0] || "l'utilisateur");
+/* lot 1 (v221) : Nestor tutoie et appelle par le prénom de la fiche « Qui je suis » ; sans prénom, aucun titre */
+const tuPre = () => fullName().split(/\s+/)[0] || "";
+const tuV = () => (tuPre() ? ", " + tuPre() : "");   // « Très bien, Prénom. »
+const tuD = s => (tuPre() ? tuPre() + ", " + s : s.charAt(0).toUpperCase() + s.slice(1));   // « Prénom, c'est arrivé »
 let SPACE = LS.get("zap_space", "pro");
 const SKEY = sp => sp === "pro" ? "zap_state" : "zap_state_" + sp;
 let S = LS.get(SKEY(SPACE), null) || { items: [], doneDays: [] };
@@ -106,7 +110,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 220;
+const TEMPO_BUILD = 221;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -517,7 +521,7 @@ async function aiParseSur(text, kind, ctx){
 }
 function aiRaison(e){
   const m = String((e && e.message) || "");
-  if (/^API (401|403)\b/.test(m)) return "votre clé est refusée";
+  if (/^API (401|403)\b/.test(m)) return "ta clé est refusée";
   if (/credit|balance|billing/i.test(m)) { try { if (typeof jvCreditAlerte === "function") jvCreditAlerte(); } catch (x) {} return "crédit Claude épuisé"; }
   if (/^API 429\b/.test(m)) return "trop de demandes d'un coup";
   if (/^API (5\d\d)\b/.test(m)) return "surchargé pour l'instant";
@@ -607,7 +611,7 @@ async function alarmIntent(text){
     const ok = await tn("setTimer", { seconds: sec, label: jvNom() }) !== null;
     const lab = sec >= 3600 ? Math.floor(sec / 3600) + " h" + (sec % 3600 ? " " + Math.round(sec % 3600 / 60) + " min" : "") : sec >= 60 ? Math.round(sec / 60) + " min" : sec + " s";
     idle(); flashOk(); vib(18); toast(ok ? `${IC.minut} minuteur ${lab} lancé` + jvSuite("minuteur") : "l'Horloge n'a pas répondu");
-    if (ok && shouldSpeak()) speak(`Très bien, monsieur. Minuteur de ${lab.replace("min", "minutes").replace(" h", " heure")} lancé.`);
+    if (ok && shouldSpeak()) speak(`Très bien${tuV()}. Minuteur de ${lab.replace("min", "minutes").replace(" h", " heure")} lancé.`);
     return true;
   }
   if (!ALARM_RX.test(n)) return false;
@@ -625,7 +629,7 @@ async function alarmIntent(text){
   const pl = H.length > 1 ? "s" : "", hh = H.map(([h, mi]) => h + "h" + (mi ? pad(mi) : "")).join(" et ");
   const pq = ok && H[0][0] < 6 ? jvSuite("reveil", { title: label }) : "";
   idle(); flashOk(); vib(18); toast(ok ? `${IC.reveil} réveil${pl} ${hh} réglé${pl}${days.length ? days.length === 5 ? " en semaine" : " tous les jours" : ""}${pq}` : "l'Horloge n'a pas répondu", ok ? "voir" : "", () => tn("showAlarms"));
-  if (ok && shouldSpeak()) speak(`Très bien, monsieur. Réveil${pl} réglé${pl} à ${H.map(([h, mi]) => h + " heures" + (mi ? " " + pad(mi) : "")).join(" et à ")}.${pq ? " " + pq.slice(3) : ""}`);
+  if (ok && shouldSpeak()) speak(`Très bien${tuV()}. Réveil${pl} réglé${pl} à ${H.map(([h, mi]) => h + " heures" + (mi ? " " + pad(mi) : "")).join(" et à ")}.${pq ? " " + pq.slice(3) : ""}`);
   return true;
 }
 async function capture(text, src, kind, ctx){
@@ -650,7 +654,7 @@ async function capture(text, src, kind, ctx){
       save(); flashOk(); idle(); render(its.map(i => i.id)); vib(18);
       const msg = "corrigé · " + whenLabel(its[0]).split(" · ").slice(0, 2).join(" · ");
       toast(msg, "annuler", () => { its.forEach((i, n) => Object.assign(i, snaps[n])); save(); render(); });
-      if (shouldSpeak()) speak("Corrigé, monsieur.");
+      if (shouldSpeak()) speak("Corrigé.");
       return true;
     }
   }
@@ -663,7 +667,7 @@ async function capture(text, src, kind, ctx){
   /* en fond (messages reçus, dictée remise à ranger) : le cercle reste libre, rien à l'écran tant que ce n'est pas fini */
   const fond = kind === "phone" || !!(ctx && (ctx.reprise || ctx.fond));
   if (CFG.key) {
-    if (!fond) { ringState("think"); hint(kind === "mail" ? "je lis vos mails…" : "je range…"); }
+    if (!fond) { ringState("think"); hint(kind === "mail" ? "je lis tes mails…" : "je range…"); }
     try { const r = await aiParseSur(text, kind, ctx); parsed = r.items; U = applyUpdates(kind === "phone" || kind === "mail" || src === "partage" ? (r.updates || []).map(u => ({ id: u.id, noteAjout: u.note, due: u.due, time: u.time, u: u.u })) : r.updates); viaAI = true; } catch (e) { parsed = null; aiErr = e; }   // un message peut préciser une tâche, jamais la cocher ni la supprimer
   }
   /* Claude n'a pas répondu : une longue dictée n'est pas découpée phrase par phrase (elle reste entière, Nestor la range dès qu'il répond) */
@@ -675,7 +679,7 @@ async function capture(text, src, kind, ctx){
   if ((kind === "mail" || kind === "phone") && viaAI && typeof jvSansDoublons === "function") parsed = jvSansDoublons(parsed);
   if (kind === "mail" || kind === "phone") {
     if (!viaAI) { if (!fond) idle(); if (kind === "mail") toast("il faut Claude pour lire les mails"); return false; }
-    if (!parsed.length && !U.n) { if (!fond) idle(); if (kind === "mail") { flashOk(); toast("rien à faire dans vos mails"); } return true; }
+    if (!parsed.length && !U.n) { if (!fond) idle(); if (kind === "mail") { flashOk(); toast("rien à faire dans tes mails"); } return true; }
   }
   if (!viaAI) {
     const ld = localDone(text);
@@ -723,7 +727,7 @@ function captureFin(text, src, kind, ctx, parsed, U, viaAI, fond, o){
   const canOpen = navigator.userActivation ? navigator.userActivation.isActive : false;
   if (ag.length && CFG.agenda !== false && canOpen) { addToAgenda(ag[0]); toast("rendez-vous noté · agenda ouvert" + (pqn ? " · " + pqn : "")); }
   else if (ag.length && CFG.agenda !== false) toast((ag[0].cat === "rdv" ? "rendez-vous noté" : parts.join(" · ")) + (pqn ? " · " + pqn : "") + " · l'ajouter à l'agenda ?", "ajouter", () => addToAgenda(ag[0]), 9000);
-  else toast(parts.length ? parts.join(" · ") + (pqn ? " · " + pqn : "") : (viaAI ? "rien à noter là-dedans · dites ce qu'il faut faire ou ce qui est fait" : "je n'ai pas compris, redites-le"), parts.length ? "annuler" : "", () => {
+  else toast(parts.length ? parts.join(" · ") + (pqn ? " · " + pqn : "") : (viaAI ? "rien à noter là-dedans · dis ce qu'il faut faire ou ce qui est fait" : "je n'ai pas compris, redis-le"), parts.length ? "annuler" : "", () => {
     if (moved.length) jvRetireIds(versSp, moved.map(m => m.id));
     S.items.filter(i => ids.includes(i.id)).forEach(a => { try { calDel(a); } catch (e) {} });   // ce qui était parti à l'agenda en repart
     S.items = S.items.filter(i => !ids.includes(i.id)); U.undo.reverse().forEach(f => f()); save(); render();
