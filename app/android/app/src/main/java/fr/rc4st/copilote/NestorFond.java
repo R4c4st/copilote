@@ -123,7 +123,7 @@ public class NestorFond extends WallpaperService {
         // paramètres tirés une fois par scène (dérive, scintillement, influx)
         private float[][] ptsP, twP, arcP;
         private float[][] coeurP;
-        // le cerveau : 150 neurones de structure, puis un par souvenir ; les synapses sont calculées une fois
+        // le cerveau : 150 neurones de structure, puis un par personne ou chantier ; les synapses sont calculées une fois
         private String memoire = "[]";
         private boolean aBatir = true;
         private final Map<Long, Long> nes = new HashMap<>();   // souvenir → instant de sa naissance (pour l'éclat)
@@ -360,13 +360,15 @@ public class NestorFond extends WallpaperService {
             for (int i = 0; i < 150; i++) coeurP[i] = new float[]{c.nextFloat() * 2 - 1, c.nextFloat() * 6.2832f, .34f + .66f * (float) Math.pow(c.nextFloat(), .45), .6f + c.nextFloat() * 1.6f, c.nextFloat() * 6.2832f};
         }
 
-        /** 150 neurones de structure (toujours les mêmes) puis un par souvenir, placé d'après son numéro */
+        /** 150 neurones de structure (toujours les mêmes) puis un par personne ou chantier, placé d'après son numéro */
         private void batis(JSONArray neur, JSONArray arcs) {
             aBatir = false;
             influxTouche.clear();
             JSONArray m;
             try { m = new JSONArray(memoire); } catch (Exception e) { m = new JSONArray(); }
             int base = coeurP.length, n = base + Math.min(150, m.length()), nb = neur == null ? 0 : neur.length();
+            boolean[] perso = new boolean[n];
+            Map<Long, Integer> place = new HashMap<>();
             neurones = new float[n][]; ids = new long[n];
             for (int i = 0; i < n; i++) {
                 float lat, lon, ray, taille, phase, force = -1;
@@ -374,9 +376,12 @@ public class NestorFond extends WallpaperService {
                 else { JSONArray e = m.optJSONArray(i - base); ids[i] = e == null ? 0 : e.optLong(0);
                     Random r = new Random(ids[i] * 2654435761L);
                     r.nextFloat();
-                    lat = r.nextFloat() * 2 - 1; lon = r.nextFloat() * 6.2832f; ray = .45f + .55f * r.nextFloat(); taille = 1.1f; phase = r.nextFloat() * 6.2832f;
+                    lat = .06f + .88f * r.nextFloat(); lon = r.nextFloat() * 6.2832f; ray = .45f + .55f * r.nextFloat(); taille = 1.1f; phase = r.nextFloat() * 6.2832f;
                     force = e == null ? 0 : Math.max(0, Math.min(1, e.optInt(1) / 100f));
+                    perso[i] = e != null && e.optInt(2) == 1;
+                    place.put(ids[i], i);
                     if (dejaRempli && !connus.contains(ids[i])) nes.put(ids[i], 0L); }
+                if (i >= base && !perso[i]) lat = -lat;   // deux hémisphères : le pro en haut, le perso en bas
                 double q = Math.sqrt(1 - lat * lat);
                 neurones[i] = new float[]{(float) (q * Math.cos(lon) * ray), lat * ray, (float) (q * Math.sin(lon) * ray), taille, phase, force};
             }
@@ -388,11 +393,15 @@ public class NestorFond extends WallpaperService {
                 if (d < .3f) l.put(i * 1000 + j, new int[]{i, j, (int) (100 * (1 - d / .3f)), 0}); }
             for (int i = base; i < n; i++) {
                 int[] pres = {-1, -1, -1};
-                for (int v = 0; v < 3; v++) { float mieux = Float.MAX_VALUE;
-                    for (int j = 0; j < n; j++) { if (j == i || j == pres[0] || j == pres[1]) continue; float d = ecart(i, j); if (d < mieux) { mieux = d; pres[v] = j; } }
+                for (int v = 0; v < 2; v++) { float mieux = Float.MAX_VALUE;
+                    for (int j = 0; j < n; j++) { if (j == i || j == pres[0] || j == pres[1] || (neurones[j][1] < 0) != (neurones[i][1] < 0)) continue; float d = ecart(i, j); if (d < mieux) { mieux = d; pres[v] = j; } }
                     int j = pres[v]; if (j < 0) continue;
                     l.put(Math.min(i, j) * 1000 + Math.max(i, j), new int[]{i, j, 70, Math.round(Math.max(0, neurones[i][5] - .2f) * 100)}); }
             }
+            // les liens réels : un contact et les chantiers qu'ils partagent
+            for (int i = base; i < n; i++) { JSONArray e = m.optJSONArray(i - base);
+                for (int q = 3; e != null && q < e.length(); q++) { Integer j = place.get(e.optLong(q));
+                    if (j != null && j != i) l.put(Math.min(i, j) * 1000 + Math.max(i, j), new int[]{i, j, 90, 60}); } }
             synapses = l.values().toArray(new int[0][]);
             // ponts : une douzaine de neurones du décor autour de la sphère, chacun relié au point le plus proche (vu de face)
             List<int[]> p = new ArrayList<>();
@@ -623,7 +632,7 @@ public class NestorFond extends WallpaperService {
                 long ms = SystemClock.uptimeMillis();
                 for (int i = 0; i < n; i++) { float[] p = neurones[i];
                     float dp = Math.max(.3f, Math.min(1.25f, .85f + Z[i] * .6f)), force = Math.max(0, p[5]);
-                    point(c, x[i], y[i], p[3] * 2.3f * (1 + Z[i] * .14f) * (1 + .7f * force), p[5] >= 0 || i % 3 == 0 ? PAL[2] : col, Math.min(1, (.7f + .2f * (float) Math.sin(t / .65 + p[4])) * dp) * ka, p[5] >= 0 || p[3] > 1.5f ? 3.2f : 0);
+                    point(c, x[i], y[i], p[3] * 2.3f * (1 + Z[i] * .14f) * (1 + .7f * force), p[5] >= 0 ? (p[1] > 0 ? PAL[4] : PAL[2]) : i % 3 == 0 ? PAL[2] : col, Math.min(1, (.7f + .2f * (float) Math.sin(t / .65 + p[4])) * dp) * ka, p[5] >= 0 || p[3] > 1.5f ? 3.2f : 0);
                     Long ne = p[5] >= 0 ? nes.get(ids[i]) : null;
                     if (ne != null) { if (ne == 0) { ne = ms; nes.put(ids[i], ne); }   // l'éclat attend qu'il soit à l'écran
                         float age = (ms - ne) / 4000f;

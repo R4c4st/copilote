@@ -239,7 +239,7 @@ async function pullNativeInbox(){
   const now = Date.now(), seen = LS.get("tempo_isig", []).filter(x => now - x.t < 15 * 60000), keep = [];
   for (const e of evs) { const sg = [e.kind, e.who, e.num, e.body].join("|"); if (seen.some(x => x.s === sg)) continue; seen.push({ s: sg, t: now }); keep.push(e); }
   LS.set("tempo_isig", seen.slice(-80));
-  if (keep.length) { LS.set("tempo_iq", LS.get("tempo_iq", []).concat(keep).slice(-150)); LS.set("tempo_ilast", new Date().toISOString()); }
+  if (keep.length) { try { cvbVoit(keep); } catch (e) {} LS.set("tempo_iq", LS.get("tempo_iq", []).concat(keep).slice(-150)); LS.set("tempo_ilast", new Date().toISOString()); }
 }
 function parseContactsTxt(t){
   return (t || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {

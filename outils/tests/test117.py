@@ -1,4 +1,4 @@
-# fond animé : le cerveau (un neurone par souvenir, rien de lisible), sa force, la case d'inclinaison
+# cerveau du fond : un neurone par personne ou chantier, renforcé par les échanges, inconnus proposés, rien de lisible
 from playwright.sync_api import sync_playwright
 def route(r):
     return r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.fulfill(status=200, content_type="application/json", body="{}")
@@ -11,16 +11,22 @@ with sync_playwright() as p:
     def ok(nom, v, vu=""):
         if not v: rate.append([nom, vu])
     ok("mémoire fermée : rien n'est envoyé", ev("fondCerveau() === null"))
-    ev("() => { MEM.key = {}; MEM.items.set('lieu-1', { id: 'lieu-1', t: 'Lieu habituel fictif', g: { nom: 'Golf Fictif' } }); MEM.items.set('s-2', { id: 's-2', t: 'Secret fictif' }); FI_CACHE = null; }")
+    ev("() => { MEM.key = {}; MEM.items.set('pe-1', { id: 'pe-1', t: 'Proche fictive', pe: { nom: 'Zoé Fictive', lien: 'soeur' } }); MEM.items.set('s-2', { id: 's-2', t: 'Souvenir ordinaire' }); putSpace('pro', { items: [{ id: 't1', title: 'Appeler Marc pour le devis', ch: 'Mairie Fictive', created: Date.now() }], doneDays: [] }); FI_CACHE = null; }")
     a = ev("fondCerveau()")
-    ok("un neurone par souvenir", a and len(a) == 2, a)
+    ok("un proche et un chantier, pas les souvenirs ordinaires", a and len(a) == 2, a)
     ok("que des nombres", a and all(isinstance(x, int) for n in a for x in n), a)
-    ok("force de départ", a and a[0][1] == 20, a)
-    ev("fiContexte('je vais au golf fictif')")
-    c = ev("fondCerveau()")
-    ok("la fiche resservie s'épaissit", c[0][1] == 30 and c[0][0] == a[0][0], c)
-    ev("() => { const u = LS.get('copilote_synapses', {}); u['lieu-1'].t -= 900 * 864e5; LS.set('copilote_synapses', u); }")
-    ok("elle s'estompe sans disparaître", ev("fondCerveau()[0][1]") == 20)
+    ev("() => { for (const j of [3, 2, 1]) cvbVoit([{ kind: 'chat', app: 'WhatsApp', who: 'Marc Inventé', body: 'x', at: new Date(Date.now() - j * 864e5).toISOString() }, { kind: 'chat', app: 'WhatsApp', who: 'Chronopost', body: 'x', at: new Date().toISOString() }]); cvbVoit([{ kind: 'chat', app: 'WhatsApp', who: 'Zoé', body: 'x', at: new Date().toISOString() }]); }")
+    L = ev("cvbEnAttente().map(c => c[1].nom)")
+    ok("proposé après 3 jours, pas le livreur", L == ["Marc Inventé"], L)
+    a = ev("fondCerveau()")
+    ok("le chemin d'un proche s'épaissit", a[0][1] == 30 and a[0][2] == 1, a)
+    ok("pas encore entré sans son oui", len(a) == 2, a)
+    ev("() => cvbChoix(cvbEnAttente()[0][0], 'pro')")
+    a = ev("fondCerveau()")
+    ok("entré côté pro", len(a) == 3 and a[1][2] == 0 and a[1][1] == 50, a)
+    ok("relié à son chantier", len(a) == 3 and len(a[2]) == 4 and a[2][3] == a[1][0], [a, ev("cvbEnAttente()"), ev("cvbLit()"), ev("spaceState('pro').items.map(i => [i.title, i.ch])"), ev("fiches().map(f => [f.ty, f.nom])")])
+    ev("() => { const x = cvbLit(); for (const k in x.c) x.c[k].t -= 900 * 864e5; cvbEcrit(x); }")
+    ok("pâlit sans disparaître", [n[1] for n in ev("fondCerveau()")] == [20, 20, 20])
     ok("inclinaison suivie d'office", ev("CFG.fondGyro !== false"))
     ev("() => { $('fdGyro').checked = false; $('fdGyro').onchange({ target: $('fdGyro') }); }")
     ok("case retenue", ev("CFG.fondGyro === false"))

@@ -44,4 +44,5 @@ js/39-ecran-tablette.js
 js/40-lot1-confiance.js
 js/41-lot2-capter.js
 js/42-atelier-voix.js
+js/43-cerveau.js
 page/fin.html
