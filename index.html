@@ -561,6 +561,8 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .cBloc.iv{stroke:#e0b24d;stroke-opacity:.4}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
+body.const .cielJourSvg .fP .gi{opacity:0}
+.cielJourSvg .fP .cLab{pointer-events:none}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
 @keyframes cielPasOn{50%{transform:scale(1.35)}}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
@@ -968,7 +970,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
     <div class="lab">Fond d'écran animé</div>
     <div id="fdList" class="fdList"></div>
     <p class="small" id="fdSt"></p>
-    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fdGyro"> Suivre l'inclinaison du téléphone</label>
+    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fdGyro"> Suivre l'inclinaison du téléphone (fond et sphère de l'appli)</label>
     <p class="small" id="fdPenche"></p>
     <div id="cvbBox"></div>
     <div class="foot" style="margin-top:10px"><div class="l"><button id="fdGo" style="color:var(--fg)">mettre en fond d'écran</button></div></div>
@@ -1081,7 +1083,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 230;
+window.NESTOR_BUILD = 231;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1208,7 +1210,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 230;
+const TEMPO_BUILD = 231;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -3918,9 +3920,11 @@ function cvProj(u, l, r, yaw, pitch){
   const y = u * Math.cos(pitch) - z0 * Math.sin(pitch), z = (u * Math.sin(pitch) + z0 * Math.cos(pitch)) * r / 142, k = 1 + z * .14;
   return { x: x * r * .94 * k, y: y * r * .94 * k, z, k, dp: Math.max(.3, Math.min(1.25, .85 + z * .6)) };
 }
+const RGB_PRO = "110,160,255", RGB_PERSO = "175,140,255", RGB_RETARD = "240,166,76";
 /* l'inclinaison du téléphone : le point neutre suit doucement la façon dont il le tient */
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) window.addEventListener("deviceorientation", e => {
   if (e.gamma == null || e.beta == null) return;
+  if (CFG.fondGyro === false) { cvTx = cvTy = 0; cvG0 = null; return; }
   if (cvG0 == null || Math.abs(e.gamma - cvG0) > 60 || Math.abs(e.beta - cvB0) > 60) { cvG0 = e.gamma; cvB0 = e.beta; }
   cvG0 += (e.gamma - cvG0) * .008; cvB0 += (e.beta - cvB0) * .008;
   cvTx = Math.max(-1.2, Math.min(1.2, (e.gamma - cvG0) / 22)); cvTy = Math.max(-1, Math.min(1, (e.beta - cvB0) / 22));
@@ -3930,7 +3934,7 @@ function cvInit(){
   if (k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
     const a = Math.random() * Math.PI * 2, r = 34 + Math.pow(Math.random(), .8) * 108;
-    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
+    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3, c: i % 2 ? RGB_PERSO : RGB_PRO });
   }
 }
 function cvFrame(t){
@@ -3966,22 +3970,21 @@ function cvFrame(t){
   CX.lineWidth = .7 * cvR;
   for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
     const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${a.c},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
   }
   // points de lumière
   for (const p of PTS) {
     const al = Math.max(0, Math.min(1, (.45 + .4 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .25) + kick * .4 + niv * .35) * p.dp));
     const rr = p.s * p.k * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
+    if (p.s > 1.6) { CX.fillStyle = `rgba(${p.c},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${p.c},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
     const dim = st === "on" || st === "think" || st === "parle" ? .3 : 1;
-    CX.lineWidth = .9 * cvR;
-    for (let k = 1; k < STARS.length; k++) {
-      const a = STARS[k - 1], b = STARS[k], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < 120) { CX.strokeStyle = `rgba(${STAR_RGB},${(.12 + .3 * (1 - d / 120)) * dim})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    for (let k = 1; k < STARS.length; k++) {   // des influx d'une étoile à l'autre, sans tracer le lien
+      const a = STARS[k - 1], b = STARS[k];
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 120) cvInflux(a, b, (t / 2600 + k * .37) % 1, STAR_RGB, .9 * dim);
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
@@ -3992,6 +3995,7 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
+  amasDessine(t, st);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -4010,7 +4014,7 @@ function cvFrame(t){
 }
 requestAnimationFrame(cvFrame);
 /* étoiles de la semaine (lundi → dimanche, pro + perso) */
-const STAR_RGB = "214,158,58";
+const STAR_RGB = "232,180,88";
 let STARS = [], starsSig = "", starsInit = false;
 function weekStart(){ const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
 function hashN(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
@@ -4032,6 +4036,56 @@ function refreshStars(){
   if (fresh) kickT = now;
 }
 
+/* un point lumineux qui file de a vers b, avec sa courte traîne */
+function cvInflux(a, b, u, rgb, al){
+  for (let j = 0; j < 4; j++) {
+    const v = u - j * .05; if (v < 0) break;
+    CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
+  }
+}
+/* les tâches du jour dans la sphère (lot 80 : la liste est faite par cielPeint) : un petit amas de neurones chacune.
+   Il reste sur la face avant, pour qu'on puisse le toucher. États : attente, bientot, retard, faite, passe (agenda fini). */
+var AMAS = [];
+function amasPlace(a, t){   // le centre de l'amas, dans le repère du canvas
+  const k = a.slot % 20, rr = 112 * Math.sqrt((k + .7) / 20), an = a.slot * 2.39996, z = Math.sqrt(1 - (rr / 142) ** 2);
+  const s = .3 * Math.sin(t / 7000) + cvPx * .5, pres = a.et === "bientot" ? .65 : 1;
+  return { x: CC + (rr * Math.cos(an) * Math.cos(s) + z * 142 * Math.sin(s) * .45) * pres, y: CC + (rr * Math.sin(an) - cvPy * 22 * z) * pres };
+}
+function amasDessine(t, st){
+  const sv = $("cielJour"); if (!sv) return;
+  const calme = st === "idle" || st === "ok" ? 1 : .35;
+  for (const a of AMAS) {
+    const c = amasPlace(a, t), ph = a.ph;
+    let p, rgb = a.sp === "perso" ? RGB_PERSO : RGB_PRO, gros = 1, base = .55;
+    if (a.et === "bientot") { p = .5 + .5 * Math.sin(t / 190 + ph); gros = 1.45 + .15 * p; base = .7; }
+    else if (a.et === "retard") { const u = (t / 1300 + ph) % 1; p = Math.max(0, Math.sin(u * 25)) * (u < .25 ? 1 : 0) + .25; rgb = RGB_RETARD; gros = 1.2 + .15 * p; base = .7; }
+    else if (a.et === "faite") { p = 0; rgb = STAR_RGB; gros = .9; base = .5; }
+    else if (a.et === "passe") { p = 0; base = .25; }
+    else p = Math.pow(Math.max(0, Math.sin(t / 1400 + ph)), 6);   // en attente : de temps en temps
+    const eclat = a.ne ? Math.max(0, 1 - (t - a.ne) / 1600) : 0, al = (a.terne ? .4 : 1) * calme;
+    const N = a.pts.map(q => ({ x: c.x + q.x * gros * (1 + eclat), y: c.y + q.y * gros * (1 + eclat), s: q.s }));
+    const gl = (p * .22 + eclat * .5 + .08) * al;
+    CX.fillStyle = `rgba(${eclat ? STAR_RGB : rgb},${gl})`; CX.beginPath(); CX.arc(c.x, c.y, (15 * gros + eclat * 26) * cvR, 0, 6.283); CX.fill();
+    for (const q of N) { CX.fillStyle = `rgba(${rgb},${Math.min(1, base + p * .45 + eclat) * al})`; CX.beginPath(); CX.arc(q.x, q.y, q.s * gros * (1 + p * .35) * cvR, 0, 6.283); CX.fill(); }
+    if (p > .15 || eclat) for (let i = 0; i < 3; i++) cvInflux(N[i], N[(i + 3) % N.length], (t / (a.et === "bientot" ? 500 : 900) + i / 3) % 1, rgb, al);
+  }
+  amasPose(t);
+}
+/* les zones à toucher et le nom suivent les amas */
+function amasPose(t){
+  const sv = $("cielJour"); if (!sv) return;
+  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect(), W = s.width || 360;
+  const rg = r.width ? null : cielGeo(), k = r.width ? r.width / CW : 1;
+  const ox = r.width ? r.left - s.left : rg.cx - CC, oy = r.width ? r.top - s.top : rg.cy - CC;
+  const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g]));
+  for (const a of AMAS) {
+    const g = els.get(a.id); if (!g) continue;
+    const c = amasPlace(a, t), x = ox + c.x * k, y = oy + c.y * k;
+    g.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+    const l = g.querySelector(".cLab");
+    if (l) { const w = l.textContent.length * 6.1; l.setAttribute("x", (Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)) - x).toFixed(1)); }
+  }
+}
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
 function flashOk(){ ringState("ok"); setTimeout(() => { if (!listening) ringState(""); }, 900); }
 /* v144 : l'éclat de réussite des commandes maison (à la place de la phrase parlée) : jamais d'erreur, jamais de clic bloqué.
@@ -8824,7 +8878,7 @@ async function fondPoser(){
   FD_OCC = false; $("fdGo").disabled = false;
 }
 $("fdGo").onclick = fondPoser;
-$("fdGyro").onchange = e => { CFG.fondGyro = e.target.checked; saveCfg(); fondSync(true); };
+$("fdGyro").onchange = e => { CFG.fondGyro = e.target.checked; if (!CFG.fondGyro) cvTx = cvTy = 0; saveCfg(); fondSync(true); };
 /* lot 30 : ce que le fond montre de Nestor. Les dates des choses réglées (le fond compte celles du jour, même après minuit)
    et les rappels du moment (passés depuis moins de 6 h ou à venir dans les 48 h) ; le fond calcule seul « proche » et « en retard ». */
 var FD_SIG = "";   // var : render() peut l'appeler avant que cette ligne soit lue
@@ -14419,7 +14473,7 @@ function pasFocus(){
 function pasVa(d){
   const L = pasListe(); if (!L.length) return;
   const f = pasFocus(), k = (f.k + d + L.length) % L.length;
-  PAS.id = L[k].id; PAS.idx = k;
+  PAS.id = L[k].id; PAS.idx = k; CIEL.sel = PAS.id; CIEL.selAt = Date.now();
   try { vib(6); } catch (e) {}
   cielPeint(); paintPoint();
 }
@@ -14448,7 +14502,7 @@ function cielPhrase(){
   return `Maintenant : ${nomCourtMin(i)}${nx && nx.id !== i.id ? `, tu as jusqu'à ${filHFr(nx.time)}` : ""}.`;
 }
 /* ---------- le dessin : l'arc dans la scène ---------- */
-var CIEL = { geo: null };
+var CIEL = { geo: null, sel: null, selAt: 0 };
 /* l'arc est un dôme : une orbite autour de la constellation, de 7 h (à gauche) à 22 h (à droite) en passant par le haut */
 function cielGeo(){
   const st = document.querySelector(".stage"), ring = $("ring"); if (!st) return null;
@@ -14457,15 +14511,15 @@ function cielGeo(){
   const rx = Math.min(W / 2 - 24, 196), ry = Math.max(80, Math.min(rx * 1.02, cy - 30));
   return { W, H, cx, cy, rx, ry, P0: { x: cx - rx, y: cy }, P2: { x: cx + rx, y: cy } };
 }
+const cielSolY = G => Math.min(G.H - 16, G.cy + 150);
 function cielPt(G, t){ t = Math.min(1, Math.max(0, t)); const th = Math.PI * (1 - t); return { x: G.cx + G.rx * Math.cos(th), y: G.cy - G.ry * Math.sin(th) }; }
 function cielT(D, ms){ return (ms - D.t0) / (D.t1 - D.t0); }
-function cielSous(G, t0, t1, n){ const L = []; n = n || 14; for (let k = 0; k <= n; k++) { const p = cielPt(G, t0 + (t1 - t0) * k / n); L.push(p.x.toFixed(1) + "," + p.y.toFixed(1)); } return L.join(" "); }
 const CIEL_SABLIER = '<path d="M-4,-6 H4 M-4,6 H4 M-3.2,-6 C-3.2,-1.5 3.2,1.5 3.2,6 M3.2,-6 C3.2,-1.5 -3.2,1.5 -3.2,6"/>';
 function cielPeint(){
   const st = document.querySelector(".stage"); if (!st) return;
   document.body.classList.toggle("cielOn", cielJourOn());
   let sv = $("cielJour");
-  if (!cielJourOn()) { if (sv) sv.remove(); const pb = $("pasBar"); if (pb) pb.hidden = true; const cp = $("cielPop"); if (cp) cp.hidden = true; return; }
+  if (!cielJourOn()) { AMAS = []; if (sv) sv.remove(); const pb = $("pasBar"); if (pb) pb.hidden = true; const cp = $("cielPop"); if (cp) cp.hidden = true; return; }
   const G = cielGeo(); if (!G) return;
   if (!sv) { sv = document.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.id = "cielJour"; sv.setAttribute("class", "filSvg cielJourSvg"); st.insertBefore(sv, st.firstChild); }
   sv.setAttribute("viewBox", `0 0 ${G.W} ${G.H}`); sv.setAttribute("width", G.W); sv.setAttribute("height", G.H);
@@ -14476,55 +14530,42 @@ function cielPeint(){
   if (f.i) allume.add(f.i.id);
   if (!pas) { const nx = [...D.timed.filter(i => (!estAuj || i.time >= h) && !(jourVue() && jourDort(i, jourSp(i.id))))][0]; if (nx) allume.add(nx.id); }
   for (const i of D.timed) if (filRigide(i) && estAuj && i.time >= h && filMs(day, i.time) - n <= 2 * 3600e3) allume.add(i.id);
-  // l'arc : le passé doré, le reste en pointillés
-  const A = (p) => `A${G.rx.toFixed(1)},${G.ry.toFixed(1)} 0 0 1 ${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-  let h1 = `<path class="cArc" d="M${G.P0.x.toFixed(1)},${G.P0.y.toFixed(1)} ${A(G.P2)}"/>`;
-  if (estAuj && tn0 > 0) h1 += `<path class="cArcPasse" d="M${G.P0.x.toFixed(1)},${G.P0.y.toFixed(1)} ${A(Pn)}"/>`;
-  // les blocs : agenda, imprévus, vécu
-  const seg = (s, e, cls) => { const a = cielT(D, s), b = cielT(D, e); if (b <= 0 || a >= 1) return ""; return `<polyline class="${cls}" points="${cielSous(G, Math.max(0, a), Math.min(1, b))}"/>`; };
-  for (const b of D.busy) h1 += seg(b.s, b.e, "cBloc" + (iv && b.e === iv.e ? " iv" : "") + jourBlocCls(b));
-  for (const b of D.imp) h1 += seg(b.s, b.e, "cBloc imp");
-  for (const v of D.vecu || []) h1 += seg(v.s, v.e, "cBloc vecu" + (v.vif ? " vif" : ""));
-  // le double fil du soir : le prévu, un peu à l'intérieur de l'arc
-  if (estAuj && h >= "18:00") for (const i of S.items.filter(x => !isMemo(x) && !isList(x) && ((x.due === day && !x.done && x.time) || (x.done && x.doneAt && ymd(new Date(x.doneAt)) === day && (x.time || (x.glisse && x.glisse.de)))))) {
-    const prev = (i.glisse && i.glisse.de) || i.time; if (!prev) continue;
-    const a = cielPt(G, cielT(D, filMs(day, prev))), b = cielPt(G, cielT(D, i.done ? i.doneAt : filMs(day, i.time || prev)));
-    h1 += `<line class="fDoubleL${i.done ? " or" : ""}" x1="${a.x.toFixed(1)}" y1="${(a.y + 16).toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${(b.y + 4).toFixed(1)}"/><circle class="fDoubleP${i.done ? " or" : ""}" cx="${a.x.toFixed(1)}" cy="${(a.y + 16).toFixed(1)}" r="2.4"/>`;
+  // chaque chose du jour devient un amas de neurones dans la sphère (dessiné par amasDessine)
+  const pts = [], avant = new Map(AMAS.map(x => [x.id, x])), pris = new Set(), L = [];
+  const ajoute = (id, o) => { if (pris.has(id)) return; pris.add(id); L.push(Object.assign({ id }, o)); };
+  for (const i of [...D.retard, ...D.timed, ...D.libres, ...D.flott, ...D.faits]) {
+    const ms = i.time && i.due === day ? filMs(day, i.time) : !i.time && D.libres.includes(i) ? BM.prevu[i.id] : 0, dans = ms - n;
+    const et = i.done ? "faite" : !estAuj ? "attente" : i.due && i.due < day ? "retard" : !ms ? "attente"
+      : i.time && dans < 0 ? (filRigide(i) && dans > -3600e3 ? "bientot" : "retard") : dans >= 0 && dans < 3600e3 ? "bientot" : "attente";
+    const sp = jourVue() ? jourSp(i.id) : SPACE;
+    ajoute(i.id, { i, sp, et, ms, nom: nomCourtMin(i), h: et === "retard" && i.due < day ? "en retard" : i.time && i.due === day ? filHFr(i.time) : "",
+      cls: [filRigide(i) ? "rig" : "", i.pilier ? "pil" : "", +i.u === 3 ? "urg" : "", jourVue() && jourDort(i, sp) ? "jdort" : ""].filter(Boolean).join(" ") });
   }
-  // les étoiles du jour
-  const lab = [], pts = [], boites = estAuj ? [{ x0: Pn.x - 18, w: 36, y: Pn.y + 4.5 }] : [];
-  /* un nom : collé à son étoile, côté intérieur du dôme (le dehors n'a pas la place) */
-  const nomPose = (p, nom, hr) => {
-    const c = (p.x - G.cx) / G.rx, w = (nom.length + (hr ? hr.length + 3 : 0)) * 6.1;
-    let x, y, a, x0;
-    if (Math.abs(c) <= .32) { a = ""; x = Math.min(G.W - w / 2 - 6, Math.max(w / 2 + 6, p.x)); y = p.y + 25; x0 = x - w / 2; }
-    else if (c > 0) { a = "g"; x = p.x - 13; y = p.y + 4.5; x0 = x - w; if (x0 < 6) { x += 6 - x0; x0 = 6; } }
-    else { a = "d"; x = p.x + 13; y = p.y + 4.5; x0 = x; if (x0 + w > G.W - 6) { x -= x0 + w - G.W + 6; x0 = x; } }
-    for (let k = 0; k < 5 && boites.some(b => b.x0 < x0 + w + 6 && x0 < b.x0 + b.w + 6 && Math.abs(b.y - y) < 15); k++) y += 15;   // pas deux noms l'un sur l'autre : on descend dans le dôme
-    boites.push({ x0, w, y });
-    lab.push(`<text class="cLab${a ? " " + a : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(nom)}${hr ? `<tspan class="h"> · ${esc(hr)}</tspan>` : ""}</text>`);
-  };
-  const place = (i, ms, cls, forme) => {
-    const p = cielPt(G, cielT(D, ms)), on = allume.has(i.id), terne = (pas || iv) && !on && !cls.includes("fait");
-    pts.push(`<g class="fP ${cls}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(i.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><g class="gi">${+i.u === 3 && !i.done ? `<circle r="10" class="halo"/>` : ""}${forme}</g><circle r="14" class="hit"/></g>`);
-    if (on && !i.done) nomPose(p, nomCourtMin(i), i.time && i.due === day ? filHFr(i.time) : "");
-  };
-  for (const i of D.timed) { const r = filRigide(i), passe = estAuj && i.time < h; place(i, filMs(day, i.time), [r ? "rig" : "", i.pilier ? "pil" : "", passe && !r ? "ret" : "", +i.u === 3 ? "urg" : ""].filter(Boolean).join(" "), i.pilier ? `<rect x="-4.2" y="-4.2" width="8.4" height="8.4" rx="1.4" transform="rotate(45)"/>` : r ? `<circle r="6.5" class="an"/><circle r="2.4"/>` : `<circle r="4.3"/>`); }
-  for (const i of D.libres) place(i, BM.prevu[i.id], "lib", `<circle r="4.3"/>`);
-  for (const i of D.faits) place(i, Math.min(i.doneAt, D.t1), "fait" + (i.pilier ? " pil" : ""), `<path d="${FIL_ETOILE}"/>`);
-  // le pas en cours sans heure : une étoile qui attend près du soleil
-  if (f.i && estAuj && !iv && !f.i.time && !(f.i.moment === "libre" && BM.prevu[f.i.id])) {
-    const th = Math.PI * (1 - tn0), Pa = { x: Pn.x - Math.cos(th) * 30, y: Pn.y + Math.sin(th) * 30 };
-    pts.push(`<g class="fP cAttente on" data-id="${esc(f.i.id)}" transform="translate(${Pa.x.toFixed(1)},${Pa.y.toFixed(1)})"><circle r="4.3"/><circle r="14" class="hit"/></g>`);
-    nomPose(Pa, nomCourtMin(f.i), "");
+  for (const b of [...D.busy, ...D.imp]) {
+    const et = estAuj && n >= b.e ? "passe" : estAuj && b.s - n < 3600e3 ? "bientot" : "attente";
+    ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
   }
-  // le soleil (maintenant) et sa poignée pour l'imprévu
-  const soleil = estAuj ? `<g class="cSoleil" transform="translate(${Pn.x.toFixed(1)},${Pn.y.toFixed(1)})"><circle r="15" class="sh"/><circle r="6.5" class="sc"/><circle r="24" class="cSolHit"/></g>` : "";
+  // un seul nom : celui qu'il a touché, sinon le plus actif
+  const actif = L.find(x => x.id === CIEL.sel && Date.now() - CIEL.selAt < 60e3) || L.filter(x => x.et === "bientot").sort((a, b) => a.ms - b.ms)[0]
+    || L.find(x => x.et === "retard") || (f.i && L.find(x => x.id === f.i.id)) || L.find(x => x.et === "attente");
+  const occupes = new Set(L.map(x => avant.has(x.id) ? avant.get(x.id).slot : -1));
+  AMAS = L.map(x => {
+    const o = avant.get(x.id);
+    let slot = o ? o.slot : 0; if (!o) { while (occupes.has(slot)) slot++; occupes.add(slot); }
+    const h = k => hashN(x.id + k), nb = 8 + Math.floor(h("n") * 4);
+    const forme = o ? o.pts : Array.from({ length: nb }, (_, k) => { const an = k * 2.39996 + h("a") * 6, r = 13 * Math.sqrt((k + .5) / nb); return { x: r * Math.cos(an), y: r * Math.sin(an), s: .9 + h("s" + k) * 1.1 }; });
+    const on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
+    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="17" class="hit"/>${x === actif ? `<text class="cLab" y="30">${esc(x.nom)}${x.h ? `<tspan class="h"> · ${esc(x.h)}</tspan>` : ""}</text>` : ""}</g>`);
+    return { id: x.id, sp: x.sp, et: x.et, slot, pts: forme, nom: x.nom, h: x.h, ms: x.ms, b: x.b, terne: terne || /jdort/.test(x.cls), ph: h("p") * 6.283,
+      ne: x.et === "faite" && o && o.et !== "faite" ? performance.now() : o ? o.ne : 0 };
+  });
+  // le soleil (maintenant) et sa poignée pour l'imprévu, sous la sphère
+  const sy = cielSolY(G);
+  const soleil = estAuj ? `<g class="cSoleil" transform="translate(${Pn.x.toFixed(1)},${sy.toFixed(1)})"><circle r="15" class="sh"/><circle r="6.5" class="sc"/><circle r="24" class="cSolHit"/></g>` : "";
   // les perles à caser, au bout de l'arc
   const nP = D.retard.length + D.flott.length - (f.i && !f.i.time && pas ? 1 : 0);
-  const perles = nP > 0 ? Array.from({ length: Math.min(3, nP) }, (_, k) => `<circle class="fPerle${k < D.retard.length ? " ret" : ""}" cx="${(G.P2.x - 10 + k * 10).toFixed(1)}" cy="${(G.P2.y + 40).toFixed(1)}" r="3.4"/>`).join("") + `<text class="fPerleT" x="${(G.P2.x - 18).toFixed(1)}" y="${(G.P2.y + 44).toFixed(1)}" text-anchor="end">${nP} à caser</text><rect class="hit" x="${(G.P2.x - 80).toFixed(1)}" y="${(G.P2.y + 24).toFixed(1)}" width="104" height="34" data-perles="1"/>` : "";
-  // les heures : aux deux bouts
-  const hx = `<text class="fH" x="${G.P0.x.toFixed(1)}" y="${(G.P0.y + 20).toFixed(1)}">${D.h0} h</text><text class="fH" x="${G.P2.x.toFixed(1)}" y="${(G.P2.y + 20).toFixed(1)}">${D.h1 === 24 ? "minuit" : D.h1 + " h"}</text>${estAuj ? "" : `<text class="fH now" x="${G.cx.toFixed(1)}" y="${(G.cy - G.ry - 12).toFixed(1)}">demain</text>`}`;
+  const perles = nP > 0 ? `<text class="fPerleT" x="${(G.W - 12).toFixed(1)}" y="${(sy - 24).toFixed(1)}" text-anchor="end">${nP} à caser</text><rect class="hit" x="${(G.W - 110).toFixed(1)}" y="${(sy - 42).toFixed(1)}" width="104" height="28" data-perles="1"/>` : "";
+  const hx = estAuj ? "" : `<text class="fH now" x="${G.cx.toFixed(1)}" y="${(G.cy - G.ry - 12).toFixed(1)}">demain</text>`;
   // les astres : ce qui était en bandes, en haut à droite du ciel
   const astres = [];
   const bandes = [["veilB", "veille"], ["promB", "parole"], ["cielB", "proches"], ["sejB", "sejour"]];
@@ -14536,18 +14577,20 @@ function cielPeint(){
     astres.push(`<g class="cAstre ${k}${vif ? " vif" : ""}" data-b="${id}" transform="translate(${ax},26)"><title>${esc(b.textContent)}</title>${forme}<circle r="14" class="hit"/></g>`);
     ax -= 30;
   }
-  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${h1}${pts.join("")}${lab.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${pts.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  amasPose(performance.now());
   cielBranche(G, D);
   pasBarPeint(pas, f);
 }
 function pasBarPeint(pas, f){
   let b = $("pasBar");
   if (!b) { const pt = $("point"); if (!pt) return; b = document.createElement("div"); b.id = "pasBar"; b.className = "pasBar"; pt.parentNode.insertBefore(b, pt.nextSibling);
-    b.onclick = e => { const x = e.target.closest("button[data-p]"); if (!x) return; const p = x.dataset.p; if (p === "mode") { PAS.man = { j: today(), on: !pasOn() }; cielPeint(); paintPoint(); } else pasVa(+p); }; }
+    b.onclick = e => { const x = e.target.closest("button[data-p]"); if (!x) return; const p = x.dataset.p; if (p === "tout") cielTout(); else if (p === "mode") { PAS.man = { j: today(), on: !pasOn() }; cielPeint(); paintPoint(); } else pasVa(+p); }; }
   let pop = $("cielPop"); if (!pop) { pop = document.createElement("div"); pop.id = "cielPop"; pop.className = "filPop cielPop"; pop.hidden = true; b.parentNode.insertBefore(pop, b.nextSibling); }
-  if (!f.L.length || filJour() !== today()) { b.hidden = true; return; }
-  b.hidden = false;
-  b.innerHTML = `<button data-p="-1" aria-label="pas précédent">‹</button><button data-p="mode" class="pm">${pas ? `pas à pas · ${f.k + 1}/${f.L.length}` : `${f.k + 1}/${f.L.length} · tout le ciel`}</button><button data-p="1" aria-label="pas suivant">›</button>`;
+  b.hidden = !AMAS.length;
+  const tout = `<button data-p="tout">tout voir</button>`;
+  if (!f.L.length || filJour() !== today()) { b.innerHTML = tout; return; }
+  b.innerHTML = `<button data-p="-1" aria-label="pas précédent">‹</button><button data-p="mode" class="pm">${pas ? `pas à pas · ${f.k + 1}/${f.L.length}` : `${f.k + 1}/${f.L.length} · tout le ciel`}</button><button data-p="1" aria-label="pas suivant">›</button>${tout}`;
 }
 function cielBranche(G, D){
   const sv = $("cielJour"); if (!sv) return;
@@ -14556,8 +14599,7 @@ function cielBranche(G, D){
     if (Date.now() - (FIL.tire || 0) < 400) return;
     const a = ev.target.closest(".cAstre"); if (a) { const b = $(a.dataset.b); if (b) b.click(); return; }
     if (ev.target.closest("[data-perles]")) { filCaser(); return; }
-    const g = ev.target.closest(".fP"); if (!g) return;
-    const it = S.items.find(i => i.id === g.dataset.id); if (it) { PAS.id = it.id; filPop(it); paintPoint(); cielPeint(); }
+    const g = ev.target.closest(".fP"); if (g) cielTouche(g.dataset.id);
   };
   const so = sv.querySelector(".cSolHit"); if (!so || !D.estAuj) return;
   const fant = $("cFant"); let x0 = null, fin = 0;
@@ -14568,8 +14610,8 @@ function cielBranche(G, D){
     const q = Math.round((tDeX(versX(ev)) - Date.now()) / 900e3) * 900e3;
     if (q < 900e3) { fant.setAttribute("hidden", ""); fin = 0; return; }
     fin = Math.min(D.t1, Date.now() + q); fant.removeAttribute("hidden");
-    fant.querySelector("polyline").setAttribute("points", cielSous(G, cielT(D, Date.now()), cielT(D, fin)));
-    const p = cielPt(G, cielT(D, fin)), tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, p.x)).toFixed(1)); tx.setAttribute("y", (p.y - 16).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
+    fant.querySelector("polyline").setAttribute("points", `${cielPt(G, cielT(D, Date.now())).x},${cielSolY(G)} ${cielPt(G, cielT(D, fin)).x},${cielSolY(G)}`);
+    const p = cielPt(G, cielT(D, fin)), tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, p.x)).toFixed(1)); tx.setAttribute("y", (cielSolY(G) - 20).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
   });
   so.addEventListener("pointerup", () => {
     if (x0 == null) return; x0 = null; FIL.tire = Date.now();
@@ -14578,6 +14620,22 @@ function cielBranche(G, D){
     toast(filImprevuDit(r, fin), "annuler", filAnnule, 7000);
   });
   so.addEventListener("pointercancel", () => { x0 = null; fant.setAttribute("hidden", ""); });
+}
+/* toucher un amas (ou sa ligne dans « tout voir ») : son nom, et ce qu'on peut en faire */
+function cielTouche(id){
+  CIEL.sel = id; CIEL.selAt = Date.now();
+  const it = S.items.find(i => i.id === id), a = AMAS.find(x => x.id === id);
+  if (it) { PAS.id = it.id; filPop(it); paintPoint(); }
+  cielPeint();
+  const p = $("cielPop");
+  if (!it && a && a.b && p) { p.innerHTML = `<div class="fpT">${esc(a.b.t)}</div><div class="small">${filHFr(filHM(a.b.s))} à ${filHFr(filHM(a.b.e))}</div>`; p.hidden = false; p.onclick = () => { p.hidden = true; }; }
+}
+function cielTout(){
+  let sh = $("cielSh"); if (!sh) { sh = document.createElement("div"); sh.className = "sheet"; sh.id = "cielSh"; document.body.appendChild(sh); }
+  const L = AMAS.slice().sort((a, b) => (a.ms || Infinity) - (b.ms || Infinity));
+  sh.innerHTML = `<div class="lab" style="margin-top:0">${filJour() === today() ? "La journée" : "Demain"}</div>` + L.map(a => `<div class="promL" data-id="${esc(a.id)}"><div class="tx"><b>${esc(a.nom)}</b><span class="small">${esc(a.h || "sans heure")}${a.et === "faite" ? " · fait" : ""} · ${a.sp}</span></div></div>`).join("");
+  sh.onclick = e => { const x = e.target.closest("[data-id]"); if (x) { hide(); cielTouche(x.dataset.id); } };
+  show("cielSh");
 }
 /* glisser la phrase : pas suivant ou précédent */
 try {

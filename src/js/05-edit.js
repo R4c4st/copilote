@@ -430,9 +430,11 @@ function cvProj(u, l, r, yaw, pitch){
   const y = u * Math.cos(pitch) - z0 * Math.sin(pitch), z = (u * Math.sin(pitch) + z0 * Math.cos(pitch)) * r / 142, k = 1 + z * .14;
   return { x: x * r * .94 * k, y: y * r * .94 * k, z, k, dp: Math.max(.3, Math.min(1.25, .85 + z * .6)) };
 }
+const RGB_PRO = "110,160,255", RGB_PERSO = "175,140,255", RGB_RETARD = "240,166,76";
 /* l'inclinaison du téléphone : le point neutre suit doucement la façon dont il le tient */
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) window.addEventListener("deviceorientation", e => {
   if (e.gamma == null || e.beta == null) return;
+  if (CFG.fondGyro === false) { cvTx = cvTy = 0; cvG0 = null; return; }
   if (cvG0 == null || Math.abs(e.gamma - cvG0) > 60 || Math.abs(e.beta - cvB0) > 60) { cvG0 = e.gamma; cvB0 = e.beta; }
   cvG0 += (e.gamma - cvG0) * .008; cvB0 += (e.beta - cvB0) * .008;
   cvTx = Math.max(-1.2, Math.min(1.2, (e.gamma - cvG0) / 22)); cvTy = Math.max(-1, Math.min(1, (e.beta - cvB0) / 22));
@@ -442,7 +444,7 @@ function cvInit(){
   if (k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
     const a = Math.random() * Math.PI * 2, r = 34 + Math.pow(Math.random(), .8) * 108;
-    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
+    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3, c: i % 2 ? RGB_PERSO : RGB_PRO });
   }
 }
 function cvFrame(t){
@@ -478,22 +480,21 @@ function cvFrame(t){
   CX.lineWidth = .7 * cvR;
   for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
     const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${a.c},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
   }
   // points de lumière
   for (const p of PTS) {
     const al = Math.max(0, Math.min(1, (.45 + .4 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .25) + kick * .4 + niv * .35) * p.dp));
     const rr = p.s * p.k * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
+    if (p.s > 1.6) { CX.fillStyle = `rgba(${p.c},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${p.c},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
     const dim = st === "on" || st === "think" || st === "parle" ? .3 : 1;
-    CX.lineWidth = .9 * cvR;
-    for (let k = 1; k < STARS.length; k++) {
-      const a = STARS[k - 1], b = STARS[k], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < 120) { CX.strokeStyle = `rgba(${STAR_RGB},${(.12 + .3 * (1 - d / 120)) * dim})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    for (let k = 1; k < STARS.length; k++) {   // des influx d'une étoile à l'autre, sans tracer le lien
+      const a = STARS[k - 1], b = STARS[k];
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 120) cvInflux(a, b, (t / 2600 + k * .37) % 1, STAR_RGB, .9 * dim);
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
@@ -504,6 +505,7 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
+  amasDessine(t, st);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -522,7 +524,7 @@ function cvFrame(t){
 }
 requestAnimationFrame(cvFrame);
 /* étoiles de la semaine (lundi → dimanche, pro + perso) */
-const STAR_RGB = "214,158,58";
+const STAR_RGB = "232,180,88";
 let STARS = [], starsSig = "", starsInit = false;
 function weekStart(){ const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
 function hashN(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
@@ -544,6 +546,56 @@ function refreshStars(){
   if (fresh) kickT = now;
 }
 
+/* un point lumineux qui file de a vers b, avec sa courte traîne */
+function cvInflux(a, b, u, rgb, al){
+  for (let j = 0; j < 4; j++) {
+    const v = u - j * .05; if (v < 0) break;
+    CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
+  }
+}
+/* les tâches du jour dans la sphère (lot 80 : la liste est faite par cielPeint) : un petit amas de neurones chacune.
+   Il reste sur la face avant, pour qu'on puisse le toucher. États : attente, bientot, retard, faite, passe (agenda fini). */
+var AMAS = [];
+function amasPlace(a, t){   // le centre de l'amas, dans le repère du canvas
+  const k = a.slot % 20, rr = 112 * Math.sqrt((k + .7) / 20), an = a.slot * 2.39996, z = Math.sqrt(1 - (rr / 142) ** 2);
+  const s = .3 * Math.sin(t / 7000) + cvPx * .5, pres = a.et === "bientot" ? .65 : 1;
+  return { x: CC + (rr * Math.cos(an) * Math.cos(s) + z * 142 * Math.sin(s) * .45) * pres, y: CC + (rr * Math.sin(an) - cvPy * 22 * z) * pres };
+}
+function amasDessine(t, st){
+  const sv = $("cielJour"); if (!sv) return;
+  const calme = st === "idle" || st === "ok" ? 1 : .35;
+  for (const a of AMAS) {
+    const c = amasPlace(a, t), ph = a.ph;
+    let p, rgb = a.sp === "perso" ? RGB_PERSO : RGB_PRO, gros = 1, base = .55;
+    if (a.et === "bientot") { p = .5 + .5 * Math.sin(t / 190 + ph); gros = 1.45 + .15 * p; base = .7; }
+    else if (a.et === "retard") { const u = (t / 1300 + ph) % 1; p = Math.max(0, Math.sin(u * 25)) * (u < .25 ? 1 : 0) + .25; rgb = RGB_RETARD; gros = 1.2 + .15 * p; base = .7; }
+    else if (a.et === "faite") { p = 0; rgb = STAR_RGB; gros = .9; base = .5; }
+    else if (a.et === "passe") { p = 0; base = .25; }
+    else p = Math.pow(Math.max(0, Math.sin(t / 1400 + ph)), 6);   // en attente : de temps en temps
+    const eclat = a.ne ? Math.max(0, 1 - (t - a.ne) / 1600) : 0, al = (a.terne ? .4 : 1) * calme;
+    const N = a.pts.map(q => ({ x: c.x + q.x * gros * (1 + eclat), y: c.y + q.y * gros * (1 + eclat), s: q.s }));
+    const gl = (p * .22 + eclat * .5 + .08) * al;
+    CX.fillStyle = `rgba(${eclat ? STAR_RGB : rgb},${gl})`; CX.beginPath(); CX.arc(c.x, c.y, (15 * gros + eclat * 26) * cvR, 0, 6.283); CX.fill();
+    for (const q of N) { CX.fillStyle = `rgba(${rgb},${Math.min(1, base + p * .45 + eclat) * al})`; CX.beginPath(); CX.arc(q.x, q.y, q.s * gros * (1 + p * .35) * cvR, 0, 6.283); CX.fill(); }
+    if (p > .15 || eclat) for (let i = 0; i < 3; i++) cvInflux(N[i], N[(i + 3) % N.length], (t / (a.et === "bientot" ? 500 : 900) + i / 3) % 1, rgb, al);
+  }
+  amasPose(t);
+}
+/* les zones à toucher et le nom suivent les amas */
+function amasPose(t){
+  const sv = $("cielJour"); if (!sv) return;
+  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect(), W = s.width || 360;
+  const rg = r.width ? null : cielGeo(), k = r.width ? r.width / CW : 1;
+  const ox = r.width ? r.left - s.left : rg.cx - CC, oy = r.width ? r.top - s.top : rg.cy - CC;
+  const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g]));
+  for (const a of AMAS) {
+    const g = els.get(a.id); if (!g) continue;
+    const c = amasPlace(a, t), x = ox + c.x * k, y = oy + c.y * k;
+    g.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+    const l = g.querySelector(".cLab");
+    if (l) { const w = l.textContent.length * 6.1; l.setAttribute("x", (Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)) - x).toFixed(1)); }
+  }
+}
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
 function flashOk(){ ringState("ok"); setTimeout(() => { if (!listening) ringState(""); }, 900); }
 /* v144 : l'éclat de réussite des commandes maison (à la place de la phrase parlée) : jamais d'erreur, jamais de clic bloqué.

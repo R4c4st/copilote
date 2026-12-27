@@ -699,7 +699,7 @@ async function fondPoser(){
   FD_OCC = false; $("fdGo").disabled = false;
 }
 $("fdGo").onclick = fondPoser;
-$("fdGyro").onchange = e => { CFG.fondGyro = e.target.checked; saveCfg(); fondSync(true); };
+$("fdGyro").onchange = e => { CFG.fondGyro = e.target.checked; if (!CFG.fondGyro) cvTx = cvTy = 0; saveCfg(); fondSync(true); };
 /* lot 30 : ce que le fond montre de Nestor. Les dates des choses réglées (le fond compte celles du jour, même après minuit)
    et les rappels du moment (passés depuis moins de 6 h ou à venir dans les 48 h) ; le fond calcule seul « proche » et « en retard ». */
 var FD_SIG = "";   // var : render() peut l'appeler avant que cette ligne soit lue
