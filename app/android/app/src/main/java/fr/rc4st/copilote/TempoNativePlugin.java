@@ -577,7 +577,7 @@ public class TempoNativePlugin extends Plugin {
     @PluginMethod
     public void filMoments(PluginCall call) {
         JSObject r = new JSObject();
-        try { FilVecu.ranger(getContext(), call.getString("route", null), call.getString("gare", null)); r.put("ok", true); } catch (Exception e) { r.put("ok", false); }
+        try { FilVecu.ranger(getContext(), call.getString("route", null), call.getString("gare", null), call.getString("debrief", null)); r.put("ok", true); } catch (Exception e) { r.put("ok", false); }
         call.resolve(r);
     }
 

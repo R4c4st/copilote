@@ -35,6 +35,8 @@ public class FilVecu {
     static final String CLE_GARE = "fil_gare";
     static final String CLE_CAR = "fil_car";       // début de la route en cours (0 : pas en voiture)
     static final String CANAL = "fil_moment";
+    static final String CLE_DEBRIEF = "fil_debrief";   // {"on":…,"susp":…,"calme":"…"} préparé par la page
+    static final String CANAL_DEBRIEF = "fil_debrief";
     static final String GEARHEAD = "com.google.android.projection.gearhead";
 
     private static final Map<String, Long> APPELS = new HashMap<>();
@@ -116,8 +118,39 @@ public class FilVecu {
         synchronized (APPELS) { s = APPELS.remove(sbn.getKey()); q = QUI.remove(sbn.getKey()); }
         if (s == null) return;
         long e = System.currentTimeMillis();
-        if (e - s >= 2 * 60000L) ajoute(c, "appel", s, e, q);   // une sonnerie sans réponse ne compte pas
+        if (e - s >= 2 * 60000L) { ajoute(c, "appel", s, e, q); debrief(c, e, q); }   // une sonnerie sans réponse ne compte pas
         else TempoNativePlugin.signal("vecu");
+    }
+
+    /** lot 2 : après un appel, « Débrief ? ». Le lien ne porte que l'heure de fin : le nom est relu dans le journal. */
+    private static void debrief(Context c, long fin, String qui) {
+        try {
+            JSONObject o = new JSONObject(prefs(c).getString(CLE_DEBRIEF, "{}"));
+            if (!o.optBoolean("on", true) || o.optBoolean("susp") || Veilles.calme(o.optString("calme", "21:00-07:00"))) return;
+            NotificationManagerCompat nmc = NotificationManagerCompat.from(c);
+            if (!nmc.areNotificationsEnabled()) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && nm.getNotificationChannel(CANAL_DEBRIEF) == null) {
+                    NotificationChannel ch = new NotificationChannel(CANAL_DEBRIEF, "Débrief après appel", NotificationManager.IMPORTANCE_DEFAULT);
+                    ch.setShowBadge(false);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+            boolean inconnu = qui == null || qui.isEmpty() || qui.matches("[+\\d\\s().-]+");
+            Intent vue = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW)
+                .setData(Uri.parse("copilote://debrief?t=" + fin)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pi = PendingIntent.getActivity(c, 7813, vue, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            nmc.notify(7813, new NotificationCompat.Builder(c, CANAL_DEBRIEF)
+                .setSmallIcon(R.drawable.ic_stat_tempo)
+                .setContentTitle(inconnu ? "Débrief ?" : "Débrief avec " + qui + " ?")
+                .setContentText("Un truc à retenir ?")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .setTimeoutAfter(30 * 60000L)
+                .build());
+        } catch (Exception ignored) {}
     }
 
     /** la voiture : on regarde l'état d'Android Auto, au plus une fois par minute, et à chaque signe (câble, Android Auto) */
@@ -159,8 +192,12 @@ public class FilVecu {
         } catch (Exception e) { RECEPTEUR = null; }
     }
 
-    static void ranger(Context c, String route, String gare) {
+    static void ranger(Context c, String route, String gare, String debrief) {
         SharedPreferences.Editor e = prefs(c).edit();
+        if (debrief != null) {
+            e.putString(CLE_DEBRIEF, debrief);
+            if (debrief.contains("\"on\":false") || debrief.contains("\"susp\":true")) try { NotificationManagerCompat.from(c).cancel(7813); } catch (Exception ignored) {}
+        }
         if (route != null) e.putString(CLE_ROUTE, route);
         if (gare != null) e.putString(CLE_GARE, gare);
         e.apply();

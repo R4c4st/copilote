@@ -29,6 +29,8 @@
   <textarea class="etitle" id="eTitle" rows="2"></textarea>
   <div class="eFait"><button id="eFait">c'est fait</button><button id="eNon">pas pertinent</button></div>
   <div class="eRaisons" id="eRaisons" hidden><span class="small">pourquoi ?</span><button data-r="info">juste de l'info</button><button data-r="pasmoi">pas pour moi</button><button data-r="compris">mal compris</button><button data-r="fait">déjà fait</button></div>
+  <button class="pq" id="ePq">Pourquoi ?</button>
+  <p class="small" id="ePqTxt" hidden></p>
   <div class="lab">Quand</div>
   <div class="sl" id="eSlot"></div>
   <div class="lab">Urgence</div>
@@ -244,6 +246,7 @@
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filElChk" style="width:auto"> Ce qui est souple glisse seul au prochain trou quand l'heure est passée (jamais les rendez-vous, l'heure fixe ni l'urgent)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filEcChk" style="width:auto"> Le fil sur l'écran verrouillé : une notification discrète qui avance toute seule</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="filRoChk" style="width:auto"> En voiture : les appels possibles en montant, ce qui attendait en me garant</label>
+  <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="debriefChk" style="width:auto"> Débrief après appel : « un truc à retenir ? » quand un appel d'au moins 2 min se termine</label>
   <p class="small" id="filNatSt"></p>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="cielChk" style="width:auto"> Le ciel du jour : la journée traverse la constellation, chaque chose s'allume à son heure (décoché : le fil au-dessus)</label>
   <label class="small" style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="pasChk" style="width:auto"> Pas à pas tout seul les jours chargés (une chose allumée à la fois)</label>
@@ -449,7 +452,7 @@
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 221;
+window.NESTOR_BUILD = 222;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;

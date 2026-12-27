@@ -154,6 +154,7 @@ body.tiroir-ouvert .t-res{display:none}
 .eFait button{flex:1;min-height:46px;border-radius:999px;font-size:15px;font-weight:500;border:1px solid var(--faint)}
 .eFait #eFait{background:var(--fg);color:var(--bg);border-color:transparent}
 .eFait #eNon{color:var(--mut)}
+.pq{font-size:13px;color:var(--mut);text-decoration:underline;padding:6px 0}
 .eRaisons{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
 .eRaisons button,.lecWhy button{padding:9px 14px;border-radius:999px;border:1px solid var(--faint);font-size:13.5px}
 .lecWhy{position:fixed;left:12px;right:12px;bottom:calc(86px + var(--sab));z-index:55;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:12px 14px;border-radius:22px;background:var(--sheet);box-shadow:0 10px 30px rgba(0,0,0,.18);transition:opacity .3s,transform .3s}

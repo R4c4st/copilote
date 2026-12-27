@@ -71,7 +71,8 @@ autoSpace();
 handleImport();
 window.addEventListener("hashchange", handleImport);
 /* ouvrir Jarvis = il t'écoute (réglage), sauf si on revient d'une action ou qu'une fenêtre est ouverte */
-const autoListenOK = () => CFG.vAuto && !listening && !typing && !S.pendingAck && !FOC && !document.querySelector(".sheet.show") && !$("ring").classList.contains("think");
+var DEBRIEF_AT = 0;
+const autoListenOK = () => Date.now() - DEBRIEF_AT > 8000 && CFG.vAuto && !listening && !typing && !S.pendingAck && !FOC && !document.querySelector(".sheet.show") && !$("ring").classList.contains("think");
 msHandleRedirect().then(was => {
   if (!was) {
     const had = handleShare(); autoMail();
@@ -148,6 +149,7 @@ function appUrl(url){
   else if (what === "gauth") { if ((u.searchParams.get("state") || "").startsWith("nsa_")) jvNetFinir(u.searchParams); else gFinish(u.searchParams); }
   else if (what === "msauth") msFinish(u.searchParams);
   else if (what === "google") { CFG.gmail = true; saveCfg(); LS.set("copilote_msg_mails_retour", Date.now()); setTimeout(() => gLogin(), 500); }   // lot 74 : depuis Messages
+  else if (what === "debrief") l2Debrief(+u.searchParams.get("t"));   // lot 2 : rien d'autre que l'heure de fin de l'appel
   else if (what === "ouvrir") openInternal(u.searchParams.get("u") || "./");
 }
 if (NATIVE) {

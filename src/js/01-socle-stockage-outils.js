@@ -110,7 +110,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 221;
+const TEMPO_BUILD = 222;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -747,7 +747,7 @@ async function captureCR(text, cr){
     try { const r = await aiParse(text, "cr", { cr }); items = r.items.filter(i => !isMemo(i) || i.rb !== "depense" || i.amount); summary = r.summary || text; viaAI = true; } catch (e) {}
   }
   const now = Date.now(), stamp = nowHM().replace(":", "h");
-  const added = items.map(p => Object.assign({ id: uid(), created: now, done: false, doneAt: null, src: "compte rendu", raw: text, orig: { cat: p.cat, ch: p.ch || (target && target.ch) || "", u: p.u, slot: bucket(p) } }, p, { ch: p.ch || (target && target.ch) || "" }));
+  const added = items.map(p => Object.assign({ id: uid(), created: now, done: false, doneAt: null, src: "compte rendu", raw: text, orig: { cat: p.cat, ch: p.ch || (target && target.ch) || "", u: p.u, slot: bucket(p) } }, p, { ch: p.ch || (target && target.ch) || "" }, cr.who ? { avec: cr.who, note: [p.note, "appel avec " + cr.who].filter(Boolean).join(" · ") } : {}));
   let snap = null;
   if (target) {
     snap = JSON.parse(JSON.stringify(target));
@@ -755,7 +755,7 @@ async function captureCR(text, cr){
     target.cr = summary;
     if (!target.done) markDone(target); else calSync(target);
   } else {
-    added.unshift({ id: uid(), created: now, done: false, doneAt: null, src: "compte rendu", raw: text, title: `CR appel${cr.who ? " " + cr.who : ""} : ${summary}`.slice(0, 220), cat: "memo", rb: "info", ch: "", u: 1, due: today(), time: null, note: "", orig: null });
+    added.unshift({ id: uid(), created: now, done: false, doneAt: null, src: "compte rendu", avec: cr.who || "", raw: text, title: `CR appel${cr.who ? " " + cr.who : ""} : ${summary}`.slice(0, 220), cat: "memo", rb: "info", ch: "", u: 1, due: today(), time: null, note: "", orig: null });
   }
   if (added.length) { S.items.unshift(...added); added.forEach(calSync); }
   save(); flashOk(); idle(); render(added.map(a => a.id)); vib([12, 50, 18]);

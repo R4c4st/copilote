@@ -437,8 +437,9 @@ async function filMomentsSync(){
   const on = filRouteOn();
   const route = on && ap.length && !l1Susp() ? { calme: l1CalmeTxt(), t: ap.length === 1 ? "Sur la route, un appel possible" : `Sur la route, ${ap.length} appels possibles`, x: ap.slice(0, 3).map(i => i.title).join(" · ") + (ap.length > 3 ? ` · +${ap.length - 3}` : ""), u: "./" } : { t: "", x: "" };
   const gare = on && ga.length ? { t: "Garé", x: ga.slice(0, 4).map(i => i.title).join(" · "), u: ga.length === 1 ? `./?task=${ga[0].id}&sp=${(spaceState("pro").items || []).includes(ga[0]) ? "pro" : "perso"}` : "./" } : { t: "", x: "" };
-  const sig = JSON.stringify([route, gare]); if (sig === FILM.sig) return;
-  const r = await tn("filMoments", { route: JSON.stringify(route), gare: JSON.stringify(gare) });
+  const debrief = { on: CFG.debrief !== false, susp: !!l1Susp(), calme: l1CalmeTxt() };   // lot 2 : « Débrief ? » après un appel
+  const sig = JSON.stringify([route, gare, debrief]); if (sig === FILM.sig) return;
+  const r = await tn("filMoments", { route: JSON.stringify(route), gare: JSON.stringify(gare), debrief: JSON.stringify(debrief) });
   if (r && r.ok) FILM.sig = sig;
 }
 /* le fil sur l'écran verrouillé : la page prépare le dessin, le téléphone avance le curseur */

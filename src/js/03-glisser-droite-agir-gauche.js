@@ -367,7 +367,7 @@ async function processInbox(){
     if (kc || raw) {
       const who = (kc && kc.name) || raw, sp = (kc && kc.sp) || SPACE, f = norm(who).split(" ")[0];
       const task = spaceState(sp).items.find(i => !i.done && i.cat === "appel" && norm(i.title).includes(f));
-      setTimeout(() => toast(task ? `appel avec ${who} · « ${task.title} » c'est réglé ?` : `appel avec ${who} · un compte rendu ?`, "dicter", () => startListen({ cr: { id: task ? task.id : null, title: task ? task.title : "", who, sp } }), 12000), nCalls ? 5400 : 300);
+      setTimeout(() => Date.now() - DEBRIEF_AT < 60000 || toast(task ? `appel avec ${who} · « ${task.title} » c'est réglé ?` : `appel avec ${who} · un compte rendu ?`, "dicter", () => startListen({ cr: { id: task ? task.id : null, title: task ? task.title : "", who, sp } }), 12000), nCalls ? 5400 : 300);
     }
   }
   } finally { inboxRunning = false; }   // une erreur ne bloque plus la file jusqu'au redémarrage
