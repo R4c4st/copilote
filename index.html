@@ -1087,7 +1087,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 235;
+window.NESTOR_BUILD = 236;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1214,7 +1214,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 235;
+const TEMPO_BUILD = 236;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -3946,7 +3946,7 @@ function cvCadre(){
   const bas0 = hr.bottom - sr.top - dec, saut = repos && alt.height ? Math.max(0, alt.top - sr.top - bas0 - 14) : 0;
   h.style.position = "relative"; h.style.top = saut + "px";
   const top = G.cy - G.ry + 8, bas = repos ? hr.top - sr.top - dec + saut - 6 : Math.max(G.cy + 160, cvBox ? cvBox.bas : 0);
-  const dpr = Math.min(3, window.devicePixelRatio || 1), r = $("ring"), W = G.W, H = Math.round(bas - top), sig = [W, H, G.cx, G.cy, top, dpr].join();
+  const dpr = window.devicePixelRatio || 1, r = $("ring"), W = G.W, H = Math.round(bas - top), sig = [W, H, G.cx, G.cy, top, dpr].join();
   if (!cvBox || cvBox.sig !== sig) {
     CV.width = Math.round(W * dpr); CV.height = Math.round(H * dpr); CX.setTransform(dpr, 0, 0, dpr, (G.cx - CC) * dpr, (G.cy - top - CC) * dpr);
     CV.style.cssText = `width:${W}px;height:${H}px;transform:none;left:${r.offsetWidth / 2 - G.cx}px;top:${r.offsetHeight / 2 - (G.cy - top)}px`;
@@ -3963,12 +3963,54 @@ function cvPlace(o, q){
   o.x = CC + x; o.y = CC + y;
 }
 function cvInit(){
-  const dpr = Math.min(3, window.devicePixelRatio || 1), k = dpr * CVK;
+  const dpr = window.devicePixelRatio || 1, k = dpr * CVK;
   if (!cvBox && k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
     const a = i * 2.39996, r = 30 + Math.sqrt(frac(i * .7549 + .2)) * 112;   // suite dorée : pas d'amas
     PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: frac(i * .5698 + .1) * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
   }
+  for (let i = 0; i < PTS.length; i++) if (!PTS[i].dd) PTS[i].dd = cvDendrites(i, PTS[i].s);
+}
+/* les fines ramifications d'un neurone, comme sur le fond d'écran : des branches courbes, parfois fourchues (écarts au centre du point) */
+function cvDendrites(i, s){
+  const h = k => frac(Math.sin(i * 91.7 + k * 47.3) * 43758.5), n = s > 1.6 ? 6 : s > 1.1 ? 4 : 2, out = [];
+  for (let b = 0; b < n; b++) {
+    const a = h(1) * 6.283 + b * 6.283 / n + (h(b * 7 + 2) - .5) * 1.1, L = (3.5 + h(b * 7 + 3) * 6) * (.7 + s * .25), t = (h(b * 7 + 4) - .5) * 1.3;
+    const mx = Math.cos(a) * L * .55, my = Math.sin(a) * L * .55, ex = Math.cos(a + t * .6) * L, ey = Math.sin(a + t * .6) * L;
+    out.push([0, 0, Math.cos(a - t * .35) * L * .32, Math.sin(a - t * .35) * L * .32, mx, my], [mx, my, (mx + ex) / 2, (my + ey) / 2, ex, ey]);
+    if (h(b * 7 + 5) > .4) { const c = a - (t < 0 ? -.8 : .8); out.push([mx, my, mx + Math.cos(c) * L * .2, my + Math.sin(c) * L * .2, mx + Math.cos(c - t * .5) * L * .42, my + Math.sin(c - t * .5) * L * .42]); }
+  }
+  return out;
+}
+/* les dendrites ne bougent pas : dessinées une fois par neurone à la résolution de l'écran, puis recopiées */
+function cvBuisson(p, ech){
+  const cle = [glowRGB, ech].join();
+  if (p.bCle !== cle) {
+    const E = Math.ceil(Math.max(...p.dd.map(q => Math.max(Math.abs(q[4]), Math.abs(q[5]))))) + 1, c = p.b || (p.b = document.createElement("canvas"));
+    c.width = c.height = Math.ceil(E * 2 * ech); const g = c.getContext("2d"); g.setTransform(ech, 0, 0, ech, c.width / 2, c.width / 2);
+    g.strokeStyle = `rgb(${glowRGB})`; g.lineWidth = .34; g.lineCap = "round"; g.beginPath();
+    for (const q of p.dd) { g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); }
+    g.stroke(); p.bCle = cle; p.bE = c.width / 2 / ech;
+  }
+  return p.b;
+}
+/* traits fins regroupés par intensité : un seul tracé par niveau, pour le coût */
+const CV_NIV = 8;
+function cvTrace(paths, rgb, max, w){
+  CX.lineWidth = w;
+  paths.forEach((p, i) => { if (!p) return; CX.strokeStyle = `rgba(${rgb},${max * (i + .5) / CV_NIV})`; CX.stroke(p); });
+}
+const cvBac = (paths, v) => paths[Math.min(CV_NIV - 1, v * CV_NIV | 0)] ||= new Path2D();
+/* halo très léger, dessiné une fois par couleur puis recopié */
+const cvHalos = {};
+function cvHalo(x, y, r, rgb, al){
+  let c = cvHalos[rgb];
+  if (!c) {
+    c = cvHalos[rgb] = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), d = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    d.addColorStop(0, `rgba(${rgb},1)`); d.addColorStop(.3, `rgba(${rgb},.35)`); d.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = d; g.fillRect(0, 0, 64, 64);
+  }
+  const a0 = CX.globalAlpha; CX.globalAlpha = Math.max(0, Math.min(1, al)); CX.drawImage(c, x - r, y - r, r * 2, r * 2); CX.globalAlpha = a0;
 }
 function cvFrame(t){
   if (window.__cvPause) { requestAnimationFrame(cvFrame); return; }   // v169 : écran noir, rien ne se dessine
@@ -3982,7 +4024,8 @@ function cvFrame(t){
   // lueur centrale
   const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, (st === "idle" ? 70 : 95) * (1 + cvE * .9));
   gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
-  CX.fillStyle = gl; CX.fillRect(-CW, -CW, CW * 3, CW * 3);
+  CX.fillStyle = gl; const gr = (st === "idle" ? 70 : 95) * (1 + cvE * .9);
+  CX.fillRect(CC - gr, CC - gr, gr * 2, gr * 2);
   cvPx += (cvTx - cvPx) * .08; cvPy += (cvTy - cvPy) * .08;
   const yaw = t * .00014 + cvPx * .9, pitch = .22 - cvPy * .7;
   const suivi = st === "idle" ? .03 : st === "think" ? .09 : st === "ok" ? .18 : .12;
@@ -3999,20 +4042,32 @@ function cvFrame(t){
     cvPlace(p, q); p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
   for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); cvPlace(s, q); s.k = q.k; s.dp = q.dp; }
-  // fils entre les pensées proches
-  const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
-  const mD = maxD * (1 + cvE * .5);
-  CX.lineWidth = .7 * cvR;
-  for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
-    const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-    if (d2 < mD * mD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / mD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+  // fils entre les pensées proches : des filaments courbes, et les dendrites de chaque neurone
+  const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .6 : st === "on" ? .48 + kick * .2 : st === "parle" ? .4 + niv * .35 : .36;
+  const mD = maxD * (1 + cvE * .95), fils = [], ech = (window.devicePixelRatio || 1) * CVK * cvR, da = st === "idle" ? .36 : .48;
+  for (let i = 0; i < PTS.length; i++) {
+    const a = PTS[i];
+    for (let j = i + 1; j < PTS.length; j++) {
+      const b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+      if (d2 >= mD * mD || Math.abs(a.z - b.z) >= .7) continue;
+      const v = Math.pow(1 - Math.sqrt(d2) / mD, .6) * Math.max(.45, Math.min(1.2, 1 + (a.z + b.z) * .55)), c = ((i * 7 + j * 13) % 9 - 4) * .045;
+      if (v < .06) continue;
+      const p = cvBac(fils, v); p.moveTo(a.x, a.y); p.quadraticCurveTo((a.x + b.x) / 2 - dy * c, (a.y + b.y) / 2 + dx * c, b.x, b.y);
+    }
   }
-  // points de lumière
+  cvTrace(fils, glowRGB, Math.min(1, la * 1.25), cvR / (window.devicePixelRatio || 1));   // un pixel de l'écran
   for (const p of PTS) {
-    const al = Math.max(0, Math.min(1, (.45 + .4 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .25) + kick * .4 + niv * .35) * p.dp));
-    const rr = p.s * p.k * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
+    const c = cvBuisson(p, ech), e = p.bE * p.k * cvR;
+    CX.globalAlpha = da * Math.min(1, p.dp); CX.drawImage(c, p.x - e, p.y - e, e * 2, e * 2);
+  }
+  CX.globalAlpha = 1;
+  // points de lumière : un noyau minuscule et net, un halo léger sur les plus gros seulement
+  for (const p of PTS) {
+    const al = Math.max(0, Math.min(1, (.66 + .3 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .2) + kick * .4 + niv * .35) * p.dp));
+    const rr = (.3 + p.s * .39) * p.k * cvR * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
+    if (p.s > 1.82) cvHalo(p.x, p.y, rr * 7, glowRGB, al * .42);
+    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, rr, 0, 6.283); CX.fill();
+    if (p.s > 1.25) { CX.fillStyle = `rgba(225,250,255,${al * .75})`; CX.beginPath(); CX.arc(p.x, p.y, rr * .5, 0, 6.283); CX.fill(); }
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
@@ -4023,11 +4078,13 @@ function cvFrame(t){
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
-      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 2.6 : 2.1) * (1 + birth * 2.4) * cvR * cvStarK * s.k, dimS = dim * Math.min(1, s.dp);
-      CX.fillStyle = `rgba(${STAR_RGB},${(.14 * cvStarK + birth * .45) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr * 3.2, 0, 6.283); CX.fill();
-      CX.strokeStyle = `rgba(${STAR_RGB},${.55 * tw * dimS})`; CX.lineWidth = .8 * cvR; CX.beginPath();
-      CX.moveTo(s.x - rr * 2.4, s.y); CX.lineTo(s.x + rr * 2.4, s.y); CX.moveTo(s.x, s.y - rr * 2.4); CX.lineTo(s.x, s.y + rr * 2.4); CX.stroke();
-      CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
+      const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 1.35 : 1.05) * (1 + birth * 2.4) * cvR * cvStarK * s.k, dimS = dim * Math.min(1, s.dp);
+      if (s.u === 3 || birth || s.ph > 4.4) cvHalo(s.x, s.y, rr * 6, STAR_RGB, (.34 + birth * .6) * dimS);
+      if (s.u === 3 || birth || s.ph > 5.4) {   // une minuscule étincelle
+        const l = rr * 3.2; CX.strokeStyle = `rgba(${STAR_RGB},${.5 * tw * dimS})`; CX.lineWidth = .34 * cvR; CX.beginPath();
+        CX.moveTo(s.x - l, s.y); CX.lineTo(s.x + l, s.y); CX.moveTo(s.x, s.y - l); CX.lineTo(s.x, s.y + l); CX.stroke();
+      }
+      CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + .1 + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
@@ -4040,8 +4097,8 @@ function cvFrame(t){
       CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
       for (const p of PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
-        CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 3.4) * cvR, 0, 6.283); CX.fill();
-        CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
+        CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 2) * cvR, 0, 6.283); CX.fill();
+        CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 1.6) * .55 * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
       }
     }
   }
@@ -4072,9 +4129,9 @@ function refreshStars(){
 
 /* un point lumineux qui file de a vers b, avec sa courte traîne */
 function cvInflux(a, b, u, rgb, al){
-  for (let j = 0; j < 4; j++) {
-    const v = u - j * .05; if (v < 0) break;
-    CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
+  for (let j = 0; j < 6; j++) {
+    const v = u - j * .032; if (v < 0) break;
+    CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 6)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (.75 - j * .09) * cvR, 0, 6.283); CX.fill();
   }
 }
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
