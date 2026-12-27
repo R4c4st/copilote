@@ -104,7 +104,7 @@ function parseColis(text, who, app, at){
 /* la boîte à colis : commune aux deux espaces, un colis = une ligne, les relances ne font que la mettre à jour */
 const C_OPEN = c => c.st === "dispo" || c.st === "route";
 const C_RANK = { route: 1, dispo: 2, retire: 3, livre: 3, expire: 3 };
-/* v152 : « locker ALDI Ludres » dit par Vinted et « ALDI Ludres » dit par Mondial Relay sont le même lieu : on compare les mots utiles, pas le début de la phrase */
+/* v152 : « locker ALDI Villeneuve » dit par Vinted et « ALDI Villeneuve » dit par Mondial Relay sont le même lieu : on compare les mots utiles, pas le début de la phrase */
 const C_PL_STOP = new Set(["locker", "point", "relais", "consigne", "pickup", "24", "7", "rue", "avenue", "de", "du", "la", "le", "les", "des", "au", "aux", "a", "et", "bd", "boulevard", "place", "chemin"]);
 const colisPlaceTok = t => new Set(norm(t || "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !C_PL_STOP.has(w)));
 function colisPlaceSame(a, b){

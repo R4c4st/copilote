@@ -116,7 +116,7 @@ const JV_LIEN_RX = /\b(?:alors que je (?:serai|suis|vais|passe|passerai)|quand j
   return f.apply(this, arguments);
 }; }
 /* ---------- lot 44 · la nuit étoilée ----------
-   Jamais, toujours, ou automatique : la nuit tombe au coucher du soleil et se lève avec lui (calculé ici, sur la maison ou Nancy).
+   Jamais, toujours, ou automatique : la nuit tombe au coucher du soleil et se lève avec lui (calculé ici, sur la maison, sinon sa ville ; sans l'une ni l'autre : de 21 h à 7 h).
    Le passage se fait en fondu ; les barres d'Android suivent (icônes claires la nuit). */
 var NUIT_LS = "copilote_nuit", NUIT_ON = null, NUIT_FIL = null, NUIT_PRET = false;   // pas avant la fin du chargement
 function nuitMode(){ const m = LS.get(NUIT_LS, "auto"); return m === "on" || m === "off" ? m : "auto"; }
@@ -135,9 +135,10 @@ function soleil(d, lat, lon){
   const w = Math.acos(cw) / rad / 360, ms = j => new Date((j - 2440587.5) * 864e5);
   return { lever: ms(Jt - w), coucher: ms(Jt + w) };
 }
-function nuitLieu(){ try { const h = jvMaisonLieu(); if (h) return h.g; } catch (e) {} return JV_CENTRE; }
+function nuitLieu(){ try { const h = jvMaisonLieu(); if (h) return h.g; } catch (e) {} return jvCentre(); }
 function nuitAuto(d){
-  d = d || new Date(); const g = nuitLieu(), S0 = soleil(d, g.lat, g.lon);
+  d = d || new Date(); const g = nuitLieu(); if (!g) return d.getHours() >= 21 || d.getHours() < 7;
+  const S0 = soleil(d, g.lat, g.lon);
   if (S0.nuitPolaire) return true; if (S0.jourPolaire) return false;
   return d < S0.lever || d >= S0.coucher;
 }
@@ -206,7 +207,8 @@ function nuitPeint(){
   [...sl.children].forEach(x => x.classList.toggle("on", x.dataset.v === m));
   const st = $("nuitSt"); if (!st) return;
   if (m !== "auto") { st.textContent = m === "on" ? "Le ciel étoilé reste affiché jour et nuit." : "L'appli reste claire, même la nuit."; return; }
-  const g = nuitLieu(), S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === JV_CENTRE ? "à Nancy" : "chez toi";
+  const g = nuitLieu(); if (!g) { st.textContent = "Sans ta ville (réglages › Moi), la nuit va de 21 h à 7 h."; return; }
+  const S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === jvCentre() ? "à " + jvVille() : "chez toi";
   if (!S0.lever) { st.textContent = "La nuit suit le soleil."; return; }
   const dem = soleil(new Date(n.getTime() + 864e5), g.lat, g.lon);
   st.textContent = n < S0.lever ? `La nuit est là ; le jour se lève à ${nuitH(S0.lever)} ${lieu}.`
@@ -216,6 +218,7 @@ function nuitPeint(){
 $("nuitSl").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(NUIT_LS, b.dataset.v); nuitMaj(true); vib(8); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { nuitMaj(true); } catch (e) {} } });
 NUIT_PRET = true; nuitMaj(false);   // au démarrage : directement le bon ciel, sans fondu
+jvVilleSitue();   // pas de réseau au moment de la saisie : on la situe au lancement suivant
 /* ---------- lot 47 · Nestor chef d'orchestre ----------
    Les spécialistes répondent avec sa voix ; lui sait qui a préparé quoi, garde l'essentiel des recherches,
    et retrouve le fil quand la conversation reprend après une pause. Rien de tout ça ne s'affiche : c'est pour lui. */
@@ -406,7 +409,7 @@ function jvModifSorte(x){
     return it && Date.now() - (it.created || 0) < 10 * 60e3 ? "correction" : "modification";
   } catch (e) { return "modification"; }
 }
-/* aucun bus à l'arrêt demandé ce jour-là (le dimanche, « Place Stanislas » n'est desservi que par la Citadine) : on essaie les arrêts à moins de 450 m */
+/* aucun bus à l'arrêt demandé ce jour-là (le dimanche, certains arrêts du centre ne sont desservis que par une navette) : on essaie les arrêts à moins de 450 m */
 async function jvBusVoisin(x, f){
   const D = await busData(); if (!D) return null;
   const A = busResolve(D, x.depart), B = busResolve(D, x.arrivee); if (A.length !== 1 || B.length !== 1) return null;

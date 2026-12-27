@@ -493,7 +493,7 @@ function busIndex(D, day){
 }
 function busJourneys(D, aK, bK, day, from, to){
   const ix = busIndex(D, day), K = D._keys, out = [];
-  const isB = typeof bK === "string" ? k => k === bK : k => bK.has(k);   // un arrêt, ou plusieurs (ex. tout le centre de Nancy)
+  const isB = typeof bK === "string" ? k => k === bK : k => bK.has(k);   // un arrêt, ou plusieurs (ex. tout le centre-ville)
   for (const [r, i] of ix.byStop.get(aK) || []) {
     if (r.times[i] < from || r.times[i] > to) continue;
     for (let j = i + 1; j < r.p.length; j++) {
@@ -687,15 +687,22 @@ async function jvModifAnnule(p){
   await cvSave(); cvPaint();
 }
 const METEO_CODE = c => c === 0 ? "ciel clair" : c <= 3 ? "nuageux" : c <= 48 ? "brouillard" : c <= 57 ? "bruine" : c <= 67 ? "pluie" : c <= 77 ? "neige" : c <= 82 ? "averses" : c <= 86 ? "averses de neige" : "orage";
-async function toolMeteo(x){
-  const lieu = String(x.lieu || "Nancy").trim(), day = /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : ymd(new Date());
+/* un nom de lieu → coordonnées (Open-Meteo), gardées sur le téléphone ; null s'il est inconnu */
+async function jvGeo(lieu){
   const geo = LS.get("copilote_geo", {}); let p = geo[busKey(lieu)];
-  if (!p) {
-    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=" + encodeURIComponent(lieu));
-    const j = await r.json(); const h = (j.results || []).find(z => z.country_code === "FR") || (j.results || [])[0];
-    if (!h) return { erreur: "lieu inconnu" };
-    p = { lat: h.latitude, lon: h.longitude, nom: h.name }; geo[busKey(lieu)] = p; LS.set("copilote_geo", geo);
-  }
+  if (p) return p;
+  const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=" + encodeURIComponent(lieu));
+  const j = await r.json(); const h = (j.results || []).find(z => z.country_code === "FR") || (j.results || [])[0];
+  if (!h) return null;
+  p = { lat: h.latitude, lon: h.longitude, nom: h.name }; geo[busKey(lieu)] = p; LS.set("copilote_geo", geo);
+  return p;
+}
+async function toolMeteo(x){
+  const lieu = String(x.lieu || jvVille()).trim(), day = /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : ymd(new Date());
+  const home = lieu ? null : jvMaisonLieu();
+  if (!lieu && !home) return { erreur: "ville inconnue : demande-lui sa ville (elle se règle dans réglages › Moi)" };
+  const p = home ? { lat: home.g.lat, lon: home.g.lon, nom: "chez lui" } : await jvGeo(lieu);
+  if (!p) return { erreur: "lieu inconnu" };
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&timezone=Europe%2FParis&start_date=${day}&end_date=${day}`);
   const j = await r.json(), H = j.hourly; if (!H || !H.time) return { erreur: "météo indisponible" };
   const h0 = tMin(x.heure), lo = h0 != null ? Math.max(0, Math.floor(h0 / 60) - 2) : 7, hi = h0 != null ? Math.min(23, Math.floor(h0 / 60) + 5) : 23;

@@ -27,7 +27,7 @@ const dblLieuVrai = pl => { const t = String(pl || "").trim(); return t.length >
 { const f = colisPlace; colisPlace = function(){ const r = f.apply(this, arguments); return dblLieuVrai(r) ? r : ""; }; }
 const dblColNu = p => !p.code && !p.ref && !dblLieuVrai(p.place) && !p.art;   // un simple statut : ni code, ni numéro, ni lieu, ni article
 const dblArtOk = (a, b) => !(a.art && b.art && norm(a.art) !== norm(b.art));
-/* « 24/7 ELEPHANT BLEU LAXOU LUDRES » et « LOCKER 24/7 ELEPHANT BLEU LAXOU, AVENUE DU BON CURE… » : trois mots utiles en commun suffisent */
+/* « 24/7 ELEPHANT BLEU VILLENEUVE CENTRE » et « LOCKER 24/7 ELEPHANT BLEU VILLENEUVE, AVENUE DU BON CURE… » : trois mots utiles en commun suffisent */
 { const f = colisPlaceSame; colisPlaceSame = function(a, b){
     if (!dblLieuVrai(a) || !dblLieuVrai(b)) return false;
     if (f(a, b)) return true;

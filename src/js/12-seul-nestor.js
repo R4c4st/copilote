@@ -607,7 +607,7 @@ const JV_PROCHE_TOOLS = [
       telephone: { type: "string", description: "Seulement un numéro trouvé avec chercher_contact et confirmé." },
       anniversaire: { type: "string", description: "JJ/MM, ou « 12 mars »." },
       notes: { type: "string", description: "Détails utiles pour plus tard." },
-      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Seb Boulot »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
+      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Marc Boulot »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
       espace: { type: "string", enum: ["perso", "pro"] },
       action: { type: "string", enum: ["ajouter", "ignorer", "retirer"] } },
       required: ["nom"] } },

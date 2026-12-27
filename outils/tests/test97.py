@@ -15,20 +15,20 @@ with sync_playwright() as p:
       const o = {}, now = Date.now(), H = 36e5;
       const mk = (id, x) => Object.assign({ id, st: 'dispo', shop: '', carrier: '', code: '', ref: '', place: '', until: '', art: '', urgent: false, firstAt: now - 5 * H, lastAt: now - 5 * H, n: 1, src: [] }, x);
       // colis : le cas réel (existant)
-      const L = [mk('c1', { carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU LAXOU LUDRES', firstAt: now - 9 * H }),
+      const L = [mk('c1', { carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU VILLENEUVE CENTRE', firstAt: now - 9 * H }),
         mk('c2', { shop: 'Vinted', st: 'route', firstAt: now - 6 * H }), mk('c3', { shop: 'Vinted', st: 'route', firstAt: now - 4 * H }),
-        mk('c4', { shop: 'Vinted', place: 'LOCKER 24/7 ELEPHANT BLEU LAXOU, AVENUE DU BON CURE, 54710 LUDRES', firstAt: now - 3 * H })];
+        mk('c4', { shop: 'Vinted', place: 'LOCKER 24/7 ELEPHANT BLEU VILLENEUVE, AVENUE DES TILLEULS, 00000 CENTRE', firstAt: now - 3 * H })];
       const D = colisDedupe(L);
       o.colis_dedupe = D.length === 1 && D[0].code === '483920' && D[0].shop === 'Vinted' && D[0].carrier === 'Mondial Relay';
       // colis : place « a changé » (cas du vrai téléphone)
-      const L2 = [mk('r1', { shop: 'Vinted', carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU LAXOU LUDRES', firstAt: now - 20 * H }),
+      const L2 = [mk('r1', { shop: 'Vinted', carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU VILLENEUVE CENTRE', firstAt: now - 20 * H }),
         mk('r2', { shop: 'Vinted', place: 'a changé', firstAt: now - 18 * H }), mk('r3', { shop: 'Vinted', place: 'a changé', firstAt: now - 17 * H })];
       const D2 = colisDedupe(L2); o.colis_a_change_lieu = D2.length === 1 && D2[0].code === '483920' && D2[0].place.indexOf('ELEPHANT') >= 0;
       // colis : en direct
       const live = [], P = x => Object.assign({ st: 'dispo', shop: '', carrier: '', code: '', ref: '', place: '', until: '', art: '', urgent: false }, x);
-      colisMerge(live, P({ carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU LAXOU LUDRES' }), 'sms', now - 9 * H);
+      colisMerge(live, P({ carrier: 'Mondial Relay', code: '483920', place: '24/7 ELEPHANT BLEU VILLENEUVE CENTRE' }), 'sms', now - 9 * H);
       colisMerge(live, P({ st: 'route', shop: 'Vinted' }), 'notif', now - 6 * H);
-      colisMerge(live, P({ shop: 'Vinted', place: 'LOCKER 24/7 ELEPHANT BLEU LAXOU, AVENUE DU BON CURE, 54710' }), 'notif', now - 3 * H);
+      colisMerge(live, P({ shop: 'Vinted', place: 'LOCKER 24/7 ELEPHANT BLEU VILLENEUVE, AVENUE DES TILLEULS, 00000' }), 'notif', now - 3 * H);
       o.colis_live = live.length === 1 && live[0].shop === 'Vinted' && live[0].code === '483920';
       const vide = []; colisMerge(vide, P({ st: 'route', shop: 'Vinted' }), 'notif', now);
       o.statut_sans_colis = vide.length === 0;

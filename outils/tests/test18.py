@@ -77,14 +77,14 @@ async def main():
         await pg.evaluate("hide(); capture('Nestor, ça c\\'est raté', 'voix')"); await pg.wait_for_timeout(800)
         r["rate"] = await pg.evaluate("(() => { const e = LS.get('copilote_bn', []).filter(x => x.k === 'raté').slice(-1)[0]; return e ? { e: e.e, d: e.d, q: !!e.q } : null; })()")
         r["rate_attente"] = await pg.evaluate("jvRateAttOn()")
-        await pg.evaluate("JV_SUITE = { gen: MIC_GEN, until: Date.now() + 60000 }; capture('je voulais la météo de Nancy', 'voix')"); await pg.wait_for_timeout(600)
+        await pg.evaluate("JV_SUITE = { gen: MIC_GEN, until: Date.now() + 60000 }; capture('je voulais la météo de Villeneuve', 'voix')"); await pg.wait_for_timeout(600)
         r["attendu"] = await pg.evaluate("LS.get('copilote_bn', []).filter(x => x.k === 'raté').slice(-1)[0].att || null")
         # 9. le rapport technique : sans texte de dictée par défaut
         rap = await pg.evaluate("jvRapportTech(7)")
-        r["rapport"] = {"sections": all(k in rap for k in ["1. VOLUME", "2. TEMPS", "3. BOÎTE NOIRE", "4. RÉGLAGES"]), "secretaire": "secrétaire" in rap, "pas_de_dictee": ("pain" not in rap) and ("météo de Nancy" not in rap), "perçu": "PERÇU" in rap}
+        r["rapport"] = {"sections": all(k in rap for k in ["1. VOLUME", "2. TEMPS", "3. BOÎTE NOIRE", "4. RÉGLAGES"]), "secretaire": "secrétaire" in rap, "pas_de_dictee": ("pain" not in rap) and ("météo de Villeneuve" not in rap), "perçu": "PERÇU" in rap}
         await pg.evaluate("CFG.jvRapportExtraits = true")
         rap2 = await pg.evaluate("jvRapportTech(7)")
-        r["rapport_extraits"] = "météo de Nancy" in rap2
+        r["rapport_extraits"] = "météo de Villeneuve" in rap2
         await pg.evaluate("CFG.jvRapportExtraits = false")
         r["partage"] = await pg.evaluate("(async () => { const t = await jvRapportEnvoi(7); return typeof t === 'string' && t.length > 200; })()")
         # 10. le dimanche soir : une seule fois par semaine

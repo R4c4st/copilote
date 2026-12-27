@@ -19,7 +19,7 @@ localStorage.setItem('zap_state_perso', JSON.stringify({ items: [
   it('f1', { done: true, doneAt: 5, gId: 'G-f1' }), it('f2', { done: true, doneAt: 5, gId: 'G-f2' }),
   it('n1', { gId: 'G-n1', cat: 'message', place: 'Chez Marc' }), it('r1', { gId: 'G-r1', cat: 'rdv', place: 'Cabinet' }),
   it('late', { gId: 'G-late', due: j(-5) }), it('sg', { done: true, doneAt: 5 }),
-  it('rdvLoc', { cat: 'rdv', place: '12 rue des Lilas, Nancy' }), it('tacheLoc', { cat: 'tache', place: '12 rue des Lilas, Nancy' })], doneDays: [] }));
+  it('rdvLoc', { cat: 'rdv', place: '12 rue des Lilas, Villeneuve' }), it('tacheLoc', { cat: 'tache', place: '12 rue des Lilas, Villeneuve' })], doneDays: [] }));
 }
 """
 async def main():

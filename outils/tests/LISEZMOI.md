@@ -89,3 +89,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test111.py` couvre la v213 : ambiances et cinéma automatique retirés, toutes les scènes Home Assistant, nom de scène à la voix (accents, pièce, inconnue). Home Assistant simulé.
 - `test112.py` couvre la v221 (lot 1, la confiance) : tutoiement et prénom, humour à 0 réglable à la voix, messages piégés (et messages ordinaires qui ne doivent pas l'être), suspendre, heures calmes, mesure sur 14 jours sans dictée, propositions du dimanche coupées. Liste `rates` vide attendue.
 - `test113.py` couvre le lot 2 (capter), v222 : débrief après appel côté page (état envoyé au téléphone, lien forgé sans effet, rattachement), « note ça », « Pourquoi ? ». Téléphone simulé ; le Java (notification) n'est pas couvert.
+- `test114.py` couvre la ville en réglage privé : sans ville (météo, nuit, bus, consignes) puis avec ville saisie dans les réglages, maison prioritaire. Tout est simulé, données fictives.

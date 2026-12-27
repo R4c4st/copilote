@@ -31,7 +31,7 @@ async def main():
         await pg.evaluate("CFG.jvVoix = 'm:voice_1'")
         r["mistral"] = await pg.evaluate("jvVoixMistral()")
         r["vite_defaut"] = await pg.evaluate("CFG.jvVoixVite !== false")
-        flux = ["Bonsoir monsieur, la météo de demain s'annonce plutôt clémente sur Nancy. ", "Comptez quinze degrés l'après-midi, ", "avec un ciel voilé le matin et un vent faible venu du sud-ouest."]
+        flux = ["Bonsoir monsieur, la météo de demain s'annonce plutôt clémente sur Villeneuve. ", "Comptez quinze degrés l'après-midi, ", "avec un ciel voilé le matin et un vent faible venu du sud-ouest."]
         r["vite"] = await pg.evaluate("f => { const d = jvDecoupe(true), out = []; f.forEach((x, i) => { const b = d.ajoute(x); if (b.length) out.push([i, b.map(s => s.length)]); }); out.push(['fin', d.fin().map(s => s.length)]); return out; }", flux)
         r["court"] = await pg.evaluate("() => { const d = jvDecoupe(true); return [d.ajoute('Bien noté, monsieur. ').length, d.ajoute('Je vous le rappelle demain.').length, d.fin().length]; }")
         r["petit_bout"] = await pg.evaluate("() => { const d = jvDecoupe(true); const a = d.ajoute(\"Votre rendez-vous chez le dentiste est confirmé pour jeudi à neuf heures, monsieur. \"); const b = d.ajoute('Bonne soirée.'); return [a.length, b.length, d.fin().map(s => s.length)]; }")

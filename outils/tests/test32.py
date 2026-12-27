@@ -43,9 +43,9 @@ async def main():
         rap = await pg.evaluate("jvRapportTech(7)")
         r["rapport_boite_noire"] = [l for l in rap.split("\n") if l.startswith("- ") and ("modification" in l or "filet" in l)][:1]
         # 5. les bus du dimanche : arrêt voisin
-        bus = await pg.evaluate("JV_LOCAL.horaires_bus({ depart: 'Ludres Cinéma', arrivee: 'Place Stanislas', date: '2026-12-06', partir_apres: '12:20' })")
+        bus = await pg.evaluate("JV_LOCAL.horaires_bus({ depart: 'Essey Mouzimpré', arrivee: 'Point Central', date: '2026-12-06', partir_apres: '12:20' })")
         r["bus_week_end"] = [bool(bus.get("trajets")), bus.get("arrets_voisins", "")[:160]]
-        semaine = await pg.evaluate("JV_LOCAL.horaires_bus({ depart: 'Ludres Cinéma', arrivee: 'Place Stanislas', date: '2026-12-07', partir_apres: '12:20' })")
+        semaine = await pg.evaluate("JV_LOCAL.horaires_bus({ depart: 'Essey Mouzimpré', arrivee: 'Point Central', date: '2026-12-07', partir_apres: '12:20' })")
         r["bus_semaine_inchange"] = [bool(semaine.get("trajets")), "arrets_voisins" in semaine]
         r["errors"] = errors[:5]
         print(json.dumps(r, ensure_ascii=False, indent=1)); await b.close()

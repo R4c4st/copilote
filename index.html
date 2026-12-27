@@ -830,6 +830,9 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
   <div class="foot" style="margin-top:6px"><div class="l"><button id="sNotif">activer ou tester</button></div></div>
   </div>
   <div class="regP" id="regP-moi" style="display:none">
+  <div class="lab">Ma ville (reste sur ce téléphone)</div>
+  <input id="sVille" autocomplete="off" placeholder="Pour la météo, la nuit et « en ville »">
+  <p class="small" style="margin:2px 0 0">Gardée ici. Elle n'est envoyée qu'à la météo (pour la situer) et avec tes questions à Claude.</p>
   <div class="lab" id="lProf">Qui je suis (lu par Claude à chaque tri)</div>
   <textarea id="sProfile" rows="7" placeholder="Prénom Nom, ton métier, ce que tu faites, tes contacts clés, ce qui passe en premier pour toi…"></textarea>
   <div class="lab">Signature des rapports (espace pro)</div>
@@ -1075,7 +1078,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 222;
+window.NESTOR_BUILD = 223;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1202,7 +1205,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 222;
+const TEMPO_BUILD = 223;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -3044,7 +3047,7 @@ function parseColis(text, who, app, at){
 /* la boîte à colis : commune aux deux espaces, un colis = une ligne, les relances ne font que la mettre à jour */
 const C_OPEN = c => c.st === "dispo" || c.st === "route";
 const C_RANK = { route: 1, dispo: 2, retire: 3, livre: 3, expire: 3 };
-/* v152 : « locker ALDI Ludres » dit par Vinted et « ALDI Ludres » dit par Mondial Relay sont le même lieu : on compare les mots utiles, pas le début de la phrase */
+/* v152 : « locker ALDI Villeneuve » dit par Vinted et « ALDI Villeneuve » dit par Mondial Relay sont le même lieu : on compare les mots utiles, pas le début de la phrase */
 const C_PL_STOP = new Set(["locker", "point", "relais", "consigne", "pickup", "24", "7", "rue", "avenue", "de", "du", "la", "le", "les", "des", "au", "aux", "a", "et", "bd", "boulevard", "place", "chemin"]);
 const colisPlaceTok = t => new Set(norm(t || "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !C_PL_STOP.has(w)));
 function colisPlaceSame(a, b){
@@ -3790,7 +3793,7 @@ $("aList").onchange = async () => {
 $("aMore").onclick = () => { appsAll = !appsAll; paintApps(); };
 $("mSet").onclick = () => openReglages();
 const openSettings = () => {
-  $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
+  $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sVille").value = CFG.ville || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
   $("sMsId").value = CFG.msId || ""; $("sBook").value = CFG.bookWords == null ? "golf" : CFG.bookWords; $("sCal").checked = CFG.calSync !== false; paintG();
   $("sMsState").textContent = MS.rt || MS.at ? `connecté : ${MS.user || "Outlook"}. En espace perso, Nestor relève tes mails à l'ouverture (toutes les 20 min max) et via « mails » sous le rond. Les réservations sont lues dans tous les cas.` : "Colle l'ID de ton autorisation Microsoft (voir le guide), puis « connecter Outlook ». Nestor lit tes mails sans jamais en envoyer, déplacer ni supprimer.";
   const P = SPACE === "perso";
@@ -3807,11 +3810,11 @@ const openSettings = () => {
   try { paintFond(); } catch (e) {}
 };
 $("vMode").onchange = paintVox;
-const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.tkey = $("sTmdb").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
+const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.tkey = $("sTmdb").value.trim(); CFG.ville = $("sVille").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
   const capWas = CFG.vCap, keyWas = CFG.mkey;
   CFG.msgScope = $("sMsg").value; CFG.chatWho = $("sChat").value.trim(); CFG.vMode = $("vMode").value; CFG.mkey = $("vKey").value.trim(); LS.set("tempo_voxoff", null); CFG.vCap = +$("vCap").value || 2; CFG.vMax = +$("vMax").value || 120; CFG.vSay = $("vSay").value; CFG.vAuto = $("vAuto").checked;
   if (CFG.mkey && (CFG.vCap !== capWas || CFG.mkey !== keyWas)) voxSync(true);
-  saveCfg(); paintMailBtn(); render();
+  saveCfg(); paintMailBtn(); render(); nuitMaj(true); jvVilleSitue();
   const msg = CFG.vMode === "voxtral" && CFG.mkey && CFG.mkey !== keyWas ? "Voxtral branché · plafond " + eur(CFG.vCap) + " par mois" : CFG.key && CFG.key !== claudeWas ? "Claude est branché" : ""; if (msg) toast(msg); };
 $("sPick").onclick = pickMany;
 $("rTry1").onclick = () => { hide(); setTimeout(() => openRitual("matin"), 150); };
@@ -5509,7 +5512,7 @@ Ta façon de répondre
 - Ne lui fais jamais répéter ce qui est déjà dans ses souvenirs. Avant de répondre que tu n'as pas une information sur lui ou ses proches (adresse, lieu, personne, habitude), cherche-la avec chercher_souvenirs en essayant plusieurs mots d'un coup : le prénom, le lien (« ex-femme », « mère de son fils », « fils »), le lieu. Ne dis « je ne l'ai pas » qu'après cette recherche.
 
 Exemples de ton (situations fictives, à imiter dans l'esprit, jamais à recopier)
-- « Il ferme à quelle heure, le magasin de bricolage de Nancy ? » → « 19 h 30 ce soir{,P}. »
+- « Il ferme à quelle heure, le magasin de bricolage en ville ? » → « 19 h 30 ce soir{,P}. »
 - « Mets le dentiste jeudi à 8 h. » alors qu'il est sur un chantier à Metz ce matin-là → « Puis-je te rappeler que tu es à Metz jeudi matin ? Je le mets à 11 h, ou tu maintiens 8 h ? »
 - « Rappelle-moi encore de faire mes papiers. » (quatrième fois) → « Quatrième rappel. Je commence à m'attacher à ce dossier. Demain 9 h ? »
 - « Je suis crevé, j'ai rien avancé aujourd'hui. » → « Trois choses sont faites, dont la plus pénible. Je glisse le reste à demain matin ? » (fatigue : sobre, pas d'ironie)
@@ -5530,7 +5533,7 @@ Anticiper sa vie : c'est ton rôle principal
 - S'il ne dit pas comment il y va et que ça change ta réponse, demande-le en une phrase courte (« Tu prends la voiture ? »).
 - Sorties sans voiture : suis la règle de transport écrite dans sa fiche (aller, retour). Quand l'aller se fait en bus, appelle horaires_bus (arriver avant l'heure du rendez-vous) et pose directement le rappel de départ avec proposer_rappel (bus_arret, bus_depart, bus_ligne) : il s'ajoute tout seul, ne demande pas s'il le veut. Pour le retour, ne propose rien : ni bus, ni VTC, ni dernier bus. Si un rappel « Pars pour le bus… » existe déjà dans ses tâches datées pour ce rendez-vous, l'appli l'a déjà posé : ne le refais pas.
 - N'utilise proposer_vtc que s'il te demande explicitement un Uber ou un Bolt.
-- Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « Nancy » ou « en ville » sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
+- Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « en ville » (ou le seul nom de sa ville) sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
 - Rappels avec proposer_rappel : l'heure de partir pour attraper le bus en comptant son temps de marche jusqu'à l'arrêt (s'il est inconnu, compte 5 minutes), et le rendez-vous lui-même (rendez_vous: true) s'il n'est pas déjà dans ses tâches ou son agenda. Un rappel par moment clé, pas plus.
 - Réveil ou minuteur (« réveille-moi à 6h06 », « mets un minuteur de 10 minutes ») : utilise regler_reveil ou lancer_minuteur, qui règlent l'Horloge de son téléphone. Jamais un rappel à la place. Pour couper ou changer un réveil : couper_reveil (puis regler_reveil pour la nouvelle heure). Android ne permet pas d'effacer un réveil, seulement de le couper : ne dis jamais « supprimé ».
 - Ce qui s'ajoute tout seul, sans lui demander (il peut annuler d'un geste) : rappels, rendez-vous (qui partent dans son agenda), rappels de lieu et listes de courses. N'écris donc pas « Veux-tu que je… ? » pour ça : fais-le et dis-le en une phrase. Seuls les souvenirs, les oublis et les nouveaux lieux habituels attendent sa validation.
@@ -5562,7 +5565,7 @@ const CV_TOOLS = [
       ids: { type: "array", items: { type: "string" }, description: "Identifiants entre crochets dans <souvenirs>." },
       raison: { type: "string", description: "En quelques mots." } },
       required: ["ids"] } },
-  { name: "horaires_bus", description: "Horaires théoriques des bus et trams Stan (Grand Nancy) entre deux arrêts, trajets directs seulement. À utiliser pour toute question de bus.",
+  { name: "horaires_bus", description: "Horaires théoriques des bus et trams Stan entre deux arrêts, trajets directs seulement. À utiliser pour toute question de bus.",
     input_schema: { type: "object", properties: {
       depart: { type: "string", description: "Nom de l'arrêt de départ (ex. son arrêt habituel)." },
       arrivee: { type: "string", description: "Nom de l'arrêt d'arrivée." },
@@ -5572,13 +5575,13 @@ const CV_TOOLS = [
       required: ["depart", "arrivee", "date"] } },
   { name: "meteo", description: "Prévisions météo heure par heure pour un lieu et une date (jusqu'à 7 jours).",
     input_schema: { type: "object", properties: {
-      lieu: { type: "string", description: "Ville, par ex. Nancy." },
+      lieu: { type: "string", description: "Ville. Vide : sa ville." },
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, le moment qui compte." } },
-      required: ["lieu", "date"] } },
+      required: ["date"] } },
   { name: "proposer_rappel", description: "Ajoute une tâche datée qui sonnera (rendez-vous, heure de départ…). Elle s'ajoute tout de suite, il peut annuler d'un geste.",
     input_schema: { type: "object", properties: {
-      titre: { type: "string", description: "Court et clair, ex. « Pars pour le bus de 18h52 (Cinéma) »." },
+      titre: { type: "string", description: "Court et clair, ex. « Pars pour le bus de 18h52 (Mairie) »." },
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, l'heure où ça doit sonner." },
       espace: { type: "string", enum: ["pro", "perso"] },
@@ -5839,6 +5842,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
+  + "\n\nSa ville\n- " + (jvVille() ? `${jvVille()} : c'est elle quand il dit « en ville ».` : "Tu ne la connais pas : n'en suppose aucune. Si ta réponse en dépend (météo, commerce, « en ville »), demande-la-lui en une phrase ; elle se règle dans réglages › Moi.")
   + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
   + (jvSanteOn() ? "\n\nSa santé (sa montre et sa balance)\n- Pour un bilan santé, son sommeil, son poids, son pouls ou son activité, appelle sante_bilan (jours : 7 par défaut, 30 pour le mois, davantage pour suivre le poids).\n- Le bilan : court et parlé, quelques chiffres seulement. Compare sa période à ses propres habitudes (la référence), pas à des normes générales. Termine par un point positif et un point à surveiller.\n- Tu commentes des tendances, jamais de diagnostic. Si un signal dure (pouls au repos haut plusieurs jours, poids qui baisse sans qu'il le cherche, nuits très courtes en série), conseille-lui simplement d'en parler à son médecin.\n- N'en parle jamais de toi-même : seulement quand il le demande." : "");
 /* début de la fenêtre envoyée à Claude, fixé pour toute une réponse : si on le décale pendant qu'il utilise ses outils,
@@ -6358,7 +6362,7 @@ function busIndex(D, day){
 }
 function busJourneys(D, aK, bK, day, from, to){
   const ix = busIndex(D, day), K = D._keys, out = [];
-  const isB = typeof bK === "string" ? k => k === bK : k => bK.has(k);   // un arrêt, ou plusieurs (ex. tout le centre de Nancy)
+  const isB = typeof bK === "string" ? k => k === bK : k => bK.has(k);   // un arrêt, ou plusieurs (ex. tout le centre-ville)
   for (const [r, i] of ix.byStop.get(aK) || []) {
     if (r.times[i] < from || r.times[i] > to) continue;
     for (let j = i + 1; j < r.p.length; j++) {
@@ -6552,15 +6556,22 @@ async function jvModifAnnule(p){
   await cvSave(); cvPaint();
 }
 const METEO_CODE = c => c === 0 ? "ciel clair" : c <= 3 ? "nuageux" : c <= 48 ? "brouillard" : c <= 57 ? "bruine" : c <= 67 ? "pluie" : c <= 77 ? "neige" : c <= 82 ? "averses" : c <= 86 ? "averses de neige" : "orage";
-async function toolMeteo(x){
-  const lieu = String(x.lieu || "Nancy").trim(), day = /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : ymd(new Date());
+/* un nom de lieu → coordonnées (Open-Meteo), gardées sur le téléphone ; null s'il est inconnu */
+async function jvGeo(lieu){
   const geo = LS.get("copilote_geo", {}); let p = geo[busKey(lieu)];
-  if (!p) {
-    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=" + encodeURIComponent(lieu));
-    const j = await r.json(); const h = (j.results || []).find(z => z.country_code === "FR") || (j.results || [])[0];
-    if (!h) return { erreur: "lieu inconnu" };
-    p = { lat: h.latitude, lon: h.longitude, nom: h.name }; geo[busKey(lieu)] = p; LS.set("copilote_geo", geo);
-  }
+  if (p) return p;
+  const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=fr&name=" + encodeURIComponent(lieu));
+  const j = await r.json(); const h = (j.results || []).find(z => z.country_code === "FR") || (j.results || [])[0];
+  if (!h) return null;
+  p = { lat: h.latitude, lon: h.longitude, nom: h.name }; geo[busKey(lieu)] = p; LS.set("copilote_geo", geo);
+  return p;
+}
+async function toolMeteo(x){
+  const lieu = String(x.lieu || jvVille()).trim(), day = /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : ymd(new Date());
+  const home = lieu ? null : jvMaisonLieu();
+  if (!lieu && !home) return { erreur: "ville inconnue : demande-lui sa ville (elle se règle dans réglages › Moi)" };
+  const p = home ? { lat: home.g.lat, lon: home.g.lon, nom: "chez lui" } : await jvGeo(lieu);
+  if (!p) return { erreur: "lieu inconnu" };
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m&timezone=Europe%2FParis&start_date=${day}&end_date=${day}`);
   const j = await r.json(), H = j.hourly; if (!H || !H.time) return { erreur: "météo indisponible" };
   const h0 = tMin(x.heure), lo = h0 != null ? Math.max(0, Math.floor(h0 / 60) - 2) : 7, hi = h0 != null ? Math.min(23, Math.floor(h0 / 60) + 5) : 23;
@@ -6874,10 +6885,17 @@ async function jvAlertesState(){
 }
 
 /* ---------- sorties sans voiture : règle fixée par lui, appliquée sans rien lui demander ----------
-   Aller : toujours en bus, de son arrêt habituel vers Nancy. Jarvis choisit le bus et pose le rappel tout seul.
+   Aller : toujours en bus, de son arrêt habituel vers la ville. Jarvis choisit le bus et pose le rappel tout seul.
    Retour : toujours en VTC, qu'il gère lui-même : rien à prévoir, rien à proposer. */
 const JV_SANS_VOITURE = /\bsans (?:la |ma |sa |le |mon )?(?:voiture|caisse|bagnole|v[ée]hicule|camionnette|auto)\b|\bpas (?:de|la|ma) (?:voiture|caisse|bagnole)\b(?! de pr[eê]t)|\ben (?:bus|tram|transports?)\b|\b(?:prends?|prendre|prenant|prendrai) le (?:bus|tram)\b/i;
-const JV_CENTRE = { lat: 48.6936, lon: 6.1832 };   // Nancy, place Stanislas : « en ville » quand le lieu n'est pas connu
+/* sa ville : un réglage gardé sur le téléphone, jamais dans le code. Son centre sert à « en ville », à la nuit et à la météo
+   quand la maison n'est pas connue ; null tant qu'elle n'est pas renseignée ou pas encore située. */
+const jvVille = () => String(CFG.ville || "").trim();
+const jvCentre = () => { const g = CFG.villeGeo; return jvVille() && g && g.v === jvVille() ? g : null; };
+async function jvVilleSitue(){
+  const v = jvVille(); if (!v || jvCentre()) return;
+  try { const p = await jvGeo(v); if (p && jvVille() === v) { CFG.villeGeo = { v, lat: p.lat, lon: p.lon }; saveCfg(); nuitMaj(true); } } catch (e) {}
+}
 const JV_MARGE = 10;                                // arriver au moins 10 min avant le rendez-vous
 const JV_EN_COURS = new Set();
 const jvH = m => jvHeure(m).replace(":", "h");
@@ -6934,7 +6952,8 @@ async function jvSortiePlan(it){
   const dep = jvMonArret(D); if (!dep) return { err: "arret" };
   const aK = busKey(dep), l = it.place ? jvLieu(it.place) : null;
   let B = l ? jvArretsPres(D, l.g, 0.6) : null;
-  if (!B || !B.size) B = jvArretsPres(D, JV_CENTRE, 1);
+  if (!B || !B.size) { const c = jvCentre(); if (c) B = jvArretsPres(D, c, 1); }
+  if (!B || !B.size) return { err: "ville" };
   B.delete(aK);
   const av = tMin(it.time) - JV_MARGE, n = new Date(), mn = it.due === ymd(n) ? n.getHours() * 60 + n.getMinutes() : -1;
   const all = busJourneys(D, aK, B, it.due, av - 150, av).filter(o => o.arr <= av);
@@ -6998,6 +7017,7 @@ function jvSortieApplique(it, m, x, muet){
     const e = (x && x.err) || "calcul impossible";
     it.jvBus = { sig, err: e }; save();
     info(e === "arret" ? "sortie sans voiture notée · dis une fois ton arrêt de bus habituel à Nestor et je m'occupe des bus"
+      : e === "ville" ? "sortie sans voiture notée · indique ta ville (réglages › Moi) ou l'adresse du lieu"
       : e === "trop tard" ? "sortie sans voiture notée · plus de bus pour y être à l'heure"
       : e === "aucun" ? `sortie sans voiture notée · aucun bus depuis ${x.dep} pour y être à l'heure` : "sortie notée · " + e);
     return;
@@ -7298,7 +7318,8 @@ function jvMeteoAlerte(d, hhmm){
 async function jvBriefPrep(){
   if (!jvBriefOn() || !CFG.jvMeteo) return;
   const c = LS.get("copilote_meteo", null);
-  const home = jvMaisonLieu(), sj = typeof sejPos === "function" ? sejPos(new Date().getHours() >= 17 ? jvAjoute(today(), 1) : today()) : null, p = sj || (home ? home.g : JV_CENTRE), pk = p.lat.toFixed(2) + "," + p.lon.toFixed(2);   // lot 63
+  const home = jvMaisonLieu(), sj = typeof sejPos === "function" ? sejPos(new Date().getHours() >= 17 ? jvAjoute(today(), 1) : today()) : null, p = sj || (home ? home.g : jvCentre()); if (!p) return;
+  const pk = p.lat.toFixed(2) + "," + p.lon.toFixed(2);   // lot 63
   if (c && Date.now() - c.at < 3 * 3600e3 && (c.pk || "") === pk) return;
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=8`);
@@ -7445,7 +7466,7 @@ async function toolRechercheWeb(x){
 const JV_WEB_TOOLS = [
   { name: "recherche_web", description: "Cherche sur le web (Perplexity) une information du monde extérieur : horaires ou coordonnées d'un commerce ou d'un service, prix, actualité, résultats sportifs, documentation ou fiche technique d'un produit, réglementation, démarche, renseignement pratique. Renvoie des extraits de pages datés avec leur site. La requête part sur Internet : formule-la de façon neutre, sans le nom de ses proches, sans son adresse ni rien de personnel.",
     input_schema: { type: "object", properties: {
-      requete: { type: "string", description: "La recherche en mots-clés précis, comme dans un moteur (ex. « Leroy Merlin Nancy horaires dimanche », « 2N IP Verso 2.0 alimentation PoE consommation »). Ajoute l'année si l'actualité compte." },
+      requete: { type: "string", description: "La recherche en mots-clés précis, comme dans un moteur (ex. « Leroy Merlin Villeneuve horaires dimanche », « 2N IP Verso 2.0 alimentation PoE consommation »). Ajoute l'année si l'actualité compte." },
       autres_requetes: { type: "array", items: { type: "string" }, description: "Jusqu'à 2 autres formulations ou angles, seulement si une seule ne suffira pas (ex. la même en anglais pour une doc technique)." },
       fraicheur: { type: "string", enum: ["jour", "semaine", "mois", "an"], description: "Seulement si l'info doit être récente (actualité, prix, résultats)." },
       sites: { type: "array", items: { type: "string" }, description: "Limiter à ces sites (ex. 2n.com), seulement s'il le demande ou pour une doc constructeur." },
@@ -8696,7 +8717,7 @@ const JV_PROCHE_TOOLS = [
       telephone: { type: "string", description: "Seulement un numéro trouvé avec chercher_contact et confirmé." },
       anniversaire: { type: "string", description: "JJ/MM, ou « 12 mars »." },
       notes: { type: "string", description: "Détails utiles pour plus tard." },
-      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Seb Boulot »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
+      aussi: { type: "string", description: "Le nom tel qu'il apparaît dans <pistes> ou dans ses messages (« Ju 🌸 », « Marc Boulot »), quand il diffère du nom : c'est ainsi que Nestor le reconnaît ensuite." },
       espace: { type: "string", enum: ["perso", "pro"] },
       action: { type: "string", enum: ["ajouter", "ignorer", "retirer"] } },
       required: ["nom"] } },
@@ -10925,7 +10946,7 @@ const JV_LIEN_RX = /\b(?:alors que je (?:serai|suis|vais|passe|passerai)|quand j
   return f.apply(this, arguments);
 }; }
 /* ---------- lot 44 · la nuit étoilée ----------
-   Jamais, toujours, ou automatique : la nuit tombe au coucher du soleil et se lève avec lui (calculé ici, sur la maison ou Nancy).
+   Jamais, toujours, ou automatique : la nuit tombe au coucher du soleil et se lève avec lui (calculé ici, sur la maison, sinon sa ville ; sans l'une ni l'autre : de 21 h à 7 h).
    Le passage se fait en fondu ; les barres d'Android suivent (icônes claires la nuit). */
 var NUIT_LS = "copilote_nuit", NUIT_ON = null, NUIT_FIL = null, NUIT_PRET = false;   // pas avant la fin du chargement
 function nuitMode(){ const m = LS.get(NUIT_LS, "auto"); return m === "on" || m === "off" ? m : "auto"; }
@@ -10944,9 +10965,10 @@ function soleil(d, lat, lon){
   const w = Math.acos(cw) / rad / 360, ms = j => new Date((j - 2440587.5) * 864e5);
   return { lever: ms(Jt - w), coucher: ms(Jt + w) };
 }
-function nuitLieu(){ try { const h = jvMaisonLieu(); if (h) return h.g; } catch (e) {} return JV_CENTRE; }
+function nuitLieu(){ try { const h = jvMaisonLieu(); if (h) return h.g; } catch (e) {} return jvCentre(); }
 function nuitAuto(d){
-  d = d || new Date(); const g = nuitLieu(), S0 = soleil(d, g.lat, g.lon);
+  d = d || new Date(); const g = nuitLieu(); if (!g) return d.getHours() >= 21 || d.getHours() < 7;
+  const S0 = soleil(d, g.lat, g.lon);
   if (S0.nuitPolaire) return true; if (S0.jourPolaire) return false;
   return d < S0.lever || d >= S0.coucher;
 }
@@ -11015,7 +11037,8 @@ function nuitPeint(){
   [...sl.children].forEach(x => x.classList.toggle("on", x.dataset.v === m));
   const st = $("nuitSt"); if (!st) return;
   if (m !== "auto") { st.textContent = m === "on" ? "Le ciel étoilé reste affiché jour et nuit." : "L'appli reste claire, même la nuit."; return; }
-  const g = nuitLieu(), S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === JV_CENTRE ? "à Nancy" : "chez toi";
+  const g = nuitLieu(); if (!g) { st.textContent = "Sans ta ville (réglages › Moi), la nuit va de 21 h à 7 h."; return; }
+  const S0 = soleil(new Date(), g.lat, g.lon), n = new Date(), lieu = g === jvCentre() ? "à " + jvVille() : "chez toi";
   if (!S0.lever) { st.textContent = "La nuit suit le soleil."; return; }
   const dem = soleil(new Date(n.getTime() + 864e5), g.lat, g.lon);
   st.textContent = n < S0.lever ? `La nuit est là ; le jour se lève à ${nuitH(S0.lever)} ${lieu}.`
@@ -11025,6 +11048,7 @@ function nuitPeint(){
 $("nuitSl").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; LS.set(NUIT_LS, b.dataset.v); nuitMaj(true); vib(8); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { nuitMaj(true); } catch (e) {} } });
 NUIT_PRET = true; nuitMaj(false);   // au démarrage : directement le bon ciel, sans fondu
+jvVilleSitue();   // pas de réseau au moment de la saisie : on la situe au lancement suivant
 /* ---------- lot 47 · Nestor chef d'orchestre ----------
    Les spécialistes répondent avec sa voix ; lui sait qui a préparé quoi, garde l'essentiel des recherches,
    et retrouve le fil quand la conversation reprend après une pause. Rien de tout ça ne s'affiche : c'est pour lui. */
@@ -11215,7 +11239,7 @@ function jvModifSorte(x){
     return it && Date.now() - (it.created || 0) < 10 * 60e3 ? "correction" : "modification";
   } catch (e) { return "modification"; }
 }
-/* aucun bus à l'arrêt demandé ce jour-là (le dimanche, « Place Stanislas » n'est desservi que par la Citadine) : on essaie les arrêts à moins de 450 m */
+/* aucun bus à l'arrêt demandé ce jour-là (le dimanche, certains arrêts du centre ne sont desservis que par une navette) : on essaie les arrêts à moins de 450 m */
 async function jvBusVoisin(x, f){
   const D = await busData(); if (!D) return null;
   const A = busResolve(D, x.depart), B = busResolve(D, x.arrivee); if (A.length !== 1 || B.length !== 1) return null;
@@ -20042,7 +20066,8 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     const c = LS.get("copilote_meteo", null);
     if (c && c.at && Date.now() - c.at < 3600e3) return;
     try {
-      const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : JV_CENTRE;
+      const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : jvCentre();
+      if (!g) return;
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(2)}&longitude=${g.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=3`);
       const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly, pk: g.lat.toFixed(2) + "," + g.lon.toFixed(2) });
     } catch (e) {}
@@ -21289,7 +21314,7 @@ const dblLieuVrai = pl => { const t = String(pl || "").trim(); return t.length >
 { const f = colisPlace; colisPlace = function(){ const r = f.apply(this, arguments); return dblLieuVrai(r) ? r : ""; }; }
 const dblColNu = p => !p.code && !p.ref && !dblLieuVrai(p.place) && !p.art;   // un simple statut : ni code, ni numéro, ni lieu, ni article
 const dblArtOk = (a, b) => !(a.art && b.art && norm(a.art) !== norm(b.art));
-/* « 24/7 ELEPHANT BLEU LAXOU LUDRES » et « LOCKER 24/7 ELEPHANT BLEU LAXOU, AVENUE DU BON CURE… » : trois mots utiles en commun suffisent */
+/* « 24/7 ELEPHANT BLEU VILLENEUVE CENTRE » et « LOCKER 24/7 ELEPHANT BLEU VILLENEUVE, AVENUE DU BON CURE… » : trois mots utiles en commun suffisent */
 { const f = colisPlaceSame; colisPlaceSame = function(a, b){
     if (!dblLieuVrai(a) || !dblLieuVrai(b)) return false;
     if (f(a, b)) return true;

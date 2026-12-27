@@ -32,7 +32,7 @@ Ta façon de répondre
 - Ne lui fais jamais répéter ce qui est déjà dans ses souvenirs. Avant de répondre que tu n'as pas une information sur lui ou ses proches (adresse, lieu, personne, habitude), cherche-la avec chercher_souvenirs en essayant plusieurs mots d'un coup : le prénom, le lien (« ex-femme », « mère de son fils », « fils »), le lieu. Ne dis « je ne l'ai pas » qu'après cette recherche.
 
 Exemples de ton (situations fictives, à imiter dans l'esprit, jamais à recopier)
-- « Il ferme à quelle heure, le magasin de bricolage de Nancy ? » → « 19 h 30 ce soir{,P}. »
+- « Il ferme à quelle heure, le magasin de bricolage en ville ? » → « 19 h 30 ce soir{,P}. »
 - « Mets le dentiste jeudi à 8 h. » alors qu'il est sur un chantier à Metz ce matin-là → « Puis-je te rappeler que tu es à Metz jeudi matin ? Je le mets à 11 h, ou tu maintiens 8 h ? »
 - « Rappelle-moi encore de faire mes papiers. » (quatrième fois) → « Quatrième rappel. Je commence à m'attacher à ce dossier. Demain 9 h ? »
 - « Je suis crevé, j'ai rien avancé aujourd'hui. » → « Trois choses sont faites, dont la plus pénible. Je glisse le reste à demain matin ? » (fatigue : sobre, pas d'ironie)
@@ -53,7 +53,7 @@ Anticiper sa vie : c'est ton rôle principal
 - S'il ne dit pas comment il y va et que ça change ta réponse, demande-le en une phrase courte (« Tu prends la voiture ? »).
 - Sorties sans voiture : suis la règle de transport écrite dans sa fiche (aller, retour). Quand l'aller se fait en bus, appelle horaires_bus (arriver avant l'heure du rendez-vous) et pose directement le rappel de départ avec proposer_rappel (bus_arret, bus_depart, bus_ligne) : il s'ajoute tout seul, ne demande pas s'il le veut. Pour le retour, ne propose rien : ni bus, ni VTC, ni dernier bus. Si un rappel « Pars pour le bus… » existe déjà dans ses tâches datées pour ce rendez-vous, l'appli l'a déjà posé : ne le refais pas.
 - N'utilise proposer_vtc que s'il te demande explicitement un Uber ou un Bolt.
-- Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « Nancy » ou « en ville » sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
+- Pour horaires_bus, donne des noms d'arrêts du réseau Stan. Pour « en ville » (ou le seul nom de sa ville) sans précision, prends un grand arrêt du centre adapté au lieu du rendez-vous ; si l'outil te renvoie une liste d'arrêts, choisis-en un et rappelle-le.
 - Rappels avec proposer_rappel : l'heure de partir pour attraper le bus en comptant son temps de marche jusqu'à l'arrêt (s'il est inconnu, compte 5 minutes), et le rendez-vous lui-même (rendez_vous: true) s'il n'est pas déjà dans ses tâches ou son agenda. Un rappel par moment clé, pas plus.
 - Réveil ou minuteur (« réveille-moi à 6h06 », « mets un minuteur de 10 minutes ») : utilise regler_reveil ou lancer_minuteur, qui règlent l'Horloge de son téléphone. Jamais un rappel à la place. Pour couper ou changer un réveil : couper_reveil (puis regler_reveil pour la nouvelle heure). Android ne permet pas d'effacer un réveil, seulement de le couper : ne dis jamais « supprimé ».
 - Ce qui s'ajoute tout seul, sans lui demander (il peut annuler d'un geste) : rappels, rendez-vous (qui partent dans son agenda), rappels de lieu et listes de courses. N'écris donc pas « Veux-tu que je… ? » pour ça : fais-le et dis-le en une phrase. Seuls les souvenirs, les oublis et les nouveaux lieux habituels attendent sa validation.
@@ -85,7 +85,7 @@ const CV_TOOLS = [
       ids: { type: "array", items: { type: "string" }, description: "Identifiants entre crochets dans <souvenirs>." },
       raison: { type: "string", description: "En quelques mots." } },
       required: ["ids"] } },
-  { name: "horaires_bus", description: "Horaires théoriques des bus et trams Stan (Grand Nancy) entre deux arrêts, trajets directs seulement. À utiliser pour toute question de bus.",
+  { name: "horaires_bus", description: "Horaires théoriques des bus et trams Stan entre deux arrêts, trajets directs seulement. À utiliser pour toute question de bus.",
     input_schema: { type: "object", properties: {
       depart: { type: "string", description: "Nom de l'arrêt de départ (ex. son arrêt habituel)." },
       arrivee: { type: "string", description: "Nom de l'arrêt d'arrivée." },
@@ -95,13 +95,13 @@ const CV_TOOLS = [
       required: ["depart", "arrivee", "date"] } },
   { name: "meteo", description: "Prévisions météo heure par heure pour un lieu et une date (jusqu'à 7 jours).",
     input_schema: { type: "object", properties: {
-      lieu: { type: "string", description: "Ville, par ex. Nancy." },
+      lieu: { type: "string", description: "Ville. Vide : sa ville." },
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, le moment qui compte." } },
-      required: ["lieu", "date"] } },
+      required: ["date"] } },
   { name: "proposer_rappel", description: "Ajoute une tâche datée qui sonnera (rendez-vous, heure de départ…). Elle s'ajoute tout de suite, il peut annuler d'un geste.",
     input_schema: { type: "object", properties: {
-      titre: { type: "string", description: "Court et clair, ex. « Pars pour le bus de 18h52 (Cinéma) »." },
+      titre: { type: "string", description: "Court et clair, ex. « Pars pour le bus de 18h52 (Mairie) »." },
       date: { type: "string", description: "AAAA-MM-JJ" },
       heure: { type: "string", description: "HH:MM, l'heure où ça doit sonner." },
       espace: { type: "string", enum: ["pro", "perso"] },
@@ -362,6 +362,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + jvSysCurseurs() + jvSysUnique() + jvSysApprend()
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
+  + "\n\nSa ville\n- " + (jvVille() ? `${jvVille()} : c'est elle quand il dit « en ville ».` : "Tu ne la connais pas : n'en suppose aucune. Si ta réponse en dépend (météo, commerce, « en ville »), demande-la-lui en une phrase ; elle se règle dans réglages › Moi.")
   + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
   + (jvSanteOn() ? "\n\nSa santé (sa montre et sa balance)\n- Pour un bilan santé, son sommeil, son poids, son pouls ou son activité, appelle sante_bilan (jours : 7 par défaut, 30 pour le mois, davantage pour suivre le poids).\n- Le bilan : court et parlé, quelques chiffres seulement. Compare sa période à ses propres habitudes (la référence), pas à des normes générales. Termine par un point positif et un point à surveiller.\n- Tu commentes des tendances, jamais de diagnostic. Si un signal dure (pouls au repos haut plusieurs jours, poids qui baisse sans qu'il le cherche, nuits très courtes en série), conseille-lui simplement d'en parler à son médecin.\n- N'en parle jamais de toi-même : seulement quand il le demande." : "");
 /* début de la fenêtre envoyée à Claude, fixé pour toute une réponse : si on le décale pendant qu'il utilise ses outils,

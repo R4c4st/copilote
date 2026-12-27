@@ -1251,7 +1251,8 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
     const c = LS.get("copilote_meteo", null);
     if (c && c.at && Date.now() - c.at < 3600e3) return;
     try {
-      const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : JV_CENTRE;
+      const home = typeof jvMaisonLieu === "function" ? jvMaisonLieu() : null, g = home && home.g ? home.g : jvCentre();
+      if (!g) return;
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat.toFixed(2)}&longitude=${g.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=3`);
       const j = await r.json(); if (j.daily) LS.set("copilote_meteo", { at: Date.now(), d: j.daily, h: j.hourly, pk: g.lat.toFixed(2) + "," + g.lon.toFixed(2) });
     } catch (e) {}

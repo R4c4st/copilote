@@ -29,7 +29,7 @@ async def main():
         der = [e for e in envois[n0:] if e.get("max_tokens") not in (8, 16, 160)]
         r["demande_a_nestor"] = bool(der) and "lieu habituel « maison »" in json.dumps(der[-1]["messages"][-1]["content"], ensure_ascii=False)
         # une maison enregistrée sous le nom « Domicile » compte
-        await pg.evaluate("MEM.items.set('lz', { id: 'lz', t: 'Lieu habituel : Domicile', g: { lat: 48.69, lon: 6.18, nom: 'Domicile', type: 'autre', label: 'Nancy' } })")
+        await pg.evaluate("MEM.items.set('lz', { id: 'lz', t: 'Lieu habituel : Domicile', g: { lat: 48.69, lon: 6.18, nom: 'Domicile', type: 'autre', label: 'Villeneuve' } })")
         r["domicile_reconnu"] = await pg.evaluate("(jvMaisonLieu() || {}).id")
         await pg.evaluate("LS.set('copilote_maison_dem', ''); $('toast').classList.remove('show'); jvMaisonManque()"); await pg.wait_for_timeout(4800)
         r["plus_de_message"] = await pg.evaluate("!$('toast').classList.contains('show')")

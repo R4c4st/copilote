@@ -96,7 +96,7 @@ async function toolRechercheWeb(x){
 const JV_WEB_TOOLS = [
   { name: "recherche_web", description: "Cherche sur le web (Perplexity) une information du monde extérieur : horaires ou coordonnées d'un commerce ou d'un service, prix, actualité, résultats sportifs, documentation ou fiche technique d'un produit, réglementation, démarche, renseignement pratique. Renvoie des extraits de pages datés avec leur site. La requête part sur Internet : formule-la de façon neutre, sans le nom de ses proches, sans son adresse ni rien de personnel.",
     input_schema: { type: "object", properties: {
-      requete: { type: "string", description: "La recherche en mots-clés précis, comme dans un moteur (ex. « Leroy Merlin Nancy horaires dimanche », « 2N IP Verso 2.0 alimentation PoE consommation »). Ajoute l'année si l'actualité compte." },
+      requete: { type: "string", description: "La recherche en mots-clés précis, comme dans un moteur (ex. « Leroy Merlin Villeneuve horaires dimanche », « 2N IP Verso 2.0 alimentation PoE consommation »). Ajoute l'année si l'actualité compte." },
       autres_requetes: { type: "array", items: { type: "string" }, description: "Jusqu'à 2 autres formulations ou angles, seulement si une seule ne suffira pas (ex. la même en anglais pour une doc technique)." },
       fraicheur: { type: "string", enum: ["jour", "semaine", "mois", "an"], description: "Seulement si l'info doit être récente (actualité, prix, résultats)." },
       sites: { type: "array", items: { type: "string" }, description: "Limiter à ces sites (ex. 2n.com), seulement s'il le demande ou pour une doc constructeur." },

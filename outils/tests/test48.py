@@ -8,7 +8,7 @@ const gen = () => new Proxy({}, { get: (t, k) => k === 'addListener' ? (() => Pr
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: new Proxy({}, { get: (t, k) => gen() }) };
 localStorage.setItem('zap_cfg', JSON.stringify({ cvFlux: false, vSay: '0', jvParle: false, team: 'Marc, Luc' }));
 localStorage.setItem('tempo_ritcfg', JSON.stringify({ on: false }));
-localStorage.setItem('copilote_freq', JSON.stringify({ 'ju': { w: 'Ju 🌸', n: 12 }, 'seb boulot': { w: 'Sim Boulot', n: 8 }, 'tom': { w: 'Tom', n: 3 }, 'lea': { w: 'Lea', n: 2 } }));
+localStorage.setItem('copilote_freq', JSON.stringify({ 'ju': { w: 'Ju 🌸', n: 12 }, 'marc boulot': { w: 'Sim Boulot', n: 8 }, 'tom': { w: 'Tom', n: 3 }, 'lea': { w: 'Lea', n: 2 } }));
 """
 async def main():
     async with async_playwright() as p:

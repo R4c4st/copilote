@@ -301,10 +301,17 @@ async function jvAlertesState(){
 }
 
 /* ---------- sorties sans voiture : règle fixée par lui, appliquée sans rien lui demander ----------
-   Aller : toujours en bus, de son arrêt habituel vers Nancy. Jarvis choisit le bus et pose le rappel tout seul.
+   Aller : toujours en bus, de son arrêt habituel vers la ville. Jarvis choisit le bus et pose le rappel tout seul.
    Retour : toujours en VTC, qu'il gère lui-même : rien à prévoir, rien à proposer. */
 const JV_SANS_VOITURE = /\bsans (?:la |ma |sa |le |mon )?(?:voiture|caisse|bagnole|v[ée]hicule|camionnette|auto)\b|\bpas (?:de|la|ma) (?:voiture|caisse|bagnole)\b(?! de pr[eê]t)|\ben (?:bus|tram|transports?)\b|\b(?:prends?|prendre|prenant|prendrai) le (?:bus|tram)\b/i;
-const JV_CENTRE = { lat: 48.6936, lon: 6.1832 };   // Nancy, place Stanislas : « en ville » quand le lieu n'est pas connu
+/* sa ville : un réglage gardé sur le téléphone, jamais dans le code. Son centre sert à « en ville », à la nuit et à la météo
+   quand la maison n'est pas connue ; null tant qu'elle n'est pas renseignée ou pas encore située. */
+const jvVille = () => String(CFG.ville || "").trim();
+const jvCentre = () => { const g = CFG.villeGeo; return jvVille() && g && g.v === jvVille() ? g : null; };
+async function jvVilleSitue(){
+  const v = jvVille(); if (!v || jvCentre()) return;
+  try { const p = await jvGeo(v); if (p && jvVille() === v) { CFG.villeGeo = { v, lat: p.lat, lon: p.lon }; saveCfg(); nuitMaj(true); } } catch (e) {}
+}
 const JV_MARGE = 10;                                // arriver au moins 10 min avant le rendez-vous
 const JV_EN_COURS = new Set();
 const jvH = m => jvHeure(m).replace(":", "h");
@@ -361,7 +368,8 @@ async function jvSortiePlan(it){
   const dep = jvMonArret(D); if (!dep) return { err: "arret" };
   const aK = busKey(dep), l = it.place ? jvLieu(it.place) : null;
   let B = l ? jvArretsPres(D, l.g, 0.6) : null;
-  if (!B || !B.size) B = jvArretsPres(D, JV_CENTRE, 1);
+  if (!B || !B.size) { const c = jvCentre(); if (c) B = jvArretsPres(D, c, 1); }
+  if (!B || !B.size) return { err: "ville" };
   B.delete(aK);
   const av = tMin(it.time) - JV_MARGE, n = new Date(), mn = it.due === ymd(n) ? n.getHours() * 60 + n.getMinutes() : -1;
   const all = busJourneys(D, aK, B, it.due, av - 150, av).filter(o => o.arr <= av);
@@ -425,6 +433,7 @@ function jvSortieApplique(it, m, x, muet){
     const e = (x && x.err) || "calcul impossible";
     it.jvBus = { sig, err: e }; save();
     info(e === "arret" ? "sortie sans voiture notée · dis une fois ton arrêt de bus habituel à Nestor et je m'occupe des bus"
+      : e === "ville" ? "sortie sans voiture notée · indique ta ville (réglages › Moi) ou l'adresse du lieu"
       : e === "trop tard" ? "sortie sans voiture notée · plus de bus pour y être à l'heure"
       : e === "aucun" ? `sortie sans voiture notée · aucun bus depuis ${x.dep} pour y être à l'heure` : "sortie notée · " + e);
     return;
@@ -725,7 +734,8 @@ function jvMeteoAlerte(d, hhmm){
 async function jvBriefPrep(){
   if (!jvBriefOn() || !CFG.jvMeteo) return;
   const c = LS.get("copilote_meteo", null);
-  const home = jvMaisonLieu(), sj = typeof sejPos === "function" ? sejPos(new Date().getHours() >= 17 ? jvAjoute(today(), 1) : today()) : null, p = sj || (home ? home.g : JV_CENTRE), pk = p.lat.toFixed(2) + "," + p.lon.toFixed(2);   // lot 63
+  const home = jvMaisonLieu(), sj = typeof sejPos === "function" ? sejPos(new Date().getHours() >= 17 ? jvAjoute(today(), 1) : today()) : null, p = sj || (home ? home.g : jvCentre()); if (!p) return;
+  const pk = p.lat.toFixed(2) + "," + p.lon.toFixed(2);   // lot 63
   if (c && Date.now() - c.at < 3 * 3600e3 && (c.pk || "") === pk) return;
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&hourly=temperature_2m,precipitation_probability,wind_speed_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&timezone=Europe%2FParis&forecast_days=8`);

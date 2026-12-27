@@ -207,6 +207,9 @@
   <div class="foot" style="margin-top:6px"><div class="l"><button id="sNotif">activer ou tester</button></div></div>
   </div>
   <div class="regP" id="regP-moi" style="display:none">
+  <div class="lab">Ma ville (reste sur ce téléphone)</div>
+  <input id="sVille" autocomplete="off" placeholder="Pour la météo, la nuit et « en ville »">
+  <p class="small" style="margin:2px 0 0">Gardée ici. Elle n'est envoyée qu'à la météo (pour la situer) et avec tes questions à Claude.</p>
   <div class="lab" id="lProf">Qui je suis (lu par Claude à chaque tri)</div>
   <textarea id="sProfile" rows="7" placeholder="Prénom Nom, ton métier, ce que tu faites, tes contacts clés, ce qui passe en premier pour toi…"></textarea>
   <div class="lab">Signature des rapports (espace pro)</div>
@@ -452,7 +455,7 @@
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 222;
+window.NESTOR_BUILD = 223;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;

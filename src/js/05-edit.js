@@ -308,7 +308,7 @@ $("aList").onchange = async () => {
 $("aMore").onclick = () => { appsAll = !appsAll; paintApps(); };
 $("mSet").onclick = () => openReglages();
 const openSettings = () => {
-  $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
+  $("sKey").value = CFG.key || ""; $("sTmdb").value = CFG.tkey || ""; $("sVille").value = CFG.ville || ""; $("sProfile").value = CFG.profile; $("sSign").value = CFG.meSign || ""; $("sCh").value = CFG.ch; $("sTeam").value = CFG.team;
   $("sMsId").value = CFG.msId || ""; $("sBook").value = CFG.bookWords == null ? "golf" : CFG.bookWords; $("sCal").checked = CFG.calSync !== false; paintG();
   $("sMsState").textContent = MS.rt || MS.at ? `connecté : ${MS.user || "Outlook"}. En espace perso, Nestor relève tes mails à l'ouverture (toutes les 20 min max) et via « mails » sous le rond. Les réservations sont lues dans tous les cas.` : "Colle l'ID de ton autorisation Microsoft (voir le guide), puis « connecter Outlook ». Nestor lit tes mails sans jamais en envoyer, déplacer ni supprimer.";
   const P = SPACE === "perso";
@@ -325,11 +325,11 @@ const openSettings = () => {
   try { paintFond(); } catch (e) {}
 };
 $("vMode").onchange = paintVox;
-const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.tkey = $("sTmdb").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
+const setSave = () => { const claudeWas = CFG.key; CFG.key = $("sKey").value.trim(); CFG.tkey = $("sTmdb").value.trim(); CFG.ville = $("sVille").value.trim(); CFG.profile = $("sProfile").value.trim() || DEFAULT_PROFILE; CFG.meSign = $("sSign").value.trim(); CFG.ch = $("sCh").value; CFG.team = $("sTeam").value; CFG.contacts = $("sContacts").value; CFG.style = $("sStyle").value.trim() || DEFAULT_STYLE; CFG.silence = +$("sSil").value; LS.set("tempo_ritcfg", { on: $("rOn").checked, matin: $("rM").value || "08:00", soir: $("rS").value || "18:30", semaine: $("rW").value || "19:00" }); CFG.focusMin = +$("sFoc").value; schedulePushSync(); CFG.visual = $("sVis").value; applyVisual(); CFG.agenda = $("sAg").checked; CFG.msId = $("sMsId").value.trim(); CFG.bookWords = $("sBook").value.trim(); CFG.calSync = $("sCal").checked; CFG.gAll = $("gAll").checked;
   const capWas = CFG.vCap, keyWas = CFG.mkey;
   CFG.msgScope = $("sMsg").value; CFG.chatWho = $("sChat").value.trim(); CFG.vMode = $("vMode").value; CFG.mkey = $("vKey").value.trim(); LS.set("tempo_voxoff", null); CFG.vCap = +$("vCap").value || 2; CFG.vMax = +$("vMax").value || 120; CFG.vSay = $("vSay").value; CFG.vAuto = $("vAuto").checked;
   if (CFG.mkey && (CFG.vCap !== capWas || CFG.mkey !== keyWas)) voxSync(true);
-  saveCfg(); paintMailBtn(); render();
+  saveCfg(); paintMailBtn(); render(); nuitMaj(true); jvVilleSitue();
   const msg = CFG.vMode === "voxtral" && CFG.mkey && CFG.mkey !== keyWas ? "Voxtral branché · plafond " + eur(CFG.vCap) + " par mois" : CFG.key && CFG.key !== claudeWas ? "Claude est branché" : ""; if (msg) toast(msg); };
 $("sPick").onclick = pickMany;
 $("rTry1").onclick = () => { hide(); setTimeout(() => openRitual("matin"), 150); };

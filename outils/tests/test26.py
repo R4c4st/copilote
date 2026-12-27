@@ -21,9 +21,10 @@ async def main():
         await pg.goto("file:///home/claude/copilote/index.html"); await pg.wait_for_timeout(1800)
         r = {}
         r["mode_par_defaut"] = await pg.evaluate("nuitMode()")
-        # le soleil à Nancy : fin novembre et à la Saint-Jean
-        r["soleil_novembre"] = await pg.evaluate("(() => { const S = soleil(new Date(2026, 10, 29), JV_CENTRE.lat, JV_CENTRE.lon); return [nuitH(S.lever), nuitH(S.coucher)]; })()")
-        r["soleil_juin"] = await pg.evaluate("(() => { const S = soleil(new Date(2026, 5, 21), JV_CENTRE.lat, JV_CENTRE.lon); return [nuitH(S.lever), nuitH(S.coucher)]; })()")
+        # le soleil au centre d'une ville : fin novembre et à la Saint-Jean
+        await pg.evaluate("CFG.ville = 'Villeneuve'; CFG.villeGeo = { v: 'Villeneuve', lat: 48.69, lon: 6.18 }; saveCfg()")
+        r["soleil_novembre"] = await pg.evaluate("(() => { const S = soleil(new Date(2026, 10, 29), jvCentre().lat, jvCentre().lon); return [nuitH(S.lever), nuitH(S.coucher)]; })()")
+        r["soleil_juin"] = await pg.evaluate("(() => { const S = soleil(new Date(2026, 5, 21), jvCentre().lat, jvCentre().lon); return [nuitH(S.lever), nuitH(S.coucher)]; })()")
         r["auto"] = await pg.evaluate("[nuitAuto(new Date(2026, 10, 29, 6, 30)), nuitAuto(new Date(2026, 10, 29, 12, 0)), nuitAuto(new Date(2026, 10, 29, 17, 30)), nuitAuto(new Date(2026, 5, 21, 21, 0)), nuitAuto(new Date(2026, 5, 21, 23, 0))]")
         # « toujours » : la nuit, le ciel, les barres claires (on part du jour, quelle que soit l'heure du test)
         await pg.evaluate("document.querySelector('#nuitSl button[data-v=off]').click()"); await pg.wait_for_timeout(3300)
