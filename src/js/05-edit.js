@@ -438,26 +438,57 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) window.addEventList
   cvG0 += (e.gamma - cvG0) * .008; cvB0 += (e.beta - cvB0) * .008;
   cvTx = Math.max(-1.2, Math.min(1.2, (e.gamma - cvG0) / 22)); cvTy = Math.max(-1, Math.min(1, (e.beta - cvB0) / 22));
 });
+/* la constellation éclatée (vue jour) : au repos, toute la largeur, du sommet de l'arc jusqu'au texte du bas */
+let cvE = 0, cvBox = null, cvBoxN = 0;
+const frac = x => x - Math.floor(x);
+function cvCadre(){
+  const large = document.body.classList.contains("cielOn") && !document.body.classList.contains("maison");
+  const h = $("hint"), repos = large && !listening && !typing && !$("acts").classList.contains("show") && !$("live").textContent && !/\b(on|think|parle)\b/.test($("ring").className);
+  if (cvBoxN-- > 0 && cvBox && repos === cvBox.repos) return cvBox;
+  cvBoxN = 20;
+  const G = large && cielGeo();
+  if (!G) { h.style.top = ""; if (cvBox) { cvBox = null; cvDpr = 0; CV.style.cssText = ""; } return null; }
+  const sr = document.querySelector(".stage").getBoundingClientRect(), alt = $("alt").getBoundingClientRect(), hr = h.getBoundingClientRect(), dec = parseFloat(h.style.top) || 0;
+  const bas0 = hr.bottom - sr.top - dec, saut = repos && alt.height ? Math.max(0, alt.top - sr.top - bas0 - 14) : 0;
+  h.style.position = "relative"; h.style.top = saut + "px";
+  const top = G.cy - G.ry + 8, bas = repos ? hr.top - sr.top - dec + saut - 6 : Math.max(G.cy + 160, cvBox ? cvBox.bas : 0);
+  const dpr = Math.min(3, window.devicePixelRatio || 1), r = $("ring"), W = G.W, H = Math.round(bas - top), sig = [W, H, G.cx, G.cy, top, dpr].join();
+  if (!cvBox || cvBox.sig !== sig) {
+    CV.width = Math.round(W * dpr); CV.height = Math.round(H * dpr); CX.setTransform(dpr, 0, 0, dpr, (G.cx - CC) * dpr, (G.cy - top - CC) * dpr);
+    CV.style.cssText = `width:${W}px;height:${H}px;transform:none;left:${r.offsetWidth / 2 - G.cx}px;top:${r.offsetHeight / 2 - (G.cy - top)}px`;
+  }
+  return cvBox = { sig, repos, bas: repos ? 0 : bas, hw: W / 2 - 12, hh: H / 2 - 10, dy: top + H / 2 - G.cy };
+}
+/* place à l'écran : le disque de la sphère, étiré vers les coins */
+function cvPlace(o, q){
+  let x = q.x, y = q.y;
+  if (cvBox && cvE > .001) {
+    const d = Math.hypot(x, y) || 1, f = Math.pow(Math.max(Math.abs(x), Math.abs(y)) / d || 1, -.65) / 134, c = v => Math.max(-1, Math.min(1, v));
+    x += (c(x * f) * cvBox.hw - x) * cvE; y += (c(y * f) * cvBox.hh + cvBox.dy - y) * cvE;
+  }
+  o.x = CC + x; o.y = CC + y;
+}
 function cvInit(){
   const dpr = Math.min(3, window.devicePixelRatio || 1), k = dpr * CVK;
-  if (k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
+  if (!cvBox && k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
-    const a = Math.random() * Math.PI * 2, r = 34 + Math.pow(Math.random(), .8) * 108;
-    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
+    const a = i * 2.39996, r = 30 + Math.sqrt(frac(i * .7549 + .2)) * 112;   // suite dorée : pas d'amas
+    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: frac(i * .5698 + .1) * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
   }
 }
 function cvFrame(t){
   if (window.__cvPause) { requestAnimationFrame(cvFrame); return; }   // v169 : écran noir, rien ne se dessine
   requestAnimationFrame(cvFrame);
   if (!isConst() || document.hidden) return;
-  cvInit();
+  cvCadre(); cvInit();
+  cvE += ((cvBox && cvBox.repos ? 1 : 0) - cvE) * .09;
   const R = $("ring"), st = R.classList.contains("think") ? "think" : R.classList.contains("on") ? "on" : R.classList.contains("ok") ? "ok" : R.classList.contains("parle") ? "parle" : "idle";
   const kick = Math.max(0, 1 - (t - kickT) / 320), niv = st === "parle" ? +window.JV_NIV || 0 : 0;   // parle : Nestor répond, la constellation suit sa voix
-  CX.clearRect(0, 0, CW, CW);
+  CX.clearRect(-CW, -CW, CW * 3, CW * 3);
   // lueur centrale
-  const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, st === "idle" ? 70 : 95);
+  const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, (st === "idle" ? 70 : 95) * (1 + cvE * .9));
   gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
-  CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW);
+  CX.fillStyle = gl; CX.fillRect(-CW, -CW, CW * 3, CW * 3);
   cvPx += (cvTx - cvPx) * .08; cvPy += (cvTy - cvPy) * .08;
   const yaw = t * .00014 + cvPx * .9, pitch = .22 - cvPy * .7;
   const suivi = st === "idle" ? .03 : st === "think" ? .09 : st === "ok" ? .18 : .12;
@@ -471,15 +502,16 @@ function cvFrame(t){
     else tr = 5 + p.r * .06;
     p.sr += (tr - p.sr) * suivi; p.su += (u - p.su) * suivi;
     const q = cvProj(p.su, p.a, p.sr, yaw, pitch);
-    p.x = CC + q.x; p.y = CC + q.y; p.z = q.z; p.k = q.k; p.dp = q.dp;
+    cvPlace(p, q); p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
-  for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); s.x = CC + q.x; s.y = CC + q.y; s.k = q.k; s.dp = q.dp; }
+  for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); cvPlace(s, q); s.k = q.k; s.dp = q.dp; }
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
+  const mD = maxD * (1 + cvE * .5);
   CX.lineWidth = .7 * cvR;
   for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
     const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    if (d2 < mD * mD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / mD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
   }
   // points de lumière
   for (const p of PTS) {
@@ -493,7 +525,7 @@ function cvFrame(t){
     const dim = st === "on" || st === "think" || st === "parle" ? .3 : 1;
     for (let k = 1; k < STARS.length; k++) {   // des influx d'une étoile à l'autre, sans tracer le lien
       const a = STARS[k - 1], b = STARS[k];
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 120) cvInflux(a, b, (t / 2600 + k * .37) % 1, STAR_RGB, .9 * dim);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 120 * (1 + cvE * .5)) cvInflux(a, b, (t / 2600 + k * .37) % 1, STAR_RGB, .9 * dim);
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
@@ -534,11 +566,11 @@ function refreshStars(){
   starsSig = sig;
   const old = new Map(STARS.map(s => [s.id, s])), now = performance.now();
   let fresh = false;
-  STARS = arr.slice(-70).map(i => {
+  STARS = arr.slice(-70).map((i, k) => {
     const o = old.get(i.id); if (o) return o;
-    const a = hashN(i.id) * 6.283, r = 40 + Math.sqrt(hashN(i.id + "r")) * 96;
+    const a = k * 2.39996 + 1.2, r = 46 + Math.sqrt(frac(k * .7549 + .55)) * 94;   // réparties, sans paquets
     if (starsInit) fresh = true;
-    return { id: i.id, x: CC, y: CC, k: 1, dp: 1, r, l: a, su: hashN(i.id + "u") * 1.6 - .8, born: starsInit ? now : -1e9, u: i.u, ph: hashN(i.id + "p") * 6.283 };
+    return { id: i.id, x: CC, y: CC, k: 1, dp: 1, r, l: a, su: frac(k * .5698 + .35) * 1.8 - .9, born: starsInit ? now : -1e9, u: i.u, ph: hashN(i.id + "p") * 6.283 };
   });
   starsInit = true;
   if (fresh) kickT = now;

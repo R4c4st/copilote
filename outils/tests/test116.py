@@ -13,7 +13,7 @@ with sync_playwright() as p:
     ev("() => { stopListen(); idle(); S.items.unshift({ id: 'e1', title: 'Fictif', cat: 'tache', done: true, doneAt: Date.now(), created: Date.now() }); refreshStars(); }")
     pg.wait_for_timeout(2000)
     ok("profondeur", ev("Math.max(...PTS.map(p => p.z)) > .2 && Math.min(...PTS.map(p => p.z)) < -.2"))
-    ok("dans le cadre", ev("PTS.concat(STARS).every(p => p.x > 0 && p.x < 320 && p.y > 0 && p.y < 320)"))
+    ok("dans le cadre", ev("(() => { const c = CV.getBoundingClientRect(), r = $('ring').getBoundingClientRect(), g = cvBox && cielGeo(), s = document.querySelector('.stage').getBoundingClientRect(); return PTS.concat(STARS).every(p => { const x = g ? s.left + g.cx + p.x - CC : r.left + r.width / 2 + p.x - CC, y = g ? s.top + g.cy + p.y - CC : r.top + r.height / 2 + p.y - CC; return x > c.left - 1 && x < c.right + 1 && y > c.top - 1 && y < c.bottom + 1; }); })()"))
     ok("étoile placée", ev("STARS.length > 0 && isFinite(STARS[0].x)"))
     pg.screenshot(path="/tmp/s0.png")
     tilt = "g => { for (let i = 0; i < 3; i++) window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 40, gamma: g })); }"
