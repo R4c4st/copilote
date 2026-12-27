@@ -489,12 +489,12 @@ function cvDendrites(i, s){
   return out;
 }
 /* les dendrites ne bougent pas : dessinées une fois par neurone à la résolution de l'écran, puis recopiées */
-function cvBuisson(p, ech){
-  const cle = [glowRGB, ech].join();
+function cvBuisson(p, ech, rgb){
+  const cle = [rgb, ech].join();
   if (p.bCle !== cle) {
     const E = Math.ceil(Math.max(...p.dd.map(q => Math.max(Math.abs(q[4]), Math.abs(q[5]))))) + 1, c = p.b || (p.b = document.createElement("canvas"));
     c.width = c.height = Math.ceil(E * 2 * ech); const g = c.getContext("2d"); g.setTransform(ech, 0, 0, ech, c.width / 2, c.width / 2);
-    g.strokeStyle = `rgb(${glowRGB})`; g.lineWidth = .34; g.lineCap = "round"; g.beginPath();
+    g.strokeStyle = `rgb(${rgb})`; g.lineWidth = .34; g.lineCap = "round"; g.beginPath();
     for (const q of p.dd) { g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); }
     g.stroke(); p.bCle = cle; p.bE = c.width / 2 / ech;
   }
@@ -527,6 +527,10 @@ function cvFrame(t){
   const R = $("ring"), st = R.classList.contains("think") ? "think" : R.classList.contains("on") ? "on" : R.classList.contains("ok") ? "ok" : R.classList.contains("parle") ? "parle" : "idle";
   const kick = Math.max(0, 1 - (t - kickT) / 320), niv = st === "parle" ? +window.JV_NIV || 0 : 0;   // parle : Nestor répond, la constellation suit sa voix
   CX.clearRect(-CW, -CW, CW * 3, CW * 3);
+  // v237 : en clair, des teintes d'encre et plus d'opacité ; en sombre, un rien plus lumineux (les épaisseurs ne bougent pas)
+  const cl = document.body.classList, clair = !cl.contains("nuit") && !cl.contains("maison"), sombre = cl.contains("nuit") && !cl.contains("maison");
+  const rgb = glowRGB.split(",").map(v => Math.round(clair ? v * .5 : sombre ? +v + (255 - v) * .12 : +v)).join();
+  const fo = clair ? 1.9 : sombre ? 1.15 : 1, or = clair ? "160,102,8" : STAR_RGB, oo = clair ? 1.6 : 1;
   // lueur centrale
   const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, (st === "idle" ? 70 : 95) * (1 + cvE * .9));
   gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
@@ -561,36 +565,36 @@ function cvFrame(t){
       const p = cvBac(fils, v); p.moveTo(a.x, a.y); p.quadraticCurveTo((a.x + b.x) / 2 - dy * c, (a.y + b.y) / 2 + dx * c, b.x, b.y);
     }
   }
-  cvTrace(fils, glowRGB, Math.min(1, la * 1.25), cvR / (window.devicePixelRatio || 1));   // un pixel de l'écran
+  cvTrace(fils, rgb, Math.min(1, la * 1.25 * fo), cvR / (window.devicePixelRatio || 1));   // un pixel de l'écran
   for (const p of PTS) {
-    const c = cvBuisson(p, ech), e = p.bE * p.k * cvR;
-    CX.globalAlpha = da * Math.min(1, p.dp); CX.drawImage(c, p.x - e, p.y - e, e * 2, e * 2);
+    const c = cvBuisson(p, ech, rgb), e = p.bE * p.k * cvR;
+    CX.globalAlpha = Math.min(1, da * fo) * Math.min(1, p.dp); CX.drawImage(c, p.x - e, p.y - e, e * 2, e * 2);
   }
   CX.globalAlpha = 1;
   // points de lumière : un noyau minuscule et net, un halo léger sur les plus gros seulement
   for (const p of PTS) {
-    const al = Math.max(0, Math.min(1, (.66 + .3 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .2) + kick * .4 + niv * .35) * p.dp));
+    const al = Math.max(0, Math.min(1, (.66 + .3 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .2) + kick * .4 + niv * .35) * p.dp * (clair ? 1.45 : fo)));
     const rr = (.3 + p.s * .39) * p.k * cvR * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.82) cvHalo(p.x, p.y, rr * 7, glowRGB, al * .42);
-    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, rr, 0, 6.283); CX.fill();
-    if (p.s > 1.25) { CX.fillStyle = `rgba(225,250,255,${al * .75})`; CX.beginPath(); CX.arc(p.x, p.y, rr * .5, 0, 6.283); CX.fill(); }
+    if (p.s > 1.82) cvHalo(p.x, p.y, rr * 7, rgb, al * .42);
+    CX.fillStyle = `rgba(${rgb},${al})`; CX.beginPath(); CX.arc(p.x, p.y, rr, 0, 6.283); CX.fill();
+    if (p.s > 1.25 && !clair) { CX.fillStyle = `rgba(225,250,255,${al * .75})`; CX.beginPath(); CX.arc(p.x, p.y, rr * .5, 0, 6.283); CX.fill(); }
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
     const dim = st === "on" || st === "think" || st === "parle" ? .3 : 1;
     for (let k = 1; k < STARS.length; k++) {   // des influx d'une étoile à l'autre, sans tracer le lien
       const a = STARS[k - 1], b = STARS[k];
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 120 * (1 + cvE * .5)) cvInflux(a, b, (t / 2600 + k * .37) % 1, STAR_RGB, .9 * dim);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 120 * (1 + cvE * .5)) cvInflux(a, b, (t / 2600 + k * .37) % 1, or, Math.min(1, .9 * oo) * dim);
     }
     for (const s of STARS) {
       const age = (t - s.born) / 1000, birth = age >= 0 && age < 1.8 ? 1 - age / 1.8 : 0;
       const tw = .72 + .28 * Math.sin(t / 1100 + s.ph), rr = (s.u === 3 ? 1.35 : 1.05) * (1 + birth * 2.4) * cvR * cvStarK * s.k, dimS = dim * Math.min(1, s.dp);
-      if (s.u === 3 || birth || s.ph > 4.4) cvHalo(s.x, s.y, rr * 6, STAR_RGB, (.34 + birth * .6) * dimS);
+      if (s.u === 3 || birth || s.ph > 4.4) cvHalo(s.x, s.y, rr * 6, or, (.34 + birth * .6) * oo * dimS);
       if (s.u === 3 || birth || s.ph > 5.4) {   // une minuscule étincelle
-        const l = rr * 3.2; CX.strokeStyle = `rgba(${STAR_RGB},${.5 * tw * dimS})`; CX.lineWidth = .34 * cvR; CX.beginPath();
+        const l = rr * 3.2; CX.strokeStyle = `rgba(${or},${Math.min(1, .5 * tw * oo) * dimS})`; CX.lineWidth = .34 * cvR; CX.beginPath();
         CX.moveTo(s.x - l, s.y); CX.lineTo(s.x + l, s.y); CX.moveTo(s.x, s.y - l); CX.lineTo(s.x, s.y + l); CX.stroke();
       }
-      CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + .1 + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
+      CX.fillStyle = `rgba(${or},${Math.min(1, (tw + .1 + birth) * oo) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles

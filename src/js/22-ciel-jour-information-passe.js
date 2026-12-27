@@ -136,18 +136,9 @@ function cielPeint(){
     h1 += `<line class="fDoubleL${i.done ? " or" : ""}" x1="${a.x.toFixed(1)}" y1="${(a.y + 16).toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${(b.y + 4).toFixed(1)}"/><circle class="fDoubleP${i.done ? " or" : ""}" cx="${a.x.toFixed(1)}" cy="${(a.y + 16).toFixed(1)}" r="2.4"/>`;
   }
   // les étoiles du jour
-  const lab = [], pts = [], boites = estAuj ? [{ x0: Pn.x - 18, w: 36, y: Pn.y + 4.5 }] : [];
-  /* un nom : collé à son étoile, côté intérieur du dôme (le dehors n'a pas la place) */
-  const nomPose = (p, nom, hr) => {
-    const c = (p.x - G.cx) / G.rx, w = (nom.length + (hr ? hr.length + 3 : 0)) * 6.1;
-    let x, y, a, x0;
-    if (Math.abs(c) <= .32) { a = ""; x = Math.min(G.W - w / 2 - 6, Math.max(w / 2 + 6, p.x)); y = p.y + 25; x0 = x - w / 2; }
-    else if (c > 0) { a = "g"; x = p.x - 13; y = p.y + 4.5; x0 = x - w; if (x0 < 6) { x += 6 - x0; x0 = 6; } }
-    else { a = "d"; x = p.x + 13; y = p.y + 4.5; x0 = x; if (x0 + w > G.W - 6) { x -= x0 + w - G.W + 6; x0 = x; } }
-    for (let k = 0; k < 5 && boites.some(b => b.x0 < x0 + w + 6 && x0 < b.x0 + b.w + 6 && Math.abs(b.y - y) < 15); k++) y += 15;   // pas deux noms l'un sur l'autre : on descend dans le dôme
-    boites.push({ x0, w, y });
-    lab.push(`<text class="cLab${a ? " " + a : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(nom)}${hr ? `<tspan class="h"> · ${esc(hr)}</tspan>` : ""}</text>`);
-  };
+  const lab = [], pts = [];
+  /* un nom : posé après le dessin (cielNoms), à l'intérieur de l'arc */
+  const nomPose = (p, nom, hr) => lab.push({ p, nom, hr });
   const place = (i, ms, cls, forme) => {
     const p = cielPt(G, cielT(D, ms)), on = allume.has(i.id), terne = (pas || iv) && !on && !cls.includes("fait");
     pts.push(`<g class="fP ${cls}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(i.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><g class="gi">${+i.u === 3 && !i.done ? `<circle r="10" class="halo"/>` : ""}${forme}</g><circle r="14" class="hit"/></g>`);
@@ -179,11 +170,36 @@ function cielPeint(){
     astres.push(`<g class="cAstre ${k}${vif ? " vif" : ""}" data-b="${id}" transform="translate(${ax},26)"><title>${esc(b.textContent)}</title>${forme}<circle r="14" class="hit"/></g>`);
     ax -= 30;
   }
-  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${h1}${pts.join("")}${lab.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${h1}${pts.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  cielNoms(sv, G, lab);
   bandeSoleil(st, sv, G, D);
   // passé le coucher, la bande n'a plus de place à droite : le soleil qu'on tire compte sur les heures d'avant
   cielBranche(G, estAuj && n + 900e3 > D.t1 ? D0 : D);
   pasBarPeint(pas, f);
+}
+/* les noms : à l'intérieur de l'arc, sous la bande et les points, aussi bas que leur largeur mesurée le demande */
+function cielNoms(sv, G, lab){
+  const rx = G.rx - 10, ry = G.ry - 10, ou = e => { const m = /translate\(([\d.-]+),([\d.-]+)\)/.exec(e.getAttribute("transform") || ""); return m ? [+m[1], +m[2]] : null; };
+  const pris = [];   // ce qu'un nom ne doit pas couvrir : les points, le soleil, les noms déjà posés
+  const gene = (x, y, r) => pris.push({ x0: x - r, x1: x + r, y0: y - r, y1: y + r });
+  for (const g of sv.querySelectorAll(".fP,.cSoleil")) { const p = ou(g); if (p) gene(p[0], p[1], g.classList.contains("cSoleil") ? 15 : 10); }
+  for (const c of sv.querySelectorAll(".fDoubleP")) gene(+c.getAttribute("cx"), +c.getAttribute("cy"), 3);
+  for (const { p, nom, hr } of lab) {
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "text"), fin = hr ? `<tspan class="h"> · ${esc(hr)}</tspan>` : "";
+    t.setAttribute("class", "cLab d"); t.innerHTML = esc(nom) + fin; sv.insertBefore(t, sv.querySelector(".cSoleil"));
+    for (let n = nom.length - 1; n > 3 && t.getComputedTextLength() > G.rx * 1.4; n--) t.innerHTML = esc(nom.slice(0, n).trim()) + "…" + fin;
+    const w = t.getComputedTextLength(), haut = 12, bas = 4, c = (p.x - G.cx) / G.rx;
+    // le haut du texte reste sous l'arc à ses deux coins
+    const mini = x => { const d = Math.min(1, Math.max(Math.abs(x - G.cx), Math.abs(x + w - G.cx)) / rx); return G.cy - ry * Math.sqrt(1 - d * d) + haut; };
+    const pref = Math.abs(c) <= .32 ? p.x - w / 2 : c < 0 ? p.x + 13 : p.x - 13 - w, centre = G.cx - w / 2;
+    // près de son point si possible, sinon on glisse vers le milieu du dôme, où il y a la place
+    let x = pref, y = 0;
+    for (let k = 0; k <= 20; k++) { x = pref + (centre - pref) * k / 20; y = Math.max(mini(x), p.y + 4.5); if (y <= p.y + 30) break; }
+    const couvre = () => pris.some(b => b.x0 < x + w + 3 && x - 3 < b.x1 && b.y0 < y + bas && y - haut < b.y1);
+    for (let k = 0; k < 40 && couvre(); k++) y += 3;
+    t.setAttribute("x", x.toFixed(1)); t.setAttribute("y", y.toFixed(1));
+    pris.push({ x0: x, x1: x + w, y0: y - haut, y1: y + bas });
+  }
 }
 function pasBarPeint(pas, f){
   let b = $("pasBar");
