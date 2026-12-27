@@ -542,27 +542,21 @@ body.filOn .point{padding-top:12px}
 /* lot 80 : le ciel du jour */
 .stage .cielJourSvg{position:absolute;left:0;top:0;z-index:2;overflow:visible;pointer-events:none}
 .cielJourSvg .fP,.cielJourSvg .cAstre,.cielJourSvg .cSoleil,.cielJourSvg [data-perles]{pointer-events:auto}
-.cielJourSvg .cArc{fill:none;stroke:rgba(var(--glow),.38);stroke-width:1.4;stroke-dasharray:1 5;stroke-linecap:round}
-.cielJourSvg .cArcPasse{fill:none;stroke:#e0b24d;stroke-opacity:.6;stroke-width:1.6;stroke-linecap:round}
+#bandeSoleil{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+body:not(.nuit) #bandeSoleil{filter:invert(1) hue-rotate(180deg)}   /* en clair : les mêmes points, à l'encre */
 .cielJourSvg .cBloc{fill:none;stroke:rgba(var(--glow),.2);stroke-width:8;stroke-linecap:round}
 .cielJourSvg .cBloc.imp,.cielJourSvg .cBloc.vecu{stroke:var(--mut);stroke-opacity:.28}
 .cielJourSvg .cBloc.vif{animation:filVif 1.8s ease-in-out infinite}
 .cielJourSvg .cBloc.iv{stroke:#e0b24d;stroke-opacity:.4}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
-body.const .cielJourSvg .fP .gi{opacity:0}
-body.const .cielJourSvg .fP.terne{opacity:.85}
-body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
 @keyframes cielPasOn{50%{transform:scale(1.35)}}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
 .cielJourSvg .cLab{fill:var(--fg);font-size:12.5px;text-anchor:middle;letter-spacing:.2px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;stroke-opacity:.85}
 .cielJourSvg .fPerleT,.cielJourSvg .fH{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;stroke-opacity:.8}
-.cielJourSvg .fLab{pointer-events:auto;cursor:pointer}
-.cielJourSvg .cLab.h{font-size:12px}
-.cielJourSvg .cLab.nom{font-size:17px}
-#cerveauJour{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
-body:not(.nuit) #cerveauJour{filter:invert(1) hue-rotate(180deg)}   /* en clair : les mêmes traits, à l'encre */
+.cielJourSvg .cLab.d{text-anchor:start}.cielJourSvg .cLab.g{text-anchor:end}
+.cielJourSvg .cLab .h{fill:var(--mut)}
 .cielJourSvg .cSoleil{cursor:ew-resize}
 .cielJourSvg .cSoleil .sh{fill:url(#cSolG);transform-box:fill-box;transform-origin:center;animation:solRespire 4s ease-in-out infinite}
 .cielJourSvg .cSoleil .sc{fill:#ffe2a0;filter:drop-shadow(0 0 6px rgba(255,214,130,.95))}
@@ -616,3 +610,6 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 .l1T{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
 .l1T th,.l1T td{text-align:right;padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.07);font-weight:400}
 .l1T th{color:var(--mut)}.l1T th:first-child,.l1T td:first-child{text-align:left}
+
+.cielJourSvg .fP:not(.cAttente) .gi{animation:none!important;scale:.68}
+.cielJourSvg .cSoleil .sh{r:11px}.cielJourSvg .cSoleil .sc{r:4px}

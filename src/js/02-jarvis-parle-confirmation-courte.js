@@ -203,7 +203,7 @@ let tirRz = null; window.addEventListener("resize", () => { clearTimeout(tirRz);
 function idleHint(){
   const open = S.items.filter(i => !i.done && !isMemo(i)), now = open.filter(i => bucket(i) === "now").length;
   const n = STARS.length;
-  hint($("cielJour") ? "" : now ? `${now} chose${now > 1 ? "s" : ""} maintenant` : n && isConst() ? `${n} étoile${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} cette semaine` : "");
+  hint(now ? `${now} chose${now > 1 ? "s" : ""} maintenant` : n && isConst() ? `${n} étoile${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} cette semaine` : "");
 }
 function streak(){
   const set = new Set(S.doneDays); let n = 0, d = new Date();

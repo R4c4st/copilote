@@ -21,7 +21,7 @@ localStorage.setItem('zap_state_perso', JSON.stringify({ items: [
   it('e', 'Payer la cantine', T, null), it('g', 'Commander le gâteau', T, null), it('h', 'Appeler le traiteur', T, '11:00', { cat: 'appel' }),
   it('f', 'Sortir les poubelles', T, null, { done: true, doneAt: new Date(T + 'T07:40:00').getTime() }) ], doneDays: [] }));
 """ % {"T": T, "H": HIER}
-CHEV = """(() => { const L = [...document.querySelectorAll('#cielJour .cLab')].map(e => e.getBoundingClientRect()); let n = 0;
+CHEV = """(() => { const L = [...document.querySelectorAll('#cielJour .cLab')].map(e => e.getBBox()); let n = 0;
   for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const p = L[a], q = L[b]; if (p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height) n++; } return [L.length, n]; })()"""
 
 async def main():
@@ -65,7 +65,7 @@ async def main():
         await pg.clock.set_fixed_time(datetime.datetime.fromisoformat(T + "T16:10:00+01:00")); await pg.evaluate("render()"); await pg.wait_for_timeout(400)
         r["imprevu"] = await pg.evaluate("""(() => { const so = document.querySelector('#cielJour .cSolHit'), G = cielGeo(), D = filDonnees(today());
           const x = t => { const p = cielPt(G, cielT(D, new Date(today() + 'T' + t + ':00').getTime())); const m = $('cielJour').getScreenCTM(); return [m.a * p.x + m.e, m.d * p.y + m.f]; };
-          const [x0, y0] = x('16:10'), [x1, y1] = [x0 + 12, y0];
+          const [x0, y0] = x('16:10'), [x1, y1] = x('16:45');
           so.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x0, clientY: y0, pointerId: 1 }));
           so.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x1, clientY: y1, pointerId: 1 }));
           const fant = $('cFant').querySelector('text').textContent;

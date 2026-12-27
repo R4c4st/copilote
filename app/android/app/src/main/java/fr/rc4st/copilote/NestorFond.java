@@ -66,9 +66,6 @@ public class NestorFond extends WallpaperService {
         {232, 180, 88}, {242, 205, 130}, {238, 166, 76}, {236, 95, 95}
     };
 
-    // le cerveau : pro bleu, perso lilas, mêlés
-    static final int[] PRO = {110, 160, 255}, PERSO = {175, 140, 255};
-
     @Override
     public Engine onCreateEngine() { return new Moteur(); }
 
@@ -131,7 +128,7 @@ public class NestorFond extends WallpaperService {
         private boolean aBatir = true;
         private final Map<Long, Long> nes = new HashMap<>();   // souvenir → instant de sa naissance (pour l'éclat)
         private boolean dejaRempli = false;
-        private float[][] neurones;      // x, y, z, taille, phase, force (-1 = structure), 1 = perso
+        private float[][] neurones;      // x, y, z, taille, phase, force (-1 = structure)
         private long[] ids;
         private int[][] synapses;
         private float[][] relations = new float[0][];
@@ -377,22 +374,20 @@ public class NestorFond extends WallpaperService {
             JSONArray m;
             try { m = new JSONArray(memoire); } catch (Exception e) { m = new JSONArray(); }
             int base = coeurP.length, n = base + Math.min(150, m.length()), nb = neur == null ? 0 : neur.length();
-            boolean[] perso = new boolean[n];
             Map<Long, Integer> place = new HashMap<>();
             neurones = new float[n][]; ids = new long[n];
             for (int i = 0; i < n; i++) {
                 float lat, lon, ray, taille, phase, force = -1;
-                if (i < base) { perso[i] = i % 2 == 1; float[] p = coeurP[i]; lat = p[0]; lon = p[1]; ray = p[2]; taille = p[3]; phase = p[4]; }
+                if (i < base) { float[] p = coeurP[i]; lat = p[0]; lon = p[1]; ray = p[2]; taille = p[3]; phase = p[4]; }
                 else { JSONArray e = m.optJSONArray(i - base); ids[i] = e == null ? 0 : e.optLong(0);
                     Random r = new Random(ids[i] * 2654435761L);
                     r.nextFloat();
                     lat = -.94f + 1.88f * r.nextFloat(); lon = r.nextFloat() * 6.2832f; ray = .45f + .55f * r.nextFloat(); taille = 1.1f; phase = r.nextFloat() * 6.2832f;
                     force = e == null ? 0 : Math.max(0, Math.min(1, e.optInt(1) / 100f));
-                    perso[i] = e != null && e.optInt(2) == 1;
                     place.put(ids[i], i);
                     if (dejaRempli && !connus.contains(ids[i])) nes.put(ids[i], 0L); }
                 double q = Math.sqrt(1 - lat * lat);
-                neurones[i] = new float[]{(float) (q * Math.cos(lon) * ray), lat * ray, (float) (q * Math.sin(lon) * ray), taille, phase, force, perso[i] ? 1 : 0};
+                neurones[i] = new float[]{(float) (q * Math.cos(lon) * ray), lat * ray, (float) (q * Math.sin(lon) * ray), taille, phase, force};
             }
             for (int i = base; i < n; i++) connus.add(ids[i]);
             if (n > base) dejaRempli = true;
@@ -630,7 +625,7 @@ public class NestorFond extends WallpaperService {
                 for (int[] l : synapses) { int i = l[0], j = l[1];
                     float dp = Math.max(.3f, Math.min(1.25f, .85f + (Z[i] + Z[j]) * .3f));
                     trait.setStrokeWidth(1.4f);
-                    trait.setColor(couleur(neurones[i][6] == 1 ? PERSO : PRO, Math.min(1, .55f * (l[2] / 100f) * dp + .08f) * ka));
+                    trait.setColor(couleur(lcol, Math.min(1, .55f * (l[2] / 100f) * dp + .08f) * ka));
                     c.drawLine(x[i], y[i], x[j], y[j], trait); }
                 // les relations : un influx qui file d'un neurone à l'autre, d'autant plus souvent et fort qu'elle est active
                 float charge = relations.length * 1.4f / 6f;   // jamais plus d'une demi-douzaine à la fois en moyenne
@@ -640,11 +635,10 @@ public class NestorFond extends WallpaperService {
                     if (age > 1.8f) continue;
                     float u = Math.min(1, age / 1.4f), mx = (x[i] + x[j]) / 2, my = (y[i] + y[j]) / 2;
                     float qx = mx + (mx - cx) * .35f, qy = my + (my - cy) * .35f, eclat = (.45f + .55f * force) * ka;
-                    int[] ci = neurones[i][6] == 1 ? PERSO : PRO, cj = neurones[j][6] == 1 ? PERSO : PRO;
-                    if (age <= 1.4f) influx(c, x[i], y[i], qx, qy, x[j], y[j], u, ci, eclat, false, 1.3f + force);
+                    if (age <= 1.4f) influx(c, x[i], y[i], qx, qy, x[j], y[j], u, PAL[2], eclat, false, 1.3f + force);
                     float depart = 1 - age / .4f, arrivee = age < 1.3f ? 0 : 1 - (age - 1.3f) / .5f;
-                    if (depart > 0) lueur(c, x[i], y[i], 34, ci, .6f * depart * eclat);
-                    if (arrivee > 0) lueur(c, x[j], y[j], 40, cj, .7f * arrivee * eclat);
+                    if (depart > 0) lueur(c, x[i], y[i], 34, PAL[1], .6f * depart * eclat);
+                    if (arrivee > 0) lueur(c, x[j], y[j], 40, PAL[1], .7f * arrivee * eclat);
                 }
                 // un seul cerveau : le réseau du décor est relié à la sphère, les influx vont dans les deux sens
                 for (int i = 0; i < ponts.length; i++) {
@@ -658,7 +652,7 @@ public class NestorFond extends WallpaperService {
                 long ms = SystemClock.uptimeMillis();
                 for (int i = 0; i < n; i++) { float[] p = neurones[i];
                     float dp = Math.max(.3f, Math.min(1.25f, .85f + Z[i] * .6f)), force = Math.max(0, p[5]);
-                    point(c, x[i], y[i], p[3] * 2.3f * (1 + Z[i] * .14f) * (1 + .7f * force), p[6] == 1 ? PERSO : PRO, Math.min(1, (.7f + .2f * (float) Math.sin(t / .65 + p[4])) * dp) * ka, p[5] >= 0 || p[3] > 1.5f ? 3.2f : 0);
+                    point(c, x[i], y[i], p[3] * 2.3f * (1 + Z[i] * .14f) * (1 + .7f * force), p[5] >= 0 ? (p[1] > 0 ? PAL[4] : PAL[2]) : i % 3 == 0 ? PAL[2] : col, Math.min(1, (.7f + .2f * (float) Math.sin(t / .65 + p[4])) * dp) * ka, p[5] >= 0 || p[3] > 1.5f ? 3.2f : 0);
                     Long ne = p[5] >= 0 ? nes.get(ids[i]) : null;
                     if (ne != null) { if (ne == 0) { ne = ms; nes.put(ids[i], ne); }   // l'éclat attend qu'il soit à l'écran
                         float age = (ms - ne) / 4000f;

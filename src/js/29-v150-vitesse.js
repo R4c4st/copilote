@@ -1232,7 +1232,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   // les petits astres (veille, parole, proches) passent sous la date
   { const f = cielPeint; cielPeint = function(){
       const r = f.apply(this, arguments);
-      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.remove(); const cj = $("cerveauJour"); if (cj) cj.remove(); } } catch (e) {}   // v166 : l'arc du jour reste sur le téléphone
+      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.remove(); const bs = $("bandeSoleil"); if (bs) bs.remove(); } } catch (e) {}   // v166 : l'arc du jour reste sur le téléphone
       return r;
     }; }
   // l'accueil du téléphone rétrécit la constellation quand la place manque : pas ici, la place est prévue

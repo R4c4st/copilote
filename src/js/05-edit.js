@@ -430,7 +430,6 @@ function cvProj(u, l, r, yaw, pitch){
   const y = u * Math.cos(pitch) - z0 * Math.sin(pitch), z = (u * Math.sin(pitch) + z0 * Math.cos(pitch)) * r / 142, k = 1 + z * .14;
   return { x: x * r * .94 * k, y: y * r * .94 * k, z, k, dp: Math.max(.3, Math.min(1.25, .85 + z * .6)) };
 }
-const RGB_PRO = "110,160,255", RGB_PERSO = "175,140,255", RGB_RETARD = "240,166,76";
 /* l'inclinaison du téléphone : le point neutre suit doucement la façon dont il le tient */
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) window.addEventListener("deviceorientation", e => {
   if (e.gamma == null || e.beta == null) return;
@@ -444,7 +443,7 @@ function cvInit(){
   if (k !== cvDpr) { cvDpr = k; CV.width = Math.round(CW * k); CV.height = Math.round(CW * k); CX.setTransform(k, 0, 0, k, 0, 0); CV.style.width = CV.style.height = CVK === 1 ? "" : Math.round(CW * CVK) + "px"; }
   if (!PTS.length) for (let i = 0; i < 84; i++) {
     const a = Math.random() * Math.PI * 2, r = 34 + Math.pow(Math.random(), .8) * 108;
-    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3, c: i % 2 ? RGB_PERSO : RGB_PRO });
+    PTS.push({ x: CC, y: CC, z: 0, k: 1, dp: 1, u: Math.random() * 2 - 1, sr: r, su: 0, a, r, s: .6 + Math.random() * 1.6, ph: Math.random() * 6.283, sp: (Math.random() - .5) * .0022, orb: i % 3 });
   }
 }
 function cvFrame(t){
@@ -455,11 +454,10 @@ function cvFrame(t){
   const R = $("ring"), st = R.classList.contains("think") ? "think" : R.classList.contains("on") ? "on" : R.classList.contains("ok") ? "ok" : R.classList.contains("parle") ? "parle" : "idle";
   const kick = Math.max(0, 1 - (t - kickT) / 320), niv = st === "parle" ? +window.JV_NIV || 0 : 0;   // parle : Nestor répond, la constellation suit sa voix
   CX.clearRect(0, 0, CW, CW);
-  const ciel = !!$("cielJour");   // l'accueil du téléphone a son propre canvas (cerveauDessine)
   // lueur centrale
   const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, st === "idle" ? 70 : 95);
   gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
-  if (!ciel) { CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW); }
+  CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW);
   cvPx += (cvTx - cvPx) * .08; cvPy += (cvTy - cvPy) * .08;
   const yaw = t * .00014 + cvPx * .9, pitch = .22 - cvPy * .7;
   const suivi = st === "idle" ? .03 : st === "think" ? .09 : st === "ok" ? .18 : .12;
@@ -476,20 +474,19 @@ function cvFrame(t){
     p.x = CC + q.x; p.y = CC + q.y; p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
   for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); s.x = CC + q.x; s.y = CC + q.y; s.k = q.k; s.dp = q.dp; }
-  if (!ciel) {
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
   CX.lineWidth = .7 * cvR;
   for (let i = 0; i < PTS.length; i++) for (let j = i + 1; j < PTS.length; j++) {
     const a = PTS[i], b = PTS[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${a.c},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
+    if (d2 < maxD * maxD && Math.abs(a.z - b.z) < .6) { const d = Math.sqrt(d2); CX.strokeStyle = `rgba(${glowRGB},${la * (1 - d / maxD) * 1.35 * Math.max(.35, 1 + (a.z + b.z) * .55)})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.lineTo(b.x, b.y); CX.stroke(); }
   }
   // points de lumière
   for (const p of PTS) {
     const al = Math.max(0, Math.min(1, (.45 + .4 * Math.sin(t / 650 + p.ph) + (st === "idle" ? 0 : .25) + kick * .4 + niv * .35) * p.dp));
     const rr = p.s * p.k * (st === "on" ? 1.1 + kick * .9 : st === "think" ? 1.15 : st === "parle" ? 1 + niv * .9 : 1);
-    if (p.s > 1.6) { CX.fillStyle = `rgba(${p.c},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${p.c},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
+    if (p.s > 1.6) { CX.fillStyle = `rgba(${glowRGB},${al * .18})`; CX.beginPath(); CX.arc(p.x, p.y, (rr * 3.2) * cvR, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${glowRGB},${al})`; CX.beginPath(); CX.arc(p.x, p.y, (rr) * cvR, 0, 6.283); CX.fill();
   }
   // ta semaine : chaque chose réglée allume une étoile dorée, reliée à la précédente
   if (STARS.length) {
@@ -507,7 +504,6 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
-  } else cerveauDessine(t);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -516,7 +512,7 @@ function cvFrame(t){
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
       CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
-      for (const p of ciel ? [] : PTS.concat(STARS)) {
+      for (const p of PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
         CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 3.4) * cvR, 0, 6.283); CX.fill();
         CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
