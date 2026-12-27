@@ -316,6 +316,7 @@ function jvBulleLigne(v, i){
   const chip = (t, non) => `<span class="b-chip${non ? " non" : ""}">${non ? "" : JV_BULLE_COCHE}${esc(t)}</span>`;
   const annule = cvUndoBtn(v, i) ? `<button data-bundo="${i}">annuler</button>` : "";
   if (v.k === "maison") return v.st ? `<div class="b-l">${chip(v.st === "ok" ? "Confirmé" : v.st === "exp" ? "Expiré" : "Laissé de côté", v.st !== "ok")}</div>` : `<div class="b-l"><div class="b-prop"><small>Maison</small>${esc(String(v.t).slice(0, 220))}</div><button class="y" data-bok="${i}">Confirmer</button><button class="g" data-bno="${i}">Non</button></div>`;   // lot F
+  if (v.k === "choix") return v.st ? `<div class="b-l">${chip(JV_CHOIX_FAIT[v.st])}</div>` : `<div class="b-l"><div class="b-prop"><small>Le veilleur · à trancher</small></div>${JV_CHOIX.map(c => `<button class="y" data-bvch="${c[0]}" data-bi="${i}">${c[1]}</button>`).join("")}</div>`;
   if (v.st === "non") return `<div class="b-l">${chip(v.k === "pressent" ? "à côté · noté" : v.auto ? "annulé" : "laissé de côté", true)}</div>`;
   if (v.st) {
     const lab = v.k === "rappel" ? (v.rdv ? "Rendez-vous ajouté" : "Rappel posé") + (q ? " · " + q : "")
@@ -351,6 +352,7 @@ async function jvBulleClic(e){
     if (d.bok) await cvDecide(+d.bok, true);
     else if (d.bno) await cvDecide(+d.bno, false);
     else if (d.bvtc) await cvDecide(+d.bvtc, d.app);
+    else if (d.bvch) await cvDecide(+d.bi, d.bvch);
     else if (d.bundo) await cvUndo(+d.bundo);
     else if (d.bwaze) { const v = JV.view[+d.bwaze]; if (v && v.lieu) jvWaze(v.lieu); }
     else if (d.brejoue) { if (B) { try { jvVoixDebut(); hush(); } catch (er) {} speak(jvPourVoix(B.ph.join(" "))); } return; }
@@ -472,6 +474,10 @@ function cvPaint(){
     if (v.r === "e") return `<div class="cv-m a cv-e">${esc(v.t)}${v.retry ? ` <button data-retry="${i}">réessayer</button>` : ""}</div>`;
     if (v.k === "maison" && typeof haCarte === "function") return haCarte(v, i);   // lot F
     if (v.k === "carnet" && typeof jhCarte === "function") return jhCarte(v, i);   // v148 : le carnet de blagues
+    if (v.k === "choix") {
+      const act = v.st ? `<div class="act">${JV_CHOIX_FAIT[v.st]} ✓</div>` : `<div class="act">${JV_CHOIX.map(c => `<button data-vch="${c[0]}" data-i="${i}">${c[1]}</button>`).join("")}</div>`;
+      return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">Le veilleur · à trancher</div><div>${esc(v.t)}</div>${act}</div>`;
+    }
     if (v.k === "pressent") {   // lot 36 : le pressentiment du veilleur
       const act = v.st === "ok" ? `<div class="act">bien vu, noté ✓</div>` : v.st === "non" ? `<div class="act">à côté, noté</div>` : `<div class="act"><button data-no="${i}">à côté</button><button class="y" data-ok="${i}">bien vu</button></div>`;
       return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">Le veilleur · pressentiment du jour</div><div>${esc(jvSansEmo(v.t))}</div>${act}</div>`;
@@ -512,6 +518,7 @@ function cvPaint(){
   L.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => cvDecide(+b.dataset.ok, true));
   L.querySelectorAll("[data-no]").forEach(b => b.onclick = () => cvDecide(+b.dataset.no, false));
   L.querySelectorAll("[data-vtc]").forEach(b => b.onclick = () => cvDecide(+b.dataset.vtc, b.dataset.app));
+  L.querySelectorAll("[data-vch]").forEach(b => b.onclick = () => cvDecide(+b.dataset.i, b.dataset.vch));
   L.querySelectorAll("[data-waze]").forEach(b => b.onclick = () => jvWaze(b.dataset.waze));
   L.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => cvUndo(+b.dataset.undo));
   L.querySelectorAll("[data-retry]").forEach(b => b.onclick = () => { const v = JV.view[+b.dataset.retry]; JV.view.splice(+b.dataset.retry, 1); const u = JV.view.length && JV.view[JV.view.length - 1]; if (u && u.r === "u" && u.t === v.retry) JV.view.pop(); cvSend(v.retry); });

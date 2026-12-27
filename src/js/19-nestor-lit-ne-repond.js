@@ -402,12 +402,12 @@ $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[dat
       const L = ["", "LOT 75 · LECTURE DES MESSAGES",
         `lecteur : ${lecActif() ? "actif" : CFG.lecOn === false ? "coupé" : "inactif (appli " + (NV || "?") + ", il faut la 41)"} · ${LEC.n} appel(s) aujourd'hui · pile ${LEC.pile.length} · règles ${Object.keys(LEC.regles).length} · retours ${LEC.retours.length} · faits ${LEC.faits || 0}`];
       Object.values(LEC.regles).slice(-12).forEach(r => L.push(`  règle : ${r.g ? "groupe" : "personne"} ${r.nom} → ${[r.quoi, r.sp].filter(Boolean).join(", ")}`));
-      LEC.retours.slice(-10).forEach(r => L.push(`  retour : ${r.k} · ${r.titre}`));
+      LEC.retours.slice(-10).forEach(r => L.push(`  retour : ${r.k} · ${String(r.titre || "").length} car.`));
       if (NATIVE && (NV || 0) >= 41) {
         const a = (await tn("accesEtat")) || {}, d = (await tn("accesDiag")) || {};
         L.push(`accessibilité : ${a.actif ? "active" : "inactive"} · ${a.n || 0} envoi(s) relevé(s) · dernier ${a.dernier ? new Date(a.dernier).toLocaleString("fr-FR") : "jamais"} · relevé de réglage ${d.on ? "en cours" : "coupé"}`);
         ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · " + String(o.x).length + " car." : ""} · ${o.via}`));
-        ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${o.s}`));
+        ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${String(o.s || "").length} car.`));
       }
       t += "\n" + L.join("\n");
     } catch (e) {}

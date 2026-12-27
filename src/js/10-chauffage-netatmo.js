@@ -535,7 +535,7 @@ function jvAnnivs(){
   for (const m of MEM.items.values()) {
     let a = m.an;
     if (!a) { const x = JV_AN_RX.exec(m.t || ""); if (x) a = { nom: x[1].replace(/\s*[:,-]\s*$/, "").trim(), j: +x[2], m: jvMoisNum(x[3]) }; }
-    if (a && a.nom && a.m >= 1 && a.m <= 12 && a.j >= 1 && a.j <= 31) out.set(busKey(a.nom) + "|" + a.m + "|" + a.j, a);
+    if (a && a.nom && a.m >= 1 && a.m <= 12 && a.j >= 1 && a.j <= 31) { const nom = jvCanonNom(a.nom); out.set(busKey(nom) + "|" + a.m + "|" + a.j, Object.assign({}, a, { nom })); }   // un surnom connu : une seule entrée, au vrai nom
   }
   return [...out.values()];
 }
@@ -567,7 +567,7 @@ async function jvAnnivAgenda(force){
     const d = (e.start && (e.start.date || String(e.start.dateTime || "").slice(0, 10))) || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
     const nom = sum.replace(/^[^\p{L}]+/u, "").replace(/^anniversaire\s+(?:de\s+|d['’]\s*)?/i, "").replace(/['’]s birthday$/i, "").replace(/\s*\(.*\)\s*$/, "").trim();
     if (!nom || nom.length > 60) continue;
-    const a = { nom, m: +d.slice(5, 7), j: +d.slice(8, 10) }, k = busKey(nom) + "|" + a.m + "|" + a.j;
+    const a = { nom, m: +d.slice(5, 7), j: +d.slice(8, 10) }, k = busKey(jvCanonNom(nom)) + "|" + a.m + "|" + a.j;
     if (deja.has(k)) continue; deja.add(k);
     neufs.push({ t: `Anniversaire de ${nom} : ${jvQuand(a)} (vu dans son agenda)`, d: "perso", pin: false, an: a });
   }

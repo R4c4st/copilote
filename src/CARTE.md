@@ -35,7 +35,7 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 1: COLIS : on lit les SMS / notifications / mails des transporteurs, un colis = une seule lig…
 - 386: FICHE AVANT D'Y ALLER : tout ce qui touche ce chantier / ce contact
 
-## js/05-edit.js (712 l.)
+## js/05-edit.js (716 l.)
 - 1: edit
 - 217: settings
 - 357: réglages rangés comme ceux du téléphone : une page d'accueil, une page par thème
@@ -68,11 +68,11 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 1: conversation
 - 320: correctif doublons : un message déjà traité ne refait ni tâche ni mémo, même si tu l'as su…
 
-## js/09-reponse-fil-eau.js (716 l.)
+## js/09-reponse-fil-eau.js (736 l.)
 - 1: lot 20 : la réponse au fil de l'eau
-- 445: outils : bus Stan, météo, rappels, VTC
-- 537: lot 13 : ce qui t'arrive (messages, mails, agenda, tâches), lu à la demande
-- 619: correctif du 25/11 : corriger plutôt qu'ajouter
+- 465: outils : bus Stan, météo, rappels, VTC
+- 557: lot 13 : ce qui t'arrive (messages, mails, agenda, tâches), lu à la demande
+- 639: correctif du 25/11 : corriger plutôt qu'ajouter
 
 ## js/10-chauffage-netatmo.js (787 l.)
 - 1: lot 16 : le chauffage (Netatmo)
@@ -82,15 +82,15 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 517: lot 6 : briefs du matin et du soir, anniversaires, échéances, relances
 - 745: lot 17 · BÊTA : Cote & Match et Ciné du week-end
 
-## js/11-web-perplexity-search-api.js (741 l.)
+## js/11-web-perplexity-search-api.js (789 l.)
 - 1: lot 22 · le web par Perplexity (Search API) : des extraits datés et sourcés, que Claude li…
 - 250: lot 18 · santé : sa montre (Garmin) et sa balance (Withings), lues dans Health Connect
-- 486: le tri des dictées s'appuie sur la mémoire (une seule source)
-- 533: correctif du 25/11 : une longue dictée n'est jamais découpée à l'aveugle
-- 578: lot 20 : le mail « Nestor »
-- 662: lot 19 : au cercle, « Nestor, … » s'adresse à lui (ni tâche ni mémo)
+- 534: le tri des dictées s'appuie sur la mémoire (une seule source)
+- 581: correctif du 25/11 : une longue dictée n'est jamais découpée à l'aveugle
+- 626: lot 20 : le mail « Nestor »
+- 710: lot 19 : au cercle, « Nestor, … » s'adresse à lui (ni tâche ni mémo)
 
-## js/12-seul-nestor.js (733 l.)
+## js/12-seul-nestor.js (735 l.)
 - 1: lot 24 · un seul Nestor
 - 92: lot 24 · ses curseurs de caractère, réglés à la voix et gardés
 - 139: lot 24 · une liste ou un texte : par mail, en fichier, copié ou partagé
@@ -99,13 +99,13 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 282: lot 26 · le journal de bord : où il était, ce qu'il a fait
 - 456: lot 27 · Nestor agit sur le téléphone
 - 505: lot 28 · ses proches : des fiches, l'entretien « faisons connaissance » (Haiku), et les qu…
-- 661: lot 29 · le fond d'écran animé (appli Android ≥ 18)
+- 663: lot 29 · le fond d'écran animé (appli Android ≥ 18)
 
-## js/13-halo-nestor-repond-sans.js (614 l.)
+## js/13-halo-nestor-repond-sans.js (621 l.)
 - 1: lot 23 · le halo : Nestor répond sans ouvrir la conversation
-- 439: brief du jour
-- 461: affichage
-- 573: phrase secrète
+- 441: brief du jour
+- 463: affichage
+- 580: phrase secrète
 
 ## js/14-ecouteurs-assistant-telephone-idees.js (668 l.)
 - 1: lot 21 : écouteurs et assistant du téléphone, idées cadeaux, propositions du dimanche, all…
@@ -122,16 +122,16 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 536: lot 8 : son nom à l'écran, sa voix
 - 644: lot 21 : branchements (messages, cercle, agenda, voix)
 
-## js/15-ecouteurs-appui-long-assistant.js (715 l.)
+## js/15-ecouteurs-appui-long-assistant.js (790 l.)
 - 1: écouteurs (appui long) et assistant du téléphone : Nestor écoute, mains libres
 - 132: lot 34 · les coulisses : l'aiguilleur, le secrétaire, la boîte noire, le chrono, le rappor…
 - 152: l'aiguilleur : le tri sur le téléphone
-- 246: le chrono : de la fin de sa phrase au premier son
-- 267: la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le télé…
-- 367: le rapport technique : un .txt chaque dimanche soir, à envoyer à Claude (rien de ses dicté…
-- 452: réglages · les coulisses
-- 492: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
-- 534: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
+- 271: le chrono : de la fin de sa phrase au premier son
+- 292: la boîte noire : ses ratés, sans le texte de ses dictées (sauf extraits gardés sur le télé…
+- 392: le rapport technique : un .txt chaque dimanche soir, à envoyer à Claude (rien de ses dicté…
+- 477: réglages · les coulisses
+- 517: lot 35 · le majordome, le documentaliste, l'intendant — et une seule voix par-dessus
+- 559: lot 36 · le veilleur : la nuit, il relit ses tâches (faites, repoussées, en retard), ses h…
 
 ## js/16-vitesse-specialistes.js (725 l.)
 - 1: lot 37 · la vitesse des spécialistes
@@ -201,26 +201,26 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 - 350: lot 78 · le fil vécu, le fil sur l'écran verrouillé, la route et « garé » (appli 0.9.21)
 - 491: lot 79 · le double fil du soir et les marges apprises
 
-## js/22-ciel-jour-information-passe.js (768 l.)
+## js/22-ciel-jour-information-passe.js (784 l.)
 - 1: lot 80 · le ciel du jour : l'information passe dans le ciel, au bon moment
 - 93: le dessin : l'arc dans la scène
-- 256: les branchements
-- 295: lot 81 : où est monsieur (appli 0.9.22)
-- 315: ce que le téléphone dira et fera
-- 367: l'adresse d'un rendez-vous chez un client : trouvée une fois, gardée dans le rendez-vous
-- 407: lire l'état, réagir
-- 467: l'astre « où » dans le ciel
-- 491: « en partant », « en arrivant au bureau » : deux moments de plus dans la fiche
-- 519: les réglages
-- 579: branchements
-- 595: lot 82 : « jour », pro et perso dans un seul ciel
-- 621: le moment
-- 648: la teinte et le sélecteur
-- 674: l'ordre : la journée ; à heure égale ou sans heure, le moment d'abord, le pro endormi en d…
-- 687: la phrase annonce les bascules
-- 707: les dessins, les deux espaces ensemble
-- 728: agir dans l'autre espace
-- 746: réglages, ouverture, rapport
+- 272: les branchements
+- 311: lot 81 : où est monsieur (appli 0.9.22)
+- 331: ce que le téléphone dira et fera
+- 383: l'adresse d'un rendez-vous chez un client : trouvée une fois, gardée dans le rendez-vous
+- 423: lire l'état, réagir
+- 483: l'astre « où » dans le ciel
+- 507: « en partant », « en arrivant au bureau » : deux moments de plus dans la fiche
+- 535: les réglages
+- 595: branchements
+- 611: lot 82 : « jour », pro et perso dans un seul ciel
+- 637: le moment
+- 664: la teinte et le sélecteur
+- 690: l'ordre : la journée ; à heure égale ou sans heure, le moment d'abord, le pro endormi en d…
+- 703: la phrase annonce les bascules
+- 723: les dessins, les deux espaces ensemble
+- 744: agir dans l'autre espace
+- 762: réglages, ouverture, rapport
 
 ## js/23-jour-off.js (704 l.)
 - 1: lot 83 : le jour off
@@ -364,5 +364,11 @@ index.html = ces morceaux mis bout à bout, dans cet ordre (src/ordre.txt).
 
 ## js/43-cerveau.js (92 l.)
 - 1: le cerveau du fond d'écran (27/12/2026)
+
+## js/44-surnoms.js (122 l.)
+- 1: surnoms : une personne, un vrai prénom, un ou plusieurs surnoms
+
+## js/45-rapport-masque.js (67 l.)
+- 1: le rapport technique ne porte aucun texte
 
 ## page/fin.html (4 l.)

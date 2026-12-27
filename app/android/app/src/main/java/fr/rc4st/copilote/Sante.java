@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -53,6 +54,11 @@ final class Sante {
     };
 
     private static final Executor DIRECT = Runnable::run;
+
+    /** une requête : 6 s au plus ; toute la lecture : 10 s environ. Après un premier hors délai, on n'attend plus longtemps. */
+    private static final long ATTENTE_MS = 6000, BUDGET_MS = 10000, APRES_HORS_DELAI_MS = 500;
+    private static long limite;
+    private static boolean horsDelai;
 
     private Sante() {}
 
@@ -90,7 +96,13 @@ final class Sante {
                 }
             }
         );
-        return f.get(25, TimeUnit.SECONDS);
+        long reste = Math.min(horsDelai ? APRES_HORS_DELAI_MS : ATTENTE_MS, limite - System.currentTimeMillis());
+        try {
+            return f.get(Math.max(0, reste), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            horsDelai = true;
+            throw e;
+        }
     }
 
     private static TimeInstantRangeFilter entre(Instant a, Instant b) {
@@ -112,12 +124,6 @@ final class Sante {
         return out;
     }
 
-    private static Long agreger(HealthConnectManager hc, Instant a, Instant b, android.health.connect.datatypes.AggregationType<Long> quoi) throws Exception {
-        final AggregateRecordsRequest<Long> req = new AggregateRecordsRequest.Builder<Long>(entre(a, b)).addAggregationType(quoi).build();
-        AggregateRecordsResponse<Long> r = Sante.<AggregateRecordsResponse<Long>>attendre(cb -> hc.aggregate(req, DIRECT, cb));
-        return r.get(quoi);
-    }
-
     private static String source(Record r) {
         try {
             return r.getMetadata().getDataOrigin().getPackageName();
@@ -127,6 +133,7 @@ final class Sante {
     }
 
     private static String raison(Exception e) {
+        if (e instanceof TimeoutException) return "delai";
         Throwable c = e.getCause() != null ? e.getCause() : e;
         if (c instanceof SecurityException) return "refus";
         if (c instanceof HealthConnectException && ((HealthConnectException) c).getErrorCode() == HealthConnectException.ERROR_SECURITY) return "refus";
@@ -134,14 +141,16 @@ final class Sante {
     }
 
     /** jours = la période à lire (jusqu'à aujourd'hui) */
-    static JSONObject lire(Context ctx, int jours) throws Exception {
+    static synchronized JSONObject lire(Context ctx, int jours) throws Exception {
         HealthConnectManager hc = ctx.getSystemService(HealthConnectManager.class);
         if (hc == null) throw new IllegalStateException("health connect absent");
+        limite = System.currentTimeMillis() + BUDGET_MS;
+        horsDelai = false;
         Instant fin = Instant.now(), debut = fin.minus(Duration.ofDays(jours + 1));
         JSONObject out = new JSONObject();
         JSONObject manque = new JSONObject();
 
-        // sommeil : chaque session, avec ses phases et le pouls pendant les longues nuits
+        // sommeil : chaque session, avec ses phases (le pouls des nuits est lu en dernier)
         JSONArray nuits = new JSONArray();
         try {
             List<SleepSessionRecord> L = lireTout(hc, SleepSessionRecord.class, debut, fin);
@@ -167,16 +176,6 @@ final class Sante {
                     prec = t;
                 }
                 o.put("profond", Math.round(profond)).put("paradoxal", Math.round(paradoxal)).put("leger", Math.round(leger)).put("dort", Math.round(dort)).put("eveil", Math.round(eveil)).put("eveils", eveils);
-                if (b - a >= 3 * 3600_000L) {
-                    try {
-                        Long moy = agreger(hc, s.getStartTime(), s.getEndTime(), HeartRateRecord.BPM_AVG);
-                        Long min = agreger(hc, s.getStartTime(), s.getEndTime(), HeartRateRecord.BPM_MIN);
-                        if (moy != null) o.put("fcMoy", moy);
-                        if (min != null) o.put("fcMin", min);
-                    } catch (Exception e) {
-                        manque.put("pouls", raison(e));
-                    }
-                }
                 nuits.put(o);
             }
         } catch (Exception e) {
@@ -239,6 +238,27 @@ final class Sante {
             manque.put("seances", raison(e));
         }
         out.put("seances", seances);
+
+        // pouls pendant les longues nuits des 7 derniers jours, en dernier pour ne rien prendre au reste (la page garde les précédentes)
+        long depuis = fin.minus(Duration.ofDays(7)).toEpochMilli();
+        for (int i = 0; i < nuits.length(); i++) {
+            JSONObject o = nuits.getJSONObject(i);
+            long a = o.getLong("debut"), b = o.getLong("fin");
+            if (b < depuis || b - a < 3 * 3600_000L) continue;
+            try {
+                final AggregateRecordsRequest<Long> req = new AggregateRecordsRequest.Builder<Long>(entre(Instant.ofEpochMilli(a), Instant.ofEpochMilli(b)))
+                    .addAggregationType(HeartRateRecord.BPM_AVG)
+                    .addAggregationType(HeartRateRecord.BPM_MIN)
+                    .build();
+                AggregateRecordsResponse<Long> r = Sante.<AggregateRecordsResponse<Long>>attendre(cb -> hc.aggregate(req, DIRECT, cb));
+                Long moy = r.get(HeartRateRecord.BPM_AVG), min = r.get(HeartRateRecord.BPM_MIN);
+                if (moy != null) o.put("fcMoy", moy);
+                if (min != null) o.put("fcMin", min);
+            } catch (Exception e) {
+                manque.put("pouls", raison(e));
+                if (horsDelai) break;
+            }
+        }
 
         out.put("manque", manque);
         out.put("perms", accordees(ctx));

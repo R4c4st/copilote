@@ -507,7 +507,7 @@ JV_RACCOURCIS.push(
 const JV_FC_MODEL = "claude-haiku-5-5";
 const JV_PROCHE_CATS = ["famille", "ami", "golf", "travail", "quotidien", "autre"];
 function jvProches(){ return [...MEM.items.values()].filter(i => i && i.pe && i.pe.nom); }
-function jvProcheTxt(pe){ return `${pe.nom}${pe.surnom ? ` (« ${pe.surnom} »)` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }
+function jvProcheTxt(pe){ return `${pe.nom}${jvSurnoms(pe).length ? ` (${jvSurnoms(pe).map(s => `« ${s} »`).join(", ")})` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }
 function jvProcheTrouve(n){
   const k = busKey(n); if (!k) return null; const L = jvProches(), p1 = s => busKey(s || "").split(" ")[0];
   return L.find(i => busKey(i.pe.nom) === k || busKey(i.pe.surnom || "") === k || (i.pe.alias || []).some(a => busKey(a) === k))
@@ -535,14 +535,16 @@ async function jvProcheApply(x){
   const prend = (k, v, n) => { v = String(v == null ? "" : v).trim().slice(0, n); if (v) pe[k] = v; };
   // « Juju » ou « Julie » complète la fiche de Julie Martin sans la renommer ; « Julie Martin » complète celle de « Julie »
   pe.nom = !old ? nom : nom.length > old.pe.nom.length && busKey(nom).includes(busKey(old.pe.nom).split(" ")[0]) ? nom : old.pe.nom;
-  prend("surnom", x.surnom, 40); prend("lien", x.lien, 80);
+  const surs = String(x.surnom || "").split(/[,;]/).map(v => v.trim().slice(0, 40)).filter(Boolean), avant = pe.surnom;
+  if (surs[0]) pe.surnom = surs[0];
+  prend("lien", x.lien, 80);
   { const deja = new Set([busKey(pe.nom), busKey(pe.surnom || "")]), al = [];
-    [...(pe.alias || []), String(x.aussi || "").trim().slice(0, 60), cible].forEach(a => { const k = busKey(a); if (k && !deja.has(k)) { deja.add(k); al.push(a); } });
-    if (al.length) pe.alias = al.slice(-6); } prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
+    [...(pe.alias || []), avant, ...surs.slice(1), String(x.aussi || "").trim().slice(0, 60), cible].forEach(a => { const k = busKey(a); if (k && !deja.has(k)) { deja.add(k); al.push(a); } });
+    if (al.length) pe.alias = al.slice(-8); } prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
   if (JV_PROCHE_CATS.includes(x.categorie)) pe.cat = x.categorie;
   const tel = String(x.telephone || "").replace(/[^\d+]/g, ""); if (tel.length >= 8) pe.tel = tel;
   const a = jvAnnivLit(x.anniversaire); if (a && a.j >= 1 && a.j <= 31 && a.m >= 1 && a.m <= 12) pe.anniv = `${a.j} ${JV_MOIS[a.m - 1]}`;
-  const an = a ? { nom: pe.surnom || pe.nom, j: a.j, m: a.m } : old && old.an ? old.an : null;
+  const an = a ? { nom: pe.nom, j: a.j, m: a.m } : old && old.an ? old.an : null;
   const row = { t: jvProcheTxt(pe), d: x.espace === "pro" || pe.cat === "travail" ? "pro" : "perso", pin: old ? !!old.p : !!x.pin, pe };
   if (an) row.an = an;
   if (old) await memForget([old.id]);
@@ -576,7 +578,7 @@ function jvFcCible(txt){
   return L.map(o => o.w);
 }
 function jvProchesListe(max){
-  return jvProches().slice(0, max || 60).map(i => `${i.pe.surnom ? i.pe.surnom + " = " : ""}${i.pe.nom} (${i.pe.lien || i.pe.cat || "proche"}${i.pe.tel ? ", tél. connu" : ""}${i.pe.anniv ? ", anniversaire " + i.pe.anniv : ""})`).join("\n");
+  return jvProches().slice(0, max || 60).map(i => `${jvSurnoms(i.pe).length ? jvSurnoms(i.pe).join(", ") + " = " : ""}${i.pe.nom} (${i.pe.lien || i.pe.cat || "proche"}${i.pe.tel ? ", tél. connu" : ""}${i.pe.anniv ? ", anniversaire " + i.pe.anniv : ""})`).join("\n");
 }
 /* l'entretien : une question à la fois, Haiku, une fiche par personne ; « on arrête » pour finir */
 const JV_FC = { on: false, from: 0, at: 0, n: 0 };
@@ -617,7 +619,7 @@ const JV_PROCHE_TOOLS = [
 const JV_FC_TOOLS = JV_PROCHE_TOOLS.concat([{ name: "fin_entretien", description: "Termine l'entretien « Faisons connaissance » quand il veut arrêter.", input_schema: { type: "object", properties: {} } }]);
 JV_LOCAL.chercher_contact = async x => {
   if (!NATIVE) return { erreur: "seulement dans l'appli Android" };
-  const q = String((x && x.nom) || "").trim().split(/\s+/)[0]; if (q.length < 2) return { erreur: "nom trop court" };
+  const q = String(jvCanonNom(String((x && x.nom) || "").trim()) || "").split(/\s+/)[0]; if (q.length < 2) return { erreur: "nom trop court" };
   const r = await tn("searchContacts", { q }), L = ((r && r.contacts) || []).filter(c => c.phones && c.phones.length).slice(0, 5);
   return L.length ? { contacts: L.map(c => ({ nom: c.name, telephone: c.phones[0] })) } : { contacts: [], remarque: "personne de ce nom dans ses contacts" };
 };
@@ -631,14 +633,14 @@ function paintProches(){
   const box = $("cvProches"); if (!box) return;
   const L = jvProches().sort((a, b) => (JV_PROCHE_CATS.indexOf(a.pe.cat) - JV_PROCHE_CATS.indexOf(b.pe.cat)) || a.pe.nom.localeCompare(b.pe.nom));
   box.innerHTML = `<div class="foot" style="margin-top:4px"><p class="small" style="margin:0;flex:1;min-width:0">${L.length ? `${L.length} fiche${L.length > 1 ? "s" : ""}.` : "Aucune fiche pour l'instant."} Le plus simple : un entretien à la voix, une question à la fois.</p><button class="ok" id="cvFcGo">faire connaissance</button></div>`
-    + (L.length ? L.map(i => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1;min-width:0"><div class="tt" style="font-size:15.5px">${esc(i.pe.nom)}${i.pe.surnom ? ` <span style="color:var(--mut)">« ${esc(i.pe.surnom)} »</span>` : ""}</div><div class="sub">${esc([i.pe.lien || i.pe.cat, i.pe.tel, i.pe.anniv ? "anniv. " + i.pe.anniv : "", i.pe.notes].filter(Boolean).join(" · "))}</div><div class="sub" style="margin-top:4px"><button data-pre="${i.id}">modifier</button> <button data-prd="${i.id}" style="margin-left:14px">oublier</button></div></div></div>`).join("") : "")
+    + (L.length ? L.map(i => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1;min-width:0"><div class="tt" style="font-size:15.5px">${esc(i.pe.nom)}${jvSurnoms(i.pe).length ? ` <span style="color:var(--mut)">« ${esc(jvSurnoms(i.pe).join(", "))} »</span>` : ""}</div><div class="sub">${esc([i.pe.lien || i.pe.cat, i.pe.tel, i.pe.anniv ? "anniv. " + i.pe.anniv : "", i.pe.notes].filter(Boolean).join(" · "))}</div><div class="sub" style="margin-top:4px"><button data-pre="${i.id}">modifier</button> <button data-prd="${i.id}" style="margin-left:14px">oublier</button></div></div></div>`).join("") : "")
     + `<div class="lab" style="margin-top:14px">${JV_PR_EDIT ? "Modifier la fiche" : "Ajouter un proche"}</div>
-      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnom (comment tu l'appelles)" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour toi (ex. ma sœur aînée)" style="margin-top:6px">
+      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnoms, séparés par des virgules" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour toi (ex. ma sœur aînée)" style="margin-top:6px">
       <div class="two"><div><input id="cvPrTel" placeholder="téléphone" inputmode="tel" style="margin-top:6px"></div><div><input id="cvPrAn" placeholder="anniversaire (JJ/MM)" style="margin-top:6px"></div></div>
       <select id="cvPrCat" style="margin-top:6px">${JV_PROCHE_CATS.map(c => `<option value="${c}">${c}</option>`).join("")}</select>
       <div class="foot" style="margin-top:10px"><div class="l">${NATIVE ? '<button id="cvPrPick">depuis mes contacts</button>' : ""}${JV_PR_EDIT ? '<button id="cvPrNo">annuler</button>' : ""}</div><button class="ok" id="cvPrOk">${JV_PR_EDIT ? "enregistrer" : "ajouter"}</button></div>`;
   const e = JV_PR_EDIT && MEM.items.get(JV_PR_EDIT);
-  if (e && e.pe) { $("cvPrNom").value = e.pe.nom || ""; $("cvPrSur").value = e.pe.surnom || ""; $("cvPrLien").value = e.pe.lien || ""; $("cvPrTel").value = e.pe.tel || ""; $("cvPrAn").value = e.an ? `${pad(e.an.j)}/${pad(e.an.m)}` : ""; $("cvPrCat").value = e.pe.cat || "autre"; }
+  if (e && e.pe) { $("cvPrNom").value = e.pe.nom || ""; $("cvPrSur").value = jvSurnoms(e.pe).join(", "); $("cvPrLien").value = e.pe.lien || ""; $("cvPrTel").value = e.pe.tel || ""; $("cvPrAn").value = e.an ? `${pad(e.an.j)}/${pad(e.an.m)}` : ""; $("cvPrCat").value = e.pe.cat || "autre"; }
   $("cvFcGo").onclick = () => jvFcLance();
   box.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { JV_PR_EDIT = b.dataset.pre; paintProches(); try { $("cvPrNom").focus(); } catch (er) {} });
   box.querySelectorAll("[data-prd]").forEach(b => b.onclick = () => { if (b.dataset.sure) memForget([b.dataset.prd]).then(paintProches); else { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; } });

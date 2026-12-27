@@ -110,7 +110,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 237;
+const TEMPO_BUILD = 238;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -206,7 +206,7 @@ function contactOf(it){
 }
 const findContact = n => {
   const all = contacts(), f = norm(n).trim(), k = f.split(" ")[0];
-  return all.find(c => norm(c.name) === f) || (typeof jvProcheContact === "function" ? jvProcheContact(n) : null) || all.find(c => f.includes(norm(c.name))) || all.find(c => norm(c.name).split(" ")[0] === k) || null;
+  return all.find(c => norm(c.name) === f) || (typeof jvProcheContact === "function" ? jvProcheContact(n) : null) || (typeof jvCanonNom === "function" && jvCanonNom(n) !== n ? findContact(jvCanonNom(n)) : null) || all.find(c => f.includes(norm(c.name))) || all.find(c => norm(c.name).split(" ")[0] === k) || null;
 };
 const contactIn = n => { const all = contacts(); return all.find(c => c.name.includes(" ") && n.includes(norm(c.name))) || all.find(c => n.includes(norm(c.name).split(" ")[0])) || null; };
 function localMail(seg, title){

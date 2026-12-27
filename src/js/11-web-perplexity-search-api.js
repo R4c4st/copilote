@@ -255,14 +255,44 @@ const JV_SANTE_NATIF = 12;
 const jvSanteOn = () => typeof NATIVE !== "undefined" && !!NATIVE && CFG.jvSante === true;
 const jvSanteBriefOn = () => jvSanteOn() && CFG.jvSanteBrief !== false;
 let JV_SANTE_MEM = null;   // la dernière lecture : { at, j, d }
+let JV_SANTE_EN = null;    // la lecture en cours : { j, p }, pour ne pas en lancer deux
+const JV_SANTE_ETAT = "copilote_sante_etat", JV_SANTE_FC = "copilote_sante_fc";   // l'état de la dernière lecture (sans valeurs) ; le pouls des nuits déjà lues
+const JV_SANTE_BLOQUE = "Santé Connect ne répond pas : redémarrer le téléphone le débloque souvent";
+const JV_SANTE_TYPES = { sommeil: "sommeil", pas: "pas", repos: "pouls au repos", poids: "poids", seances: "séances", pouls: "pouls de nuit" };
+/* ce que la lecture a donné : la raison de chaque échec, et la date de la dernière donnée par type (gardée si la fenêtre n'en a plus) */
+function jvSanteNote(d){
+  const st = LS.get(JV_SANTE_ETAT, null) || {}, dern = st.dern || {}, der = L => L.length ? ymd(new Date(Math.max(...L))) : "";
+  const neuf = d ? { sommeil: der((d.nuits || []).map(x => x.fin)), poids: der((d.poids || []).map(x => x.t)), seances: der((d.seances || []).map(x => x.debut)),
+    pas: (d.pas || []).filter(x => x.n > 0).map(x => x.d).sort().pop() || "" } : {};
+  for (const [k, v] of Object.entries(neuf)) if (v && !(dern[k] > v)) dern[k] = v;
+  LS.set(JV_SANTE_ETAT, { at: Date.now(), raison: d ? d.manque || {} : { tout: "delai" }, dern });
+}
+/* les téléphones ne relisent le pouls que des 7 dernières nuits : les précédentes sont gardées ici, pour sa référence sur 4 semaines */
+function jvSanteFc(d){
+  const F = LS.get(JV_SANTE_FC, {}) || {}, lim = Date.now() - 400 * 864e5;
+  for (const n of d.nuits) { if (n.fcMoy) F[n.fin] = n.fcMoy; else if (F[n.fin]) n.fcMoy = F[n.fin]; }
+  Object.keys(F).forEach(k => { if (+k < lim) delete F[k]; });
+  LS.set(JV_SANTE_FC, F);
+}
+const jvSanteRaisons = d => Object.entries((d && d.manque) || {});
+const jvSanteRate = d => jvSanteRaisons(d).filter(([, v]) => v !== "refus");
 async function jvSanteLire(jours, force){
   if (!jvSanteOn() || (await jvNative()) < JV_SANTE_NATIF) return null;
-  const j = Math.max(7, Math.min(400, Math.round(jours || 35))), c = JV_SANTE_MEM;
+  const j = Math.max(7, Math.min(400, Math.round(jours || 36))), c = JV_SANTE_MEM;
   if (!force && c && c.j >= j && Date.now() - c.at < 10 * 60e3) return c.d;
-  const d = await tn("santeLire", { jours: j });
-  if (d && Array.isArray(d.nuits)) { JV_SANTE_MEM = { at: Date.now(), j, d }; return d; }
-  return null;
+  if (JV_SANTE_EN && JV_SANTE_EN.j >= j) return JV_SANTE_EN.p;
+  const lire = async () => {
+    const d = await tn("santeLire", { jours: j });
+    if (!d || !Array.isArray(d.nuits)) { jvSanteNote(null); return null; }
+    jvSanteFc(d); jvSanteNote(d);
+    if (!jvSanteRaisons(d).some(([, v]) => v === "delai")) JV_SANTE_MEM = { at: Date.now(), j, d };   // une lecture hors délai n'est pas gardée
+    return d;
+  };
+  const en = JV_SANTE_EN = { j, p: lire() };
+  try { return await en.p; } finally { if (JV_SANTE_EN === en) JV_SANTE_EN = null; }
 }
+/* préparée peu après l'ouverture : le bilan part de la mémoire */
+setTimeout(() => { try { if (jvSanteOn()) jvSanteLire(36).catch(() => {}); } catch (e) {} }, 8000);
 const jvDuree = m => { m = Math.max(0, Math.round(m || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? " " + String(r).padStart(2, "0") : ""}` : `${r} min`; };
 const jvKg = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 const jvMoy = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -322,17 +352,29 @@ function jvSanteAlertes(d, tod){
   }
   return out.sort((a, b) => a.p - b.p);
 }
+/* plus rien de neuf depuis 2 jours ou plus (le sommeil, ou tout) ; le poids ne compte pas : il ne se pèse pas tous les jours */
+function jvSanteFraicheur(d, tod){
+  tod = tod || ymd(new Date());
+  if (jvSanteRate(d).length) return null;   // lecture ratée : on ne sait pas, on n'accuse rien
+  const dern = (LS.get(JV_SANTE_ETAT, null) || {}).dern || {}, L = Object.values(dern).filter(Boolean).sort(), tout = L[L.length - 1];
+  const jj = x => `${+x.slice(8, 10) === 1 ? "1er" : +x.slice(8, 10)} ${JV_MOIS[+x.slice(5, 7) - 1]}`, vieux = x => jvEcart(x, tod) >= 2;
+  if (!tout && jvSanteRaisons(d).length) return null;   // accès refusés : pas une absence de données
+  if (!tout) return { k: "frais", p: 1.5, t: "Aucune donnée de santé depuis plus d'un mois" };
+  if (vieux(tout)) return { k: "frais", p: 1.5, t: "Plus de données de santé depuis le " + jj(tout) };
+  if (dern.sommeil && vieux(dern.sommeil)) return { k: "frais", p: 1.5, t: "Plus de données de sommeil depuis le " + jj(dern.sommeil) };
+  return null;
+}
 /* la ligne santé du brief du matin (notification et conversation) : vide quand tout est dans ses habitudes.
    Elle se calcule quand l'appli est ouverte (Health Connect ne se lit pas appli fermée) ; la même alerte pouls ou poids ne revient pas tous les matins. */
-const JV_SANTE_GARDE = { pouls: 3, poids: 7 };
+const JV_SANTE_GARDE = { pouls: 3, poids: 7, frais: 3 };
 async function jvSantePrep(force){
   if (!jvSanteBriefOn()) return "";
   const now = new Date(), tod = ymd(now), h = now.getHours(), st = LS.get("copilote_sante_brief", null), deja = st && st.d === tod ? st.txt : "";
   if (!force && (h < 4 || h >= 12)) return deja;
   if (!force && st && st.d === tod && (st.nuit || Date.now() - st.at < 45 * 60e3)) return deja;
-  const d = await jvSanteLire(35, true); if (!d) return deja;
+  const d = await jvSanteLire(36, true); if (!d) return deja;
   const vu = LS.get("copilote_sante_vu", null) || {};
-  const A = jvSanteAlertes(d, tod).filter(a => !JV_SANTE_GARDE[a.k] || !vu[a.k] || vu[a.k] === tod || jvEcart(vu[a.k], tod) >= JV_SANTE_GARDE[a.k]).slice(0, 2);
+  const F = jvSanteFraicheur(d, tod), A = (F ? [F] : []).concat(jvSanteAlertes(d, tod)).sort((a, b) => a.p - b.p).filter(a => !JV_SANTE_GARDE[a.k] || !vu[a.k] || vu[a.k] === tod || jvEcart(vu[a.k], tod) >= JV_SANTE_GARDE[a.k]).slice(0, 2);
   A.forEach(a => { if (JV_SANTE_GARDE[a.k]) vu[a.k] = tod; }); LS.set("copilote_sante_vu", vu);
   const txt = A.length ? "Santé · " + A.map(a => a.t).join(" · ") : "";
   LS.set("copilote_sante_brief", { d: tod, at: Date.now(), txt, nuit: jvSanteNuits(d).some(n => n.jour === tod) });
@@ -345,6 +387,10 @@ function jvSanteResume(d, jours, tod){
   tod = tod || ymd(new Date());
   const a = jvAjoute(tod, -(jours - 1)), r0 = jvAjoute(a, -28), dans = j => j >= a && j <= tod, avant = j => j >= r0 && j < a, detail = jours <= 14;
   const out = { periode: `${jours} derniers jours, du ${a} au ${tod}`, reference: "ses 4 semaines d'avant", manque: [] };
+  const rate = new Set(jvSanteRate(d).map(([k]) => k));
+  if (rate.size) out.manque.push(`${JV_SANTE_BLOQUE} (lecture ratée : ${[...rate].map(k => JV_SANTE_TYPES[k] || k).join(", ")}). Ni la montre ni la balance ne sont en cause.`);
+  const dern = (LS.get(JV_SANTE_ETAT, null) || {}).dern || {};
+  if (Object.values(dern).some(Boolean)) out.derniere_donnee = dern;
   const N = jvSanteNuits(d), np = N.filter(n => dans(n.jour)), nr = N.filter(n => avant(n.jour));
   if (np.length) {
     const couch = np.map(n => { const m = jvMinDuJour(n.debut); return m < 720 ? m + 1440 : m; }), mc = jvMoy(couch), ph = np.filter(n => n.phases);
@@ -358,7 +404,7 @@ function jvSanteResume(d, jours, tod){
     };
     if (ph.length) { const t = ph.reduce((s, n) => s + n.dort, 0); out.sommeil.profond_pct = Math.round(100 * ph.reduce((s, n) => s + n.profond, 0) / t); out.sommeil.paradoxal_pct = Math.round(100 * ph.reduce((s, n) => s + n.paradoxal, 0) / t); }
     if (detail) out.sommeil.detail = np.map(n => ({ nuit_du: jvAjoute(n.jour, -1), sommeil: jvDuree(n.dort), coucher: jvHeureTxt(jvMinDuJour(n.debut)), lever: jvHeureTxt(jvMinDuJour(n.fin)), eveil: jvDuree(n.eveil), ...(n.phases ? { profond: jvDuree(n.profond), paradoxal: jvDuree(n.paradoxal) } : {}) }));
-  } else out.manque.push("aucune nuit sur la période : montre portée la nuit, et Health Connect activé dans Garmin Connect ?");
+  } else if (!rate.has("sommeil")) out.manque.push("aucune nuit sur la période : montre portée la nuit, et Health Connect activé dans Garmin Connect ?");
   const P = jvSantePouls(d, N), pp = P.v.filter(x => dans(x.jour)), pr = P.v.filter(x => avant(x.jour));
   if (pp.length) {
     const hi = pp.reduce((m, x) => x.bpm > m.bpm ? x : m, pp[0]);
@@ -372,14 +418,14 @@ function jvSanteResume(d, jours, tod){
     if (detail) out.pas.detail = sp.map(x => `${x.d} : ${x.n}`);
   }
   const E = ((d && d.seances) || []).filter(s => dans(ymd(new Date(s.debut))));
-  out.seances = E.length ? { nombre: E.length, minutes: Math.round(E.reduce((s, x) => s + (x.fin - x.debut) / 60000, 0)), liste: E.slice(-15).map(s => `${ymd(new Date(s.debut))} · ${s.titre || s.type} · ${jvDuree((s.fin - s.debut) / 60000)}`) } : "aucune séance enregistrée";
+  out.seances = E.length ? { nombre: E.length, minutes: Math.round(E.reduce((s, x) => s + (x.fin - x.debut) / 60000, 0)), liste: E.slice(-15).map(s => `${ymd(new Date(s.debut))} · ${s.titre || s.type} · ${jvDuree((s.fin - s.debut) / 60000)}`) } : rate.has("seances") ? "lecture ratée" : "aucune séance enregistrée";
   const W = jvSantePoids(d), wp = W.filter(x => dans(x.jour));
   if (wp.length) {
     const p0 = wp[0], p1 = wp[wp.length - 1], kgs = wp.map(x => x.kg), m7 = W.filter(x => x.jour > jvAjoute(tod, -7)).map(x => x.kg), m14 = W.filter(x => x.jour > jvAjoute(tod, -14) && x.jour <= jvAjoute(tod, -7)).map(x => x.kg);
     out.poids = { pesees: wp.length, premiere: `${jvKg(p0.kg)} kg (${p0.jour})`, derniere: `${jvKg(p1.kg)} kg (${p1.jour})`, variation_kg: Math.round((p1.kg - p0.kg) * 10) / 10, plus_bas: jvKg(Math.min(...kgs)) + " kg", plus_haut: jvKg(Math.max(...kgs)) + " kg",
       moyenne_7_derniers_jours: m7.length ? jvKg(jvMoy(m7)) + " kg" : null, moyenne_7_jours_d_avant: m14.length ? jvKg(jvMoy(m14)) + " kg" : null, note: "le poids d'un seul jour varie de 1 à 2 kg (eau, repas) : seules les moyennes comptent" };
     if (jours > 28) { const sem = new Map(); wp.forEach(x => { const k = jvAjoute(x.jour, -((new Date(x.jour + "T12:00").getDay() + 6) % 7)); (sem.get(k) || sem.set(k, []).get(k)).push(x.kg); }); out.poids.par_semaine = [...sem].slice(-53).map(([k, v]) => `semaine du ${k} : ${jvKg(jvMoy(v))} kg`); }
-  } else out.manque.push("aucune pesée sur la période : Health Connect activé dans l'appli Withings ?");
+  } else if (!rate.has("poids")) out.manque.push("aucune pesée sur la période : Health Connect activé dans l'appli Withings ?");
   for (const [k, v] of Object.entries((d && d.manque) || {})) if (v === "refus") out.manque.push(`${k} : accès non autorisé dans Health Connect`);
   if (jours > 30 && !((d && d.perms) || []).includes("HEALTH_DATA_HISTORY")) out.manque.push("historique limité : au-delà de 30 jours avant l'autorisation, Health Connect ne donne rien");
   if (!out.manque.length) delete out.manque;
@@ -389,8 +435,8 @@ const JV_SANTE_TOOLS = [{ name: "sante_bilan", description: "Ses données de san
 async function toolSanteBilan(x){
   const jours = Math.max(3, Math.min(365, Math.round(+(x && x.jours) || 7)));
   if (!jvSanteOn()) return { erreur: "santé pas encore reliée : réglages de " + jvNom() + ", section Santé" };
-  const d = await jvSanteLire(Math.max(35, jours + 29));
-  if (!d) return { erreur: (await jvNative()) < JV_SANTE_NATIF ? "il faut la nouvelle version de l'appli" : "Health Connect ne répond pas pour l'instant" };
+  const d = await jvSanteLire(Math.max(36, jours + 29));
+  if (!d) return { erreur: (await jvNative()) < JV_SANTE_NATIF ? "il faut la nouvelle version de l'appli" : JV_SANTE_BLOQUE };
   return jvSanteResume(d, jours);
 }
 JV_LOCAL.sante_bilan = toolSanteBilan;
@@ -398,12 +444,14 @@ JV_ATTENTE.sante_bilan = "je regarde ta montre…";
 /* en une ligne, pour les réglages */
 function jvSanteCourt(d){
   const tod = ymd(new Date()), N = jvSanteNuits(d), n = N[N.length - 1], W = jvSantePoids(d), w = W[W.length - 1], pas = ((d && d.pas) || []).find(x => x.d === jvAjoute(tod, -1)), L = [];
+  const rate = new Set(jvSanteRate(d).map(([k]) => k));
   if (n) L.push(`dernière nuit ${jvDuree(n.dort)}${n.jour === tod ? "" : " (" + jvJourTxt(n.jour) + ")"}`);
   if (pas) L.push(`${pas.n.toLocaleString("fr-FR")} pas hier`);
   if (w) L.push(`dernière pesée ${jvKg(w.kg)} kg (${jvJourTxt(w.jour)})`);
   const aide = [];
-  if (!N.length) aide.push("aucune nuit trouvée : dans Garmin Connect, active Health Connect (Paramètres > Partenaires connectés)");
-  if (!W.length) aide.push("aucune pesée : active Health Connect dans l'appli Withings");
+  if (rate.size) aide.push(`${JV_SANTE_BLOQUE} (${[...rate].map(k => JV_SANTE_TYPES[k] || k).join(", ")})`);
+  if (!N.length && !rate.has("sommeil")) aide.push("aucune nuit trouvée : dans Garmin Connect, active Health Connect (Paramètres > Partenaires connectés)");
+  if (!W.length && !rate.has("poids")) aide.push("aucune pesée : active Health Connect dans l'appli Withings");
   if (Object.values((d && d.manque) || {}).includes("refus")) aide.push("des accès manquent : touche « autorisations »");
   return (L.length ? "Relié ✓ · " + L.join(" · ") : "Relié ✓") + (aide.length ? ". " + aide.join(". ") + "." : "");
 }

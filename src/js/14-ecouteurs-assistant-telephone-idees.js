@@ -55,7 +55,7 @@ const JV_CADEAU_TOOLS = [
     input_schema: { type: "object", properties: { personne: { type: "string" } } } }
 ];
 const jvIdees = () => [...MEM.items.values()].filter(m => m.cad && m.cad.nom && m.cad.idee).map(m => ({ id: m.id, nom: m.cad.nom, idee: m.cad.idee }));
-const jvMemePers = (a, b) => { const x = busKey(a).split(" ")[0], y = busKey(b).split(" ")[0]; return !!x && x === y; };
+const jvMemePers = (a, b) => { const x = busKey(jvCanonNom(a)).split(" ")[0], y = busKey(jvCanonNom(b)).split(" ")[0]; return !!x && x === y; };
 function jvIdeesPour(nom){ try { return jvIdees().filter(c => jvMemePers(c.nom, nom)); } catch (e) { return []; } }
 async function toolCadeauNoter(x){
   const nom = String((x && x.personne) || "").trim().replace(/^(?:à|a|pour)\s+/i, "").slice(0, 40), idee = String((x && x.idee) || "").trim().slice(0, 120);
@@ -192,7 +192,7 @@ async function paintSante(){
   if ((await jvNative()) < JV_SANTE_NATIF) { st.textContent = "Installe la nouvelle version de l'appli (réglages) pour que je lise ta montre."; return; }
   if (JV_SANTE_MEM) { st.textContent = jvSanteCourt(JV_SANTE_MEM.d); return; }
   st.textContent = "je regarde…";
-  const d = await jvSanteLire(35); st.textContent = d ? jvSanteCourt(d) : "Health Connect ne répond pas pour l'instant.";
+  const d = await jvSanteLire(36); st.textContent = d ? jvSanteCourt(d) : JV_SANTE_BLOQUE + ".";
 }
 async function jvSanteRelier(){
   if (!NATIVE) return;
@@ -203,8 +203,8 @@ async function jvSanteRelier(){
   if (p.length < 7) { const r = await tn("santeDemander"); if (r && r.perms) p = r.perms; }
   if (!p.length) { toast("aucun accès accordé : touche « autorisations » pour choisir dans Health Connect", "", null, 8000); $("cvSanteGerer").style.display = ""; return; }
   CFG.jvSante = true; saveCfg(); JV_SANTE_MEM = null;
-  const d = await jvSanteLire(35, true);
-  toast(d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : active Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
+  const d = await jvSanteLire(36, true);
+  toast(!d || jvSanteRate(d).length ? JV_SANTE_BLOQUE : d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : active Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
   paintSante(); jvSantePrep(true).catch(() => {});
 }
 $("cvSanteGo").onclick = () => { if (jvSanteOn()) { JV_SANTE_MEM = null; paintSante(); jvSantePrep(true).catch(() => {}); } else jvSanteRelier(); };
@@ -212,7 +212,7 @@ $("cvSanteGerer").onclick = () => { JV_SANTE_MEM = null; tn("santeGerer"); };
 $("cvSanteOff").onclick = () => {
   const b = $("cvSanteOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; return; }
   delete b.dataset.sure; b.textContent = "couper"; b.style.color = "";
-  CFG.jvSante = false; saveCfg(); JV_SANTE_MEM = null; LS.set("copilote_sante_brief", null); LS.set("copilote_sante_vu", {});
+  CFG.jvSante = false; saveCfg(); JV_SANTE_MEM = null; LS.set("copilote_sante_brief", null); LS.set("copilote_sante_vu", {}); LS.set(JV_SANTE_ETAT, null); LS.set(JV_SANTE_FC, {});
   try { schedulePushSync(); } catch (e) {}
   paintSante(); toast("santé coupée : je ne lis plus rien · l'accès lui-même se retire dans Health Connect", "", null, 7000);
 };

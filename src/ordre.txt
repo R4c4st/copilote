@@ -45,4 +45,6 @@ js/40-lot1-confiance.js
 js/41-lot2-capter.js
 js/42-atelier-voix.js
 js/43-cerveau.js
+js/44-surnoms.js
+js/45-rapport-masque.js
 page/fin.html

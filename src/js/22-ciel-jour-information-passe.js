@@ -586,8 +586,8 @@ function presAutosLis(){
       t += "\n" + ["", "LOT 81 · OÙ EST MONSIEUR",
         `présence ${presOn() ? "active" : presNV() ? "coupée" : "appli < 0.9.22"} · ${presEtatTxt(r)}`,
         `voitures ${C.voitures.length || "auto"} · Wi-Fi ${Object.keys(C.wifis).length} · mouvement ${C.mouv ? "oui" : "non"} · automatismes ${C.autos.length} · zones ${F.length} (rdv ${presRdvs().length})`,
-        `permissions : Bluetooth ${r.permBt ? "oui" : "non"} · activité ${r.permMouv ? "oui" : "non"} · Wi-Fi vu « ${r.wifi ? "oui" : "non"} »`,
-        ...(r.journal || []).slice(-6).map(j => `  ${filHFr(filHM(j.t))} ${j.k} ${j.v || ""}`)].join("\n");
+        `permissions : Bluetooth ${r.permBt ? "oui" : "non"} · activité ${r.permMouv ? "oui" : "non"} · Wi-Fi vu ${r.wifi ? "oui" : "non"}`,
+        ...(r.journal || []).slice(-6).map(j => `  ${filHFr(filHM(j.t))} ${j.k}${j.v ? " · " + String(j.v).length + " car." : ""}`)].join("\n");
     } catch (e) {}
     return t;
   }; }

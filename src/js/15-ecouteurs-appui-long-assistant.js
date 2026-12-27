@@ -199,6 +199,25 @@ function jvTriSuite(){
   for (let i = JV.view.length - 2; i >= 0; i--) { const v = JV.view[i]; if (v.r === "u") return null; if (v.r === "a") return /\?\s*\**\s*$/.test(String(v.t || "")) ? d.ag : null; }
   return null;
 }
+/* une suite simple (acquiescement, question courte sur ses tâches ou son agenda, chose à noter) : le secrétaire suffit, avec le même fil.
+   Émotion, conseil, plusieurs étapes, « à fond », outil qu'il n'a pas, ou le moindre doute : le majordome. */
+const JV_SUITE_MERCI = /^(?:(?:ok|oui|non) )?(?:merci(?: beaucoup| bien)?|parfait|super|tres bien|nickel|top|genial|c est bon|ca marche|entendu)(?: (?:merci|nestor|jarvis))?$/;
+const JV_SUITE_OUI = /^(?:oui|ouais|non|ok|d accord|vas y|oui vas y|oui merci|non merci|pas la peine|laisse tomber)$/;
+const JV_SUITE_RANGE = /\b(?:note|noter|ajoute|ajouter|rappel|rappelle|tache|agenda|liste|coche|deplace|reporte|programme|reveil|minuteur)\b/;   // ce que proposait sa question
+const JV_SUITE_LOURD = /\b(?:mail|mails|courriel|message|messages|texto|sms|envoie|envoyer|envoi|reponds|repondre|redige|ecris|brief|bilan|analyse|conseil|conseilles|avis|penses|cherche|recherche|web|internet|chauffage|lampe|lumiere|sante|sommeil|pourquoi|comment|explique|compare|aide|aider|parler|puis|ensuite|et aussi|a fond|reflechis|reflechir)\b/;
+const jvGrave = n => JV_TRI.emo.test(n) || JV_TRI.conseil.test(n) || (typeof JV_FOND_RX !== "undefined" && JV_FOND_RX.test(n));
+function jvSuiteSimple(text){
+  const d = JV_ROUTE_DER; if (!d || d.lourd || Date.now() - d.at > 3 * 60000 || !jvAgentActif("secretaire")) return false;
+  const n = jvNorm34(text), mots = n ? n.split(" ").length : 0;
+  if (!n || mots > 10 || jvGrave(n) || JV_SUITE_LOURD.test(n)) return false;
+  if (JV_SUITE_MERCI.test(n)) return true;
+  let q = ""; for (let i = JV.view.length - 1; i >= 0; i--) if (JV.view[i].r === "a") { q = String(JV.view[i].t || ""); break; }
+  if (!/\?\s*\**\s*$/.test(q)) return false;
+  const qn = jvNorm34(q);
+  if (JV_SUITE_OUI.test(n)) return JV_SUITE_RANGE.test(qn) && !JV_SUITE_LOURD.test(qn);
+  const T = jvTriLocal(text); if (T.spe || T.sig.includes("action") || T.sig.includes("lien")) return false;
+  return JV_TRI.agenda.test(n) || (T.s >= 3 && T.q === 0);
+}
 const JV_TRI_SYS = () => "Tu tries une demande dictée à un assistant personnel. Réponds par une seule lettre, sans rien d'autre :\n"
   + "S : une chose à noter ou à gérer dans ses listes (tâche, rappel, rendez-vous, agenda, courses, mémo, « c'est fait », correction d'une tâche, ce qu'il a de prévu)\n"
   + Object.keys(JV_TRI_PLUS).filter(jvAgentActif).map(k => JV_TRI_PLUS[k].lettre + " : " + JV_TRI_PLUS[k].sys + "\n").join("")
@@ -228,8 +247,11 @@ async function jvAiguillage(text, opt){
   if (CFG.jvAiguille === false) { k = "majordome"; pq = "aiguilleur coupé"; }
   else if (/^(?:Mon brief du jour|Faisons connaissance)/i.test(String(text || ""))) { k = "majordome"; pq = "rituel"; }
   else {
-    const st = jvTriSuite();
-    if (st) { k = st; pq = "suite"; }
+    let st = jvTriSuite(); const der = JV_ROUTE_DER;
+    if (st && der && der.de) st = der.de;   // la suite simple d'un échange du majordome : il le reprend dès que ça se complique
+    if ((st === "majordome" || (!st && der && der.ag === "majordome" && JV_SUITE_MERCI.test(jvNorm34(text)))) && jvSuiteSimple(text)) { k = "secretaire"; pq = "suite simple"; }
+    else if (st && jvGrave(jvNorm34(text))) { k = "majordome"; pq = "suite"; }
+    else if (st) { k = st; pq = "suite"; }
     else {
       const T = jvTriLocal(text), d = jvTriDecide(T);
       if (d.ag) { k = d.ag; pq = "local"; }
@@ -238,8 +260,11 @@ async function jvAiguillage(text, opt){
     }
   }
   if (!k || !jvAgentActif(k)) { k = "majordome"; pq = pq || "repli"; }
+  const prec = JV_ROUTE_DER;
   JV_ROUTE = jvAgent(k, pq, Date.now() - t0);
   JV_ROUTE_DER = { ag: JV_ROUTE.ag, at: Date.now() };
+  if (pq === "suite simple") JV_ROUTE_DER.de = "majordome";
+  if (jvGrave(jvNorm34(text)) || (pq === "suite" && prec && prec.lourd)) JV_ROUTE_DER.lourd = true;
   return JV_ROUTE;
 }
 
@@ -376,7 +401,7 @@ async function jvRapportTech(jours){
   const L = [], d0 = new Date(dep), j = x => x.toLocaleDateString("fr-FR");
   L.push("NESTOR · RAPPORT TECHNIQUE", `Du ${j(d0)} au ${j(new Date())} (${jours} jours) · généré le ${jvDt34(now)}`,
     `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""}`,
-    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune donnée de santé.", "");
+    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune valeur de santé. Les personnes sont notées « contact 1 », les tâches « tâche 1 ».", "");
   // 1. volume
   const agK = e => e.ag || "avant le lot 34", parAg = jvCompte(C, agK), usdAg = {}; C.forEach(e => { usdAg[agK(e)] = (usdAg[agK(e)] || 0) + (e.usd || 0); });
   const pq = jvCompte(C.filter(e => e.ag !== "entretien"), e => e.pq || "avant le lot 34");
@@ -542,10 +567,41 @@ const jvVeilOn = () => CFG.jvVeilleur !== false && !!CFG.key;
 function jvVeil(){ const v = LS.get(JV_VEIL_LS, null) || {}; v.w = v.w || {}; v.hist = Array.isArray(v.hist) ? v.hist : []; return v; }
 const jvVeilJour = () => { const v = jvVeil(), j = ymd(new Date()); return v.hist.slice().reverse().find(h => h.j === j) || null; };
 const jvVeilCle = t => jvNorm34(t).split(" ").filter(w => w.length > 2 && !/^(?:les|des|une|pour|avec|dans|sur|chez|aux|est|pas)$/.test(w)).slice(0, 3).join(" ");
+/* un même sujet (une tâche) évoqué 3 fois : il ne le répète plus. Il propose une seule fois de trancher, puis se tait 7 jours,
+   sauf vraie échéance à 2 jours ou moins. Rien n'est supprimé sans son geste. */
+const jvVeilTaches = () => ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i) && !i.done && !estConfie(i)).map(i => Object.assign({ sp }, i)));
+function jvVeilTu(i, v){
+  const s = ((v || jvVeil()).suj || {})[i.id], auj = ymd(new Date());
+  return !!s && s.jusque >= auj && !(i.due && i.due >= auj && i.due <= jvAjoute(auj, 2));
+}
+/* de quelle tâche parle la phrase : au moins deux mots de son titre (ou son seul mot) */
+function jvVeilSujet(txt, L){
+  const n = " " + jvNorm34(txt) + " "; let best = null, bn = 0;
+  for (const i of L) {
+    const M = jvNorm34(i.title).split(" ").filter(w => w.length > 3); if (!M.length) continue;
+    const k = M.filter(w => n.includes(" " + w + " ")).length;
+    if (k >= Math.min(2, M.length) && k > bn) { best = i; bn = k; }
+  }
+  return best;
+}
+function jvVeilChoix(j){
+  const v = jvVeil(); v.suj = v.suj || {};
+  for (const i of jvVeilTaches()) {
+    const s = v.suj[i.id];
+    if (s && s.jusque >= j) continue;
+    if (v.hist.filter(h => h.suj === i.id && h.k !== "choix" && (!s || h.j > s.jusque)).length < 3) continue;
+    v.suj[i.id] = { jusque: jvAjoute(j, 7) };
+    if (s) { LS.set(JV_VEIL_LS, v); continue; }   // le choix n'est proposé qu'une fois : ensuite, juste le silence
+    const h = { j, k: "choix", suj: i.id, sp: i.sp, t: `« ${i.title} » revient sans bouger. On lui donne une date ferme, on la découpe, ou on l'abandonne ?`, avis: null, livre: 0 };
+    v.hist = v.hist.filter(x => x.j !== j || x.avis); v.hist.push(h); v.hist = v.hist.slice(-40); LS.set(JV_VEIL_LS, v);
+    return h;
+  }
+  return null;
+}
 async function jvVeilleurSignaux(){
   const now = new Date(), auj = ymd(now), wd = now.getDay(), S = [], j7 = Date.now() - 7 * 864e5, j14 = Date.now() - 14 * 864e5;
   const items = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i)).map(i => Object.assign({ sp }, i)));
-  const ouv = items.filter(i => !i.done && !estConfie(i));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
+  const veil = jvVeil(), ouv = items.filter(i => !i.done && !estConfie(i) && !jvVeilTu(i, veil));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
   // tâches repoussées, en retard
   ouv.filter(i => (i.ppN || 0) >= 2).sort((a, b) => (b.ppN || 0) - (a.ppN || 0)).slice(0, 3)
     .forEach(i => S.push({ k: "report", p: 1 + Math.min(5, i.ppN), t: `« ${i.title} » (${i.sp}) repoussée ${i.ppN} fois${i.due ? ", prévue le " + i.due : ""}` }));
@@ -604,6 +660,7 @@ async function jvVeilleurNuit(force){
   const v = jvVeil(); if (!force && v.hist.some(h => h.j === j)) return null;
   const essai = LS.get("copilote_veil_essai", null) || {}; if (!force && essai.j === j && (essai.n >= 3 || Date.now() - essai.at < 25 * 60000)) return null;
   if (navigator.onLine === false || cvMonth().usd >= cvCap()) return null;
+  const choix = jvVeilChoix(j); if (choix) { try { jvVeilleurLivre(); } catch (e) {} return choix; }
   LS.set("copilote_veil_essai", { j, n: (essai.j === j ? essai.n || 0 : 0) + 1, at: Date.now() });
   const S = await jvVeilleurSignaux();
   if (!S.length) { v.hist.push({ j, k: "", t: "", rien: 1 }); v.hist = v.hist.slice(-40); LS.set(JV_VEIL_LS, v); return null; }
@@ -626,6 +683,8 @@ async function jvVeilleurNuit(force){
   } catch (e) { jvBN("erreur", "veilleur", "pas de réseau", { ag: "veilleur" }); return null; }
   const m = /^\[([a-z]+)\]\s*(.+)$/i.exec(txt);
   const h = /^RIEN\b/i.test(txt) || !m ? { j, k: "", t: "", rien: 1, sig: S.map(s => s.k).join(" ") } : { j, k: JV_VEIL_KINDS[m[1].toLowerCase()] ? m[1].toLowerCase() : S[0].k, t: m[2].trim().slice(0, 400), avis: null, livre: 0, sig: S.map(s => s.k).join(" ") };
+  const sujet = h.t ? jvVeilSujet(h.t, jvVeilTaches()) : null;
+  if (sujet) { h.suj = sujet.id; if (jvVeilTu(sujet)) Object.assign(h, { k: "", t: "", rien: 1 }); }   // il en a reparlé pendant le silence : rien
   const v2 = jvVeil(); v2.hist = v2.hist.filter(x => x.j !== j || x.avis);   // un pressentiment déjà jugé reste dans son histoire
   v2.hist.push(h); v2.hist = v2.hist.slice(-40); LS.set(JV_VEIL_LS, v2);
   try { jvVeilleurLivre(); } catch (e) {}
@@ -639,7 +698,7 @@ function jvVeilleurLivre(force){
   if (!force && (document.hidden || JV.busy || JV_BULLE || document.querySelector(".sheet.show") || (typeof listening !== "undefined" && listening))) return false;   // pas par-dessus un écran ouvert
   if (!force && typeof jvBriefOn === "function" && jvBriefOn() && LS.get("copilote_brief", "") !== ymd(n) && n.getHours() < 10) return false;   // après le brief du matin, s'il y en a un
   const v = jvVeil(), x = v.hist.slice().reverse().find(e => e.j === h.j && e.t === h.t); if (x) { x.livre = Date.now(); LS.set(JV_VEIL_LS, v); }
-  const card = { r: "p", k: "pressent", t: h.t, st: "", j: h.j };
+  const card = h.k === "choix" ? { r: "p", k: "choix", t: h.t, st: "", j: h.j, suj: h.suj, sp: h.sp } : { r: "p", k: "pressent", t: h.t, st: "", j: h.j };
   if (cvVisible()) { JV.view.push(card); try { cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {} return true; }
   let B = null; try { B = jvBulle(""); } catch (e) {}   // la bulle d'abord : ses boutons sont ceux des cartes ajoutées après elle
   JV.view.push(card); try { cvSave(); } catch (e) {}
@@ -684,6 +743,22 @@ function jvAvisRepond(avis, text, src){
   if (p && p.r === "p" && p.k === "pressent") { if (!p.st) { jvVeilleurAvis(ok ? "bien" : "cote", p.j); p.st = ok ? "ok" : "non"; try { await cvSave(); } catch (e) {} } try { cvPaint(); } catch (e) {} try { if (JV_BULLE) jvBulleActions(JV_BULLE); } catch (e) {} return; }
   return f.apply(this, arguments);
 }; }
+/* ses trois choix : la fiche pour fixer la date, la conversation pour découper, la suppression (avec « annuler ») */
+{ const f = cvDecide; cvDecide = async function(i, ok){
+  const p = JV.view[i];
+  if (!p || p.r !== "p" || p.k !== "choix") return f.apply(this, arguments);
+  if (p.st || !ok) return;
+  if (p.sp !== SPACE) switchSpace(p.sp);
+  const it = (S.items || []).find(x => x.id === p.suj);
+  p.st = it ? ok : "parti"; try { await cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {}
+  if (!it) return;
+  if (ok === "abandon") return deleteItem(it);
+  try { jvBulleFerme(false); } catch (e) {}
+  if (ok === "date") { hide(); openEdit(it); }
+  else { openConv(); cvSend(`Aide-moi à découper « ${it.title} » en petites étapes.`); }
+}; }
+const JV_CHOIX = [["date", "date ferme"], ["decoupe", "découper"], ["abandon", "abandonner"]];
+const JV_CHOIX_FAIT = { date: "date ferme", decoupe: "on la découpe", abandon: "abandonnée", parti: "déjà réglée" };
 /* Nestor sait ce qu'il a pressenti ce matin (s'il en parle) */
 { const f = cvContexte; cvContexte = async function(){
   let c = ""; try { c = await f.apply(this, arguments); } catch (e) { c = ""; }

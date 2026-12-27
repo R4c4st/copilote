@@ -729,7 +729,7 @@ try {
       const s = promScore(), o = promOuv(), E = cielEtoiles(), cpt = k => E.filter(x => x.etat === k).length;
       const L = ["", "LOT 76 · PAROLE, BON MOMENT, FICHE FLASH, CIEL",
         `parole : ${promOn() ? "active" : "coupée"} · ${o.filter(p => p.sens === "lui").length} donnée(s), ${o.filter(p => p.sens === "eux").length} reçue(s) en cours · tenues ce mois ${s.t}/${s.n} · relances prévues ${o.filter(p => p.relA).length}`,
-        `bon moment : ${bmOn() ? "actif" : "coupé"} · agenda ${Object.entries(BM.ev).map(([d, L]) => d.slice(5) + " " + L.length + " bloc(s)").join(", ") || "non lu"} · nuit ${BM.forme && BM.forme.dort != null ? Math.round(BM.forme.dort / 6) / 10 + " h" : "?"} · « dès que j'ai un moment » ${Object.keys(BM.prevu).length}`,
+        `bon moment : ${bmOn() ? "actif" : "coupé"} · agenda ${Object.entries(BM.ev).map(([d, L]) => d.slice(5) + " " + L.length + " bloc(s)").join(", ") || "non lu"} · nuit ${BM.forme && BM.forme.dort != null ? Math.round(BM.forme.dort / 6) / 10 + " h" : "?"} · prévus au prochain moment libre ${Object.keys(BM.prevu).length}`,
         `fiche flash : ${ffOn() ? "active" : "coupée"} · appli ${NV || "?"}${(NV || 0) < 42 ? " (il faut la 42)" : ""} · ${ffDonnees().length} personne(s) préparée(s)`,
         `ciel : ${E.length} étoile(s) · brille ${cpt("brille")} · pâlit ${cpt("pâlit")} · s'endort ${cpt("s'endort")} · ${Object.keys(LIENS.p).length} lien(s) suivis · ${Object.keys(LIENS.ex).length} écarté(s)`];
       t += "\n" + L.join("\n");

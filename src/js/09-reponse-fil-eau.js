@@ -158,6 +158,21 @@ async function jvVoixAudio(t){
   JV_SONS.set(k, src); if (JV_SONS.size > 30) JV_SONS.delete(JV_SONS.keys().next().value);
   return src;
 }
+/* le court accusé de réception, avec la voix du téléphone : seulement si la voix est permise et qu'aucune phrase de la réponse n'est partie.
+   La réponse attend qu'il soit fini : jamais l'un par-dessus l'autre. */
+const JV_LENTS = new Set(["recherche_web", "sante_bilan", "horaires_bus", "meteo", "trajet_voiture", "mails", "lire_mail", "derniers_messages", "agenda", "chercher_souvenirs", "chercher_contact", "journal", "chauffage"]);
+let JV_ACC = null;
+function jvAccuse(){
+  const g = JV_VQ.gen; let fait = false;
+  const dit = async () => {
+    if (fait) return; fait = true; clearTimeout(to);
+    if (!(await jvVoixPermise()) || g !== JV_VQ.gen || JV_VQ.nq || !JV.busy) return;
+    const p = CFG.jvPitch, v = CFG.jvVoix; if (jvVoixMistral()) { CFG.jvPitch = 1; CFG.jvVoix = ""; }
+    try { JV_ACC = new Promise(fin => _jvSpeak("Je regarde.", fin)); } finally { CFG.jvPitch = p; CFG.jvVoix = v; }
+  };
+  const to = setTimeout(dit, 3000);
+  return { dit, stop: () => { fait = true; clearTimeout(to); } };
+}
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
@@ -179,6 +194,7 @@ function jvVoixMesure(t){
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
   if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (JV_ACC) { await JV_ACC; JV_ACC = null; if (g !== JV_VQ.gen) return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
@@ -289,6 +305,7 @@ async function cvSend(text, opt){
   const voix = !!(opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0"), dec = jvDecoupe(voix), effort = jvEffort(text);
   const bul = opt && typeof opt.phrase === "function" ? opt.phrase : null, dire = ps => ps.forEach(p => { if (bul) { try { bul(p); } catch (e) {} } if (voix) jvVoixPhrase(p); });
   if (voix) jvVoixDebut();
+  const acc = voix ? jvAccuse() : null;   // rien de dit après 3 s, ou un outil lent : « Je regarde. », une seule fois
   try { await pAig; } catch (e) {}
   JV_CHRONO = Object.assign({ id: Date.now(), t0: jvNow(), at: Date.now() }, jvChronoDebut(opt, fcm));
   let vivant = null, peint = 0, etapes = 0, autresOutils = false;
@@ -324,6 +341,7 @@ async function cvSend(text, opt){
       // il a besoin d'une info (bus, météo) : on la calcule ici et on la lui rend
       JV.msgs.push({ role: "assistant", content });
       const results = [];
+      if (acc && !maisonSil() && uses.some(t => JV_LENTS.has(t.name))) acc.dit();
       for (const t of uses) {
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
@@ -391,6 +409,7 @@ async function cvSend(text, opt){
     JV.msgs.splice(base);   // la question non répondue ne reste pas dans l'historique envoyé
     if (secours && !parlait) {   // rien n'a encore été dit : on rend la main au tri rapide, sans message d'erreur
       if (JV.view.includes(vu)) JV.view.splice(JV.view.indexOf(vu), 1);
+      if (acc) acc.stop();
       JV.busy = false; cvStatus(""); cvPaint(); return false;
     }
     const s = e && e.status, m = e && e.j && e.j.error && e.j.error.message || "";
@@ -400,6 +419,7 @@ async function cvSend(text, opt){
     try { if (s && s !== 401) jvBN("erreur", "réflexion", "détail " + s + " : " + m.slice(0, 160)); } catch (e2) {}
     try { if (voix && CFG.jvParle !== false && CFG.vSay !== "0") jvVoixPhrase(!s ? "Pas de réseau : je n'ai pas pu répondre." : "Je n'ai pas pu répondre. Vérifie que rien n'est resté à faire."); } catch (e2) {}   // v151 : jamais muet
   }
+  if (acc) acc.stop();
   JV.busy = false; cvStatus(""); await cvSave(); cvPaint();
   return reussi;
 }

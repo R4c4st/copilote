@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 15 scénarios vérifiés à chaque version, avant toute publication.
+"""Le filet de Nestor (lot 2 de l'audit, 13/12/2026) : 16 scénarios vérifiés à chaque version, avant toute publication.
 
 Tout est simulé : Claude, la mémoire chiffrée (copilote-memoire), Home Assistant. Données fictives, aucun réseau réel.
 Lancer depuis n'importe où :  python3 outils/filet/filet.py            → vert (code 0) ou rouge (code 1)
@@ -217,6 +217,13 @@ def s13(pg):
     return ok, "ma mère→%s · maman→%s · Parc→%s · la Clinique→%s · grand-mère→%s · souvenir trouvé : %s · contexte : %s" % (
         r["mere"], r["maman"], r["parc"], r["clinique"], r["grandmere"], "oui" if "souv-clinique" in r["souv"] else "non", "oui" if "baie de brassage" in r["ctx"] else "non") + " · surnom ajouté « l'hôpital » → %s · écran fiche : %s" % (r["surnom"][1], "ok" if all(r["ui"]) else r["ui"])
 
+@scenario("16. santé hors délai : la vraie raison, rien d'accusé")
+def s16(pg):
+    r = pg.evaluate("""() => { const d = { nuits: [], pas: [], poids: [], repos: [], seances: [], perms: [], manque: { sommeil: 'delai' } };
+      jvSanteNote(d); const b = jvSanteResume(d, 7); return { m: (b.manque || []).join(' '), c: jvSanteCourt(d), f: jvSanteFraicheur(d) }; }""")
+    ok = all("ne répond pas" in x and "Garmin" not in x for x in (r["m"], r["c"])) and r["f"] is None
+    return ok, "bilan et réglages : " + ("la vraie raison" if ok else r["m"][:120])
+
 @scenario("8. texto de colis rangé une seule fois")
 def s7(pg):
     t = "Votre colis est disponible au relais Tabac du Centre. Code de retrait : 482913. Retrait avant le 20/12."
@@ -283,7 +290,7 @@ with sync_playwright() as p:
     s1(pg)
     if PANNE: pg.evaluate("captureFin = () => true")   # ce qui est compris n'est plus rangé : le scénario 2 doit échouer
     pg.evaluate("""async () => { MEM.key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); MEM.tok = 'x'.repeat(43); CFG.key = 'sk-ant-factice'; }""")
-    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13, s14, s15): s(pg)
+    for s in (s2, s3, s4, s5, s6, s11, s7, s8, s9, s12, s10, s13, s14, s15, s16): s(pg)
     b.close()
 srv.shutdown()
 

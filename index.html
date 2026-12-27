@@ -1087,7 +1087,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 237;
+window.NESTOR_BUILD = 238;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1214,7 +1214,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 237;
+const TEMPO_BUILD = 238;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -1310,7 +1310,7 @@ function contactOf(it){
 }
 const findContact = n => {
   const all = contacts(), f = norm(n).trim(), k = f.split(" ")[0];
-  return all.find(c => norm(c.name) === f) || (typeof jvProcheContact === "function" ? jvProcheContact(n) : null) || all.find(c => f.includes(norm(c.name))) || all.find(c => norm(c.name).split(" ")[0] === k) || null;
+  return all.find(c => norm(c.name) === f) || (typeof jvProcheContact === "function" ? jvProcheContact(n) : null) || (typeof jvCanonNom === "function" && jvCanonNom(n) !== n ? findContact(jvCanonNom(n)) : null) || all.find(c => f.includes(norm(c.name))) || all.find(c => norm(c.name).split(" ")[0] === k) || null;
 };
 const contactIn = n => { const all = contacts(); return all.find(c => c.name.includes(" ") && n.includes(norm(c.name))) || all.find(c => n.includes(norm(c.name).split(" ")[0])) || null; };
 function localMail(seg, title){
@@ -6148,6 +6148,21 @@ async function jvVoixAudio(t){
   JV_SONS.set(k, src); if (JV_SONS.size > 30) JV_SONS.delete(JV_SONS.keys().next().value);
   return src;
 }
+/* le court accusé de réception, avec la voix du téléphone : seulement si la voix est permise et qu'aucune phrase de la réponse n'est partie.
+   La réponse attend qu'il soit fini : jamais l'un par-dessus l'autre. */
+const JV_LENTS = new Set(["recherche_web", "sante_bilan", "horaires_bus", "meteo", "trajet_voiture", "mails", "lire_mail", "derniers_messages", "agenda", "chercher_souvenirs", "chercher_contact", "journal", "chauffage"]);
+let JV_ACC = null;
+function jvAccuse(){
+  const g = JV_VQ.gen; let fait = false;
+  const dit = async () => {
+    if (fait) return; fait = true; clearTimeout(to);
+    if (!(await jvVoixPermise()) || g !== JV_VQ.gen || JV_VQ.nq || !JV.busy) return;
+    const p = CFG.jvPitch, v = CFG.jvVoix; if (jvVoixMistral()) { CFG.jvPitch = 1; CFG.jvVoix = ""; }
+    try { JV_ACC = new Promise(fin => _jvSpeak("Je regarde.", fin)); } finally { CFG.jvPitch = p; CFG.jvVoix = v; }
+  };
+  const to = setTimeout(dit, 3000);
+  return { dit, stop: () => { fait = true; clearTimeout(to); } };
+}
 function jvVoixPhrase(t){
   const brut = String(t || "");
   t = jvPourVoix(brut).trim(); if (!t || JV_VQ.muet) return;
@@ -6169,6 +6184,7 @@ function jvVoixMesure(t){
 async function jvVoixSuite(g){
   if (JV_VQ.ok === null) JV_VQ.ok = jvVoixPermise();
   if (!(await JV_VQ.ok) || g !== JV_VQ.gen) { if (g === JV_VQ.gen) { jvVoixMesure(null); JV_VQ.file = []; JV_VQ.joue = false; try { jvBulleDit(Infinity); } catch (e) {} } return; }
+  if (JV_ACC) { await JV_ACC; JV_ACC = null; if (g !== JV_VQ.gen) return; }
   const it = JV_VQ.file.shift(); if (!it) { JV_VQ.joue = false; return; }
   const suite = () => { if (g === JV_VQ.gen) jvVoixSuite(g); };
   let src = null; if (it.src) { try { src = await it.src; } catch (e) {} }
@@ -6279,6 +6295,7 @@ async function cvSend(text, opt){
   const voix = !!(opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0"), dec = jvDecoupe(voix), effort = jvEffort(text);
   const bul = opt && typeof opt.phrase === "function" ? opt.phrase : null, dire = ps => ps.forEach(p => { if (bul) { try { bul(p); } catch (e) {} } if (voix) jvVoixPhrase(p); });
   if (voix) jvVoixDebut();
+  const acc = voix ? jvAccuse() : null;   // rien de dit après 3 s, ou un outil lent : « Je regarde. », une seule fois
   try { await pAig; } catch (e) {}
   JV_CHRONO = Object.assign({ id: Date.now(), t0: jvNow(), at: Date.now() }, jvChronoDebut(opt, fcm));
   let vivant = null, peint = 0, etapes = 0, autresOutils = false;
@@ -6314,6 +6331,7 @@ async function cvSend(text, opt){
       // il a besoin d'une info (bus, météo) : on la calcule ici et on la lui rend
       JV.msgs.push({ role: "assistant", content });
       const results = [];
+      if (acc && !maisonSil() && uses.some(t => JV_LENTS.has(t.name))) acc.dit();
       for (const t of uses) {
         let out;
         if (JV_LOCAL[t.name]) { cvStatus(JV_ATTENTE[t.name] || "je regarde…"); const o0 = jvNow(); try { out = await JV_LOCAL[t.name](t.input || {}); } catch (e) { out = { erreur: "indisponible pour l'instant" }; try { jvBN("erreur", "outil", t.name, { x: "panne : " + String((e && e.message) || e).slice(0, 140) }); out.__bn = true; } catch (e2) {} } if (JV_CHRONO) JV_CHRONO.ou = (JV_CHRONO.ou || 0) + jvNow() - o0; if (out && out.erreur && !out.__bn) { try { jvBN("erreur", "outil", t.name, { x: String(out.erreur).slice(0, 160) }); } catch (e) {} } if (out) delete out.__bn; }
@@ -6381,6 +6399,7 @@ async function cvSend(text, opt){
     JV.msgs.splice(base);   // la question non répondue ne reste pas dans l'historique envoyé
     if (secours && !parlait) {   // rien n'a encore été dit : on rend la main au tri rapide, sans message d'erreur
       if (JV.view.includes(vu)) JV.view.splice(JV.view.indexOf(vu), 1);
+      if (acc) acc.stop();
       JV.busy = false; cvStatus(""); cvPaint(); return false;
     }
     const s = e && e.status, m = e && e.j && e.j.error && e.j.error.message || "";
@@ -6390,6 +6409,7 @@ async function cvSend(text, opt){
     try { if (s && s !== 401) jvBN("erreur", "réflexion", "détail " + s + " : " + m.slice(0, 160)); } catch (e2) {}
     try { if (voix && CFG.jvParle !== false && CFG.vSay !== "0") jvVoixPhrase(!s ? "Pas de réseau : je n'ai pas pu répondre." : "Je n'ai pas pu répondre. Vérifie que rien n'est resté à faire."); } catch (e2) {}   // v151 : jamais muet
   }
+  if (acc) acc.stop();
   JV.busy = false; cvStatus(""); await cvSave(); cvPaint();
   return reussi;
 }
@@ -7240,7 +7260,7 @@ function jvAnnivs(){
   for (const m of MEM.items.values()) {
     let a = m.an;
     if (!a) { const x = JV_AN_RX.exec(m.t || ""); if (x) a = { nom: x[1].replace(/\s*[:,-]\s*$/, "").trim(), j: +x[2], m: jvMoisNum(x[3]) }; }
-    if (a && a.nom && a.m >= 1 && a.m <= 12 && a.j >= 1 && a.j <= 31) out.set(busKey(a.nom) + "|" + a.m + "|" + a.j, a);
+    if (a && a.nom && a.m >= 1 && a.m <= 12 && a.j >= 1 && a.j <= 31) { const nom = jvCanonNom(a.nom); out.set(busKey(nom) + "|" + a.m + "|" + a.j, Object.assign({}, a, { nom })); }   // un surnom connu : une seule entrée, au vrai nom
   }
   return [...out.values()];
 }
@@ -7272,7 +7292,7 @@ async function jvAnnivAgenda(force){
     const d = (e.start && (e.start.date || String(e.start.dateTime || "").slice(0, 10))) || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
     const nom = sum.replace(/^[^\p{L}]+/u, "").replace(/^anniversaire\s+(?:de\s+|d['’]\s*)?/i, "").replace(/['’]s birthday$/i, "").replace(/\s*\(.*\)\s*$/, "").trim();
     if (!nom || nom.length > 60) continue;
-    const a = { nom, m: +d.slice(5, 7), j: +d.slice(8, 10) }, k = busKey(nom) + "|" + a.m + "|" + a.j;
+    const a = { nom, m: +d.slice(5, 7), j: +d.slice(8, 10) }, k = busKey(jvCanonNom(nom)) + "|" + a.m + "|" + a.j;
     if (deja.has(k)) continue; deja.add(k);
     neufs.push({ t: `Anniversaire de ${nom} : ${jvQuand(a)} (vu dans son agenda)`, d: "perso", pin: false, an: a });
   }
@@ -7746,14 +7766,44 @@ const JV_SANTE_NATIF = 12;
 const jvSanteOn = () => typeof NATIVE !== "undefined" && !!NATIVE && CFG.jvSante === true;
 const jvSanteBriefOn = () => jvSanteOn() && CFG.jvSanteBrief !== false;
 let JV_SANTE_MEM = null;   // la dernière lecture : { at, j, d }
+let JV_SANTE_EN = null;    // la lecture en cours : { j, p }, pour ne pas en lancer deux
+const JV_SANTE_ETAT = "copilote_sante_etat", JV_SANTE_FC = "copilote_sante_fc";   // l'état de la dernière lecture (sans valeurs) ; le pouls des nuits déjà lues
+const JV_SANTE_BLOQUE = "Santé Connect ne répond pas : redémarrer le téléphone le débloque souvent";
+const JV_SANTE_TYPES = { sommeil: "sommeil", pas: "pas", repos: "pouls au repos", poids: "poids", seances: "séances", pouls: "pouls de nuit" };
+/* ce que la lecture a donné : la raison de chaque échec, et la date de la dernière donnée par type (gardée si la fenêtre n'en a plus) */
+function jvSanteNote(d){
+  const st = LS.get(JV_SANTE_ETAT, null) || {}, dern = st.dern || {}, der = L => L.length ? ymd(new Date(Math.max(...L))) : "";
+  const neuf = d ? { sommeil: der((d.nuits || []).map(x => x.fin)), poids: der((d.poids || []).map(x => x.t)), seances: der((d.seances || []).map(x => x.debut)),
+    pas: (d.pas || []).filter(x => x.n > 0).map(x => x.d).sort().pop() || "" } : {};
+  for (const [k, v] of Object.entries(neuf)) if (v && !(dern[k] > v)) dern[k] = v;
+  LS.set(JV_SANTE_ETAT, { at: Date.now(), raison: d ? d.manque || {} : { tout: "delai" }, dern });
+}
+/* les téléphones ne relisent le pouls que des 7 dernières nuits : les précédentes sont gardées ici, pour sa référence sur 4 semaines */
+function jvSanteFc(d){
+  const F = LS.get(JV_SANTE_FC, {}) || {}, lim = Date.now() - 400 * 864e5;
+  for (const n of d.nuits) { if (n.fcMoy) F[n.fin] = n.fcMoy; else if (F[n.fin]) n.fcMoy = F[n.fin]; }
+  Object.keys(F).forEach(k => { if (+k < lim) delete F[k]; });
+  LS.set(JV_SANTE_FC, F);
+}
+const jvSanteRaisons = d => Object.entries((d && d.manque) || {});
+const jvSanteRate = d => jvSanteRaisons(d).filter(([, v]) => v !== "refus");
 async function jvSanteLire(jours, force){
   if (!jvSanteOn() || (await jvNative()) < JV_SANTE_NATIF) return null;
-  const j = Math.max(7, Math.min(400, Math.round(jours || 35))), c = JV_SANTE_MEM;
+  const j = Math.max(7, Math.min(400, Math.round(jours || 36))), c = JV_SANTE_MEM;
   if (!force && c && c.j >= j && Date.now() - c.at < 10 * 60e3) return c.d;
-  const d = await tn("santeLire", { jours: j });
-  if (d && Array.isArray(d.nuits)) { JV_SANTE_MEM = { at: Date.now(), j, d }; return d; }
-  return null;
+  if (JV_SANTE_EN && JV_SANTE_EN.j >= j) return JV_SANTE_EN.p;
+  const lire = async () => {
+    const d = await tn("santeLire", { jours: j });
+    if (!d || !Array.isArray(d.nuits)) { jvSanteNote(null); return null; }
+    jvSanteFc(d); jvSanteNote(d);
+    if (!jvSanteRaisons(d).some(([, v]) => v === "delai")) JV_SANTE_MEM = { at: Date.now(), j, d };   // une lecture hors délai n'est pas gardée
+    return d;
+  };
+  const en = JV_SANTE_EN = { j, p: lire() };
+  try { return await en.p; } finally { if (JV_SANTE_EN === en) JV_SANTE_EN = null; }
 }
+/* préparée peu après l'ouverture : le bilan part de la mémoire */
+setTimeout(() => { try { if (jvSanteOn()) jvSanteLire(36).catch(() => {}); } catch (e) {} }, 8000);
 const jvDuree = m => { m = Math.max(0, Math.round(m || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? " " + String(r).padStart(2, "0") : ""}` : `${r} min`; };
 const jvKg = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 const jvMoy = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -7813,17 +7863,29 @@ function jvSanteAlertes(d, tod){
   }
   return out.sort((a, b) => a.p - b.p);
 }
+/* plus rien de neuf depuis 2 jours ou plus (le sommeil, ou tout) ; le poids ne compte pas : il ne se pèse pas tous les jours */
+function jvSanteFraicheur(d, tod){
+  tod = tod || ymd(new Date());
+  if (jvSanteRate(d).length) return null;   // lecture ratée : on ne sait pas, on n'accuse rien
+  const dern = (LS.get(JV_SANTE_ETAT, null) || {}).dern || {}, L = Object.values(dern).filter(Boolean).sort(), tout = L[L.length - 1];
+  const jj = x => `${+x.slice(8, 10) === 1 ? "1er" : +x.slice(8, 10)} ${JV_MOIS[+x.slice(5, 7) - 1]}`, vieux = x => jvEcart(x, tod) >= 2;
+  if (!tout && jvSanteRaisons(d).length) return null;   // accès refusés : pas une absence de données
+  if (!tout) return { k: "frais", p: 1.5, t: "Aucune donnée de santé depuis plus d'un mois" };
+  if (vieux(tout)) return { k: "frais", p: 1.5, t: "Plus de données de santé depuis le " + jj(tout) };
+  if (dern.sommeil && vieux(dern.sommeil)) return { k: "frais", p: 1.5, t: "Plus de données de sommeil depuis le " + jj(dern.sommeil) };
+  return null;
+}
 /* la ligne santé du brief du matin (notification et conversation) : vide quand tout est dans ses habitudes.
    Elle se calcule quand l'appli est ouverte (Health Connect ne se lit pas appli fermée) ; la même alerte pouls ou poids ne revient pas tous les matins. */
-const JV_SANTE_GARDE = { pouls: 3, poids: 7 };
+const JV_SANTE_GARDE = { pouls: 3, poids: 7, frais: 3 };
 async function jvSantePrep(force){
   if (!jvSanteBriefOn()) return "";
   const now = new Date(), tod = ymd(now), h = now.getHours(), st = LS.get("copilote_sante_brief", null), deja = st && st.d === tod ? st.txt : "";
   if (!force && (h < 4 || h >= 12)) return deja;
   if (!force && st && st.d === tod && (st.nuit || Date.now() - st.at < 45 * 60e3)) return deja;
-  const d = await jvSanteLire(35, true); if (!d) return deja;
+  const d = await jvSanteLire(36, true); if (!d) return deja;
   const vu = LS.get("copilote_sante_vu", null) || {};
-  const A = jvSanteAlertes(d, tod).filter(a => !JV_SANTE_GARDE[a.k] || !vu[a.k] || vu[a.k] === tod || jvEcart(vu[a.k], tod) >= JV_SANTE_GARDE[a.k]).slice(0, 2);
+  const F = jvSanteFraicheur(d, tod), A = (F ? [F] : []).concat(jvSanteAlertes(d, tod)).sort((a, b) => a.p - b.p).filter(a => !JV_SANTE_GARDE[a.k] || !vu[a.k] || vu[a.k] === tod || jvEcart(vu[a.k], tod) >= JV_SANTE_GARDE[a.k]).slice(0, 2);
   A.forEach(a => { if (JV_SANTE_GARDE[a.k]) vu[a.k] = tod; }); LS.set("copilote_sante_vu", vu);
   const txt = A.length ? "Santé · " + A.map(a => a.t).join(" · ") : "";
   LS.set("copilote_sante_brief", { d: tod, at: Date.now(), txt, nuit: jvSanteNuits(d).some(n => n.jour === tod) });
@@ -7836,6 +7898,10 @@ function jvSanteResume(d, jours, tod){
   tod = tod || ymd(new Date());
   const a = jvAjoute(tod, -(jours - 1)), r0 = jvAjoute(a, -28), dans = j => j >= a && j <= tod, avant = j => j >= r0 && j < a, detail = jours <= 14;
   const out = { periode: `${jours} derniers jours, du ${a} au ${tod}`, reference: "ses 4 semaines d'avant", manque: [] };
+  const rate = new Set(jvSanteRate(d).map(([k]) => k));
+  if (rate.size) out.manque.push(`${JV_SANTE_BLOQUE} (lecture ratée : ${[...rate].map(k => JV_SANTE_TYPES[k] || k).join(", ")}). Ni la montre ni la balance ne sont en cause.`);
+  const dern = (LS.get(JV_SANTE_ETAT, null) || {}).dern || {};
+  if (Object.values(dern).some(Boolean)) out.derniere_donnee = dern;
   const N = jvSanteNuits(d), np = N.filter(n => dans(n.jour)), nr = N.filter(n => avant(n.jour));
   if (np.length) {
     const couch = np.map(n => { const m = jvMinDuJour(n.debut); return m < 720 ? m + 1440 : m; }), mc = jvMoy(couch), ph = np.filter(n => n.phases);
@@ -7849,7 +7915,7 @@ function jvSanteResume(d, jours, tod){
     };
     if (ph.length) { const t = ph.reduce((s, n) => s + n.dort, 0); out.sommeil.profond_pct = Math.round(100 * ph.reduce((s, n) => s + n.profond, 0) / t); out.sommeil.paradoxal_pct = Math.round(100 * ph.reduce((s, n) => s + n.paradoxal, 0) / t); }
     if (detail) out.sommeil.detail = np.map(n => ({ nuit_du: jvAjoute(n.jour, -1), sommeil: jvDuree(n.dort), coucher: jvHeureTxt(jvMinDuJour(n.debut)), lever: jvHeureTxt(jvMinDuJour(n.fin)), eveil: jvDuree(n.eveil), ...(n.phases ? { profond: jvDuree(n.profond), paradoxal: jvDuree(n.paradoxal) } : {}) }));
-  } else out.manque.push("aucune nuit sur la période : montre portée la nuit, et Health Connect activé dans Garmin Connect ?");
+  } else if (!rate.has("sommeil")) out.manque.push("aucune nuit sur la période : montre portée la nuit, et Health Connect activé dans Garmin Connect ?");
   const P = jvSantePouls(d, N), pp = P.v.filter(x => dans(x.jour)), pr = P.v.filter(x => avant(x.jour));
   if (pp.length) {
     const hi = pp.reduce((m, x) => x.bpm > m.bpm ? x : m, pp[0]);
@@ -7863,14 +7929,14 @@ function jvSanteResume(d, jours, tod){
     if (detail) out.pas.detail = sp.map(x => `${x.d} : ${x.n}`);
   }
   const E = ((d && d.seances) || []).filter(s => dans(ymd(new Date(s.debut))));
-  out.seances = E.length ? { nombre: E.length, minutes: Math.round(E.reduce((s, x) => s + (x.fin - x.debut) / 60000, 0)), liste: E.slice(-15).map(s => `${ymd(new Date(s.debut))} · ${s.titre || s.type} · ${jvDuree((s.fin - s.debut) / 60000)}`) } : "aucune séance enregistrée";
+  out.seances = E.length ? { nombre: E.length, minutes: Math.round(E.reduce((s, x) => s + (x.fin - x.debut) / 60000, 0)), liste: E.slice(-15).map(s => `${ymd(new Date(s.debut))} · ${s.titre || s.type} · ${jvDuree((s.fin - s.debut) / 60000)}`) } : rate.has("seances") ? "lecture ratée" : "aucune séance enregistrée";
   const W = jvSantePoids(d), wp = W.filter(x => dans(x.jour));
   if (wp.length) {
     const p0 = wp[0], p1 = wp[wp.length - 1], kgs = wp.map(x => x.kg), m7 = W.filter(x => x.jour > jvAjoute(tod, -7)).map(x => x.kg), m14 = W.filter(x => x.jour > jvAjoute(tod, -14) && x.jour <= jvAjoute(tod, -7)).map(x => x.kg);
     out.poids = { pesees: wp.length, premiere: `${jvKg(p0.kg)} kg (${p0.jour})`, derniere: `${jvKg(p1.kg)} kg (${p1.jour})`, variation_kg: Math.round((p1.kg - p0.kg) * 10) / 10, plus_bas: jvKg(Math.min(...kgs)) + " kg", plus_haut: jvKg(Math.max(...kgs)) + " kg",
       moyenne_7_derniers_jours: m7.length ? jvKg(jvMoy(m7)) + " kg" : null, moyenne_7_jours_d_avant: m14.length ? jvKg(jvMoy(m14)) + " kg" : null, note: "le poids d'un seul jour varie de 1 à 2 kg (eau, repas) : seules les moyennes comptent" };
     if (jours > 28) { const sem = new Map(); wp.forEach(x => { const k = jvAjoute(x.jour, -((new Date(x.jour + "T12:00").getDay() + 6) % 7)); (sem.get(k) || sem.set(k, []).get(k)).push(x.kg); }); out.poids.par_semaine = [...sem].slice(-53).map(([k, v]) => `semaine du ${k} : ${jvKg(jvMoy(v))} kg`); }
-  } else out.manque.push("aucune pesée sur la période : Health Connect activé dans l'appli Withings ?");
+  } else if (!rate.has("poids")) out.manque.push("aucune pesée sur la période : Health Connect activé dans l'appli Withings ?");
   for (const [k, v] of Object.entries((d && d.manque) || {})) if (v === "refus") out.manque.push(`${k} : accès non autorisé dans Health Connect`);
   if (jours > 30 && !((d && d.perms) || []).includes("HEALTH_DATA_HISTORY")) out.manque.push("historique limité : au-delà de 30 jours avant l'autorisation, Health Connect ne donne rien");
   if (!out.manque.length) delete out.manque;
@@ -7880,8 +7946,8 @@ const JV_SANTE_TOOLS = [{ name: "sante_bilan", description: "Ses données de san
 async function toolSanteBilan(x){
   const jours = Math.max(3, Math.min(365, Math.round(+(x && x.jours) || 7)));
   if (!jvSanteOn()) return { erreur: "santé pas encore reliée : réglages de " + jvNom() + ", section Santé" };
-  const d = await jvSanteLire(Math.max(35, jours + 29));
-  if (!d) return { erreur: (await jvNative()) < JV_SANTE_NATIF ? "il faut la nouvelle version de l'appli" : "Health Connect ne répond pas pour l'instant" };
+  const d = await jvSanteLire(Math.max(36, jours + 29));
+  if (!d) return { erreur: (await jvNative()) < JV_SANTE_NATIF ? "il faut la nouvelle version de l'appli" : JV_SANTE_BLOQUE };
   return jvSanteResume(d, jours);
 }
 JV_LOCAL.sante_bilan = toolSanteBilan;
@@ -7889,12 +7955,14 @@ JV_ATTENTE.sante_bilan = "je regarde ta montre…";
 /* en une ligne, pour les réglages */
 function jvSanteCourt(d){
   const tod = ymd(new Date()), N = jvSanteNuits(d), n = N[N.length - 1], W = jvSantePoids(d), w = W[W.length - 1], pas = ((d && d.pas) || []).find(x => x.d === jvAjoute(tod, -1)), L = [];
+  const rate = new Set(jvSanteRate(d).map(([k]) => k));
   if (n) L.push(`dernière nuit ${jvDuree(n.dort)}${n.jour === tod ? "" : " (" + jvJourTxt(n.jour) + ")"}`);
   if (pas) L.push(`${pas.n.toLocaleString("fr-FR")} pas hier`);
   if (w) L.push(`dernière pesée ${jvKg(w.kg)} kg (${jvJourTxt(w.jour)})`);
   const aide = [];
-  if (!N.length) aide.push("aucune nuit trouvée : dans Garmin Connect, active Health Connect (Paramètres > Partenaires connectés)");
-  if (!W.length) aide.push("aucune pesée : active Health Connect dans l'appli Withings");
+  if (rate.size) aide.push(`${JV_SANTE_BLOQUE} (${[...rate].map(k => JV_SANTE_TYPES[k] || k).join(", ")})`);
+  if (!N.length && !rate.has("sommeil")) aide.push("aucune nuit trouvée : dans Garmin Connect, active Health Connect (Paramètres > Partenaires connectés)");
+  if (!W.length && !rate.has("poids")) aide.push("aucune pesée : active Health Connect dans l'appli Withings");
   if (Object.values((d && d.manque) || {}).includes("refus")) aide.push("des accès manquent : touche « autorisations »");
   return (L.length ? "Relié ✓ · " + L.join(" · ") : "Relié ✓") + (aide.length ? ". " + aide.join(". ") + "." : "");
 }
@@ -8738,7 +8806,7 @@ JV_RACCOURCIS.push(
 const JV_FC_MODEL = "claude-haiku-5-5";
 const JV_PROCHE_CATS = ["famille", "ami", "golf", "travail", "quotidien", "autre"];
 function jvProches(){ return [...MEM.items.values()].filter(i => i && i.pe && i.pe.nom); }
-function jvProcheTxt(pe){ return `${pe.nom}${pe.surnom ? ` (« ${pe.surnom} »)` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }
+function jvProcheTxt(pe){ return `${pe.nom}${jvSurnoms(pe).length ? ` (${jvSurnoms(pe).map(s => `« ${s} »`).join(", ")})` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }
 function jvProcheTrouve(n){
   const k = busKey(n); if (!k) return null; const L = jvProches(), p1 = s => busKey(s || "").split(" ")[0];
   return L.find(i => busKey(i.pe.nom) === k || busKey(i.pe.surnom || "") === k || (i.pe.alias || []).some(a => busKey(a) === k))
@@ -8766,14 +8834,16 @@ async function jvProcheApply(x){
   const prend = (k, v, n) => { v = String(v == null ? "" : v).trim().slice(0, n); if (v) pe[k] = v; };
   // « Juju » ou « Julie » complète la fiche de Julie Martin sans la renommer ; « Julie Martin » complète celle de « Julie »
   pe.nom = !old ? nom : nom.length > old.pe.nom.length && busKey(nom).includes(busKey(old.pe.nom).split(" ")[0]) ? nom : old.pe.nom;
-  prend("surnom", x.surnom, 40); prend("lien", x.lien, 80);
+  const surs = String(x.surnom || "").split(/[,;]/).map(v => v.trim().slice(0, 40)).filter(Boolean), avant = pe.surnom;
+  if (surs[0]) pe.surnom = surs[0];
+  prend("lien", x.lien, 80);
   { const deja = new Set([busKey(pe.nom), busKey(pe.surnom || "")]), al = [];
-    [...(pe.alias || []), String(x.aussi || "").trim().slice(0, 60), cible].forEach(a => { const k = busKey(a); if (k && !deja.has(k)) { deja.add(k); al.push(a); } });
-    if (al.length) pe.alias = al.slice(-6); } prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
+    [...(pe.alias || []), avant, ...surs.slice(1), String(x.aussi || "").trim().slice(0, 60), cible].forEach(a => { const k = busKey(a); if (k && !deja.has(k)) { deja.add(k); al.push(a); } });
+    if (al.length) pe.alias = al.slice(-8); } prend("notes", [pe.notes, x.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" ; "), 300);
   if (JV_PROCHE_CATS.includes(x.categorie)) pe.cat = x.categorie;
   const tel = String(x.telephone || "").replace(/[^\d+]/g, ""); if (tel.length >= 8) pe.tel = tel;
   const a = jvAnnivLit(x.anniversaire); if (a && a.j >= 1 && a.j <= 31 && a.m >= 1 && a.m <= 12) pe.anniv = `${a.j} ${JV_MOIS[a.m - 1]}`;
-  const an = a ? { nom: pe.surnom || pe.nom, j: a.j, m: a.m } : old && old.an ? old.an : null;
+  const an = a ? { nom: pe.nom, j: a.j, m: a.m } : old && old.an ? old.an : null;
   const row = { t: jvProcheTxt(pe), d: x.espace === "pro" || pe.cat === "travail" ? "pro" : "perso", pin: old ? !!old.p : !!x.pin, pe };
   if (an) row.an = an;
   if (old) await memForget([old.id]);
@@ -8807,7 +8877,7 @@ function jvFcCible(txt){
   return L.map(o => o.w);
 }
 function jvProchesListe(max){
-  return jvProches().slice(0, max || 60).map(i => `${i.pe.surnom ? i.pe.surnom + " = " : ""}${i.pe.nom} (${i.pe.lien || i.pe.cat || "proche"}${i.pe.tel ? ", tél. connu" : ""}${i.pe.anniv ? ", anniversaire " + i.pe.anniv : ""})`).join("\n");
+  return jvProches().slice(0, max || 60).map(i => `${jvSurnoms(i.pe).length ? jvSurnoms(i.pe).join(", ") + " = " : ""}${i.pe.nom} (${i.pe.lien || i.pe.cat || "proche"}${i.pe.tel ? ", tél. connu" : ""}${i.pe.anniv ? ", anniversaire " + i.pe.anniv : ""})`).join("\n");
 }
 /* l'entretien : une question à la fois, Haiku, une fiche par personne ; « on arrête » pour finir */
 const JV_FC = { on: false, from: 0, at: 0, n: 0 };
@@ -8848,7 +8918,7 @@ const JV_PROCHE_TOOLS = [
 const JV_FC_TOOLS = JV_PROCHE_TOOLS.concat([{ name: "fin_entretien", description: "Termine l'entretien « Faisons connaissance » quand il veut arrêter.", input_schema: { type: "object", properties: {} } }]);
 JV_LOCAL.chercher_contact = async x => {
   if (!NATIVE) return { erreur: "seulement dans l'appli Android" };
-  const q = String((x && x.nom) || "").trim().split(/\s+/)[0]; if (q.length < 2) return { erreur: "nom trop court" };
+  const q = String(jvCanonNom(String((x && x.nom) || "").trim()) || "").split(/\s+/)[0]; if (q.length < 2) return { erreur: "nom trop court" };
   const r = await tn("searchContacts", { q }), L = ((r && r.contacts) || []).filter(c => c.phones && c.phones.length).slice(0, 5);
   return L.length ? { contacts: L.map(c => ({ nom: c.name, telephone: c.phones[0] })) } : { contacts: [], remarque: "personne de ce nom dans ses contacts" };
 };
@@ -8862,14 +8932,14 @@ function paintProches(){
   const box = $("cvProches"); if (!box) return;
   const L = jvProches().sort((a, b) => (JV_PROCHE_CATS.indexOf(a.pe.cat) - JV_PROCHE_CATS.indexOf(b.pe.cat)) || a.pe.nom.localeCompare(b.pe.nom));
   box.innerHTML = `<div class="foot" style="margin-top:4px"><p class="small" style="margin:0;flex:1;min-width:0">${L.length ? `${L.length} fiche${L.length > 1 ? "s" : ""}.` : "Aucune fiche pour l'instant."} Le plus simple : un entretien à la voix, une question à la fois.</p><button class="ok" id="cvFcGo">faire connaissance</button></div>`
-    + (L.length ? L.map(i => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1;min-width:0"><div class="tt" style="font-size:15.5px">${esc(i.pe.nom)}${i.pe.surnom ? ` <span style="color:var(--mut)">« ${esc(i.pe.surnom)} »</span>` : ""}</div><div class="sub">${esc([i.pe.lien || i.pe.cat, i.pe.tel, i.pe.anniv ? "anniv. " + i.pe.anniv : "", i.pe.notes].filter(Boolean).join(" · "))}</div><div class="sub" style="margin-top:4px"><button data-pre="${i.id}">modifier</button> <button data-prd="${i.id}" style="margin-left:14px">oublier</button></div></div></div>`).join("") : "")
+    + (L.length ? L.map(i => `<div class="it" style="padding:9px 0"><span class="dot" style="opacity:.6"></span><div class="tx" style="flex:1;min-width:0"><div class="tt" style="font-size:15.5px">${esc(i.pe.nom)}${jvSurnoms(i.pe).length ? ` <span style="color:var(--mut)">« ${esc(jvSurnoms(i.pe).join(", "))} »</span>` : ""}</div><div class="sub">${esc([i.pe.lien || i.pe.cat, i.pe.tel, i.pe.anniv ? "anniv. " + i.pe.anniv : "", i.pe.notes].filter(Boolean).join(" · "))}</div><div class="sub" style="margin-top:4px"><button data-pre="${i.id}">modifier</button> <button data-prd="${i.id}" style="margin-left:14px">oublier</button></div></div></div>`).join("") : "")
     + `<div class="lab" style="margin-top:14px">${JV_PR_EDIT ? "Modifier la fiche" : "Ajouter un proche"}</div>
-      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnom (comment tu l'appelles)" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour toi (ex. ma sœur aînée)" style="margin-top:6px">
+      <input id="cvPrNom" placeholder="nom (ex. Julie Martin)"><input id="cvPrSur" placeholder="surnoms, séparés par des virgules" style="margin-top:6px"><input id="cvPrLien" placeholder="qui c'est pour toi (ex. ma sœur aînée)" style="margin-top:6px">
       <div class="two"><div><input id="cvPrTel" placeholder="téléphone" inputmode="tel" style="margin-top:6px"></div><div><input id="cvPrAn" placeholder="anniversaire (JJ/MM)" style="margin-top:6px"></div></div>
       <select id="cvPrCat" style="margin-top:6px">${JV_PROCHE_CATS.map(c => `<option value="${c}">${c}</option>`).join("")}</select>
       <div class="foot" style="margin-top:10px"><div class="l">${NATIVE ? '<button id="cvPrPick">depuis mes contacts</button>' : ""}${JV_PR_EDIT ? '<button id="cvPrNo">annuler</button>' : ""}</div><button class="ok" id="cvPrOk">${JV_PR_EDIT ? "enregistrer" : "ajouter"}</button></div>`;
   const e = JV_PR_EDIT && MEM.items.get(JV_PR_EDIT);
-  if (e && e.pe) { $("cvPrNom").value = e.pe.nom || ""; $("cvPrSur").value = e.pe.surnom || ""; $("cvPrLien").value = e.pe.lien || ""; $("cvPrTel").value = e.pe.tel || ""; $("cvPrAn").value = e.an ? `${pad(e.an.j)}/${pad(e.an.m)}` : ""; $("cvPrCat").value = e.pe.cat || "autre"; }
+  if (e && e.pe) { $("cvPrNom").value = e.pe.nom || ""; $("cvPrSur").value = jvSurnoms(e.pe).join(", "); $("cvPrLien").value = e.pe.lien || ""; $("cvPrTel").value = e.pe.tel || ""; $("cvPrAn").value = e.an ? `${pad(e.an.j)}/${pad(e.an.m)}` : ""; $("cvPrCat").value = e.pe.cat || "autre"; }
   $("cvFcGo").onclick = () => jvFcLance();
   box.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { JV_PR_EDIT = b.dataset.pre; paintProches(); try { $("cvPrNom").focus(); } catch (er) {} });
   box.querySelectorAll("[data-prd]").forEach(b => b.onclick = () => { if (b.dataset.sure) memForget([b.dataset.prd]).then(paintProches); else { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; } });
@@ -9279,6 +9349,7 @@ function jvBulleLigne(v, i){
   const chip = (t, non) => `<span class="b-chip${non ? " non" : ""}">${non ? "" : JV_BULLE_COCHE}${esc(t)}</span>`;
   const annule = cvUndoBtn(v, i) ? `<button data-bundo="${i}">annuler</button>` : "";
   if (v.k === "maison") return v.st ? `<div class="b-l">${chip(v.st === "ok" ? "Confirmé" : v.st === "exp" ? "Expiré" : "Laissé de côté", v.st !== "ok")}</div>` : `<div class="b-l"><div class="b-prop"><small>Maison</small>${esc(String(v.t).slice(0, 220))}</div><button class="y" data-bok="${i}">Confirmer</button><button class="g" data-bno="${i}">Non</button></div>`;   // lot F
+  if (v.k === "choix") return v.st ? `<div class="b-l">${chip(JV_CHOIX_FAIT[v.st])}</div>` : `<div class="b-l"><div class="b-prop"><small>Le veilleur · à trancher</small></div>${JV_CHOIX.map(c => `<button class="y" data-bvch="${c[0]}" data-bi="${i}">${c[1]}</button>`).join("")}</div>`;
   if (v.st === "non") return `<div class="b-l">${chip(v.k === "pressent" ? "à côté · noté" : v.auto ? "annulé" : "laissé de côté", true)}</div>`;
   if (v.st) {
     const lab = v.k === "rappel" ? (v.rdv ? "Rendez-vous ajouté" : "Rappel posé") + (q ? " · " + q : "")
@@ -9314,6 +9385,7 @@ async function jvBulleClic(e){
     if (d.bok) await cvDecide(+d.bok, true);
     else if (d.bno) await cvDecide(+d.bno, false);
     else if (d.bvtc) await cvDecide(+d.bvtc, d.app);
+    else if (d.bvch) await cvDecide(+d.bi, d.bvch);
     else if (d.bundo) await cvUndo(+d.bundo);
     else if (d.bwaze) { const v = JV.view[+d.bwaze]; if (v && v.lieu) jvWaze(v.lieu); }
     else if (d.brejoue) { if (B) { try { jvVoixDebut(); hush(); } catch (er) {} speak(jvPourVoix(B.ph.join(" "))); } return; }
@@ -9435,6 +9507,10 @@ function cvPaint(){
     if (v.r === "e") return `<div class="cv-m a cv-e">${esc(v.t)}${v.retry ? ` <button data-retry="${i}">réessayer</button>` : ""}</div>`;
     if (v.k === "maison" && typeof haCarte === "function") return haCarte(v, i);   // lot F
     if (v.k === "carnet" && typeof jhCarte === "function") return jhCarte(v, i);   // v148 : le carnet de blagues
+    if (v.k === "choix") {
+      const act = v.st ? `<div class="act">${JV_CHOIX_FAIT[v.st]} ✓</div>` : `<div class="act">${JV_CHOIX.map(c => `<button data-vch="${c[0]}" data-i="${i}">${c[1]}</button>`).join("")}</div>`;
+      return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">Le veilleur · à trancher</div><div>${esc(v.t)}</div>${act}</div>`;
+    }
     if (v.k === "pressent") {   // lot 36 : le pressentiment du veilleur
       const act = v.st === "ok" ? `<div class="act">bien vu, noté ✓</div>` : v.st === "non" ? `<div class="act">à côté, noté</div>` : `<div class="act"><button data-no="${i}">à côté</button><button class="y" data-ok="${i}">bien vu</button></div>`;
       return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">Le veilleur · pressentiment du jour</div><div>${esc(jvSansEmo(v.t))}</div>${act}</div>`;
@@ -9475,6 +9551,7 @@ function cvPaint(){
   L.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => cvDecide(+b.dataset.ok, true));
   L.querySelectorAll("[data-no]").forEach(b => b.onclick = () => cvDecide(+b.dataset.no, false));
   L.querySelectorAll("[data-vtc]").forEach(b => b.onclick = () => cvDecide(+b.dataset.vtc, b.dataset.app));
+  L.querySelectorAll("[data-vch]").forEach(b => b.onclick = () => cvDecide(+b.dataset.i, b.dataset.vch));
   L.querySelectorAll("[data-waze]").forEach(b => b.onclick = () => jvWaze(b.dataset.waze));
   L.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => cvUndo(+b.dataset.undo));
   L.querySelectorAll("[data-retry]").forEach(b => b.onclick = () => { const v = JV.view[+b.dataset.retry]; JV.view.splice(+b.dataset.retry, 1); const u = JV.view.length && JV.view[JV.view.length - 1]; if (u && u.r === "u" && u.t === v.retry) JV.view.pop(); cvSend(v.retry); });
@@ -9631,7 +9708,7 @@ const JV_CADEAU_TOOLS = [
     input_schema: { type: "object", properties: { personne: { type: "string" } } } }
 ];
 const jvIdees = () => [...MEM.items.values()].filter(m => m.cad && m.cad.nom && m.cad.idee).map(m => ({ id: m.id, nom: m.cad.nom, idee: m.cad.idee }));
-const jvMemePers = (a, b) => { const x = busKey(a).split(" ")[0], y = busKey(b).split(" ")[0]; return !!x && x === y; };
+const jvMemePers = (a, b) => { const x = busKey(jvCanonNom(a)).split(" ")[0], y = busKey(jvCanonNom(b)).split(" ")[0]; return !!x && x === y; };
 function jvIdeesPour(nom){ try { return jvIdees().filter(c => jvMemePers(c.nom, nom)); } catch (e) { return []; } }
 async function toolCadeauNoter(x){
   const nom = String((x && x.personne) || "").trim().replace(/^(?:à|a|pour)\s+/i, "").slice(0, 40), idee = String((x && x.idee) || "").trim().slice(0, 120);
@@ -9768,7 +9845,7 @@ async function paintSante(){
   if ((await jvNative()) < JV_SANTE_NATIF) { st.textContent = "Installe la nouvelle version de l'appli (réglages) pour que je lise ta montre."; return; }
   if (JV_SANTE_MEM) { st.textContent = jvSanteCourt(JV_SANTE_MEM.d); return; }
   st.textContent = "je regarde…";
-  const d = await jvSanteLire(35); st.textContent = d ? jvSanteCourt(d) : "Health Connect ne répond pas pour l'instant.";
+  const d = await jvSanteLire(36); st.textContent = d ? jvSanteCourt(d) : JV_SANTE_BLOQUE + ".";
 }
 async function jvSanteRelier(){
   if (!NATIVE) return;
@@ -9779,8 +9856,8 @@ async function jvSanteRelier(){
   if (p.length < 7) { const r = await tn("santeDemander"); if (r && r.perms) p = r.perms; }
   if (!p.length) { toast("aucun accès accordé : touche « autorisations » pour choisir dans Health Connect", "", null, 8000); $("cvSanteGerer").style.display = ""; return; }
   CFG.jvSante = true; saveCfg(); JV_SANTE_MEM = null;
-  const d = await jvSanteLire(35, true);
-  toast(d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : active Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
+  const d = await jvSanteLire(36, true);
+  toast(!d || jvSanteRate(d).length ? JV_SANTE_BLOQUE : d && (d.nuits.length || (d.poids || []).length) ? "montre et balance reliées ✓" : "relié ✓ · rien à lire pour l'instant : active Health Connect dans Garmin Connect et dans Withings", "", null, 8000);
   paintSante(); jvSantePrep(true).catch(() => {});
 }
 $("cvSanteGo").onclick = () => { if (jvSanteOn()) { JV_SANTE_MEM = null; paintSante(); jvSantePrep(true).catch(() => {}); } else jvSanteRelier(); };
@@ -9788,7 +9865,7 @@ $("cvSanteGerer").onclick = () => { JV_SANTE_MEM = null; tn("santeGerer"); };
 $("cvSanteOff").onclick = () => {
   const b = $("cvSanteOff"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; b.style.color = "var(--u3)"; return; }
   delete b.dataset.sure; b.textContent = "couper"; b.style.color = "";
-  CFG.jvSante = false; saveCfg(); JV_SANTE_MEM = null; LS.set("copilote_sante_brief", null); LS.set("copilote_sante_vu", {});
+  CFG.jvSante = false; saveCfg(); JV_SANTE_MEM = null; LS.set("copilote_sante_brief", null); LS.set("copilote_sante_vu", {}); LS.set(JV_SANTE_ETAT, null); LS.set(JV_SANTE_FC, {});
   try { schedulePushSync(); } catch (e) {}
   paintSante(); toast("santé coupée : je ne lis plus rien · l'accès lui-même se retire dans Health Connect", "", null, 7000);
 };
@@ -10442,6 +10519,25 @@ function jvTriSuite(){
   for (let i = JV.view.length - 2; i >= 0; i--) { const v = JV.view[i]; if (v.r === "u") return null; if (v.r === "a") return /\?\s*\**\s*$/.test(String(v.t || "")) ? d.ag : null; }
   return null;
 }
+/* une suite simple (acquiescement, question courte sur ses tâches ou son agenda, chose à noter) : le secrétaire suffit, avec le même fil.
+   Émotion, conseil, plusieurs étapes, « à fond », outil qu'il n'a pas, ou le moindre doute : le majordome. */
+const JV_SUITE_MERCI = /^(?:(?:ok|oui|non) )?(?:merci(?: beaucoup| bien)?|parfait|super|tres bien|nickel|top|genial|c est bon|ca marche|entendu)(?: (?:merci|nestor|jarvis))?$/;
+const JV_SUITE_OUI = /^(?:oui|ouais|non|ok|d accord|vas y|oui vas y|oui merci|non merci|pas la peine|laisse tomber)$/;
+const JV_SUITE_RANGE = /\b(?:note|noter|ajoute|ajouter|rappel|rappelle|tache|agenda|liste|coche|deplace|reporte|programme|reveil|minuteur)\b/;   // ce que proposait sa question
+const JV_SUITE_LOURD = /\b(?:mail|mails|courriel|message|messages|texto|sms|envoie|envoyer|envoi|reponds|repondre|redige|ecris|brief|bilan|analyse|conseil|conseilles|avis|penses|cherche|recherche|web|internet|chauffage|lampe|lumiere|sante|sommeil|pourquoi|comment|explique|compare|aide|aider|parler|puis|ensuite|et aussi|a fond|reflechis|reflechir)\b/;
+const jvGrave = n => JV_TRI.emo.test(n) || JV_TRI.conseil.test(n) || (typeof JV_FOND_RX !== "undefined" && JV_FOND_RX.test(n));
+function jvSuiteSimple(text){
+  const d = JV_ROUTE_DER; if (!d || d.lourd || Date.now() - d.at > 3 * 60000 || !jvAgentActif("secretaire")) return false;
+  const n = jvNorm34(text), mots = n ? n.split(" ").length : 0;
+  if (!n || mots > 10 || jvGrave(n) || JV_SUITE_LOURD.test(n)) return false;
+  if (JV_SUITE_MERCI.test(n)) return true;
+  let q = ""; for (let i = JV.view.length - 1; i >= 0; i--) if (JV.view[i].r === "a") { q = String(JV.view[i].t || ""); break; }
+  if (!/\?\s*\**\s*$/.test(q)) return false;
+  const qn = jvNorm34(q);
+  if (JV_SUITE_OUI.test(n)) return JV_SUITE_RANGE.test(qn) && !JV_SUITE_LOURD.test(qn);
+  const T = jvTriLocal(text); if (T.spe || T.sig.includes("action") || T.sig.includes("lien")) return false;
+  return JV_TRI.agenda.test(n) || (T.s >= 3 && T.q === 0);
+}
 const JV_TRI_SYS = () => "Tu tries une demande dictée à un assistant personnel. Réponds par une seule lettre, sans rien d'autre :\n"
   + "S : une chose à noter ou à gérer dans ses listes (tâche, rappel, rendez-vous, agenda, courses, mémo, « c'est fait », correction d'une tâche, ce qu'il a de prévu)\n"
   + Object.keys(JV_TRI_PLUS).filter(jvAgentActif).map(k => JV_TRI_PLUS[k].lettre + " : " + JV_TRI_PLUS[k].sys + "\n").join("")
@@ -10471,8 +10567,11 @@ async function jvAiguillage(text, opt){
   if (CFG.jvAiguille === false) { k = "majordome"; pq = "aiguilleur coupé"; }
   else if (/^(?:Mon brief du jour|Faisons connaissance)/i.test(String(text || ""))) { k = "majordome"; pq = "rituel"; }
   else {
-    const st = jvTriSuite();
-    if (st) { k = st; pq = "suite"; }
+    let st = jvTriSuite(); const der = JV_ROUTE_DER;
+    if (st && der && der.de) st = der.de;   // la suite simple d'un échange du majordome : il le reprend dès que ça se complique
+    if ((st === "majordome" || (!st && der && der.ag === "majordome" && JV_SUITE_MERCI.test(jvNorm34(text)))) && jvSuiteSimple(text)) { k = "secretaire"; pq = "suite simple"; }
+    else if (st && jvGrave(jvNorm34(text))) { k = "majordome"; pq = "suite"; }
+    else if (st) { k = st; pq = "suite"; }
     else {
       const T = jvTriLocal(text), d = jvTriDecide(T);
       if (d.ag) { k = d.ag; pq = "local"; }
@@ -10481,8 +10580,11 @@ async function jvAiguillage(text, opt){
     }
   }
   if (!k || !jvAgentActif(k)) { k = "majordome"; pq = pq || "repli"; }
+  const prec = JV_ROUTE_DER;
   JV_ROUTE = jvAgent(k, pq, Date.now() - t0);
   JV_ROUTE_DER = { ag: JV_ROUTE.ag, at: Date.now() };
+  if (pq === "suite simple") JV_ROUTE_DER.de = "majordome";
+  if (jvGrave(jvNorm34(text)) || (pq === "suite" && prec && prec.lourd)) JV_ROUTE_DER.lourd = true;
   return JV_ROUTE;
 }
 
@@ -10619,7 +10721,7 @@ async function jvRapportTech(jours){
   const L = [], d0 = new Date(dep), j = x => x.toLocaleDateString("fr-FR");
   L.push("NESTOR · RAPPORT TECHNIQUE", `Du ${j(d0)} au ${j(new Date())} (${jours} jours) · généré le ${jvDt34(now)}`,
     `Nestor v${TEMPO_BUILD}${inf && inf.versionName ? " · appli " + inf.versionName : ""}${inf && inf.native ? " · natif " + inf.native : ""}`,
-    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune donnée de santé.", "");
+    "Mesures prises sur le téléphone. Seulement des comptes, horaires, applis et longueurs : aucun texte de ses messages, de ses phrases ni des réponses, aucune valeur de santé. Les personnes sont notées « contact 1 », les tâches « tâche 1 ».", "");
   // 1. volume
   const agK = e => e.ag || "avant le lot 34", parAg = jvCompte(C, agK), usdAg = {}; C.forEach(e => { usdAg[agK(e)] = (usdAg[agK(e)] || 0) + (e.usd || 0); });
   const pq = jvCompte(C.filter(e => e.ag !== "entretien"), e => e.pq || "avant le lot 34");
@@ -10785,10 +10887,41 @@ const jvVeilOn = () => CFG.jvVeilleur !== false && !!CFG.key;
 function jvVeil(){ const v = LS.get(JV_VEIL_LS, null) || {}; v.w = v.w || {}; v.hist = Array.isArray(v.hist) ? v.hist : []; return v; }
 const jvVeilJour = () => { const v = jvVeil(), j = ymd(new Date()); return v.hist.slice().reverse().find(h => h.j === j) || null; };
 const jvVeilCle = t => jvNorm34(t).split(" ").filter(w => w.length > 2 && !/^(?:les|des|une|pour|avec|dans|sur|chez|aux|est|pas)$/.test(w)).slice(0, 3).join(" ");
+/* un même sujet (une tâche) évoqué 3 fois : il ne le répète plus. Il propose une seule fois de trancher, puis se tait 7 jours,
+   sauf vraie échéance à 2 jours ou moins. Rien n'est supprimé sans son geste. */
+const jvVeilTaches = () => ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i) && !i.done && !estConfie(i)).map(i => Object.assign({ sp }, i)));
+function jvVeilTu(i, v){
+  const s = ((v || jvVeil()).suj || {})[i.id], auj = ymd(new Date());
+  return !!s && s.jusque >= auj && !(i.due && i.due >= auj && i.due <= jvAjoute(auj, 2));
+}
+/* de quelle tâche parle la phrase : au moins deux mots de son titre (ou son seul mot) */
+function jvVeilSujet(txt, L){
+  const n = " " + jvNorm34(txt) + " "; let best = null, bn = 0;
+  for (const i of L) {
+    const M = jvNorm34(i.title).split(" ").filter(w => w.length > 3); if (!M.length) continue;
+    const k = M.filter(w => n.includes(" " + w + " ")).length;
+    if (k >= Math.min(2, M.length) && k > bn) { best = i; bn = k; }
+  }
+  return best;
+}
+function jvVeilChoix(j){
+  const v = jvVeil(); v.suj = v.suj || {};
+  for (const i of jvVeilTaches()) {
+    const s = v.suj[i.id];
+    if (s && s.jusque >= j) continue;
+    if (v.hist.filter(h => h.suj === i.id && h.k !== "choix" && (!s || h.j > s.jusque)).length < 3) continue;
+    v.suj[i.id] = { jusque: jvAjoute(j, 7) };
+    if (s) { LS.set(JV_VEIL_LS, v); continue; }   // le choix n'est proposé qu'une fois : ensuite, juste le silence
+    const h = { j, k: "choix", suj: i.id, sp: i.sp, t: `« ${i.title} » revient sans bouger. On lui donne une date ferme, on la découpe, ou on l'abandonne ?`, avis: null, livre: 0 };
+    v.hist = v.hist.filter(x => x.j !== j || x.avis); v.hist.push(h); v.hist = v.hist.slice(-40); LS.set(JV_VEIL_LS, v);
+    return h;
+  }
+  return null;
+}
 async function jvVeilleurSignaux(){
   const now = new Date(), auj = ymd(now), wd = now.getDay(), S = [], j7 = Date.now() - 7 * 864e5, j14 = Date.now() - 14 * 864e5;
   const items = ["perso", "pro"].flatMap(sp => (spaceState(sp).items || []).filter(i => !isMemo(i)).map(i => Object.assign({ sp }, i)));
-  const ouv = items.filter(i => !i.done && !estConfie(i));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
+  const veil = jvVeil(), ouv = items.filter(i => !i.done && !estConfie(i) && !jvVeilTu(i, veil));   // confié = il ne va pas y aller : ni retard, ni charge, ni trajet pour lui
   // tâches repoussées, en retard
   ouv.filter(i => (i.ppN || 0) >= 2).sort((a, b) => (b.ppN || 0) - (a.ppN || 0)).slice(0, 3)
     .forEach(i => S.push({ k: "report", p: 1 + Math.min(5, i.ppN), t: `« ${i.title} » (${i.sp}) repoussée ${i.ppN} fois${i.due ? ", prévue le " + i.due : ""}` }));
@@ -10847,6 +10980,7 @@ async function jvVeilleurNuit(force){
   const v = jvVeil(); if (!force && v.hist.some(h => h.j === j)) return null;
   const essai = LS.get("copilote_veil_essai", null) || {}; if (!force && essai.j === j && (essai.n >= 3 || Date.now() - essai.at < 25 * 60000)) return null;
   if (navigator.onLine === false || cvMonth().usd >= cvCap()) return null;
+  const choix = jvVeilChoix(j); if (choix) { try { jvVeilleurLivre(); } catch (e) {} return choix; }
   LS.set("copilote_veil_essai", { j, n: (essai.j === j ? essai.n || 0 : 0) + 1, at: Date.now() });
   const S = await jvVeilleurSignaux();
   if (!S.length) { v.hist.push({ j, k: "", t: "", rien: 1 }); v.hist = v.hist.slice(-40); LS.set(JV_VEIL_LS, v); return null; }
@@ -10869,6 +11003,8 @@ async function jvVeilleurNuit(force){
   } catch (e) { jvBN("erreur", "veilleur", "pas de réseau", { ag: "veilleur" }); return null; }
   const m = /^\[([a-z]+)\]\s*(.+)$/i.exec(txt);
   const h = /^RIEN\b/i.test(txt) || !m ? { j, k: "", t: "", rien: 1, sig: S.map(s => s.k).join(" ") } : { j, k: JV_VEIL_KINDS[m[1].toLowerCase()] ? m[1].toLowerCase() : S[0].k, t: m[2].trim().slice(0, 400), avis: null, livre: 0, sig: S.map(s => s.k).join(" ") };
+  const sujet = h.t ? jvVeilSujet(h.t, jvVeilTaches()) : null;
+  if (sujet) { h.suj = sujet.id; if (jvVeilTu(sujet)) Object.assign(h, { k: "", t: "", rien: 1 }); }   // il en a reparlé pendant le silence : rien
   const v2 = jvVeil(); v2.hist = v2.hist.filter(x => x.j !== j || x.avis);   // un pressentiment déjà jugé reste dans son histoire
   v2.hist.push(h); v2.hist = v2.hist.slice(-40); LS.set(JV_VEIL_LS, v2);
   try { jvVeilleurLivre(); } catch (e) {}
@@ -10882,7 +11018,7 @@ function jvVeilleurLivre(force){
   if (!force && (document.hidden || JV.busy || JV_BULLE || document.querySelector(".sheet.show") || (typeof listening !== "undefined" && listening))) return false;   // pas par-dessus un écran ouvert
   if (!force && typeof jvBriefOn === "function" && jvBriefOn() && LS.get("copilote_brief", "") !== ymd(n) && n.getHours() < 10) return false;   // après le brief du matin, s'il y en a un
   const v = jvVeil(), x = v.hist.slice().reverse().find(e => e.j === h.j && e.t === h.t); if (x) { x.livre = Date.now(); LS.set(JV_VEIL_LS, v); }
-  const card = { r: "p", k: "pressent", t: h.t, st: "", j: h.j };
+  const card = h.k === "choix" ? { r: "p", k: "choix", t: h.t, st: "", j: h.j, suj: h.suj, sp: h.sp } : { r: "p", k: "pressent", t: h.t, st: "", j: h.j };
   if (cvVisible()) { JV.view.push(card); try { cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {} return true; }
   let B = null; try { B = jvBulle(""); } catch (e) {}   // la bulle d'abord : ses boutons sont ceux des cartes ajoutées après elle
   JV.view.push(card); try { cvSave(); } catch (e) {}
@@ -10927,6 +11063,22 @@ function jvAvisRepond(avis, text, src){
   if (p && p.r === "p" && p.k === "pressent") { if (!p.st) { jvVeilleurAvis(ok ? "bien" : "cote", p.j); p.st = ok ? "ok" : "non"; try { await cvSave(); } catch (e) {} } try { cvPaint(); } catch (e) {} try { if (JV_BULLE) jvBulleActions(JV_BULLE); } catch (e) {} return; }
   return f.apply(this, arguments);
 }; }
+/* ses trois choix : la fiche pour fixer la date, la conversation pour découper, la suppression (avec « annuler ») */
+{ const f = cvDecide; cvDecide = async function(i, ok){
+  const p = JV.view[i];
+  if (!p || p.r !== "p" || p.k !== "choix") return f.apply(this, arguments);
+  if (p.st || !ok) return;
+  if (p.sp !== SPACE) switchSpace(p.sp);
+  const it = (S.items || []).find(x => x.id === p.suj);
+  p.st = it ? ok : "parti"; try { await cvSave(); } catch (e) {} try { cvPaint(); } catch (e) {}
+  if (!it) return;
+  if (ok === "abandon") return deleteItem(it);
+  try { jvBulleFerme(false); } catch (e) {}
+  if (ok === "date") { hide(); openEdit(it); }
+  else { openConv(); cvSend(`Aide-moi à découper « ${it.title} » en petites étapes.`); }
+}; }
+const JV_CHOIX = [["date", "date ferme"], ["decoupe", "découper"], ["abandon", "abandonner"]];
+const JV_CHOIX_FAIT = { date: "date ferme", decoupe: "on la découpe", abandon: "abandonnée", parti: "déjà réglée" };
 /* Nestor sait ce qu'il a pressenti ce matin (s'il en parle) */
 { const f = cvContexte; cvContexte = async function(){
   let c = ""; try { c = await f.apply(this, arguments); } catch (e) { c = ""; }
@@ -13070,12 +13222,12 @@ $("eRaisons").addEventListener("click", e => { const bt = e.target.closest("[dat
       const L = ["", "LOT 75 · LECTURE DES MESSAGES",
         `lecteur : ${lecActif() ? "actif" : CFG.lecOn === false ? "coupé" : "inactif (appli " + (NV || "?") + ", il faut la 41)"} · ${LEC.n} appel(s) aujourd'hui · pile ${LEC.pile.length} · règles ${Object.keys(LEC.regles).length} · retours ${LEC.retours.length} · faits ${LEC.faits || 0}`];
       Object.values(LEC.regles).slice(-12).forEach(r => L.push(`  règle : ${r.g ? "groupe" : "personne"} ${r.nom} → ${[r.quoi, r.sp].filter(Boolean).join(", ")}`));
-      LEC.retours.slice(-10).forEach(r => L.push(`  retour : ${r.k} · ${r.titre}`));
+      LEC.retours.slice(-10).forEach(r => L.push(`  retour : ${r.k} · ${String(r.titre || "").length} car.`));
       if (NATIVE && (NV || 0) >= 41) {
         const a = (await tn("accesEtat")) || {}, d = (await tn("accesDiag")) || {};
         L.push(`accessibilité : ${a.actif ? "active" : "inactive"} · ${a.n || 0} envoi(s) relevé(s) · dernier ${a.dernier ? new Date(a.dernier).toLocaleString("fr-FR") : "jamais"} · relevé de réglage ${d.on ? "en cours" : "coupé"}`);
         ((a.journal || []).slice(-12)).forEach(o => L.push(`  envoi : ${new Date(o.t).toLocaleString("fr-FR")} · ${o.app} · ${o.c} · ${o.k}${o.x ? " · " + String(o.x).length + " car." : ""} · ${o.via}`));
-        ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${o.s}`));
+        ((d.lignes || []).slice(-60)).forEach(o => L.push(`  diag : ${new Date(o.t).toLocaleTimeString("fr-FR")} · ${String(o.s || "").length} car.`));
       }
       t += "\n" + L.join("\n");
     } catch (e) {}
@@ -13850,7 +14002,7 @@ try {
       const s = promScore(), o = promOuv(), E = cielEtoiles(), cpt = k => E.filter(x => x.etat === k).length;
       const L = ["", "LOT 76 · PAROLE, BON MOMENT, FICHE FLASH, CIEL",
         `parole : ${promOn() ? "active" : "coupée"} · ${o.filter(p => p.sens === "lui").length} donnée(s), ${o.filter(p => p.sens === "eux").length} reçue(s) en cours · tenues ce mois ${s.t}/${s.n} · relances prévues ${o.filter(p => p.relA).length}`,
-        `bon moment : ${bmOn() ? "actif" : "coupé"} · agenda ${Object.entries(BM.ev).map(([d, L]) => d.slice(5) + " " + L.length + " bloc(s)").join(", ") || "non lu"} · nuit ${BM.forme && BM.forme.dort != null ? Math.round(BM.forme.dort / 6) / 10 + " h" : "?"} · « dès que j'ai un moment » ${Object.keys(BM.prevu).length}`,
+        `bon moment : ${bmOn() ? "actif" : "coupé"} · agenda ${Object.entries(BM.ev).map(([d, L]) => d.slice(5) + " " + L.length + " bloc(s)").join(", ") || "non lu"} · nuit ${BM.forme && BM.forme.dort != null ? Math.round(BM.forme.dort / 6) / 10 + " h" : "?"} · prévus au prochain moment libre ${Object.keys(BM.prevu).length}`,
         `fiche flash : ${ffOn() ? "active" : "coupée"} · appli ${NV || "?"}${(NV || 0) < 42 ? " (il faut la 42)" : ""} · ${ffDonnees().length} personne(s) préparée(s)`,
         `ciel : ${E.length} étoile(s) · brille ${cpt("brille")} · pâlit ${cpt("pâlit")} · s'endort ${cpt("s'endort")} · ${Object.keys(LIENS.p).length} lien(s) suivis · ${Object.keys(LIENS.ex).length} écarté(s)`];
       t += "\n" + L.join("\n");
@@ -15049,8 +15201,8 @@ function presAutosLis(){
       t += "\n" + ["", "LOT 81 · OÙ EST MONSIEUR",
         `présence ${presOn() ? "active" : presNV() ? "coupée" : "appli < 0.9.22"} · ${presEtatTxt(r)}`,
         `voitures ${C.voitures.length || "auto"} · Wi-Fi ${Object.keys(C.wifis).length} · mouvement ${C.mouv ? "oui" : "non"} · automatismes ${C.autos.length} · zones ${F.length} (rdv ${presRdvs().length})`,
-        `permissions : Bluetooth ${r.permBt ? "oui" : "non"} · activité ${r.permMouv ? "oui" : "non"} · Wi-Fi vu « ${r.wifi ? "oui" : "non"} »`,
-        ...(r.journal || []).slice(-6).map(j => `  ${filHFr(filHM(j.t))} ${j.k} ${j.v || ""}`)].join("\n");
+        `permissions : Bluetooth ${r.permBt ? "oui" : "non"} · activité ${r.permMouv ? "oui" : "non"} · Wi-Fi vu ${r.wifi ? "oui" : "non"}`,
+        ...(r.journal || []).slice(-6).map(j => `  ${filHFr(filHM(j.t))} ${j.k}${j.v ? " · " + String(j.v).length + " car." : ""}`)].join("\n");
     } catch (e) {}
     return t;
   }; }
@@ -22997,6 +23149,193 @@ if (NATIVE) {
     toast(L.length > 1 ? `${L.length} contacts pour ton cerveau ?` : `${L[0][1].nom} dans ton cerveau ?`, "voir", () => show("menu"), 7000);
   }, 20000);
 }
+/* ---------- surnoms : une personne, un vrai prénom, un ou plusieurs surnoms ----------
+   Rangés dans sa fiche « proche » (pe.nom = le vrai prénom, pe.surnom et pe.alias = les autres noms) : dans sa mémoire chiffrée, jamais ailleurs. */
+function jvSurnoms(pe){ return [pe.surnom, ...(pe.alias || [])].filter(Boolean); }
+/* le vrai nom derrière un surnom (anniversaires, idées cadeaux, contacts). Jamais sur une simple ressemblance. */
+function jvCanonNom(nom){
+  let L = []; try { L = jvProches(); } catch (e) { return nom; }
+  const k = busKey(nom || ""); if (!k || !L.length) return nom;
+  const p1 = k.split(" ")[0], a = (i, x) => jvSurnoms(i.pe).some(s => busKey(s) === x);
+  let f = L.find(i => busKey(i.pe.nom) === k || a(i, k)) || L.find(i => a(i, p1));
+  if (!f && k === p1) { const C = L.filter(i => jvSurnoms(i.pe).length && busKey(i.pe.nom).split(" ")[0] === k); if (C.length === 1) f = C[0]; }
+  return f ? f.pe.nom : nom;
+}
+const JV_SUR_STOP = /^(?:quoi|qui|comment|ca|ce|c|il|elle|on|je|tu|quel|quelle|le|la|les|un|une|des|pas|aussi|bien)(?: |$)/;
+const JV_SUR_LIEN = "(?:fille|fils|soeur|sœur|frere|frère|femme|mari|ami|amie|mere|mère|pere|père|copain|copine|collegue|collègue|voisin|voisine|compagne|compagnon)";
+/* « ma fille Léa » → Léa ; « ma fille » seule → la fiche qui porte ce lien, s'il n'y en a qu'une */
+function jvSurNom(s){
+  let t = String(s || "").replace(/[«»"]/g, "").trim().replace(/[,;:]+$/, "");
+  t = t.replace(new RegExp("^(?:ma|mon) (?:petite? |grande? )?" + JV_SUR_LIEN + " (?=\\p{L})", "iu"), "");
+  const l = new RegExp("^(?:ma|mon) (" + JV_SUR_LIEN + ")$", "iu").exec(t);
+  if (l) { const C = jvProches().filter(i => cvNorm(i.pe.lien || "").split(/\W+/).includes(cvNorm(l[1]))); return C.length === 1 ? C[0].pe.nom : ""; }
+  if (!/^\p{L}[\p{L}'’ -]{1,29}$/u.test(t) || t.split(/\s+/).length > 3 || JV_SUR_STOP.test(cvNorm(t))) return "";
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function jvSurnomDemande(text){
+  let t = String(text || "").replace(/[’`]/g, "'").trim(); if (/\?\s*$/.test(t)) return null;
+  t = t.replace(/[.!…]+$/, "").replace(/^(?:(?:nestor|jarvis|au fait|alors|bon|note|retiens|sache|souviens[- ]toi)(?: (?:que|qu'))?[\s,:]+)+/i, "").trim();
+  const des = "(?:de |d'|à |que je donne à )", sur = "(?:surnom|petit nom)";
+  let m;
+  if ((m = new RegExp("^(?:oublie|retire|enl[eè]ve|supprime) le " + sur + " (.+?)(?: (?:de |d')(.+))?$", "i").exec(t)) || (m = new RegExp("^(.+?),? (?:n'est (?:pas|plus)|ce n'est (?:pas|plus)|c'est pas) (?:le|un) " + sur + " " + des + "(.+)$", "i").exec(t))) {
+    const s = jvSurNom(m[1]); return s ? { t: "retire", sur: s } : null;
+  }
+  if ((m = new RegExp("^(.+?),? (?:c'est |c est |est )(?:aussi )?(?:le|un|l'autre) (?:petit )?" + sur + " " + des + "(.+)$", "i").exec(t))) { const s = jvSurNom(m[1]), v = jvSurNom(m[2]); return s && v ? { t: "pose", vrai: v, sur: s } : null; }
+  if ((m = new RegExp("^(?:le |un )?" + sur + " (?:de |d')(.+?),? (?:c'est|c est|est) (.+)$", "i").exec(t))) { const v = jvSurNom(m[1]), s = jvSurNom(m[2]); return s && v ? { t: "pose", vrai: v, sur: s } : null; }
+  if ((m = /^(.+?) et (.+?),? (?:c'est|c est|sont|est)(?: bien)? (?:la m[eê]me|une seule(?: et m[eê]me)?) personne$/i.exec(t))) { const a = jvSurNom(m[1]), b = jvSurNom(m[2]); return a && b ? { t: "meme", a, b } : null; }
+  return null;
+}
+async function jvSurnomPose(vrai, sur){
+  if (!MEM.key) return "Ma mémoire est verrouillée : je ne peux pas le ranger.";
+  const kv = busKey(vrai), ks = busKey(sur); if (!kv || kv === ks) return "Il me faut deux noms différents.";
+  const exact = k => jvProches().find(i => busKey(i.pe.nom) === k || jvSurnoms(i.pe).some(s => busKey(s) === k));
+  const fv = exact(kv) || jvProcheTrouve(vrai), fs = exact(ks), old = fv || fs, autre = fv && fs && fv !== fs ? fs : null;
+  const pe = Object.assign({}, autre ? autre.pe : {}, old ? old.pe : {});
+  const on = old ? busKey(old.pe.nom) : "";
+  pe.nom = on && (on === kv || on.split(" ")[0] === kv) ? old.pe.nom : old && on !== ks && !jvSurnoms(old.pe).some(s => busKey(s) === kv) ? old.pe.nom : vrai;
+  const vus = new Set([busKey(pe.nom), kv]);
+  const L = [sur, ...(old ? jvSurnoms(old.pe) : []), ...(autre ? [...jvSurnoms(autre.pe), autre.pe.nom] : [])].filter(s => { const k = busKey(s); if (!k || vus.has(k)) return false; vus.add(k); return true; });
+  pe.surnom = L[0]; pe.alias = L.slice(1, 8); if (!pe.alias.length) delete pe.alias;
+  const a = (old && old.an) || (autre && autre.an) || jvAnnivLit(pe.anniv);
+  const row = { t: jvProcheTxt(pe), d: old ? old.d : "perso", pin: old ? !!old.p : false, pe };
+  if (a) row.an = { nom: pe.nom, j: a.j, m: a.m };
+  const ids = [old, autre].filter(Boolean).map(i => i.id); if (ids.length) await memForget(ids);
+  await memRememberMany([row], "proches");
+  try { jvSurnomTaches(pe); paintProches(); } catch (e) {}
+  return `C'est noté : ${sur}, c'est ${pe.nom}. Si je me trompe : « ${sur} n'est pas le surnom de ${pe.nom} ».`;
+}
+async function jvSurnomRetire(sur){
+  if (!MEM.key) return "Ma mémoire est verrouillée.";
+  const k = busKey(sur), f = jvProches().find(i => jvSurnoms(i.pe).some(s => busKey(s) === k));
+  if (!f) return "Je n'avais pas ce surnom.";
+  const pe = Object.assign({}, f.pe), L = jvSurnoms(pe).filter(s => busKey(s) !== k);
+  delete pe.surnom; delete pe.alias; if (L[0]) pe.surnom = L[0]; if (L.length > 1) pe.alias = L.slice(1);
+  const row = { t: jvProcheTxt(pe), d: f.d, pin: !!f.p, pe }; if (f.an) row.an = Object.assign({}, f.an, { nom: pe.nom });
+  await memForget([f.id]); await memRememberMany([row], "proches");
+  try { paintProches(); } catch (e) {}
+  return `Retiré : ${sur} n'est plus un surnom de ${pe.nom}.`;
+}
+/* les rappels d'anniversaire déjà créés sous un surnom : repris sous le vrai nom, le double automatique retiré */
+function jvSurnomTaches(pe){
+  const de = jvSurnoms(pe).map(busKey), vers = busKey(pe.nom), cles = new Set(LS.get("copilote_cles", []));
+  const neuve = c => { const p = String(c || "").split("|"); return p[0] === "an" && de.includes(p[1]) ? ["an", vers, p[2], p[3]].join("|") : ""; };
+  const st = SPACE === "perso" ? S : spaceState("perso"), L = st.items || []; let n = 0;
+  for (const it of [...L]) {
+    const k = neuve(it.jvAn); if (!k || it.done) continue;
+    if (L.some(x => x !== it && x.jvAn === k)) L.splice(L.indexOf(it), 1);
+    else { const s = jvSurnoms(pe).find(x => busKey(x) === it.jvAn.split("|")[1]); if (s) it.title = it.title.replace(new RegExp(jvEscRx(s), "i"), pe.nom); it.jvAn = k; }
+    n++;
+  }
+  [...cles].forEach(c => { const k = neuve(c); if (k) cles.add(k); });
+  LS.set("copilote_cles", [...cles].slice(-400));
+  if (n) { LS.set(SKEY("perso"), st); schedulePushSync(); try { render(); } catch (e) {} }
+}
+async function jvSurnomFait(d, text, src){
+  let msg = "";
+  try {
+    if (d.t === "retire") msg = await jvSurnomRetire(d.sur);
+    else if (d.t === "pose") msg = await jvSurnomPose(d.vrai, d.sur);
+    else {   // « la même personne » : le vrai prénom est celui de sa fiche ou de ses contacts, sinon le premier dit
+      const fiche = n => jvProches().some(i => busKey(i.pe.nom).split(" ")[0] === busKey(n)), contact = n => contacts().some(c => busKey(c.name).split(" ")[0] === busKey(n));
+      const inv = !fiche(d.a) && (fiche(d.b) || (!contact(d.a) && contact(d.b)));
+      msg = await jvSurnomPose(inv ? d.b : d.a, inv ? d.a : d.b);
+    }
+  } catch (e) { msg = "Je n'ai pas réussi à le ranger."; }
+  jvNestorDit(text, msg, src);
+}
+{ const f = jvCommandeVoix; jvCommandeVoix = function(text){ const d = jvFcOn() ? null : jvSurnomDemande(text); if (d) { jvSurnomFait(d, String(text).trim(), JV_SRC34 || "voix"); return true; } return f.apply(this, arguments); }; }
+{ const f = cvSend; cvSend = async function(text, opt){ const d = !(opt && (opt.cercle || opt.phrase)) && !JV.busy && !jvFcOn() ? jvSurnomDemande(text) : null; if (d) { await jvSurnomFait(d, String(text).trim(), opt && opt.voix ? "voix" : "texte"); return true; } return f.apply(this, arguments); }; }
+/* deux anniversaires le même jour avec des prénoms proches : une seule question, jamais de fusion tout seul */
+function jvProches2(a, b){
+  const x = busKey(a).split(" ")[0], y = busKey(b).split(" ")[0]; if (x.length < 3 || y.length < 3 || busKey(a) === busKey(b)) return false;
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  if (x.length < 4 || y.length < 4 || x.slice(0, 2) !== y.slice(0, 2)) return false;
+  let p = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) { const c = [i]; for (let j = 1; j <= y.length; j++) c[j] = Math.min(c[j - 1] + 1, p[j] + 1, p[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); p = c; }
+  return p[y.length] <= 2;
+}
+function jvSurnomQuestion(){
+  if (!MEM.key || document.hidden || JV.busy || l1Muet() || (typeof listening !== "undefined" && listening)) return false;
+  const A = jvAnnivs(), vu = LS.get("copilote_surnom_vu", []) || [];
+  for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
+    const a = A[i], b = A[j]; if (a.j !== b.j || a.m !== b.m || !jvProches2(a.nom, b.nom)) continue;
+    const k = [busKey(a.nom), busKey(b.nom)].sort().join("|"); if (vu.includes(k)) continue;
+    LS.set("copilote_surnom_vu", [...vu, k].slice(-40));
+    const msg = `Deux anniversaires le ${jvQuand(a)} : « ${a.nom} » et « ${b.nom} ». La même personne ? Si oui, dis « ${b.nom} c'est le surnom de ${a.nom} » (ou l'inverse). Sinon ne dis rien, je ne redemanderai pas.`;
+    JV.view.push({ r: "a", t: msg }); try { cvSave(); } catch (e) {}
+    if (cvVisible()) cvPaint(); else toast("Une question sur deux anniversaires", "voir", () => openConv(), 12000);
+    return true;
+  }
+  return false;
+}
+setTimeout(() => { try { jvSurnomQuestion(); } catch (e) {} }, 40000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => { try { jvSurnomQuestion(); } catch (e) {} }, 9000); });
+/* ---------- le rapport technique ne porte aucun texte ----------
+   Dernier passage sur le rapport entier, quelles que soient les sections : phrases citées → longueur, personnes → « contact 1 »,
+   groupes → « groupe 1 », chantiers → « chantier 1 », titres de tâches → « tâche 1 », numéros et sujets sensibles retirés.
+   Restent les comptes, les horaires, les applis et les durées. */
+const JV_MQ_GARDE = new Set("nestor jarvis claude haiku sonnet google mistral samsung garmin withings health sante maison waze spotify youtube android netatmo perplexity whatsapp signal messages message gmail outlook voix jour lot mail sms agenda golf tri pro perso".split(" "));
+function jvMqSources(){
+  const P = [], add = (type, noms) => { const L = noms.map(n => String(n || "").trim()).filter(n => n.length >= 2); if (L.length) P.push({ type, noms: L }); };
+  const essai = f => { try { f(); } catch (e) {} };
+  essai(() => jvProches().forEach(i => add("contact", [i.pe.nom, ...jvSurnoms(i.pe)])));
+  essai(() => contacts().forEach(c => add("contact", [c.name])));
+  essai(() => add("contact", [fullName()]));
+  essai(() => hubEquipe().forEach(n => add("contact", [n])));
+  essai(() => Object.values(LS.get("copilote_freq", {}) || {}).forEach(e => add("contact", [e.w])));
+  essai(() => Object.values(LEC.regles).forEach(r => add(r.g ? "groupe" : "contact", [r.nom])));
+  essai(() => LEC.pile.forEach(e => { add(e.g ? "groupe" : "contact", [e.de || e.nom || e.who]); }));
+  essai(() => chantiers().forEach(c => add("chantier", [c.name])));
+  return P;
+}
+function jvMqTitres(){
+  const T = [];
+  try { for (const sp of ["pro", "perso"]) for (const i of (sp === SPACE ? S : spaceState(sp)).items || []) T.push(i.title); } catch (e) {}
+  try { [...(LS.get(JRN_ATT, []) || []), ...[...MEM.jrn.values()].flatMap(o => o.e || [])].forEach(e => T.push(e.x)); } catch (e) {}
+  // un titre d'un seul mot court (« Sport ») abîmerait les libellés du rapport : entre guillemets, il est déjà masqué
+  return [...new Set(T.map(t => String(t || "").trim()).filter(t => t.length >= 12 || (t.length >= 6 && /\s/.test(t))))].sort((a, b) => b.length - a.length);
+}
+function jvMasque(txt){
+  const nums = {}, num = (type, cle) => { const m = nums[type] = nums[type] || new Map(); if (!m.has(cle)) m.set(cle, m.size + 1); return `${type} ${m.get(cle)}`; };
+  const bord = (s, f) => new RegExp(`(?<![\\p{L}\\p{N}])${jvEscRx(s)}(?![\\p{L}\\p{N}])`, f);
+  const coupe = String(txt).indexOf("\n\n"), tete = String(txt).slice(0, coupe + 2);   // l'en-tête n'est pas retouché
+  // 1. tout ce qui est cité, sauf la raison d'une panne d'outil (écrite par le programme ; noms et titres y sont masqués ensuite)
+  let t = String(txt).slice(coupe + 2).replace(/(· erreur(?: ×\d+)? · outil ·[^\n]*\n\s*)« ([^\n]*) »/g, "$1\u0001$2\u0002").replace(/«\s*([\s\S]*?)\s*»/g, (m, x) => `(${x.length} car.)`).replace(/“([^”\n]*)”|"([^"\n]*)"/g, (m, a, b) => `(${(a || b || "").length} car.)`);
+  t = t.replace(/\u0001/g, "« ").replace(/\u0002/g, " »");
+  // 2. les titres de tâches, puis les noms : entiers sans tenir compte des majuscules, un prénom ou un nom seul avec sa majuscule
+  jvMqTitres().forEach(x => { t = t.replace(bord(x, "giu"), () => num("tâche", busKey(x))); });
+  const R = [];
+  jvMqSources().forEach(p => {
+    const prem = p.noms.map(n => busKey(n));
+    let cle = null; for (const k of prem) { const d = R.find(r => r.type === p.type && r.k === k); if (d) { cle = d.cle; break; } }
+    cle = cle || prem[0];
+    p.noms.forEach(n => {
+      const k = busKey(n); if (!k || JV_MQ_GARDE.has(k)) return;
+      R.push({ type: p.type, cle, k, s: n, f: "giu" });
+      if (p.type === "contact" && /\s/.test(n)) n.split(/\s+/).forEach(m => { const km = busKey(m); if (km.length >= 3 && !JV_MQ_GARDE.has(km)) R.push({ type: p.type, cle, k: km, s: m.charAt(0).toUpperCase() + m.slice(1), f: "gu" }); });
+    });
+  });
+  R.sort((a, b) => b.s.length - a.s.length).forEach(r => { t = t.replace(bord(r.s, r.f), () => num(r.type, r.cle)); });
+  // 3. numéros, adresses, sujets sensibles liés à un proche
+  t = t.replace(/(?<![\p{L}\p{N}])(?:\+\d{2}|0)[ .-]?[1-9](?:[ .-]?\d{2}){4}(?!\d)|\+\d{9,14}/gu, "(numéro)").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "(adresse)");
+  const lien = /\b(?:soeur|frere|mere|pere|maman|papa|fils|fille|enfants?|femme|mari|ex|compagne|compagnon)\b/;
+  t = t.split("\n").map(l => { const n = cvNorm(l); return lien.test(n) && JV_SENSIBLE.test(n.replace(lien, "")) ? l.match(/^\s*(?:- )?/)[0] + "(ligne sensible masquée)" : l; }).join("\n");
+  return tete + t;
+}
+/* la santé, sans aucune valeur : ce qui a échoué et la date de la dernière donnée par type */
+function jvRapportSante(){
+  const st = LS.get(JV_SANTE_ETAT, null) || {}, R = { refus: "accès refusé", delai: "hors délai", erreur: "erreur" };
+  const rate = Object.entries(st.raison || {}).map(([k, v]) => `${k} : ${R[v] || v}`), d = st.dern || {};
+  return ["", "SANTÉ (état, sans valeurs)",
+    `- reliée ${jvSanteOn() ? "oui" : "non"} · dernière lecture ${st.at ? jvDt34(st.at) : "jamais"} · échecs : ${rate.join(", ") || "aucun"}`,
+    "- dernière donnée : " + ["sommeil", "poids", "seances", "pas"].map(k => `${JV_SANTE_TYPES[k]} ${d[k] || "aucune"}`).join(" · ")].join("\n");
+}
+{ const f = jvRapportTech; jvRapportTech = async function(){
+  let t = await f.apply(this, arguments);
+  try { t = jvMasque(t); } catch (e) { t = t.split("\n").slice(0, 3).join("\n") + "\nRapport retiré : le masquage a échoué."; }
+  try { t += "\n" + jvRapportSante(); } catch (e) {}
+  return t;
+}; }
 </script>
 </body>
 </html>
