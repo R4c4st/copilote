@@ -14,6 +14,10 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
@@ -63,7 +67,7 @@ public class NestorFond extends WallpaperService {
     @Override
     public Engine onCreateEngine() { return new Moteur(); }
 
-    class Moteur extends Engine implements SharedPreferences.OnSharedPreferenceChangeListener {
+    class Moteur extends Engine implements SharedPreferences.OnSharedPreferenceChangeListener, SensorEventListener {
         // vidéo (lot 29)
         private MediaPlayer mp;
         private long charge = -1;
@@ -98,6 +102,32 @@ public class NestorFond extends WallpaperService {
         // paramètres tirés une fois par scène (dérive, scintillement, influx)
         private float[][] ptsP, twP, arcP;
         private float[][] coeurP;
+        // inclinaison du téléphone (la sphère tourne un peu avec), écoutée seulement quand l'accueil est affiché
+        private boolean ecoute = false;
+        private float tx = 0f, ty = 0f, px = 0f, py = 0f;
+        private Float g0 = null, b0 = null;
+
+        private void capte(boolean oui) {
+            if (oui == ecoute) return;
+            SensorManager sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            Sensor a = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            if (a == null) return;
+            if (oui) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI); else sm.unregisterListener(this);
+            ecoute = oui;
+        }
+
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            float ax = e.values[0], ay = e.values[1], az = e.values[2];
+            float g = (float) Math.toDegrees(Math.atan2(-ax, Math.hypot(ay, az))), b = (float) Math.toDegrees(Math.atan2(ay, az));
+            // le point neutre suit lentement la façon dont le téléphone est tenu
+            if (g0 == null || Math.abs(g - g0) > 60 || Math.abs(b - b0) > 60) { g0 = g; b0 = b; }
+            g0 += (g - g0) * .02f; b0 += (b - b0) * .02f;
+            tx = Math.max(-1.2f, Math.min(1.2f, (g - g0) / 22f)); ty = Math.max(-1f, Math.min(1f, (b - b0) / 22f));
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor s, int precision) {}
 
         @Override
         public void onCreate(SurfaceHolder holder) {
@@ -138,6 +168,7 @@ public class NestorFond extends WallpaperService {
 
         @Override
         public void onSurfaceDestroyed(SurfaceHolder holder) {
+            capte(false);
             arrete();
             libereVideo();
             super.onSurfaceDestroyed(holder);
@@ -146,6 +177,7 @@ public class NestorFond extends WallpaperService {
         @Override
         public void onVisibilityChanged(boolean v) {
             visible = v;
+            capte(v && !economie());
             if (v) {
                 if (temps() > 3600) { t0 = SystemClock.uptimeMillis(); ondes.clear(); }   // le temps reste petit : les mouvements restent fluides
                 litEtat();
@@ -195,6 +227,7 @@ public class NestorFond extends WallpaperService {
 
         @Override
         public void onDestroy() {
+            capte(false);
             arrete();
             libereVideo();
             try { prefs().unregisterOnSharedPreferenceChangeListener(this); } catch (Exception ignored) {}
@@ -275,8 +308,8 @@ public class NestorFond extends WallpaperService {
             arcP = new float[arcs == null ? 0 : arcs.length()][];
             for (int i = 0; i < arcP.length; i++) arcP[i] = new float[]{r.nextFloat() < .62f ? 1 : 0, r.nextFloat(), .1f + r.nextFloat() * .12f, r.nextFloat() < .5f ? 1 : 0};
             Random c = new Random(424242);
-            coeurP = new float[84][];
-            for (int i = 0; i < 84; i++) coeurP[i] = new float[]{c.nextFloat() * 6.2832f, 34 + (float) Math.pow(c.nextFloat(), .8) * 108, .6f + c.nextFloat() * 1.6f, c.nextFloat() * 6.2832f, (c.nextFloat() - .5f) * .13f};
+            coeurP = new float[150][];   // sphère : latitude, longitude, profondeur dans la boule, taille, phase
+            for (int i = 0; i < 150; i++) coeurP[i] = new float[]{c.nextFloat() * 2 - 1, c.nextFloat() * 6.2832f, .34f + .66f * (float) Math.pow(c.nextFloat(), .45), .6f + c.nextFloat() * 1.6f, c.nextFloat() * 6.2832f};
         }
 
         /* ------------------------------------------------------------ boucle */
@@ -420,23 +453,41 @@ public class NestorFond extends WallpaperService {
                         if (bb > 0) lueur(c, px, py, 90, PAL[6], .45f * bb); }
                 }
             }
-            // le cœur de Nestor (à la place du widget), seulement sur la première page quand le téléphone le dit
+            // l'ancienne place du cœur reste assombrie dans le décor neuronal : on la comble
+            if (C0 != null && "reseau-neuronal".equals(style)) lueur(c, chx, chy, 330, PAL[0], .1f);
+            // le cœur de Nestor (grande sphère au centre), seulement sur la première page quand le téléphone le dit
             float cible = decalagesVus && xPas > 0 && xPas < 1 ? Math.max(0, Math.min(1, 1 - xOff / xPas)) : 1;
             coeur += (cible - coeur) * .25f;
             if (C0 != null && coeur > .01f) {
-                float cx = chx, cy = chy, kc = chr / 142f, ka = coeur;
+                float cx = 540, cy = 1000, R = 400, kc = R / 142f, ka = coeur;
                 int[] col = PAL[C0.optInt("ci")], lcol = PAL[C0.optInt("lci")];
                 String rp = rappel();
                 if (rp != null) { int[] rc = "retard".equals(rp) ? PAL[8] : PAL[7]; float v = (float) (.55 + .45 * Math.sin(t * Math.PI));
                     lueur(c, cx, cy, 250 * kc, rc, .4f * v * ka);
                     trait.setColor(couleur(rc, .55f * v * ka)); trait.setStrokeWidth(2.4f); c.drawCircle(cx, cy, (158 + 8 * v) * kc, trait); }
                 lueur(c, cx, cy, 115 * kc, col, .2f * ka);
-                float[] x = new float[84], y = new float[84];
-                for (int i = 0; i < 84; i++) { float[] p = coeurP[i]; double a = p[0] + p[4] * t * 1.8, rr = (p[1] + Math.sin(t / 1.5 + p[3]) * 17) * kc;   // lot 33 : il tourne et respire un peu plus
-                    x[i] = (float) (cx + Math.cos(a) * rr); y[i] = (float) (cy + Math.sin(a) * rr); }
-                liens(c, x, y, 36 * kc, lcol, .34f * ka, 1);
-                for (int i = 0; i < 84; i++) { float[] p = coeurP[i];
-                    point(c, x[i], y[i], p[2] * 1.7f, i % 3 == 0 ? PAL[2] : col, (float) Math.min(1, .55 + .35 * Math.sin(t / .65 + p[3])) * ka, p[2] > 1.5f ? 3.2f : 0); }
+                px += (tx - px) * .08f; py += (ty - py) * .08f;
+                double yaw = t * .14 + px * .9, pitch = .22 - py * .7;
+                double cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+                int n = coeurP.length;
+                float[] x = new float[n], y = new float[n], X = new float[n], Y = new float[n], Z = new float[n];
+                for (int i = 0; i < n; i++) { float[] p = coeurP[i];
+                    double rr = p[2] * (1 + .035 * Math.sin(t / 1.5 + p[4])), q = Math.sqrt(1 - p[0] * p[0]);
+                    double a0 = q * Math.cos(p[1]) * rr, b0y = p[0] * rr, c0 = q * Math.sin(p[1]) * rr;
+                    double a1 = a0 * cyw - c0 * syw, c1 = a0 * syw + c0 * cyw, b2 = b0y * cp - c1 * sp, c2 = b0y * sp + c1 * cp;
+                    X[i] = (float) a1; Y[i] = (float) b2; Z[i] = (float) c2;
+                    x[i] = (float) (cx + a1 * R * (1 + c2 * .14)); y[i] = (float) (cy + b2 * R * (1 + c2 * .14)); }
+                trait.setStrokeWidth(1.4f);
+                float seuil = .3f;
+                for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
+                    float ex = X[i] - X[j], ey = Y[i] - Y[j], ez = Z[i] - Z[j], d2 = ex * ex + ey * ey + ez * ez;
+                    if (d2 >= seuil * seuil) continue;
+                    float dp = Math.max(.3f, Math.min(1.25f, .85f + (Z[i] + Z[j]) * .3f));
+                    trait.setColor(couleur(lcol, Math.min(1, .55f * (1 - (float) Math.sqrt(d2) / seuil) * dp + .08f) * ka));
+                    c.drawLine(x[i], y[i], x[j], y[j], trait); }
+                for (int i = 0; i < n; i++) { float[] p = coeurP[i];
+                    float dp = Math.max(.3f, Math.min(1.25f, .85f + Z[i] * .6f));
+                    point(c, x[i], y[i], p[3] * 2.3f * (1 + Z[i] * .14f), i % 3 == 0 ? PAL[2] : col, Math.min(1, (.7f + .2f * (float) Math.sin(t / .65 + p[4])) * dp) * ka, p[3] > 1.5f ? 3.2f : 0); }
                 point(c, cx, cy, 5.5f, new int[]{235, 252, 255}, .95f * ka, 6);
                 for (int i = 0; i < msgs; i++) {
                     double an = -2.3 + i * 1.05, d0 = 720;
