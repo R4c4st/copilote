@@ -669,6 +669,7 @@ async function paintFond(){
   box.style.display = NATIVE ? "" : "none"; if (!NATIVE) return;
   const nv = await jvNative(); let st = null;
   if (nv >= 18) st = await tn("fondEtat");
+  $("fdGyro").checked = CFG.fondGyro !== false;
   if (!FD_SEL) FD_SEL = (st && st.nom) || CFG.fondNom || "voie-lactee";
   $("fdList").innerHTML = FD_LISTE.map(f => `<div><button data-fd="${f.id}" class="${f.id === FD_SEL ? "on" : ""}" style="background-image:url('${FD_V2}${f.id}-apercu.jpg')" aria-label="${esc(f.nom)}"></button><span>${esc(f.nom)}</span></div>`).join("");
   $("fdList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => { FD_SEL = b.dataset.fd; paintFond(); });
@@ -697,6 +698,7 @@ async function fondPoser(){
   FD_OCC = false; $("fdGo").disabled = false;
 }
 $("fdGo").onclick = fondPoser;
+$("fdGyro").onchange = e => { CFG.fondGyro = e.target.checked; saveCfg(); fondSync(true); };
 /* lot 30 : ce que le fond montre de Nestor. Les dates des choses réglées (le fond compte celles du jour, même après minuit)
    et les rappels du moment (passés depuis moins de 6 h ou à venir dans les 48 h) ; le fond calcule seul « proche » et « en retard ». */
 var FD_SIG = "";   // var : render() peut l'appeler avant que cette ligne soit lue
@@ -709,10 +711,36 @@ function fondSync(force){
     if (i.due && i.time) { const t = new Date(i.due + "T" + i.time).getTime(); if (t && t > now - 6 * 3600e3 && t < now + 48 * 3600e3) rap.push(t); }
   }
   or.sort(); rap.sort();
-  const sig = or.join(",") + "|" + rap.join(",");
+  const cerveau = fondCerveau(), gyro = CFG.fondGyro !== false;
+  const sig = or.join(",") + "|" + rap.join(",") + "|" + JSON.stringify(cerveau) + "|" + gyro;
   if (!force && sig === FD_SIG) return; FD_SIG = sig;
-  tn("fondNestor", { or: or.slice(-60), rappels: rap.slice(0, 40) });
+  const d = { or: or.slice(-60), rappels: rap.slice(0, 40), gyro };
+  if (cerveau) d.cerveau = cerveau;
+  tn("fondNestor", d);
 }
+/* le cerveau du fond : un neurone par souvenir ou fiche, avec sa force. Rien de lisible : un numéro tiré de l'identifiant
+   et un nombre de 20 à 100. La force monte quand Nestor ressert la fiche, redescend avec le temps, sans jamais disparaître.
+   null tant que la mémoire n'est pas ouverte (le fond garde alors ce qu'il avait). */
+function fondCerveau(){
+  try {
+    if (!MEM.key || !MEM.items.size) return null;
+    const u = LS.get("copilote_synapses", {}) || {}, F = new Map(fiches().map(f => [f.id, f])), now = Date.now();
+    const num = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
+    return [...new Set([...F.keys(), ...MEM.items.keys()])].map(id => {
+      const f = F.get(id), s = u[id], vif = s ? Math.min(8, s.n) * Math.exp(-(now - s.t) / 864e5 / 90) : 0;
+      return [num(String(id)), Math.round(20 + Math.min(80, vif * 10 + (f ? Math.min(3, fiTaches(f).length) * 10 : 0)))];
+    }).slice(0, 150);   // les fiches d'abord : ce sont elles qui ont des chemins
+  } catch (e) { return null; }
+}
+/* une fiche resservie dans la conversation épaissit son chemin (une fois par quart d'heure au plus) */
+{ const f = fiContexte; fiContexte = function(q){
+  try {
+    const u = LS.get("copilote_synapses", {}) || {}, now = Date.now(); let change = false;
+    for (const { f: x } of fichesDans(q).slice(0, 4)) { const s = u[x.id] || { n: 0, t: 0 }; if (now - s.t > 9e5) { u[x.id] = { n: Math.min(8, s.n + 1), t: now }; change = true; } }
+    if (change) LS.set("copilote_synapses", u);
+  } catch (e) {}
+  return f.apply(this, arguments);
+}; }
 /* l'appli 0.6 arrive alors qu'une boucle vidéo est en place : le fond passe tout seul en version vivante, même décor */
 async function fondMonte(){
   try {

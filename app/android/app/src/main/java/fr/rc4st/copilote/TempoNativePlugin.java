@@ -2071,6 +2071,10 @@ public class TempoNativePlugin extends Plugin {
         SharedPreferences.Editor e = prefs().edit();
         if (or != null) e.putString("fond_or", or.toString());
         if (rappels != null) e.putString("fond_rappels", rappels.toString());
+        JSArray cerveau = call.getArray("cerveau");
+        if (cerveau != null) e.putString("fond_cerveau", cerveau.toString());
+        Boolean gyro = call.getBoolean("gyro");
+        if (gyro != null) e.putBoolean("fond_gyro", gyro);
         e.apply();
         call.resolve();
     }
