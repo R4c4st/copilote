@@ -21213,7 +21213,7 @@ async function toolSuiviEquipe(x){
   markDone(it); suivSauve(sp, it);
   return { ok: "fait", tache: it.title, fait_par: it.faitPar };
 }
-CV_TOOLS.push({ name: "suivi_equipe", description: "Suivi des tâches confiées à ses techniciens. confier : une tâche de sa liste est confiée à quelqu'un (« confie Dieuze à Stéphane », fin prévue facultative HH:MM). fait_par : le technicien l'a terminée (« c'est bon, Stéphane l'a fait ») : ferme la tâche avec la trace. reprendre : elle redevient la sienne. point : ce qui est confié et pas fermé, par personne, avec ce que chacun a fait ces 30 jours (« où en est Stéphane ? », « qui s'occupe de quoi ? ») ; ouvre la vue Suivi équipe. Trouve la tâche par des mots de son titre ou du lieu ; si plusieurs conviennent, il répond avec la liste : demande-lui laquelle.",
+CV_TOOLS.push({ name: "suivi_equipe", description: "Suivi des tâches confiées à ses techniciens. confier : une tâche de sa liste est confiée à quelqu'un (« confie Villeneuve à Alex », fin prévue facultative HH:MM). fait_par : le technicien l'a terminée (« c'est bon, Alex l'a fait ») : ferme la tâche avec la trace. reprendre : elle redevient la sienne. point : ce qui est confié et pas fermé, par personne, avec ce que chacun a fait ces 30 jours (« où en est Alex ? », « qui s'occupe de quoi ? ») ; ouvre la vue Suivi équipe. Trouve la tâche par des mots de son titre ou du lieu ; si plusieurs conviennent, il répond avec la liste : demande-lui laquelle.",
   input_schema: { type: "object", properties: {
     action: { type: "string", enum: ["confier", "fait_par", "reprendre", "point"] },
     tache: { type: "string", description: "Mots du titre ou du lieu (confier, fait_par, reprendre)." },
