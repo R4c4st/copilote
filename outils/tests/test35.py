@@ -73,9 +73,9 @@ async def main():
         await pg.evaluate("[...$('ePour').children].find(b => b.textContent === 'moi').click(); $('eSave').click()"); await pg.wait_for_timeout(400)
         r["pour_retire"] = await pg.evaluate("S.items.find(i => i.id === 'zd').pour === undefined")
         # les mails : « pour » gardé, la question posée
-        r["mail_norm"] = await pg.evaluate("aiNorm({ items: [{ title: 'SAV Fromagerie Hutin', cat: 'rdv', pour: '?', due: today(), time: '14:00' }] }, 'mail').items[0].pour")
+        r["mail_norm"] = await pg.evaluate("aiNorm({ items: [{ title: 'SAV Boulangerie Exemple', cat: 'rdv', pour: '?', due: today(), time: '14:00' }] }, 'mail').items[0].pour")
         r["mail_consigne"] = await pg.evaluate("/ajoute \"pour\"/.test(String(aiParse))")
-        await pg.evaluate("captureFin('mail', 'mail', 'mail', null, [{ title: 'SAV Fromagerie Hutin', cat: 'rdv', ch: '', u: 2, due: today(), time: '14:00', note: '', pour: '?' }], { done: [], undo: [], n: 0 }, true, true)"); await pg.wait_for_timeout(400)
+        await pg.evaluate("captureFin('mail', 'mail', 'mail', null, [{ title: 'SAV Boulangerie Exemple', cat: 'rdv', ch: '', u: 2, due: today(), time: '14:00', note: '', pour: '?' }], { done: [], undo: [], n: 0 }, true, true)"); await pg.wait_for_timeout(400)
         r["mail_question"] = await pg.evaluate("($('toast') || {}).textContent || ''")
         # réglages repliables
         await pg.evaluate("hide(); show('reg'); regPage('moi')"); await pg.wait_for_timeout(300)

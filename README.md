@@ -1,40 +1,64 @@
-# Jarvis (nom provisoire)
+# Nestor
 
-Assistant personnel, pro et perso. Il part d'une copie du code de Tempo et s'installe **à côté** de Tempo, sans rien partager avec lui.
+Un majordome numérique pour Android : on lui parle, il note, range, rappelle et répond. Vie pro et vie perso, en français.
 
-| | Tempo | Jarvis |
+Nestor est un projet personnel, construit par une seule personne avec l'aide de Claude. Il est public pour ceux que ça intéresse : s'en inspirer, comprendre comment c'est fait, poser des questions.
+
+## Ce qu'il sait faire
+
+- **Capter** : dicter une tâche ou un rendez-vous, noter après un appel (« Débrief ? »), dire « note ça ».
+- **Ranger** : pro ou perso, urgence, moment de la journée, chantier ou personne.
+- **Rappeler** : notifications, agenda Google, résumés du matin et du soir.
+- **Lire ce qui arrive** : SMS, notifications de messageries, mails, suivi de colis.
+- **Répondre** : conversation écrite ou vocale, avec une mémoire chiffrée.
+- **Expliquer** : « Pourquoi ? » montre d'où vient un rappel.
+- **Piloter la maison** : chauffage Netatmo et Home Assistant.
+
+## Comment c'est fait
+
+| Partie | Technologie | Dossier |
 |---|---|---|
-| Appli Android | `fr.rc4st.tempo` | `fr.rc4st.copilote` |
-| Liens internes | `tempo://` | `copilote://` |
-| Site (mises à jour) | r4c4st.github.io/zap | r4c4st.github.io/copilote |
-| Serveur Supabase | projet partagé avec Fly18 | projet **Copilote**, à lui seul |
-| Clé de signature | secret `TEMPO_KEY` | secret `COPILOTE_KEY` |
+| Interface | HTML, CSS et JavaScript sans framework, publiée en PWA | `src/` |
+| Appli Android | Capacitor et un pont natif en Java (Android 7 minimum) | `app/` |
+| Serveur | Fonctions et base Supabase | `supabase/` |
+| IA | Claude (conversation et tri), Mistral (voix), Perplexity (recherche web) | |
+| Tests | Playwright | `outils/tests/`, `outils/filet/` |
 
-L'identifiant Android est neutre exprès : le nom affiché pourra changer quand le vrai nom sera trouvé, sans réinstaller.
+`index.html` est fabriqué à partir de `src/` : on ne le modifie jamais à la main.
 
-## Ce qui s'ajoute à Tempo
+## Vie privée
 
-**Mémoire chiffrée.** Une phrase secrète, qui ne quitte jamais le téléphone, donne deux choses :
-la clé de chiffrement (gardée dans le téléphone, non exportable) et un jeton d'accès au serveur.
-Le serveur (`supabase/functions/copilote-memoire`) ne voit que du chiffré (AES-GCM 256, clé tirée par PBKDF2-SHA-256, 600 000 tours).
-La recherche dans la mémoire se fait dans le téléphone ; seuls les souvenirs utiles à une question partent chez Claude.
+- Aucune clé ne doit se trouver dans ce dépôt : elles restent dans le téléphone ou dans les secrets du serveur.
+- La mémoire est chiffrée dans le téléphone (AES-GCM 256, clé dérivée d'une phrase secrète par PBKDF2). Le serveur ne reçoit que du chiffré.
+- Les textes utiles à une réponse sont envoyés aux services d'IA utilisés. Ce n'est donc pas une appli « 100 % locale ».
 
-**Conversation.** Claude Sonnet, appelé directement depuis le téléphone avec ta propre clé.
-Il propose de retenir ou d'oublier ; rien n'est gardé ni effacé sans ton OK.
-Compteur de dépense et plafond mensuel dans l'appli, en plus du plafond de la console Claude.
+## Essayer ou modifier
 
-## Mise en route du dépôt
+Ce n'est pas une appli prête à installer : elle est réglée pour son auteur (réseau de bus Stan à Nancy, adresses du serveur et des mises à jour). Il faut ses propres comptes et adapter ces réglages.
 
-1. Secret GitHub `COPILOTE_KEY` (Settings → Secrets and variables → Actions) : un mot de passe long, à toi.
-   Au premier passage, GitHub fabrique la clé de signature de l'appli et la range ici, chiffrée avec ce secret.
-2. GitHub Pages (Settings → Pages) : branche `main`, dossier `/ (root)`. C'est par là que l'appli se met à jour.
-3. L'APK se télécharge ensuite ici : `https://github.com/R4c4st/copilote/releases/download/app/copilote.apk`
+Pour regarder l'interface en local :
 
-Aucune clé et aucune donnée personnelle dans ce dépôt : les clés restent dans le téléphone ou dans les secrets du serveur.
+```bash
+git clone https://github.com/R4c4st/copilote.git
+cd copilote
+python3 outils/assembler.py
+python3 -m http.server 8765 --bind 127.0.0.1
+```
 
-## Horaires de bus
+Puis ouvrir `http://127.0.0.1:8765`.
 
-Chaque lundi, GitHub récupère les horaires publics du réseau Stan et les range dans `donnees/stan.json`.
-Jarvis cherche les trajets directement dans le téléphone, directs ou avec une correspondance : l'arrêt que tu demandes ne part nulle part.
-Source : Réseau Stan / Métropole du Grand Nancy, données ouvertes sous Licence Ouverte (transport.data.gouv.fr).
-Les services de nuit à la demande ne figurent pas dans ces données.
+Pour le filet de tests (Playwright pour Python nécessaire) :
+
+```bash
+python3 outils/filet/filet.py
+```
+
+Publication : chaque envoi sur `main` passe le filet, puis attend une approbation avant la mise en ligne, avec un manifeste signé.
+
+## Données publiques
+
+Horaires de bus : Réseau Stan / Métropole du Grand Nancy, Licence Ouverte (transport.data.gouv.fr).
+
+## Contact
+
+Une question ou une idée : ouvrir une [issue](https://github.com/R4c4st/copilote/issues). Merci de n'y mettre aucune donnée personnelle ni aucune clé.
