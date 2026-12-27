@@ -1,6 +1,6 @@
 name: Publier Nestor
 
-# Met le site en ligne (GitHub Pages) seulement si le filet est vert, puis après l'approbation de Raphaël (environnement github-pages),
+# Met le site en ligne (GitHub Pages) seulement si le filet est vert, puis après l'approbation de R4c4st (environnement github-pages),
 # avec un manifeste signé : l'appli Android (natif 50 et plus) n'installe que des fichiers signés par cette clé.
 # La clé privée est rangée chiffrée dans le dépôt (outils/signature/), avec le secret NESTOR_SIGNATURE de
 # l'environnement, lisible seulement après approbation. Au tout premier passage, la clé est créée ici.

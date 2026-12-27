@@ -1,6 +1,6 @@
 # Automatisations Home Assistant du brief sur la TV (lot F). À copier puis adapter :
 #   media_player.lg_webos_tv  → le nom réel de la LG (Outils de développement › États)
-#   person.raphael            → la personne suivie (appli Home Assistant sur le téléphone, ou appareil Freebox)
+#   person.moi            → la personne suivie (appli Home Assistant sur le téléphone, ou appareil Freebox)
 #   AA:BB:CC:DD:EE:FF         → l'adresse MAC Ethernet de la TV (TV › Paramètres › Général › À propos › Infos réseau)
 #   192.168.1.50:8123         → l'adresse locale de Home Assistant
 # Le téléphone ne pilote PAS l'extinction : c'est Home Assistant qui compte les minutes, même si le téléphone dort.
@@ -77,7 +77,7 @@ conditions:
   - condition: template
     value_template: "{{ state_attr('sensor.nestor_brief', 'tv') in [true, 'True', 'true'] and (state_attr('sensor.nestor_brief', 'declenche') or '') != '' }}"
   - condition: state
-    entity_id: person.raphael
+    entity_id: person.moi
     state: home
 actions:
   - action: media_player.turn_on
@@ -113,7 +113,7 @@ alias: "Nestor : TV du brief éteinte quand je pars"
 mode: single
 triggers:
   - trigger: state
-    entity_id: person.raphael
+    entity_id: person.moi
     from: home
 conditions:
   - condition: state

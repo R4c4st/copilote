@@ -1,7 +1,7 @@
 # Nestor (dépôt copilote) — consignes pour Claude
 
-Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) + appli Android Capacitor (`app/`)
-+ fonctions Supabase (`supabase/functions/`, projet « Copilote »). Réponses à Raphaël : en français, courtes, directes.
+Assistant perso et pro de R4c4st : PWA (GitHub Pages, branche `main`, racine) + appli Android Capacitor (`app/`)
++ fonctions Supabase (`supabase/functions/`, projet « Copilote »). Réponses à R4c4st : en français, courtes, directes.
 
 ## Règle d'or : économiser les tokens sans perdre en qualité
 
@@ -45,12 +45,12 @@ Assistant perso et pro de Raphaël : PWA (GitHub Pages, branche `main`, racine) 
    NESTOR_BUILD, TEMPO_BUILD, puis réassemblage). 3. Test du lot concerné, puis le filet : `python3 outils/filet/filet.py`
    (14 scénarios simulés, doit finir VERT ; un nouveau comportement important = un scénario de plus). 4. Commit sur `main` →
    le workflow « Publier Nestor » repasse le filet (et vérifie qu'une panne volontaire le fait virer au rouge), puis attend
-   l'approbation de Raphaël (environnement `github-pages`), puis met en ligne avec un manifeste signé (`manifeste.json` +
+   l'approbation de R4c4st (environnement `github-pages`), puis met en ligne avec un manifeste signé (`manifeste.json` +
    `manifeste.sig`) ; l'appli se met à jour seule via `version.json` (elle télécharge `index.html` et `bulle.html` : rester en un
    seul fichier) et, depuis l'appli 50, refuse toute page non signée. L'APK aussi n'est fabriqué qu'après approbation.
    Lien direct pour approuver : onglet Actions du dépôt › le passage en attente › Review deployments.
 
-## Règles de Raphaël
+## Règles de R4c4st
 
 - Jamais de clé (Claude, Mistral, Google…) dans le code ni dans la conversation, aucune donnée perso dans le dépôt (public).
 - Avant de coder une idée : la pousser au maximum avec lui, et demander sa validation avant toute modification

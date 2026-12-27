@@ -34,7 +34,7 @@ Nestor est un projet personnel, construit par une seule personne avec l'aide de 
 
 ## Essayer ou modifier
 
-Ce n'est pas une appli prête à installer : elle est réglée pour son auteur (réseau de bus Stan à Nancy, adresses du serveur et des mises à jour). Il faut ses propres comptes et adapter ces réglages.
+Ce n'est pas une appli prête à installer : elle est réglée pour son auteur (son réseau de bus, les adresses du serveur et des mises à jour). Il faut ses propres comptes et adapter ces réglages.
 
 Pour regarder l'interface en local :
 
@@ -57,8 +57,12 @@ Publication : chaque envoi sur `main` passe le filet, puis attend une approbatio
 
 ## Données publiques
 
-Horaires de bus : Réseau Stan / Métropole du Grand Nancy, Licence Ouverte (transport.data.gouv.fr).
+La source des horaires de transport est indiquée dans [`donnees/SOURCE.md`](donnees/SOURCE.md).
 
 ## Contact
 
 Une question ou une idée : ouvrir une [issue](https://github.com/R4c4st/copilote/issues). Merci de n'y mettre aucune donnée personnelle ni aucune clé.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).

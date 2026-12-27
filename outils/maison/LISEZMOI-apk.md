@@ -13,7 +13,7 @@ Le reste de Nestor (l'écran, v142) se met à jour tout seul, même avec l'ancie
 - **Journal** : la branche `build-log` reçoit `status.txt`, `build-tail.txt` et `errors.txt` à chaque fabrication (réussie ou non).
 - **Prévenir le téléphone** : `version.json` dit `"apk": 46`. Quand l'appli installée est plus ancienne, Nestor affiche « nouvelle version de l'appli › installer » (une fois par jour, ou tout de suite avec Réglages › Appli › **mettre à jour**).
 
-## Ce que Raphaël fait, dans l'ordre (après son accord pour fusionner)
+## Ce que R4c4st fait, dans l'ordre (après son accord pour fusionner)
 
 1. Fusionner la branche `lot-f-maison` dans `main` et pousser (voir les commandes à la fin).
 2. Sur GitHub, onglet **Actions** › « Appli Android » : attendre la coche verte (10 à 15 min environ).
