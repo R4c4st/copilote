@@ -562,9 +562,6 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
 body.const .cielJourSvg .fP .gi{opacity:0}
-.cielJourSvg .fP .cLab{pointer-events:auto;cursor:pointer;text-anchor:start;font-size:13px}
-.cielJourSvg .fP .cLab.nx{font-size:17px}
-.cielJourSvg .fP .cLab .h{font-size:11px}
 body.const .cielJourSvg .fP.terne{opacity:.85}
 body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
@@ -572,8 +569,11 @@ body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
 .cielJourSvg .cLab{fill:var(--fg);font-size:12.5px;text-anchor:middle;letter-spacing:.2px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;stroke-opacity:.85}
 .cielJourSvg .fPerleT,.cielJourSvg .fH{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;stroke-opacity:.8}
-.cielJourSvg .cLab.d{text-anchor:start}.cielJourSvg .cLab.g{text-anchor:end}
-.cielJourSvg .cLab .h{fill:var(--mut)}
+.cielJourSvg .fLab{pointer-events:auto;cursor:pointer}
+.cielJourSvg .cLab.h{font-size:12px}
+.cielJourSvg .cLab.nom{font-size:17px}
+#cerveauJour{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
+body:not(.nuit) #cerveauJour{filter:invert(1) hue-rotate(180deg)}   /* en clair : les mêmes traits, à l'encre */
 .cielJourSvg .cSoleil{cursor:ew-resize}
 .cielJourSvg .cSoleil .sh{fill:url(#cSolG);transform-box:fill-box;transform-origin:center;animation:solRespire 4s ease-in-out infinite}
 .cielJourSvg .cSoleil .sc{fill:#ffe2a0;filter:drop-shadow(0 0 6px rgba(255,214,130,.95))}
@@ -1087,7 +1087,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 232;
+window.NESTOR_BUILD = 233;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1214,7 +1214,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 232;
+const TEMPO_BUILD = 233;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -3949,10 +3949,11 @@ function cvFrame(t){
   const R = $("ring"), st = R.classList.contains("think") ? "think" : R.classList.contains("on") ? "on" : R.classList.contains("ok") ? "ok" : R.classList.contains("parle") ? "parle" : "idle";
   const kick = Math.max(0, 1 - (t - kickT) / 320), niv = st === "parle" ? +window.JV_NIV || 0 : 0;   // parle : Nestor répond, la constellation suit sa voix
   CX.clearRect(0, 0, CW, CW);
+  const ciel = !!$("cielJour");   // l'accueil du téléphone a son propre canvas (cerveauDessine)
   // lueur centrale
   const gl = CX.createRadialGradient(CC, CC, 0, CC, CC, st === "idle" ? 70 : 95);
   gl.addColorStop(0, `rgba(${glowRGB},${st === "idle" ? .10 : .20 + kick * .2 + niv * .3})`); gl.addColorStop(1, `rgba(${glowRGB},0)`);
-  CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW);
+  if (!ciel) { CX.fillStyle = gl; CX.fillRect(0, 0, CW, CW); }
   cvPx += (cvTx - cvPx) * .08; cvPy += (cvTy - cvPy) * .08;
   const yaw = t * .00014 + cvPx * .9, pitch = .22 - cvPy * .7;
   const suivi = st === "idle" ? .03 : st === "think" ? .09 : st === "ok" ? .18 : .12;
@@ -3969,7 +3970,6 @@ function cvFrame(t){
     p.x = CC + q.x; p.y = CC + q.y; p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
   for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); s.x = CC + q.x; s.y = CC + q.y; s.k = q.k; s.dp = q.dp; }
-  const ciel = !!$("cielJour");   // l'accueil du téléphone a sa propre sphère (neuronesDessine)
   if (!ciel) {
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
@@ -4001,7 +4001,7 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
-  } else neuronesDessine(t, st);
+  } else cerveauDessine(t);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -4048,88 +4048,6 @@ function cvInflux(a, b, u, rgb, al){
     const v = u - j * .05; if (v < 0) break;
     CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
   }
-}
-/* la sphère de connexions de l'accueil : des neurones pro et perso mêlés, et une fibre qui relie la journée dans l'ordre
-   (tôt en haut, tard en bas). La liste (AMAS) est faite par cielPeint ; chaque chose y est un neurone. */
-var AMAS = [];
-const REDUIT = matchMedia("(prefers-reduced-motion: reduce)");
-let NEU = null, NERFS = null;
-function neuronesInit(){
-  let g = 7; const alea = () => (g = g * 48271 % 2147483647) / 2147483647;   // toujours la même sphère
-  NEU = Array.from({ length: 230 }, () => {
-    const u = alea() * 2 - 1, l = alea() * 6.283, r = 40 + 108 * Math.pow(alea(), .5), q = Math.sqrt(1 - u * u);
-    return { x: q * Math.cos(l) * r, y: u * r, z: q * Math.sin(l) * r, c: alea() < .5 ? RGB_PRO : RGB_PERSO, s: .7 + alea() * 1.1 };
-  });
-  const vus = new Set(); NERFS = [];
-  NEU.forEach((a, i) => NEU.map((b, j) => ({ j, d: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 })).sort((p, q) => p.d - q.d).slice(1, 3 + (i % 2)).forEach(({ j }) => {
-    const k = Math.min(i, j) + "-" + Math.max(i, j); if (!vus.has(k)) { vus.add(k); NERFS.push({ i, j, pli: hashN(k) - .5 }); }
-  }));
-}
-const courbe = (a, m, b, u) => ({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * m.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * m.y + u * u * b.y });
-function influxCourbe(a, m, b, u, rgb, al, r){
-  for (let j = 0; j < 3; j++) { const v = u - j * .06; if (v < 0) break; const p = courbe(a, m, b, v);
-    CX.fillStyle = `rgba(${rgb},${al * (1 - j / 3)})`; CX.beginPath(); CX.arc(p.x, p.y, (r - j * .4) * cvR, 0, 6.283); CX.fill(); }
-}
-const balance = t => REDUIT.matches ? 0 : Math.sin(t / 7000);
-function fibrePlace(k, t){   // la place du k-ième sur la fibre (k peut tomber entre deux)
-  const y = CC - 135 + (k + .5) * 270 / Math.max(1, AMAS.length);
-  return { x: CC - 50 + 20 * Math.sin(y / 36) + balance(t) * 5 + cvPx * 9, y: y - cvPy * 7 };
-}
-/* le rang (décimal) de maintenant sur la fibre */
-function fibreRang(n){
-  const i = AMAS.findIndex(a => a.ms > n); if (i < 0) return AMAS.length - .5;
-  const a = i ? AMAS[i - 1].ms : n - 3600e3; return i - 1 + Math.max(0, Math.min(1, (n - a) / (AMAS[i].ms - a || 1)));
-}
-function neuronesDessine(t, st){
-  if (!NEU) neuronesInit();
-  const calme = REDUIT.matches, vite = st === "idle" || st === "ok" ? 1 : 2.5, tm = calme ? 0 : t * vite;
-  const yaw = .3 * balance(t) + cvPx * .7, cy = Math.cos(yaw), sy = Math.sin(yaw), pi = -cvPy * .4, cp = Math.cos(pi), sp = Math.sin(pi);
-  const P = NEU.map(p => { const x = p.x * cy + p.z * sy, z0 = p.z * cy - p.x * sy, y = p.y * cp - z0 * sp, z = p.y * sp + z0 * cp;
-    return { x: CC + x * (1 + z / 1100), y: CC + y * (1 + z / 1100), d: Math.max(0, Math.min(1, (z / 148 + 1) / 2)) }; });
-  CX.lineWidth = .7 * cvR;
-  NERFS.forEach((l, k) => {
-    const a = P[l.i], b = P[l.j], m = { x: (a.x + b.x) / 2 + (b.y - a.y) * l.pli, y: (a.y + b.y) / 2 - (b.x - a.x) * l.pli }, d = (a.d + b.d) / 2;
-    CX.strokeStyle = `rgba(${NEU[l.i].c},${.1 + .3 * d})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.quadraticCurveTo(m.x, m.y, b.x, b.y); CX.stroke();
-    if (k % 9 === 0 && !calme) influxCourbe(a, m, b, (tm / 2400 + k * .137) % 1, NEU[l.i].c, .3 + .6 * d, 1.5);
-  });
-  P.forEach((p, i) => {
-    const n = NEU[i], r = n.s * (.6 + .7 * p.d) * cvR;
-    if (i % 7 === 0) { CX.fillStyle = `rgba(${n.c},${.14 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r * 4, 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${n.c},${.3 + .6 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r, 0, 6.283); CX.fill();
-  });
-  if (AMAS.length) {
-    const Q = [-.9, ...AMAS.map((_, k) => k), AMAS.length - .1].map(k => fibrePlace(k, t));
-    const M = Q.slice(1).map((b, i) => ({ x: (Q[i].x + b.x) / 2 + (i % 2 ? 13 : -13), y: (Q[i].y + b.y) / 2 }));
-    CX.beginPath(); CX.moveTo(Q[0].x, Q[0].y); M.forEach((m, i) => CX.quadraticCurveTo(m.x, m.y, Q[i + 1].x, Q[i + 1].y));
-    CX.lineWidth = 9 * cvR; CX.strokeStyle = "rgba(160,190,255,.08)"; CX.stroke();
-    CX.lineWidth = 1.8 * cvR; CX.strokeStyle = "rgba(160,190,255,.75)"; CX.stroke();
-    if (filJour() === today()) {   // l'influx blanc : là où on en est
-      const i = Math.max(0, Math.min(M.length - 1, Math.floor(fibreRang(Date.now()) + 1)));
-      influxCourbe(Q[i], M[i], Q[i + 1], calme ? .5 : (tm / 1500) % 1, "255,255,255", .95, 2.4);
-    }
-  }
-  AMAS.forEach((a, k) => {
-    const c = fibrePlace(k, t), fait = a.et === "faite" || a.et === "passe";
-    const rgb = a.et === "faite" ? STAR_RGB : a.et === "retard" ? RGB_RETARD : a.sp === "perso" ? RGB_PERSO : RGB_PRO;
-    const bat = a.prochain && !calme ? .5 + .5 * Math.sin(t / 260) : 0, al = a.terne && !fait && a.et !== "retard" ? .55 : 1;
-    const r = (fait ? 4 : a.prochain ? 10 + 1.5 * bat : a.nomme ? 7 : 6) * cvR;
-    if (!fait) { CX.fillStyle = `rgba(${rgb},${(.18 + .14 * bat) * al})`; CX.beginPath(); CX.arc(c.x, c.y, r * (1.9 + .4 * bat), 0, 6.283); CX.fill(); }
-    CX.fillStyle = `rgba(${rgb},${al})`; CX.beginPath(); CX.arc(c.x, c.y, r, 0, 6.283); CX.fill();
-    const e = a.ne ? 1 - (t - a.ne) / 1600 : 0;   // tout juste faite : une dernière décharge
-    if (e > 0 && e <= 1) { CX.fillStyle = `rgba(${STAR_RGB},${e * .5})`; CX.beginPath(); CX.arc(c.x, c.y, 4 + 30 * (1 - e), 0, 6.283); CX.fill(); }
-  });
-  amasPose(t);
-}
-/* les zones à toucher, les noms et le repère « maintenant » suivent la fibre */
-function amasPose(t){
-  const sv = $("cielJour"); if (!sv) return;
-  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect();
-  const rg = r.width ? null : cielGeo(), k = r.width ? r.width / CW : 1;
-  const ox = r.width ? r.left - s.left : rg.cx - CC, oy = r.width ? r.top - s.top : rg.cy - CC;
-  const pose = (g, c, dx) => { if (g) g.setAttribute("transform", `translate(${(ox + c.x * k + (dx || 0)).toFixed(1)},${(oy + c.y * k).toFixed(1)})`); };
-  const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g]));
-  AMAS.forEach((a, i) => pose(els.get(a.id), fibrePlace(i, t)));
-  pose(sv.querySelector(".cSoleil"), fibrePlace(AMAS.length ? fibreRang(Date.now()) : (AMAS.length - 1) / 2, t), -26);
 }
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
 function flashOk(){ ringState("ok"); setTimeout(() => { if (!listening) ringState(""); }, 900); }
@@ -4199,6 +4117,159 @@ function idle(){
   listening = false; typing = false; ringState(""); screenOn(false);
   $("live").innerHTML = ""; $("acts").classList.remove("show"); $("alt").style.display = "";
   $("typed").style.display = "none"; $("typed").value = ""; idleHint();
+}
+/* le cerveau du jour (accueil du téléphone) : une planète neuronale qui tourne avec l'heure, l'heure qu'il est face à nous (15° par heure).
+   Des faisceaux intérieurs où l'influx avance par bonds. La liste (AMAS) est faite par cielPeint : un point lumineux par chose. */
+var AMAS = [];
+const REDUIT = matchMedia("(prefers-reduced-motion: reduce)");
+const C_PRO = "95,212,255", C_PERSO = "196,152,255", C_FAITE = "255,199,92", C_RETARD = "255,150,66";
+let CERV = null;
+const cvAlea = g => () => (g = g * 16807 % 2147483647) / 2147483647;
+const cvAjoute = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const cvSur = (p, k) => { const m = Math.hypot(p[0], p[1], p[2]); return [p[0] * k / m, p[1] * k / m, p[2] * k / m]; };
+const cvBoule = (r, k) => { const u = r() * 2 - 1, l = r() * 6.283, q = Math.sqrt(1 - u * u); return [q * Math.cos(l) * k, u * k, q * Math.sin(l) * k]; };
+/* une dendrite qui se ramifie depuis le point i, à même la surface */
+function cvDendrite(r, P, S, i, dir, len, n){
+  let p = P[i], prev = i, d = dir; const R = Math.hypot(p[0], p[1], p[2]);
+  for (let k = 0; k < 4; k++) { d = cvSur(cvAjoute(d, cvBoule(r, .7), 1), 1); p = cvSur(cvAjoute(p, d, len / 4), R + (r() - .5) * .06); const j = P.push(p) - 1; S.push([prev, j]); prev = j; }
+  if (n) for (let k = 0; k < 2; k++) cvDendrite(r, P, S, prev, cvAjoute(d, cvBoule(r, .9), 1), len * .66, n - 1);
+}
+function cerveauInit(){   // toute la géométrie, une seule fois, toujours la même
+  const r = cvAlea(51), P = [], S = [], A = [], N = [], F = [], pt = p => P.push(p) - 1;
+  const paquets = Array.from({ length: 11 }, () => cvBoule(r, 1));
+  for (let i = 0; i < 250; i++) {
+    const d = i % 2 ? cvSur(cvAjoute(paquets[i % 11], cvBoule(r, .6), 1), 1) : cvBoule(r, 1), R = r() < .08 ? 1.07 + r() * .13 : .8 + r() * .22, i0 = pt([d[0] * R, d[1] * R, d[2] * R]);
+    N.push([i0, r(), r() < .1]);
+    const n = 2 + (r() * 2 | 0); for (let k = 0; k < n; k++) cvDendrite(r, P, S, i0, cvBoule(r, 1), .05 + r() * .09, 1);
+  }
+  const dist = (i, j) => Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]);
+  N.forEach((a, m) => N.map(b => [b, dist(a[0], b[0])]).sort((p, q) => p[1] - q[1]).slice(1, m % 4 ? 3 : 5).forEach(([b, l]) => {
+    const p = P[a[0]], z = P[b[0]], R = (Math.hypot(...p) + Math.hypot(...z)) / 2, c = cvSur(cvAjoute(cvAjoute(p, z, 1), cvBoule(r, l * .5), 1), R * 1.03);
+    let prev = a[0]; const chemin = [prev];
+    for (let k = 1; k <= 6; k++) { const u = k / 6, v = 1 - u, j = k === 6 ? b[0] : pt([0, 1, 2].map(q => v * v * p[q] + 2 * v * u * c[q] + u * u * z[q])); S.push([prev, j]); chemin.push(j); prev = j; }
+    A.push(chemin);
+  }));
+  const poussiere = Array.from({ length: 1300 }, () => [pt(cvBoule(r, r() < .85 ? .74 + r() * .32 : r() * 1.28)), r()]);
+  // les faisceaux intérieurs : 14 faisceaux de 9 fibres
+  for (let b = 0; b < 14; b++) {
+    const a = P[N[r() * 250 | 0][0]], z = P[N[r() * 250 | 0][0]], c = cvBoule(r, .3);
+    for (let s = 0; s < 9; s++) {
+      const J = q => q.map(v => v + (r() - .5) * .16), A0 = J(a), Z = J(z), C = J(c);
+      const p = Array.from({ length: 19 }, (_, k) => { const u = k / 18, m = 1 - u; return [0, 1, 2].map(q => m * m * A0[q] + 2 * m * u * C[q] + u * u * Z[q]); });
+      F.push({ p, v: r(), lit: s === 0 || s === 4, c: b % 4 === 1 ? C_PERSO : "120,215,255" });
+    }
+  }
+  CERV = { P, S, A, N, F, poussiere, vu: null, dos: null, chantier: null, sig: "", taches: new Map() };
+}
+/* le point d'une chose : sa longitude est son heure, sa latitude l'écarte de ses voisines */
+function cerveauTache(a){
+  const cle = a.id + a.heure + a.lat; let n = CERV.taches.get(cle); if (n) return n;
+  const r = cvAlea(1 + Math.floor(hashN(a.id) * 2147483000)), l = (a.heure - 19) * Math.PI / 12, q = Math.sqrt(1 - a.lat * a.lat);
+  const P = [[q * Math.sin(l), a.lat, q * Math.cos(l)]], S = [];
+  for (let k = 0; k < 9; k++) cvDendrite(r, P, S, 0, cvBoule(r, 1), .12, 1);
+  CERV.N.map(v => CERV.P[v[0]]).sort((p, q) => Math.hypot(...cvAjoute(p, P[0], -1)) - Math.hypot(...cvAjoute(q, P[0], -1))).slice(0, 5).forEach(p => S.push([0, P.push(p) - 1]));
+  CERV.taches.set(cle, n = { P, S });
+  return n;
+}
+const cvTraits = (x, Q, L, col, w, al) => { x.lineWidth = w; x.strokeStyle = `rgba(${col},${al})`; x.beginPath(); for (const s of L) { x.moveTo(Q[s[0]][0], Q[s[0]][1]); x.lineTo(Q[s[1]][0], Q[s[1]][1]); } x.stroke(); };
+const cvPoint = (x, px, py, rad, col, al) => { x.fillStyle = `rgba(${col},${al})`; x.beginPath(); x.arc(px, py, rad, 0, 6.283); x.fill(); };
+function cvLueur(x, px, py, rad, col, al){
+  const g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(1, `rgba(${col},0)`);
+  x.fillStyle = g; x.beginPath(); x.arc(px, py, rad, 0, 6.283); x.fill();
+}
+/* la partie qui ne bouge qu'avec la rotation : gardée en image, refaite par petits bouts (un par image affichée) pour ne rien saccader */
+function* cerveauFond(x, pr, b){
+  const { P, S, N, F, poussiere } = CERV, Q = P.map(pr);
+  x.clearRect(0, 0, b.W, b.H);
+  cvLueur(x, b.cx, b.cy, b.R * 1.3, "45,125,150", .2); cvLueur(x, b.cx - b.R * .1, b.cy - b.R * .1, b.R, "150,225,235", .1);
+  const B = [[], [], []]; for (const s of S) { const z = (Q[s[0]][2] + Q[s[1]][2]) / 2; B[z < 0 ? 0 : z < .6 ? 1 : 2].push(s); }
+  function* couche(i){ for (let k = 0; k < B[i].length; k += 1200) { yield; cvTraits(x, Q, B[i].slice(k, k + 1200), "150,215,232", [.25, .32, .42][i], [.11, .24, .42][i]); } }
+  yield* couche(0);
+  for (let k = 0; k < F.length; k++) {
+    if (k % 63 === 0) yield;
+    const f = F[k]; x.globalCompositeOperation = "lighter"; x.lineWidth = .25; x.strokeStyle = `rgba(${f.c},.11)`; x.beginPath(); f.p.forEach((p, n) => { const q = pr(p); x[n ? "lineTo" : "moveTo"](q[0], q[1]); }); x.stroke(); x.globalCompositeOperation = "source-over";
+  }
+  yield* couche(1); yield* couche(2);
+  for (let k = 0; k < poussiere.length; k++) {
+    if (k % 650 === 0) yield;
+    const [i, v] = poussiere[k], p = Q[i], d = (.18 + v * .38) * p[3] * 1.8; x.fillStyle = `rgba(205,242,252,${(.15 + Math.max(0, p[2] + 1) * .26) * v})`; x.fillRect(p[0] - d / 2, p[1] - d / 2, d, d);
+  }
+  yield;
+  for (const [i, v, gros] of N) {
+    const p = Q[i], o = Math.max(.18, .35 + p[2] * .6);
+    if (gros) cvLueur(x, p[0], p[1], 4 * p[3], "170,232,245", o * .55);
+    cvPoint(x, p[0], p[1], (.45 + v * .7 + (gros ? .5 : 0)) * p[3], v < .2 ? "255,255,255" : "185,235,248", o);
+  }
+  return Q;
+}
+function cerveauDessine(t){
+  const sv = $("cielJour"), b = CIEL.b; if (!sv || !b) return;
+  if (!CERV) cerveauInit();
+  let cv = $("cerveauJour");
+  if (!cv) { cv = document.createElement("canvas"); cv.id = "cerveauJour"; sv.parentNode.insertBefore(cv, sv); CERV.vu = CERV.chantier = null; CERV.sig = ""; }
+  if (!sv.getClientRects().length) return;
+  const peint = isConst() && !document.querySelector(".sheet.show");   // sous une feuille : on place les zones à toucher, sans peindre
+  const d = new Date(), vue = d.getHours() + d.getMinutes() / 60, calme = REDUIT.matches, tm = calme ? 0 : t;
+  const a = -(vue - 19) * Math.PI / 12 + (calme ? 0 : Math.sin(tm / 6000) * .12) + cvPx * .5, pi = -cvPy * .35, { W, H, cx, cy, R } = b;
+  const proj = (a, pi) => { const ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(pi), sp = Math.sin(pi);
+    return p => { const x0 = p[0] * ca + p[2] * sa, z0 = p[2] * ca - p[0] * sa, y = p[1] * cp - z0 * sp, z = p[1] * sp + z0 * cp, k = 3.2 / (3.2 - z); return [cx + x0 * R * k, cy + y * R * k, z, k]; }; };
+  const dpr = Math.min(2, window.devicePixelRatio || 1), taille = [W, H, cx, cy, R, dpr].join(), cle = [taille, Math.round(a * 250), Math.round(pi * 250)].join();
+  const w = Math.round(W * dpr), h = Math.round(H * dpr), x = cv.getContext("2d");
+  const lance = () => { const c = CERV.dos || document.createElement("canvas"), pr = proj(a, pi); CERV.dos = null; c.width = w; c.height = h; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, pr, cle, taille, pas: cerveauFond(g, pr, b) }; };
+  const finit = (j, Q) => { CERV.dos = CERV.vu && CERV.vu.c; CERV.vu = Object.assign(j, { Q }); CERV.chantier = null; };
+  if (peint) {
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = W + "px"; cv.style.height = H + "px"; CERV.vu = CERV.chantier = null; }
+    if (!CERV.vu || CERV.vu.taille !== taille || (calme && CERV.vu.cle !== cle)) {   // rien à montrer : d'un seul coup
+      const j = lance(); let e; while (!(e = j.pas.next()).done); finit(j, e.value);
+    } else {
+      if (!CERV.chantier && CERV.vu.cle !== cle) CERV.chantier = lance();
+      if (CERV.chantier) { const e = CERV.chantier.pas.next(); if (e.done) finit(CERV.chantier, e.value); }
+    }
+  }
+  const pr = CERV.vu && isConst() ? CERV.vu.pr : proj(a, pi);   // tout suit l'image affichée
+  // les points des choses, et les zones à toucher qui les suivent
+  const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g])); let bord = 0;
+  const T = AMAS.map(m => {
+    const n = cerveauTache(m), Q = n.P.map(pr); let p = Q[0];
+    const tenu = m.et === "retard" && (p[0] > cx - R * .7 || p[2] < 0);   // en retard : retenue sur le bord gauche
+    if (tenu) { const k = bord++; p = [cx - R * .93, cy + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.min(30, R * .2), .3, 1]; }
+    const g = els.get(m.id); if (g) g.setAttribute("transform", `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})`);
+    return { m, n, Q, p, tenu };
+  });
+  if (!peint) return;
+  const sig = CERV.vu.cle + T.map(o => o.m.id + o.m.et + o.m.terne + o.m.prochain).join();
+  if (calme && sig === CERV.sig) return;
+  CERV.sig = sig;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.drawImage(CERV.vu.c, 0, 0); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const Q = CERV.vu.Q, { F, N, A } = CERV;
+  if (!calme) {
+    x.globalCompositeOperation = "lighter";
+    for (const f of F) {   // conduction saltatoire : l'influx saute de nœud en nœud, une étincelle à l'arrivée
+      if (!f.lit) continue;
+      const u = ((tm / (300 + f.v * 300) + f.v * 9) % 2.4) * 18;
+      for (let k = 0; k < 4; k++) { const v = Math.floor(u / 2) * 2 - k * 2; if (v < 0 || v > 18) continue; const q = pr(f.p[v]); cvPoint(x, q[0], q[1], (1.3 - k * .25) * q[3], k ? f.c : "255,255,255", 1 - k * .24); }
+      if (u > 18 && u < 21) { const q = pr(f.p[18]); cvLueur(x, q[0], q[1], 7, f.c, 1 - (u - 18) / 3); }
+    }
+    x.globalCompositeOperation = "source-over";
+    N.forEach(([i, v], n) => { const s = Math.max(0, Math.sin(tm / 300 + n * 2.7) - .93) * 14; if (s <= .2) return; const p = Q[i], o = Math.max(.18, .35 + p[2] * .6); cvLueur(x, p[0], p[1], (4 + s * 4) * p[3], "170,232,245", o * .55); cvPoint(x, p[0], p[1], (.45 + v * .7 + s * .5) * p[3], "185,235,248", o); });
+    A.forEach((c, n) => {   // en surface : l'influx glisse le long des axones
+      if (n % 4) return;
+      const u = ((tm / (700 + n % 7 * 90) + n * .137) % 1) * 6;
+      for (let k = 0; k < 5; k++) { const v = Math.max(0, u - k * .25), j = Math.min(5, v | 0), f = v - j, p = Q[c[j]], q = Q[c[j + 1]]; cvPoint(x, p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, (.95 - k * .15) * p[3], "235,251,255", (.95 - k * .17) * Math.max(.15, .4 + p[2] * .6)); }
+    });
+  }
+  for (const { m, n, Q: q, p, tenu } of T) {
+    const c = m.et === "faite" || m.et === "passe" ? C_FAITE : m.et === "retard" ? C_RETARD : m.sp === "perso" ? C_PERSO : C_PRO;
+    const al = m.terne ? .45 : 1, o = Math.max(.45, .75 + p[2] * .4) * al, f = m.prochain && !calme ? (Math.sin(t / 350) + 1) / 2 : 0, s = m.prochain ? 1.35 : 1, k = p[3] * s;
+    x.globalCompositeOperation = "lighter";
+    if (!tenu) cvTraits(x, q, n.S, c, .45, Math.max(.2, .4 + p[2] * .6) * al);
+    cvLueur(x, p[0], p[1], (11 + f * 7) * k, c, .9 * o); cvLueur(x, p[0], p[1], 4.5 * k, c, o);
+    const e = m.ne ? 1 - (t - m.ne) / 1600 : 0;   // tout juste faite : une dernière décharge
+    if (e > 0 && e <= 1) cvLueur(x, p[0], p[1], 6 + 34 * (1 - e), C_FAITE, e);
+    x.globalCompositeOperation = "source-over";
+    cvPoint(x, p[0], p[1], (1.9 + f * .4) * k, c, al); cvPoint(x, p[0], p[1], k, "255,255,255", o);
+    const L = (7 + f * 5) * s; x.lineWidth = .35; x.strokeStyle = `rgba(${c},${.5 * o})`; x.beginPath(); x.moveTo(p[0] - L, p[1]); x.lineTo(p[0] + L, p[1]); x.moveTo(p[0], p[1] - L); x.lineTo(p[0], p[1] + L); x.stroke();
+  }
 }
 /* ===== écoute : Voxtral (enregistrement → transcription Mistral) ou reco Google du téléphone ===== */
 let LISTEN_OPTS = {}, nsT = null;
@@ -14564,7 +14635,7 @@ function cielPeint(){
   const st = document.querySelector(".stage"); if (!st) return;
   document.body.classList.toggle("cielOn", cielJourOn());
   let sv = $("cielJour");
-  if (!cielJourOn()) { AMAS = []; if (sv) sv.remove(); const pb = $("pasBar"); if (pb) pb.hidden = true; const cp = $("cielPop"); if (cp) cp.hidden = true; return; }
+  if (!cielJourOn()) { AMAS = []; if (sv) sv.remove(); const cj = $("cerveauJour"); if (cj) cj.remove(); const pb = $("pasBar"); if (pb) pb.hidden = true; const cp = $("cielPop"); if (cp) cp.hidden = true; return; }
   const G = cielGeo(); if (!G) return;
   if (!sv) { sv = document.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.id = "cielJour"; sv.setAttribute("class", "filSvg cielJourSvg"); st.insertBefore(sv, st.firstChild); }
   sv.setAttribute("viewBox", `0 0 ${G.W} ${G.H}`); sv.setAttribute("width", G.W); sv.setAttribute("height", G.H);
@@ -14575,7 +14646,7 @@ function cielPeint(){
   if (f.i) allume.add(f.i.id);
   if (!pas) { const nx = [...D.timed.filter(i => (!estAuj || i.time >= h) && !(jourVue() && jourDort(i, jourSp(i.id))))][0]; if (nx) allume.add(nx.id); }
   for (const i of D.timed) if (filRigide(i) && estAuj && i.time >= h && filMs(day, i.time) - n <= 2 * 3600e3) allume.add(i.id);
-  // chaque chose du jour devient un amas de neurones dans la sphère (dessiné par amasDessine)
+  // chaque chose du jour devient un point du cerveau (dessiné par cerveauDessine)
   const pts = [], avant = new Map(AMAS.map(x => [x.id, x])), pris = new Set(), L = [];
   const ajoute = (id, o) => { if (pris.has(id)) return; pris.add(id); L.push(Object.assign({ id }, o)); };
   for (const i of [...D.retard, ...D.timed, ...D.libres, ...D.flott, ...D.faits]) {
@@ -14590,35 +14661,44 @@ function cielPeint(){
     const et = estAuj && n >= b.e ? "passe" : estAuj && b.s - n < 3600e3 ? "bientot" : "attente";
     ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), hr: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
   }
-  // la fibre : dans l'ordre des heures. Ce qui est sans heure se range à « maintenant », le retard des jours d'avant en tête
+  // l'heure de chacune (sans heure : maintenant ; retard des jours d'avant : le début du jour)
   L.forEach(x => { x.ord = x.et === "faite" ? x.ms || x.i.doneAt : x.i && x.i.due < day ? D.t0 : x.ms || (estAuj ? n : D.t0); });
   L.sort((a, b) => a.ord - b.ord);
   const reste = x => x.et !== "faite" && x.et !== "passe";
   const prochain = L.filter(x => reste(x) && x.et !== "retard" && x.ms >= n - 3600e3).sort((a, b) => a.ms - b.ms)[0]
     || (f.i && L.find(x => x.id === f.i.id && reste(x))) || L.find(reste);
-  // les noms : les plus urgents d'abord, jamais deux l'un sur l'autre (le reste est dans « tout voir »)
-  const sel = Date.now() - CIEL.selAt < 60e3 ? CIEL.sel : null, rang = x => x.id === sel ? 0 : x === prochain ? 1 : x.et === "retard" ? 2 : 3;
-  const nommes = [], yDe = x => (L.indexOf(x) + .5) * 270 / L.length;
-  for (const x of L.filter(reste).sort((a, b) => rang(a) - rang(b) || a.ord - b.ord))
-    if (nommes.length < 8 && nommes.every(o => Math.abs(yDe(o) - yDe(x)) >= (o === prochain || x === prochain ? 21 : 18))) nommes.push(x);
-  const nom = x => {
-    if (!nommes.includes(x)) return "";
-    const max = x === prochain ? 19 : x.et === "retard" ? 18 : 27, t = x.nom.length > max ? x.nom.slice(0, max - 1).trim() + "…" : x.nom;
-    const rgb = x.et === "retard" ? RGB_RETARD : x.sp === "perso" ? RGB_PERSO : RGB_PRO;
-    return `<text class="cLab${x === prochain ? " nx" : ""}" x="16" y="${x === prochain ? 6 : 4.5}">${x.hr ? `<tspan class="h" style="fill:rgb(${rgb})">${esc(x.hr)}</tspan>` : ""}<tspan dx="${x.hr ? 7 : 0}">${esc(t)}</tspan>${x.et === "retard" ? `<tspan style="fill:rgb(${rgb})"> · en retard</tspan>` : ""}</text>`;
+  // proches en heure (ou l'une derrière l'autre) : écartées en latitude
+  const vue = new Date().getHours() + new Date().getMinutes() / 60, pris2 = [], LATS = [0, -.34, .34, -.6, .6, -.17, .17, -.47, .47];
+  const place = x => {
+    const d = new Date(x.ord); let heure = d.getHours() + d.getMinutes() / 60, lat;
+    for (let essai = 0; essai < 8; essai++, heure += .7) {
+      const s = Math.sin((heure - vue) * Math.PI / 12);
+      lat = LATS.find(l => pris2.every(o => o.lat !== l || Math.abs(o.s - s) > .2));
+      if (lat != null) { pris2.push({ s, lat }); return { heure, lat }; }
+    }
+    return { heure, lat: 0 };
   };
+  // la geometrie : la sphère, puis dessous l'heure et le nom de la tâche du moment
+  const R = Math.max(60, Math.min(170, G.W * .41, (G.H - 70) / 2.12)), cy = Math.max(R * 1.06, Math.min(G.cy, G.H - R * 1.06 - 54));
+  CIEL.b = { W: G.W, H: G.H, cx: G.cx, cy, R };
+  const yL = cy + R * 1.06 + 14;
+  let lab = `<text class="cLab nom" x="${G.cx.toFixed(1)}" y="${(yL + 20).toFixed(1)}">${L.length ? "Tout est fait" : "Journée dégagée"}</text>`;
+  if (prochain) {
+    const x = prochain, rgb = x.et === "retard" ? C_RETARD : x.sp === "perso" ? C_PERSO : C_PRO, nm = x.nom.length > 28 ? x.nom.slice(0, 27).trim() + "…" : x.nom;
+    const h = [x.hr, x.et === "retard" ? "en retard" : ""].filter(Boolean).join(" · ");
+    lab = `<g class="fLab" data-id="${esc(x.id)}">${h ? `<text class="cLab h" x="${G.cx.toFixed(1)}" y="${yL.toFixed(1)}" style="fill:rgb(${rgb})">${esc(h)}</text>` : ""}<text class="cLab nom" x="${G.cx.toFixed(1)}" y="${(yL + 20).toFixed(1)}">${esc(nm)}</text></g>`;
+  }
   AMAS = L.map(x => {
     const o = avant.get(x.id), on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
-    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="14" class="hit"/>${nom(x)}</g>`);
-    return { id: x.id, sp: x.sp, et: x.et, nom: x.nom, h: x.h, ms: x.ord, b: x.b, prochain: x === prochain, nomme: nommes.includes(x), terne: terne || /jdort/.test(x.cls),
+    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="14" class="hit"/></g>`);
+    return { id: x.id, sp: x.sp, et: x.et, nom: x.nom, h: x.h, ms: x.ord, b: x.b, prochain: x === prochain, ...place(x), terne: terne || /jdort/.test(x.cls),
       ne: x.et === "faite" && o && o.et !== "faite" ? performance.now() : o ? o.ne : 0 };
   });
-  // le repère « maintenant », à gauche de la fibre : on le tire vers la droite quand un imprévu le prend
-  const sy = cielSolY(G);
-  const soleil = estAuj ? `<g class="cSoleil"><circle r="10" class="sh"/><circle r="3.5" class="sc"/><circle r="16" class="cSolHit"/></g>` : "";
+  // le point jaune, sous la sphère à gauche : on le tire vers la droite quand un imprévu le prend
+  const soleil = estAuj ? `<g class="cSoleil" transform="translate(24,${(yL + 8).toFixed(1)})"><circle r="10" class="sh"/><circle r="3.5" class="sc"/><circle r="18" class="cSolHit"/></g>` : "";
   // les perles à caser, au bout de l'arc
   const nP = D.retard.length + D.flott.length - (f.i && !f.i.time && pas ? 1 : 0);
-  const perles = nP > 0 ? `<text class="fPerleT" x="${(G.W - 12).toFixed(1)}" y="${(sy - 24).toFixed(1)}" text-anchor="end">${nP} à caser</text><rect class="hit" x="${(G.W - 110).toFixed(1)}" y="${(sy - 42).toFixed(1)}" width="104" height="28" data-perles="1"/>` : "";
+  const perles = nP > 0 ? `<text class="fPerleT" x="12" y="30">${nP} à caser</text><rect class="hit" x="6" y="14" width="104" height="28" data-perles="1"/>` : "";
   const hx = estAuj ? "" : `<text class="fH now" x="${G.cx.toFixed(1)}" y="${(G.cy - G.ry - 12).toFixed(1)}">demain</text>`;
   // les astres : ce qui était en bandes, en haut à droite du ciel
   const astres = [];
@@ -14631,8 +14711,8 @@ function cielPeint(){
     astres.push(`<g class="cAstre ${k}${vif ? " vif" : ""}" data-b="${id}" transform="translate(${ax},26)"><title>${esc(b.textContent)}</title>${forme}<circle r="14" class="hit"/></g>`);
     ax -= 30;
   }
-  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${soleil}${pts.join("")}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
-  amasPose(performance.now());
+  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${soleil}${pts.join("")}${lab}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  cerveauDessine(performance.now());
   cielBranche(G, D);
   pasBarPeint(pas, f);
 }
@@ -14653,7 +14733,7 @@ function cielBranche(G, D){
     if (Date.now() - (FIL.tire || 0) < 400) return;
     const a = ev.target.closest(".cAstre"); if (a) { const b = $(a.dataset.b); if (b) b.click(); return; }
     if (ev.target.closest("[data-perles]")) { filCaser(); return; }
-    const g = ev.target.closest(".fP"); if (g) cielTouche(g.dataset.id);
+    const g = ev.target.closest(".fP, .fLab"); if (g) cielTouche(g.dataset.id);
   };
   const so = sv.querySelector(".cSolHit"); if (!so || !D.estAuj) return;
   const fant = $("cFant"); let x0 = null, fin = 0;
@@ -20181,7 +20261,7 @@ body.maison.mnVeille #mnLay .mnNuit{opacity:1}`;
   // les petits astres (veille, parole, proches) passent sous la date
   { const f = cielPeint; cielPeint = function(){
       const r = f.apply(this, arguments);
-      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.remove(); } } catch (e) {}   // v166 : l'arc du jour reste sur le téléphone
+      try { if (document.body.classList.contains("maison")) { const sv = $("cielJour"); if (sv) sv.remove(); const cj = $("cerveauJour"); if (cj) cj.remove(); } } catch (e) {}   // v166 : l'arc du jour reste sur le téléphone
       return r;
     }; }
   // l'accueil du téléphone rétrécit la constellation quand la place manque : pas ici, la place est prévue

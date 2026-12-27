@@ -551,9 +551,6 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
 body.const .cielJourSvg .fP .gi{opacity:0}
-.cielJourSvg .fP .cLab{pointer-events:auto;cursor:pointer;text-anchor:start;font-size:13px}
-.cielJourSvg .fP .cLab.nx{font-size:17px}
-.cielJourSvg .fP .cLab .h{font-size:11px}
 body.const .cielJourSvg .fP.terne{opacity:.85}
 body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
@@ -561,8 +558,11 @@ body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
 .cielJourSvg .cLab{fill:var(--fg);font-size:12.5px;text-anchor:middle;letter-spacing:.2px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;stroke-opacity:.85}
 .cielJourSvg .fPerleT,.cielJourSvg .fH{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;stroke-opacity:.8}
-.cielJourSvg .cLab.d{text-anchor:start}.cielJourSvg .cLab.g{text-anchor:end}
-.cielJourSvg .cLab .h{fill:var(--mut)}
+.cielJourSvg .fLab{pointer-events:auto;cursor:pointer}
+.cielJourSvg .cLab.h{font-size:12px}
+.cielJourSvg .cLab.nom{font-size:17px}
+#cerveauJour{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
+body:not(.nuit) #cerveauJour{filter:invert(1) hue-rotate(180deg)}   /* en clair : les mêmes traits, à l'encre */
 .cielJourSvg .cSoleil{cursor:ew-resize}
 .cielJourSvg .cSoleil .sh{fill:url(#cSolG);transform-box:fill-box;transform-origin:center;animation:solRespire 4s ease-in-out infinite}
 .cielJourSvg .cSoleil .sc{fill:#ffe2a0;filter:drop-shadow(0 0 6px rgba(255,214,130,.95))}

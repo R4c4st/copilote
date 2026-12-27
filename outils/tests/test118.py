@@ -1,4 +1,4 @@
-# la sphère du jour : un neurone par tâche sur la fibre (états, couleurs pro/perso), plus d'arc, des influx au lieu de traits, case inclinaison
+# le cerveau du jour : un point par tâche placé à son heure (états, couleurs), le retard retenu à gauche, le nom sous la sphère, case inclinaison
 from playwright.sync_api import sync_playwright
 def route(r):
     return r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.fulfill(status=200, content_type="application/json", body="{}")
@@ -22,17 +22,17 @@ with sync_playwright() as p:
     ok("états", [A.get(k, [""])[0] for k in ["ret", "tot", "tard", "ok", "pe", "ag"]] == ["retard", "bientot", "attente", "faite", "attente", "attente"], A)
     ok("pro et perso mêlés", A.get("tot", [0, ""])[1] == "pro" and A.get("pe", [0, ""])[1] == "perso", A)
     ok("dans l'ordre des heures", ev("AMAS.every((a, i) => !i || AMAS[i - 1].ms <= a.ms)"))
-    ok("230 neurones, pas d'étoiles", ev("NEU.length === 230 && NERFS.length > 250 && !!$('cielJour')"))
-    ok("couleurs des neurones", ev("[RGB_PRO, RGB_PERSO, STAR_RGB, RGB_RETARD]") == ["110,160,255", "175,140,255", "232,180,88", "240,166,76"])
-    ok("sphère mêlée", ev("[RGB_PRO, RGB_PERSO].every(c => [1, -1].every(s => NEU.some(p => p.c === c && p.y * s > 0)))"))
+    ok("cerveau : neurones et faisceaux, pas de fibre", ev("CERV.N.length === 250 && CERV.F.length === 126 && $('cerveauJour').width === 390"))
+    ok("couleurs", ev("[C_PRO, C_PERSO, C_FAITE, C_RETARD]") == ["95,212,255", "196,152,255", "255,199,92", "255,150,66"])
     ok("plus d'arc", ev("!document.querySelector('#cielJour .cArc, #cielJour .cArcPasse, #cielJour polyline:not(#cFant polyline), #cielJour line')"))
-    N = ev("[...document.querySelectorAll('#cielJour .cLab')].map(e => e.closest('.fP').dataset.id)")
-    ok("un nom à venir ou en retard, rien pour le fait", "ok" not in N and {"ret", "tot"} <= set(N), N)
-    ok("la prochaine en grand", ev("document.querySelector('#cielJour .cLab.nx').closest('.fP').dataset.id") == "tot")
-    ok("noms sans chevauchement", ev("(L => L.every((a, i) => L.every((b, j) => i === j || a.bottom <= b.top + 2 || b.bottom <= a.top + 2)))([...document.querySelectorAll('#cielJour .cLab')].map(e => e.getBoundingClientRect()))"))
-    ok("amas dans l'écran", ev("[...document.querySelectorAll('#cielJour .fP .hit')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390; }) && [...document.querySelectorAll('#cielJour .cLab')].every(e => e.getBoundingClientRect().right <= 390)"))
+    X = "(id => { const r = document.querySelector('#cielJour .fP[data-id=' + id + '] .hit').getBoundingClientRect(); return r.left + r.width / 2; })"
+    ok("l'heure qu'il est face à nous, l'avenir à droite", ev(f"Math.abs({X}('tot') - 195) < 45 && {X}('tard') > 250"))
+    ok("en retard : retenue sur le bord gauche", ev(f"{X}('ret') < 195 - CIEL.b.R * .7"), ev(f"{X}('ret')"))
+    ok("aucun texte sur la sphère", ev("!document.querySelector('#cielJour .fP text')"))
+    ok("sous la sphère : la tâche du moment", ev("(l => l.dataset.id === 'tot' && /10 h 20/.test(l.textContent) && /appeler le client/.test(l.textContent) && [...l.querySelectorAll('text')].every(e => e.getBoundingClientRect().top >= $('cerveauJour').getBoundingClientRect().top + CIEL.b.cy + CIEL.b.R))(document.querySelector('#cielJour .fLab'))"), ev("document.querySelector('#cielJour .fLab').textContent"))
+    ok("points dans l'écran", ev("[...document.querySelectorAll('#cielJour .fP .hit')].every(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2 >= 0 && r.left + r.width / 2 <= 390; })"))
     ev("() => document.querySelector('#cielJour .fP[data-id=tard] .hit').dispatchEvent(new MouseEvent('click', { bubbles: true }))"); pg.clock.run_for(300)
-    ok("toucher : son nom et ses actions", ev("!!document.querySelector('#cielJour .fP[data-id=tard] .cLab') && !$('cielPop').hidden && !!$('cielPop').querySelector('[data-f=fait]')"))
+    ok("toucher : ses actions", ev("!$('cielPop').hidden && !!$('cielPop').querySelector('[data-f=fait]')"))
     ev("() => document.querySelector('#cielPop [data-f=fait]').click()"); pg.clock.run_for(100)
     ok("faite : décharge puis trace", ev("(a => a.et === 'faite' && a.ne > 0)(AMAS.find(a => a.id === 'tard'))"))
     pg.clock.run_for(3000)
@@ -42,6 +42,8 @@ with sync_playwright() as p:
     ok("un rendez-vous d'agenda se touche", ev("!$('cielPop').hidden && $('cielPop').textContent.includes('Réunion fictive')"))
     ev("() => { const so = document.querySelector('#cielJour .cSolHit'), o = { bubbles: true, pointerId: 1, clientY: 300 }; for (const [t, x] of [['pointerdown', 50], ['pointermove', 90], ['pointerup', 90]]) so.dispatchEvent(new PointerEvent(t, Object.assign({ clientX: x }, o))); }"); pg.clock.run_for(500)
     ok("imprévu : on tire le repère de maintenant", ev("FIL.imp.length === 1 && Math.abs(FIL.imp[0].e - FIL.imp[0].s - 120 * 60e3) < 5e3"), ev("FIL.imp"))
+    ev("() => document.querySelector('#cielJour .fP[data-id=ok] .hit').dispatchEvent(new MouseEvent('click', { bubbles: true }))"); pg.clock.run_for(300)
+    ok("une faite se touche aussi", ev("!$('cielPop').hidden && $('cielPop').textContent.includes('Mail envoyé')"), ev("$('cielPop').textContent"))
     tilt = "g => { for (let i = 0; i < 3; i++) window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 40, gamma: g })); }"
     ev(tilt, 0); ev(tilt, 25); pg.clock.run_for(900)
     ok("suit l'inclinaison", ev("cvPx") > .6, ev("cvPx"))
