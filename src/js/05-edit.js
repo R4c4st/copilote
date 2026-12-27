@@ -475,6 +475,8 @@ function cvFrame(t){
     p.x = CC + q.x; p.y = CC + q.y; p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
   for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); s.x = CC + q.x; s.y = CC + q.y; s.k = q.k; s.dp = q.dp; }
+  const ciel = !!$("cielJour");   // l'accueil du téléphone a sa propre sphère (neuronesDessine)
+  if (!ciel) {
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
   CX.lineWidth = .7 * cvR;
@@ -505,7 +507,7 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
-  amasDessine(t, st);
+  } else neuronesDessine(t, st);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -514,7 +516,7 @@ function cvFrame(t){
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
       CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
-      for (const p of PTS.concat(STARS)) {
+      for (const p of ciel ? [] : PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
         CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 3.4) * cvR, 0, 6.283); CX.fill();
         CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
@@ -553,48 +555,87 @@ function cvInflux(a, b, u, rgb, al){
     CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
   }
 }
-/* les tâches du jour dans la sphère (lot 80 : la liste est faite par cielPeint) : un petit amas de neurones chacune.
-   Il reste sur la face avant, pour qu'on puisse le toucher. États : attente, bientot, retard, faite, passe (agenda fini). */
+/* la sphère de connexions de l'accueil : des neurones pro et perso mêlés, et une fibre qui relie la journée dans l'ordre
+   (tôt en haut, tard en bas). La liste (AMAS) est faite par cielPeint ; chaque chose y est un neurone. */
 var AMAS = [];
-function amasPlace(a, t){   // le centre de l'amas, dans le repère du canvas
-  const k = a.slot % 20, rr = 112 * Math.sqrt((k + .7) / 20), an = a.slot * 2.39996, z = Math.sqrt(1 - (rr / 142) ** 2);
-  const s = .3 * Math.sin(t / 7000) + cvPx * .5, pres = a.et === "bientot" ? .65 : 1;
-  return { x: CC + (rr * Math.cos(an) * Math.cos(s) + z * 142 * Math.sin(s) * .45) * pres, y: CC + (rr * Math.sin(an) - cvPy * 22 * z) * pres };
+const REDUIT = matchMedia("(prefers-reduced-motion: reduce)");
+let NEU = null, NERFS = null;
+function neuronesInit(){
+  let g = 7; const alea = () => (g = g * 48271 % 2147483647) / 2147483647;   // toujours la même sphère
+  NEU = Array.from({ length: 230 }, () => {
+    const u = alea() * 2 - 1, l = alea() * 6.283, r = 40 + 108 * Math.pow(alea(), .5), q = Math.sqrt(1 - u * u);
+    return { x: q * Math.cos(l) * r, y: u * r, z: q * Math.sin(l) * r, c: alea() < .5 ? RGB_PRO : RGB_PERSO, s: .7 + alea() * 1.1 };
+  });
+  const vus = new Set(); NERFS = [];
+  NEU.forEach((a, i) => NEU.map((b, j) => ({ j, d: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 })).sort((p, q) => p.d - q.d).slice(1, 3 + (i % 2)).forEach(({ j }) => {
+    const k = Math.min(i, j) + "-" + Math.max(i, j); if (!vus.has(k)) { vus.add(k); NERFS.push({ i, j, pli: hashN(k) - .5 }); }
+  }));
 }
-function amasDessine(t, st){
-  const sv = $("cielJour"); if (!sv) return;
-  const calme = st === "idle" || st === "ok" ? 1 : .35;
-  for (const a of AMAS) {
-    const c = amasPlace(a, t), ph = a.ph;
-    let p, rgb = a.sp === "perso" ? RGB_PERSO : RGB_PRO, gros = 1, base = .55;
-    if (a.et === "bientot") { p = .5 + .5 * Math.sin(t / 190 + ph); gros = 1.45 + .15 * p; base = .7; }
-    else if (a.et === "retard") { const u = (t / 1300 + ph) % 1; p = Math.max(0, Math.sin(u * 25)) * (u < .25 ? 1 : 0) + .25; rgb = RGB_RETARD; gros = 1.2 + .15 * p; base = .7; }
-    else if (a.et === "faite") { p = 0; rgb = STAR_RGB; gros = .9; base = .5; }
-    else if (a.et === "passe") { p = 0; base = .25; }
-    else p = Math.pow(Math.max(0, Math.sin(t / 1400 + ph)), 6);   // en attente : de temps en temps
-    const eclat = a.ne ? Math.max(0, 1 - (t - a.ne) / 1600) : 0, al = (a.terne ? .4 : 1) * calme;
-    const N = a.pts.map(q => ({ x: c.x + q.x * gros * (1 + eclat), y: c.y + q.y * gros * (1 + eclat), s: q.s }));
-    const gl = (p * .22 + eclat * .5 + .08) * al;
-    CX.fillStyle = `rgba(${eclat ? STAR_RGB : rgb},${gl})`; CX.beginPath(); CX.arc(c.x, c.y, (15 * gros + eclat * 26) * cvR, 0, 6.283); CX.fill();
-    for (const q of N) { CX.fillStyle = `rgba(${rgb},${Math.min(1, base + p * .45 + eclat) * al})`; CX.beginPath(); CX.arc(q.x, q.y, q.s * gros * (1 + p * .35) * cvR, 0, 6.283); CX.fill(); }
-    if (p > .15 || eclat) for (let i = 0; i < 3; i++) cvInflux(N[i], N[(i + 3) % N.length], (t / (a.et === "bientot" ? 500 : 900) + i / 3) % 1, rgb, al);
+const courbe = (a, m, b, u) => ({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * m.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * m.y + u * u * b.y });
+function influxCourbe(a, m, b, u, rgb, al, r){
+  for (let j = 0; j < 3; j++) { const v = u - j * .06; if (v < 0) break; const p = courbe(a, m, b, v);
+    CX.fillStyle = `rgba(${rgb},${al * (1 - j / 3)})`; CX.beginPath(); CX.arc(p.x, p.y, (r - j * .4) * cvR, 0, 6.283); CX.fill(); }
+}
+const balance = t => REDUIT.matches ? 0 : Math.sin(t / 7000);
+function fibrePlace(k, t){   // la place du k-ième sur la fibre (k peut tomber entre deux)
+  const y = CC - 135 + (k + .5) * 270 / Math.max(1, AMAS.length);
+  return { x: CC - 50 + 20 * Math.sin(y / 36) + balance(t) * 5 + cvPx * 9, y: y - cvPy * 7 };
+}
+/* le rang (décimal) de maintenant sur la fibre */
+function fibreRang(n){
+  const i = AMAS.findIndex(a => a.ms > n); if (i < 0) return AMAS.length - .5;
+  const a = i ? AMAS[i - 1].ms : n - 3600e3; return i - 1 + Math.max(0, Math.min(1, (n - a) / (AMAS[i].ms - a || 1)));
+}
+function neuronesDessine(t, st){
+  if (!NEU) neuronesInit();
+  const calme = REDUIT.matches, vite = st === "idle" || st === "ok" ? 1 : 2.5, tm = calme ? 0 : t * vite;
+  const yaw = .3 * balance(t) + cvPx * .7, cy = Math.cos(yaw), sy = Math.sin(yaw), pi = -cvPy * .4, cp = Math.cos(pi), sp = Math.sin(pi);
+  const P = NEU.map(p => { const x = p.x * cy + p.z * sy, z0 = p.z * cy - p.x * sy, y = p.y * cp - z0 * sp, z = p.y * sp + z0 * cp;
+    return { x: CC + x * (1 + z / 1100), y: CC + y * (1 + z / 1100), d: Math.max(0, Math.min(1, (z / 148 + 1) / 2)) }; });
+  CX.lineWidth = .7 * cvR;
+  NERFS.forEach((l, k) => {
+    const a = P[l.i], b = P[l.j], m = { x: (a.x + b.x) / 2 + (b.y - a.y) * l.pli, y: (a.y + b.y) / 2 - (b.x - a.x) * l.pli }, d = (a.d + b.d) / 2;
+    CX.strokeStyle = `rgba(${NEU[l.i].c},${.1 + .3 * d})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.quadraticCurveTo(m.x, m.y, b.x, b.y); CX.stroke();
+    if (k % 9 === 0 && !calme) influxCourbe(a, m, b, (tm / 2400 + k * .137) % 1, NEU[l.i].c, .3 + .6 * d, 1.5);
+  });
+  P.forEach((p, i) => {
+    const n = NEU[i], r = n.s * (.6 + .7 * p.d) * cvR;
+    if (i % 7 === 0) { CX.fillStyle = `rgba(${n.c},${.14 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r * 4, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${n.c},${.3 + .6 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r, 0, 6.283); CX.fill();
+  });
+  if (AMAS.length) {
+    const Q = [-.9, ...AMAS.map((_, k) => k), AMAS.length - .1].map(k => fibrePlace(k, t));
+    const M = Q.slice(1).map((b, i) => ({ x: (Q[i].x + b.x) / 2 + (i % 2 ? 13 : -13), y: (Q[i].y + b.y) / 2 }));
+    CX.beginPath(); CX.moveTo(Q[0].x, Q[0].y); M.forEach((m, i) => CX.quadraticCurveTo(m.x, m.y, Q[i + 1].x, Q[i + 1].y));
+    CX.lineWidth = 9 * cvR; CX.strokeStyle = "rgba(160,190,255,.08)"; CX.stroke();
+    CX.lineWidth = 1.8 * cvR; CX.strokeStyle = "rgba(160,190,255,.75)"; CX.stroke();
+    if (filJour() === today()) {   // l'influx blanc : là où on en est
+      const i = Math.max(0, Math.min(M.length - 1, Math.floor(fibreRang(Date.now()) + 1)));
+      influxCourbe(Q[i], M[i], Q[i + 1], calme ? .5 : (tm / 1500) % 1, "255,255,255", .95, 2.4);
+    }
   }
+  AMAS.forEach((a, k) => {
+    const c = fibrePlace(k, t), fait = a.et === "faite" || a.et === "passe";
+    const rgb = a.et === "faite" ? STAR_RGB : a.et === "retard" ? RGB_RETARD : a.sp === "perso" ? RGB_PERSO : RGB_PRO;
+    const bat = a.prochain && !calme ? .5 + .5 * Math.sin(t / 260) : 0, al = a.terne && !fait && a.et !== "retard" ? .55 : 1;
+    const r = (fait ? 4 : a.prochain ? 10 + 1.5 * bat : a.nomme ? 7 : 6) * cvR;
+    if (!fait) { CX.fillStyle = `rgba(${rgb},${(.18 + .14 * bat) * al})`; CX.beginPath(); CX.arc(c.x, c.y, r * (1.9 + .4 * bat), 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${rgb},${al})`; CX.beginPath(); CX.arc(c.x, c.y, r, 0, 6.283); CX.fill();
+    const e = a.ne ? 1 - (t - a.ne) / 1600 : 0;   // tout juste faite : une dernière décharge
+    if (e > 0 && e <= 1) { CX.fillStyle = `rgba(${STAR_RGB},${e * .5})`; CX.beginPath(); CX.arc(c.x, c.y, 4 + 30 * (1 - e), 0, 6.283); CX.fill(); }
+  });
   amasPose(t);
 }
-/* les zones à toucher et le nom suivent les amas */
+/* les zones à toucher, les noms et le repère « maintenant » suivent la fibre */
 function amasPose(t){
   const sv = $("cielJour"); if (!sv) return;
-  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect(), W = s.width || 360;
+  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect();
   const rg = r.width ? null : cielGeo(), k = r.width ? r.width / CW : 1;
   const ox = r.width ? r.left - s.left : rg.cx - CC, oy = r.width ? r.top - s.top : rg.cy - CC;
+  const pose = (g, c, dx) => { if (g) g.setAttribute("transform", `translate(${(ox + c.x * k + (dx || 0)).toFixed(1)},${(oy + c.y * k).toFixed(1)})`); };
   const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g]));
-  for (const a of AMAS) {
-    const g = els.get(a.id); if (!g) continue;
-    const c = amasPlace(a, t), x = ox + c.x * k, y = oy + c.y * k;
-    g.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
-    const l = g.querySelector(".cLab");
-    if (l) { const w = l.textContent.length * 6.1; l.setAttribute("x", (Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)) - x).toFixed(1)); }
-  }
+  AMAS.forEach((a, i) => pose(els.get(a.id), fibrePlace(i, t)));
+  pose(sv.querySelector(".cSoleil"), fibrePlace(AMAS.length ? fibreRang(Date.now()) : (AMAS.length - 1) / 2, t), -26);
 }
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
 function flashOk(){ ringState("ok"); setTimeout(() => { if (!listening) ringState(""); }, 900); }

@@ -562,7 +562,11 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
 body.const .cielJourSvg .fP .gi{opacity:0}
-.cielJourSvg .fP .cLab{pointer-events:none}
+.cielJourSvg .fP .cLab{pointer-events:auto;cursor:pointer;text-anchor:start;font-size:13px}
+.cielJourSvg .fP .cLab.nx{font-size:17px}
+.cielJourSvg .fP .cLab .h{font-size:11px}
+body.const .cielJourSvg .fP.terne{opacity:.85}
+body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
 @keyframes cielPasOn{50%{transform:scale(1.35)}}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
@@ -1083,7 +1087,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 231;
+window.NESTOR_BUILD = 232;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1210,7 +1214,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 231;
+const TEMPO_BUILD = 232;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -2077,7 +2081,7 @@ let tirRz = null; window.addEventListener("resize", () => { clearTimeout(tirRz);
 function idleHint(){
   const open = S.items.filter(i => !i.done && !isMemo(i)), now = open.filter(i => bucket(i) === "now").length;
   const n = STARS.length;
-  hint(now ? `${now} chose${now > 1 ? "s" : ""} maintenant` : n && isConst() ? `${n} étoile${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} cette semaine` : "");
+  hint($("cielJour") ? "" : now ? `${now} chose${now > 1 ? "s" : ""} maintenant` : n && isConst() ? `${n} étoile${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} cette semaine` : "");
 }
 function streak(){
   const set = new Set(S.doneDays); let n = 0, d = new Date();
@@ -3965,6 +3969,8 @@ function cvFrame(t){
     p.x = CC + q.x; p.y = CC + q.y; p.z = q.z; p.k = q.k; p.dp = q.dp;
   }
   for (const s of STARS) { const q = cvProj(s.su, s.l, s.r, yaw, pitch); s.x = CC + q.x; s.y = CC + q.y; s.k = q.k; s.dp = q.dp; }
+  const ciel = !!$("cielJour");   // l'accueil du téléphone a sa propre sphère (neuronesDessine)
+  if (!ciel) {
   // fils entre les pensées proches
   const maxD = st === "think" ? 42 : st === "on" ? 32 : st === "parle" ? 34 : 28, la = st === "think" ? .42 : st === "on" ? .3 + kick * .2 : st === "parle" ? .2 + niv * .35 : .13;
   CX.lineWidth = .7 * cvR;
@@ -3995,7 +4001,7 @@ function cvFrame(t){
       CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, tw + birth) * dimS})`; CX.beginPath(); CX.arc(s.x, s.y, rr, 0, 6.283); CX.fill();
     }
   }
-  amasDessine(t, st);
+  } else neuronesDessine(t, st);
   // v144 : éclat de réussite : une courte vague dorée traverse les étoiles
   const ea = t - eclatT;
   if (ea >= 0 && ea < ECLAT_MS) {
@@ -4004,7 +4010,7 @@ function cvFrame(t){
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
       CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
-      for (const p of PTS.concat(STARS)) {
+      for (const p of ciel ? [] : PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
         CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 3.4) * cvR, 0, 6.283); CX.fill();
         CX.fillStyle = `rgba(${STAR_RGB},${Math.min(1, w * .95 * env + .05)})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * (1 + w * .9)) * cvR, 0, 6.283); CX.fill();
@@ -4043,48 +4049,87 @@ function cvInflux(a, b, u, rgb, al){
     CX.fillStyle = `rgba(${rgb},${al * Math.sin(Math.PI * u) * (1 - j / 4)})`; CX.beginPath(); CX.arc(a.x + (b.x - a.x) * v, a.y + (b.y - a.y) * v, (1.7 - j * .3) * cvR, 0, 6.283); CX.fill();
   }
 }
-/* les tâches du jour dans la sphère (lot 80 : la liste est faite par cielPeint) : un petit amas de neurones chacune.
-   Il reste sur la face avant, pour qu'on puisse le toucher. États : attente, bientot, retard, faite, passe (agenda fini). */
+/* la sphère de connexions de l'accueil : des neurones pro et perso mêlés, et une fibre qui relie la journée dans l'ordre
+   (tôt en haut, tard en bas). La liste (AMAS) est faite par cielPeint ; chaque chose y est un neurone. */
 var AMAS = [];
-function amasPlace(a, t){   // le centre de l'amas, dans le repère du canvas
-  const k = a.slot % 20, rr = 112 * Math.sqrt((k + .7) / 20), an = a.slot * 2.39996, z = Math.sqrt(1 - (rr / 142) ** 2);
-  const s = .3 * Math.sin(t / 7000) + cvPx * .5, pres = a.et === "bientot" ? .65 : 1;
-  return { x: CC + (rr * Math.cos(an) * Math.cos(s) + z * 142 * Math.sin(s) * .45) * pres, y: CC + (rr * Math.sin(an) - cvPy * 22 * z) * pres };
+const REDUIT = matchMedia("(prefers-reduced-motion: reduce)");
+let NEU = null, NERFS = null;
+function neuronesInit(){
+  let g = 7; const alea = () => (g = g * 48271 % 2147483647) / 2147483647;   // toujours la même sphère
+  NEU = Array.from({ length: 230 }, () => {
+    const u = alea() * 2 - 1, l = alea() * 6.283, r = 40 + 108 * Math.pow(alea(), .5), q = Math.sqrt(1 - u * u);
+    return { x: q * Math.cos(l) * r, y: u * r, z: q * Math.sin(l) * r, c: alea() < .5 ? RGB_PRO : RGB_PERSO, s: .7 + alea() * 1.1 };
+  });
+  const vus = new Set(); NERFS = [];
+  NEU.forEach((a, i) => NEU.map((b, j) => ({ j, d: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 })).sort((p, q) => p.d - q.d).slice(1, 3 + (i % 2)).forEach(({ j }) => {
+    const k = Math.min(i, j) + "-" + Math.max(i, j); if (!vus.has(k)) { vus.add(k); NERFS.push({ i, j, pli: hashN(k) - .5 }); }
+  }));
 }
-function amasDessine(t, st){
-  const sv = $("cielJour"); if (!sv) return;
-  const calme = st === "idle" || st === "ok" ? 1 : .35;
-  for (const a of AMAS) {
-    const c = amasPlace(a, t), ph = a.ph;
-    let p, rgb = a.sp === "perso" ? RGB_PERSO : RGB_PRO, gros = 1, base = .55;
-    if (a.et === "bientot") { p = .5 + .5 * Math.sin(t / 190 + ph); gros = 1.45 + .15 * p; base = .7; }
-    else if (a.et === "retard") { const u = (t / 1300 + ph) % 1; p = Math.max(0, Math.sin(u * 25)) * (u < .25 ? 1 : 0) + .25; rgb = RGB_RETARD; gros = 1.2 + .15 * p; base = .7; }
-    else if (a.et === "faite") { p = 0; rgb = STAR_RGB; gros = .9; base = .5; }
-    else if (a.et === "passe") { p = 0; base = .25; }
-    else p = Math.pow(Math.max(0, Math.sin(t / 1400 + ph)), 6);   // en attente : de temps en temps
-    const eclat = a.ne ? Math.max(0, 1 - (t - a.ne) / 1600) : 0, al = (a.terne ? .4 : 1) * calme;
-    const N = a.pts.map(q => ({ x: c.x + q.x * gros * (1 + eclat), y: c.y + q.y * gros * (1 + eclat), s: q.s }));
-    const gl = (p * .22 + eclat * .5 + .08) * al;
-    CX.fillStyle = `rgba(${eclat ? STAR_RGB : rgb},${gl})`; CX.beginPath(); CX.arc(c.x, c.y, (15 * gros + eclat * 26) * cvR, 0, 6.283); CX.fill();
-    for (const q of N) { CX.fillStyle = `rgba(${rgb},${Math.min(1, base + p * .45 + eclat) * al})`; CX.beginPath(); CX.arc(q.x, q.y, q.s * gros * (1 + p * .35) * cvR, 0, 6.283); CX.fill(); }
-    if (p > .15 || eclat) for (let i = 0; i < 3; i++) cvInflux(N[i], N[(i + 3) % N.length], (t / (a.et === "bientot" ? 500 : 900) + i / 3) % 1, rgb, al);
+const courbe = (a, m, b, u) => ({ x: (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * m.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * m.y + u * u * b.y });
+function influxCourbe(a, m, b, u, rgb, al, r){
+  for (let j = 0; j < 3; j++) { const v = u - j * .06; if (v < 0) break; const p = courbe(a, m, b, v);
+    CX.fillStyle = `rgba(${rgb},${al * (1 - j / 3)})`; CX.beginPath(); CX.arc(p.x, p.y, (r - j * .4) * cvR, 0, 6.283); CX.fill(); }
+}
+const balance = t => REDUIT.matches ? 0 : Math.sin(t / 7000);
+function fibrePlace(k, t){   // la place du k-ième sur la fibre (k peut tomber entre deux)
+  const y = CC - 135 + (k + .5) * 270 / Math.max(1, AMAS.length);
+  return { x: CC - 50 + 20 * Math.sin(y / 36) + balance(t) * 5 + cvPx * 9, y: y - cvPy * 7 };
+}
+/* le rang (décimal) de maintenant sur la fibre */
+function fibreRang(n){
+  const i = AMAS.findIndex(a => a.ms > n); if (i < 0) return AMAS.length - .5;
+  const a = i ? AMAS[i - 1].ms : n - 3600e3; return i - 1 + Math.max(0, Math.min(1, (n - a) / (AMAS[i].ms - a || 1)));
+}
+function neuronesDessine(t, st){
+  if (!NEU) neuronesInit();
+  const calme = REDUIT.matches, vite = st === "idle" || st === "ok" ? 1 : 2.5, tm = calme ? 0 : t * vite;
+  const yaw = .3 * balance(t) + cvPx * .7, cy = Math.cos(yaw), sy = Math.sin(yaw), pi = -cvPy * .4, cp = Math.cos(pi), sp = Math.sin(pi);
+  const P = NEU.map(p => { const x = p.x * cy + p.z * sy, z0 = p.z * cy - p.x * sy, y = p.y * cp - z0 * sp, z = p.y * sp + z0 * cp;
+    return { x: CC + x * (1 + z / 1100), y: CC + y * (1 + z / 1100), d: Math.max(0, Math.min(1, (z / 148 + 1) / 2)) }; });
+  CX.lineWidth = .7 * cvR;
+  NERFS.forEach((l, k) => {
+    const a = P[l.i], b = P[l.j], m = { x: (a.x + b.x) / 2 + (b.y - a.y) * l.pli, y: (a.y + b.y) / 2 - (b.x - a.x) * l.pli }, d = (a.d + b.d) / 2;
+    CX.strokeStyle = `rgba(${NEU[l.i].c},${.1 + .3 * d})`; CX.beginPath(); CX.moveTo(a.x, a.y); CX.quadraticCurveTo(m.x, m.y, b.x, b.y); CX.stroke();
+    if (k % 9 === 0 && !calme) influxCourbe(a, m, b, (tm / 2400 + k * .137) % 1, NEU[l.i].c, .3 + .6 * d, 1.5);
+  });
+  P.forEach((p, i) => {
+    const n = NEU[i], r = n.s * (.6 + .7 * p.d) * cvR;
+    if (i % 7 === 0) { CX.fillStyle = `rgba(${n.c},${.14 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r * 4, 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${n.c},${.3 + .6 * p.d})`; CX.beginPath(); CX.arc(p.x, p.y, r, 0, 6.283); CX.fill();
+  });
+  if (AMAS.length) {
+    const Q = [-.9, ...AMAS.map((_, k) => k), AMAS.length - .1].map(k => fibrePlace(k, t));
+    const M = Q.slice(1).map((b, i) => ({ x: (Q[i].x + b.x) / 2 + (i % 2 ? 13 : -13), y: (Q[i].y + b.y) / 2 }));
+    CX.beginPath(); CX.moveTo(Q[0].x, Q[0].y); M.forEach((m, i) => CX.quadraticCurveTo(m.x, m.y, Q[i + 1].x, Q[i + 1].y));
+    CX.lineWidth = 9 * cvR; CX.strokeStyle = "rgba(160,190,255,.08)"; CX.stroke();
+    CX.lineWidth = 1.8 * cvR; CX.strokeStyle = "rgba(160,190,255,.75)"; CX.stroke();
+    if (filJour() === today()) {   // l'influx blanc : là où on en est
+      const i = Math.max(0, Math.min(M.length - 1, Math.floor(fibreRang(Date.now()) + 1)));
+      influxCourbe(Q[i], M[i], Q[i + 1], calme ? .5 : (tm / 1500) % 1, "255,255,255", .95, 2.4);
+    }
   }
+  AMAS.forEach((a, k) => {
+    const c = fibrePlace(k, t), fait = a.et === "faite" || a.et === "passe";
+    const rgb = a.et === "faite" ? STAR_RGB : a.et === "retard" ? RGB_RETARD : a.sp === "perso" ? RGB_PERSO : RGB_PRO;
+    const bat = a.prochain && !calme ? .5 + .5 * Math.sin(t / 260) : 0, al = a.terne && !fait && a.et !== "retard" ? .55 : 1;
+    const r = (fait ? 4 : a.prochain ? 10 + 1.5 * bat : a.nomme ? 7 : 6) * cvR;
+    if (!fait) { CX.fillStyle = `rgba(${rgb},${(.18 + .14 * bat) * al})`; CX.beginPath(); CX.arc(c.x, c.y, r * (1.9 + .4 * bat), 0, 6.283); CX.fill(); }
+    CX.fillStyle = `rgba(${rgb},${al})`; CX.beginPath(); CX.arc(c.x, c.y, r, 0, 6.283); CX.fill();
+    const e = a.ne ? 1 - (t - a.ne) / 1600 : 0;   // tout juste faite : une dernière décharge
+    if (e > 0 && e <= 1) { CX.fillStyle = `rgba(${STAR_RGB},${e * .5})`; CX.beginPath(); CX.arc(c.x, c.y, 4 + 30 * (1 - e), 0, 6.283); CX.fill(); }
+  });
   amasPose(t);
 }
-/* les zones à toucher et le nom suivent les amas */
+/* les zones à toucher, les noms et le repère « maintenant » suivent la fibre */
 function amasPose(t){
   const sv = $("cielJour"); if (!sv) return;
-  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect(), W = s.width || 360;
+  const s = sv.getBoundingClientRect(), r = CV.getBoundingClientRect();
   const rg = r.width ? null : cielGeo(), k = r.width ? r.width / CW : 1;
   const ox = r.width ? r.left - s.left : rg.cx - CC, oy = r.width ? r.top - s.top : rg.cy - CC;
+  const pose = (g, c, dx) => { if (g) g.setAttribute("transform", `translate(${(ox + c.x * k + (dx || 0)).toFixed(1)},${(oy + c.y * k).toFixed(1)})`); };
   const els = new Map([...sv.querySelectorAll(".fP")].map(g => [g.dataset.id, g]));
-  for (const a of AMAS) {
-    const g = els.get(a.id); if (!g) continue;
-    const c = amasPlace(a, t), x = ox + c.x * k, y = oy + c.y * k;
-    g.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
-    const l = g.querySelector(".cLab");
-    if (l) { const w = l.textContent.length * 6.1; l.setAttribute("x", (Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)) - x).toFixed(1)); }
-  }
+  AMAS.forEach((a, i) => pose(els.get(a.id), fibrePlace(i, t)));
+  pose(sv.querySelector(".cSoleil"), fibrePlace(AMAS.length ? fibreRang(Date.now()) : (AMAS.length - 1) / 2, t), -26);
 }
 function ringState(s){ const r = $("ring"); r.classList.remove("on", "think", "ok"); if (s) r.classList.add(s); }
 function flashOk(){ ringState("ok"); setTimeout(() => { if (!listening) ringState(""); }, 900); }
@@ -14536,32 +14581,41 @@ function cielPeint(){
   for (const i of [...D.retard, ...D.timed, ...D.libres, ...D.flott, ...D.faits]) {
     const ms = i.time && i.due === day ? filMs(day, i.time) : !i.time && D.libres.includes(i) ? BM.prevu[i.id] : 0, dans = ms - n;
     const et = i.done ? "faite" : !estAuj ? "attente" : i.due && i.due < day ? "retard" : !ms ? "attente"
-      : i.time && dans < 0 ? (filRigide(i) && dans > -3600e3 ? "bientot" : "retard") : dans >= 0 && dans < 3600e3 ? "bientot" : "attente";
+      : i.time && dans < 0 ? ((i.cat === "rdv" || i.book) && dans > -3600e3 ? "bientot" : "retard") : dans >= 0 && dans < 3600e3 ? "bientot" : "attente";
     const sp = jourVue() ? jourSp(i.id) : SPACE;
-    ajoute(i.id, { i, sp, et, ms, nom: nomCourtMin(i), h: et === "retard" && i.due < day ? "en retard" : i.time && i.due === day ? filHFr(i.time) : "",
+    ajoute(i.id, { i, sp, et, ms, nom: nomCourtMin(i), hr: i.time ? filHFr(i.time) : "", h: et === "retard" && i.due < day ? "en retard" : i.time && i.due === day ? filHFr(i.time) : "",
       cls: [filRigide(i) ? "rig" : "", i.pilier ? "pil" : "", +i.u === 3 ? "urg" : "", jourVue() && jourDort(i, sp) ? "jdort" : ""].filter(Boolean).join(" ") });
   }
   for (const b of [...D.busy, ...D.imp]) {
     const et = estAuj && n >= b.e ? "passe" : estAuj && b.s - n < 3600e3 ? "bientot" : "attente";
-    ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
+    ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), hr: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
   }
-  // un seul nom : celui qu'il a touché, sinon le plus actif
-  const actif = L.find(x => x.id === CIEL.sel && Date.now() - CIEL.selAt < 60e3) || L.filter(x => x.et === "bientot").sort((a, b) => a.ms - b.ms)[0]
-    || L.find(x => x.et === "retard") || (f.i && L.find(x => x.id === f.i.id)) || L.find(x => x.et === "attente");
-  const occupes = new Set(L.map(x => avant.has(x.id) ? avant.get(x.id).slot : -1));
+  // la fibre : dans l'ordre des heures. Ce qui est sans heure se range à « maintenant », le retard des jours d'avant en tête
+  L.forEach(x => { x.ord = x.et === "faite" ? x.ms || x.i.doneAt : x.i && x.i.due < day ? D.t0 : x.ms || (estAuj ? n : D.t0); });
+  L.sort((a, b) => a.ord - b.ord);
+  const reste = x => x.et !== "faite" && x.et !== "passe";
+  const prochain = L.filter(x => reste(x) && x.et !== "retard" && x.ms >= n - 3600e3).sort((a, b) => a.ms - b.ms)[0]
+    || (f.i && L.find(x => x.id === f.i.id && reste(x))) || L.find(reste);
+  // les noms : les plus urgents d'abord, jamais deux l'un sur l'autre (le reste est dans « tout voir »)
+  const sel = Date.now() - CIEL.selAt < 60e3 ? CIEL.sel : null, rang = x => x.id === sel ? 0 : x === prochain ? 1 : x.et === "retard" ? 2 : 3;
+  const nommes = [], yDe = x => (L.indexOf(x) + .5) * 270 / L.length;
+  for (const x of L.filter(reste).sort((a, b) => rang(a) - rang(b) || a.ord - b.ord))
+    if (nommes.length < 8 && nommes.every(o => Math.abs(yDe(o) - yDe(x)) >= (o === prochain || x === prochain ? 21 : 18))) nommes.push(x);
+  const nom = x => {
+    if (!nommes.includes(x)) return "";
+    const max = x === prochain ? 19 : x.et === "retard" ? 18 : 27, t = x.nom.length > max ? x.nom.slice(0, max - 1).trim() + "…" : x.nom;
+    const rgb = x.et === "retard" ? RGB_RETARD : x.sp === "perso" ? RGB_PERSO : RGB_PRO;
+    return `<text class="cLab${x === prochain ? " nx" : ""}" x="16" y="${x === prochain ? 6 : 4.5}">${x.hr ? `<tspan class="h" style="fill:rgb(${rgb})">${esc(x.hr)}</tspan>` : ""}<tspan dx="${x.hr ? 7 : 0}">${esc(t)}</tspan>${x.et === "retard" ? `<tspan style="fill:rgb(${rgb})"> · en retard</tspan>` : ""}</text>`;
+  };
   AMAS = L.map(x => {
-    const o = avant.get(x.id);
-    let slot = o ? o.slot : 0; if (!o) { while (occupes.has(slot)) slot++; occupes.add(slot); }
-    const h = k => hashN(x.id + k), nb = 8 + Math.floor(h("n") * 4);
-    const forme = o ? o.pts : Array.from({ length: nb }, (_, k) => { const an = k * 2.39996 + h("a") * 6, r = 13 * Math.sqrt((k + .5) / nb); return { x: r * Math.cos(an), y: r * Math.sin(an), s: .9 + h("s" + k) * 1.1 }; });
-    const on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
-    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="17" class="hit"/>${x === actif ? `<text class="cLab" y="30">${esc(x.nom)}${x.h ? `<tspan class="h"> · ${esc(x.h)}</tspan>` : ""}</text>` : ""}</g>`);
-    return { id: x.id, sp: x.sp, et: x.et, slot, pts: forme, nom: x.nom, h: x.h, ms: x.ms, b: x.b, terne: terne || /jdort/.test(x.cls), ph: h("p") * 6.283,
+    const o = avant.get(x.id), on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
+    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="14" class="hit"/>${nom(x)}</g>`);
+    return { id: x.id, sp: x.sp, et: x.et, nom: x.nom, h: x.h, ms: x.ord, b: x.b, prochain: x === prochain, nomme: nommes.includes(x), terne: terne || /jdort/.test(x.cls),
       ne: x.et === "faite" && o && o.et !== "faite" ? performance.now() : o ? o.ne : 0 };
   });
-  // le soleil (maintenant) et sa poignée pour l'imprévu, sous la sphère
+  // le repère « maintenant », à gauche de la fibre : on le tire vers la droite quand un imprévu le prend
   const sy = cielSolY(G);
-  const soleil = estAuj ? `<g class="cSoleil" transform="translate(${Pn.x.toFixed(1)},${sy.toFixed(1)})"><circle r="15" class="sh"/><circle r="6.5" class="sc"/><circle r="24" class="cSolHit"/></g>` : "";
+  const soleil = estAuj ? `<g class="cSoleil"><circle r="10" class="sh"/><circle r="3.5" class="sc"/><circle r="16" class="cSolHit"/></g>` : "";
   // les perles à caser, au bout de l'arc
   const nP = D.retard.length + D.flott.length - (f.i && !f.i.time && pas ? 1 : 0);
   const perles = nP > 0 ? `<text class="fPerleT" x="${(G.W - 12).toFixed(1)}" y="${(sy - 24).toFixed(1)}" text-anchor="end">${nP} à caser</text><rect class="hit" x="${(G.W - 110).toFixed(1)}" y="${(sy - 42).toFixed(1)}" width="104" height="28" data-perles="1"/>` : "";
@@ -14577,7 +14631,7 @@ function cielPeint(){
     astres.push(`<g class="cAstre ${k}${vif ? " vif" : ""}" data-b="${id}" transform="translate(${ax},26)"><title>${esc(b.textContent)}</title>${forme}<circle r="14" class="hit"/></g>`);
     ax -= 30;
   }
-  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${pts.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${soleil}${pts.join("")}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
   amasPose(performance.now());
   cielBranche(G, D);
   pasBarPeint(pas, f);
@@ -14603,15 +14657,16 @@ function cielBranche(G, D){
   };
   const so = sv.querySelector(".cSolHit"); if (!so || !D.estAuj) return;
   const fant = $("cFant"); let x0 = null, fin = 0;
-  const tDeX = x => { const c = Math.max(-1, Math.min(1, (x - G.cx) / G.rx)); return D.t0 + (1 - Math.acos(c) / Math.PI) * (D.t1 - D.t0); };
+  
   so.addEventListener("pointerdown", ev => { x0 = versX(ev); fin = 0; try { so.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); ev.stopPropagation(); });
   so.addEventListener("pointermove", ev => {
     if (x0 == null) return;
-    const q = Math.round((tDeX(versX(ev)) - Date.now()) / 900e3) * 900e3;
+    const q = Math.round((versX(ev) - x0) * 3 / 15) * 900e3;   // 100 px = 5 h
     if (q < 900e3) { fant.setAttribute("hidden", ""); fin = 0; return; }
     fin = Math.min(D.t1, Date.now() + q); fant.removeAttribute("hidden");
-    fant.querySelector("polyline").setAttribute("points", `${cielPt(G, cielT(D, Date.now())).x},${cielSolY(G)} ${cielPt(G, cielT(D, fin)).x},${cielSolY(G)}`);
-    const p = cielPt(G, cielT(D, fin)), tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, p.x)).toFixed(1)); tx.setAttribute("y", (cielSolY(G) - 20).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
+    const x = versX(ev), y = so.parentNode.transform.baseVal[0].matrix.f;
+    fant.querySelector("polyline").setAttribute("points", `${x0},${y} ${x},${y}`);
+    const tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, x)).toFixed(1)); tx.setAttribute("y", (y - 14).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
   });
   so.addEventListener("pointerup", () => {
     if (x0 == null) return; x0 = null; FIL.tire = Date.now();

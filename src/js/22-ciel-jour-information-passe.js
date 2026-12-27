@@ -125,32 +125,41 @@ function cielPeint(){
   for (const i of [...D.retard, ...D.timed, ...D.libres, ...D.flott, ...D.faits]) {
     const ms = i.time && i.due === day ? filMs(day, i.time) : !i.time && D.libres.includes(i) ? BM.prevu[i.id] : 0, dans = ms - n;
     const et = i.done ? "faite" : !estAuj ? "attente" : i.due && i.due < day ? "retard" : !ms ? "attente"
-      : i.time && dans < 0 ? (filRigide(i) && dans > -3600e3 ? "bientot" : "retard") : dans >= 0 && dans < 3600e3 ? "bientot" : "attente";
+      : i.time && dans < 0 ? ((i.cat === "rdv" || i.book) && dans > -3600e3 ? "bientot" : "retard") : dans >= 0 && dans < 3600e3 ? "bientot" : "attente";
     const sp = jourVue() ? jourSp(i.id) : SPACE;
-    ajoute(i.id, { i, sp, et, ms, nom: nomCourtMin(i), h: et === "retard" && i.due < day ? "en retard" : i.time && i.due === day ? filHFr(i.time) : "",
+    ajoute(i.id, { i, sp, et, ms, nom: nomCourtMin(i), hr: i.time ? filHFr(i.time) : "", h: et === "retard" && i.due < day ? "en retard" : i.time && i.due === day ? filHFr(i.time) : "",
       cls: [filRigide(i) ? "rig" : "", i.pilier ? "pil" : "", +i.u === 3 ? "urg" : "", jourVue() && jourDort(i, sp) ? "jdort" : ""].filter(Boolean).join(" ") });
   }
   for (const b of [...D.busy, ...D.imp]) {
     const et = estAuj && n >= b.e ? "passe" : estAuj && b.s - n < 3600e3 ? "bientot" : "attente";
-    ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
+    ajoute("ag" + b.s + "-" + b.e, { b, sp: jourVue() ? jourBlocSp(b) : SPACE, et, ms: b.s, nom: filCourt(b.t), h: filHFr(filHM(b.s)), hr: filHFr(filHM(b.s)), cls: "ag" + (jourVue() ? jourBlocCls(b) : "") });
   }
-  // un seul nom : celui qu'il a touché, sinon le plus actif
-  const actif = L.find(x => x.id === CIEL.sel && Date.now() - CIEL.selAt < 60e3) || L.filter(x => x.et === "bientot").sort((a, b) => a.ms - b.ms)[0]
-    || L.find(x => x.et === "retard") || (f.i && L.find(x => x.id === f.i.id)) || L.find(x => x.et === "attente");
-  const occupes = new Set(L.map(x => avant.has(x.id) ? avant.get(x.id).slot : -1));
+  // la fibre : dans l'ordre des heures. Ce qui est sans heure se range à « maintenant », le retard des jours d'avant en tête
+  L.forEach(x => { x.ord = x.et === "faite" ? x.ms || x.i.doneAt : x.i && x.i.due < day ? D.t0 : x.ms || (estAuj ? n : D.t0); });
+  L.sort((a, b) => a.ord - b.ord);
+  const reste = x => x.et !== "faite" && x.et !== "passe";
+  const prochain = L.filter(x => reste(x) && x.et !== "retard" && x.ms >= n - 3600e3).sort((a, b) => a.ms - b.ms)[0]
+    || (f.i && L.find(x => x.id === f.i.id && reste(x))) || L.find(reste);
+  // les noms : les plus urgents d'abord, jamais deux l'un sur l'autre (le reste est dans « tout voir »)
+  const sel = Date.now() - CIEL.selAt < 60e3 ? CIEL.sel : null, rang = x => x.id === sel ? 0 : x === prochain ? 1 : x.et === "retard" ? 2 : 3;
+  const nommes = [], yDe = x => (L.indexOf(x) + .5) * 270 / L.length;
+  for (const x of L.filter(reste).sort((a, b) => rang(a) - rang(b) || a.ord - b.ord))
+    if (nommes.length < 8 && nommes.every(o => Math.abs(yDe(o) - yDe(x)) >= (o === prochain || x === prochain ? 21 : 18))) nommes.push(x);
+  const nom = x => {
+    if (!nommes.includes(x)) return "";
+    const max = x === prochain ? 19 : x.et === "retard" ? 18 : 27, t = x.nom.length > max ? x.nom.slice(0, max - 1).trim() + "…" : x.nom;
+    const rgb = x.et === "retard" ? RGB_RETARD : x.sp === "perso" ? RGB_PERSO : RGB_PRO;
+    return `<text class="cLab${x === prochain ? " nx" : ""}" x="16" y="${x === prochain ? 6 : 4.5}">${x.hr ? `<tspan class="h" style="fill:rgb(${rgb})">${esc(x.hr)}</tspan>` : ""}<tspan dx="${x.hr ? 7 : 0}">${esc(t)}</tspan>${x.et === "retard" ? `<tspan style="fill:rgb(${rgb})"> · en retard</tspan>` : ""}</text>`;
+  };
   AMAS = L.map(x => {
-    const o = avant.get(x.id);
-    let slot = o ? o.slot : 0; if (!o) { while (occupes.has(slot)) slot++; occupes.add(slot); }
-    const h = k => hashN(x.id + k), nb = 8 + Math.floor(h("n") * 4);
-    const forme = o ? o.pts : Array.from({ length: nb }, (_, k) => { const an = k * 2.39996 + h("a") * 6, r = 13 * Math.sqrt((k + .5) / nb); return { x: r * Math.cos(an), y: r * Math.sin(an), s: .9 + h("s" + k) * 1.1 }; });
-    const on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
-    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="17" class="hit"/>${x === actif ? `<text class="cLab" y="30">${esc(x.nom)}${x.h ? `<tspan class="h"> · ${esc(x.h)}</tspan>` : ""}</text>` : ""}</g>`);
-    return { id: x.id, sp: x.sp, et: x.et, slot, pts: forme, nom: x.nom, h: x.h, ms: x.ms, b: x.b, terne: terne || /jdort/.test(x.cls), ph: h("p") * 6.283,
+    const o = avant.get(x.id), on = allume.has(x.id), terne = (pas || iv) && !on && x.et !== "faite";
+    pts.push(`<g class="fP ${x.cls} ${x.et === "faite" ? "fait" : x.et === "retard" ? "ret" : ""}${on ? " on" : ""}${terne ? " terne" : ""}" data-id="${esc(x.id)}" data-et="${x.et}" data-sp="${x.sp}"><g class="gi"><circle r="4.3"/></g><circle r="14" class="hit"/>${nom(x)}</g>`);
+    return { id: x.id, sp: x.sp, et: x.et, nom: x.nom, h: x.h, ms: x.ord, b: x.b, prochain: x === prochain, nomme: nommes.includes(x), terne: terne || /jdort/.test(x.cls),
       ne: x.et === "faite" && o && o.et !== "faite" ? performance.now() : o ? o.ne : 0 };
   });
-  // le soleil (maintenant) et sa poignée pour l'imprévu, sous la sphère
+  // le repère « maintenant », à gauche de la fibre : on le tire vers la droite quand un imprévu le prend
   const sy = cielSolY(G);
-  const soleil = estAuj ? `<g class="cSoleil" transform="translate(${Pn.x.toFixed(1)},${sy.toFixed(1)})"><circle r="15" class="sh"/><circle r="6.5" class="sc"/><circle r="24" class="cSolHit"/></g>` : "";
+  const soleil = estAuj ? `<g class="cSoleil"><circle r="10" class="sh"/><circle r="3.5" class="sc"/><circle r="16" class="cSolHit"/></g>` : "";
   // les perles à caser, au bout de l'arc
   const nP = D.retard.length + D.flott.length - (f.i && !f.i.time && pas ? 1 : 0);
   const perles = nP > 0 ? `<text class="fPerleT" x="${(G.W - 12).toFixed(1)}" y="${(sy - 24).toFixed(1)}" text-anchor="end">${nP} à caser</text><rect class="hit" x="${(G.W - 110).toFixed(1)}" y="${(sy - 42).toFixed(1)}" width="104" height="28" data-perles="1"/>` : "";
@@ -166,7 +175,7 @@ function cielPeint(){
     astres.push(`<g class="cAstre ${k}${vif ? " vif" : ""}" data-b="${id}" transform="translate(${ax},26)"><title>${esc(b.textContent)}</title>${forme}<circle r="14" class="hit"/></g>`);
     ax -= 30;
   }
-  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${pts.join("")}${soleil}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
+  sv.innerHTML = `<defs><radialGradient id="cSolG"><stop offset="0" stop-color="#fff4d8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>${soleil}${pts.join("")}${perles}${hx}${astres.join("")}<g id="cFant" class="fFant" hidden><polyline class="cBloc imp" points=""/><text class="fFantT" x="0" y="0"></text></g>`;
   amasPose(performance.now());
   cielBranche(G, D);
   pasBarPeint(pas, f);
@@ -192,15 +201,16 @@ function cielBranche(G, D){
   };
   const so = sv.querySelector(".cSolHit"); if (!so || !D.estAuj) return;
   const fant = $("cFant"); let x0 = null, fin = 0;
-  const tDeX = x => { const c = Math.max(-1, Math.min(1, (x - G.cx) / G.rx)); return D.t0 + (1 - Math.acos(c) / Math.PI) * (D.t1 - D.t0); };
+  
   so.addEventListener("pointerdown", ev => { x0 = versX(ev); fin = 0; try { so.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); ev.stopPropagation(); });
   so.addEventListener("pointermove", ev => {
     if (x0 == null) return;
-    const q = Math.round((tDeX(versX(ev)) - Date.now()) / 900e3) * 900e3;
+    const q = Math.round((versX(ev) - x0) * 3 / 15) * 900e3;   // 100 px = 5 h
     if (q < 900e3) { fant.setAttribute("hidden", ""); fin = 0; return; }
     fin = Math.min(D.t1, Date.now() + q); fant.removeAttribute("hidden");
-    fant.querySelector("polyline").setAttribute("points", `${cielPt(G, cielT(D, Date.now())).x},${cielSolY(G)} ${cielPt(G, cielT(D, fin)).x},${cielSolY(G)}`);
-    const p = cielPt(G, cielT(D, fin)), tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, p.x)).toFixed(1)); tx.setAttribute("y", (cielSolY(G) - 20).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
+    const x = versX(ev), y = so.parentNode.transform.baseVal[0].matrix.f;
+    fant.querySelector("polyline").setAttribute("points", `${x0},${y} ${x},${y}`);
+    const tx = fant.querySelector("text"); tx.setAttribute("x", Math.min(G.W - 60, Math.max(60, x)).toFixed(1)); tx.setAttribute("y", (y - 14).toFixed(1)); tx.textContent = `pris jusqu'à ${filHFr(filHM(fin))}`;
   });
   so.addEventListener("pointerup", () => {
     if (x0 == null) return; x0 = null; FIL.tire = Date.now();

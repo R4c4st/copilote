@@ -551,7 +551,11 @@ body.filOn .point{padding-top:12px}
 .cielJourSvg .fP .gi{transform-box:fill-box;transform-origin:center}
 .cielJourSvg .fP.terne{opacity:.28}
 body.const .cielJourSvg .fP .gi{opacity:0}
-.cielJourSvg .fP .cLab{pointer-events:none}
+.cielJourSvg .fP .cLab{pointer-events:auto;cursor:pointer;text-anchor:start;font-size:13px}
+.cielJourSvg .fP .cLab.nx{font-size:17px}
+.cielJourSvg .fP .cLab .h{font-size:11px}
+body.const .cielJourSvg .fP.terne{opacity:.85}
+body.const .cielJourSvg .fP.jdort{opacity:.6}
 .cielJourSvg .fP.on .gi{animation:cielPasOn 2.6s ease-in-out infinite}
 @keyframes cielPasOn{50%{transform:scale(1.35)}}
 .cielJourSvg .cAttente circle:not(.hit){fill:rgb(var(--glow))}
