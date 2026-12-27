@@ -43,4 +43,5 @@ js/38-affiche-maison.js
 js/39-ecran-tablette.js
 js/40-lot1-confiance.js
 js/41-lot2-capter.js
+js/42-atelier-voix.js
 page/fin.html
