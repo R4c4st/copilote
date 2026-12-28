@@ -1,9 +1,7 @@
 import asyncio, json, time
 from playwright.async_api import async_playwright
-# Lot 37 : la préchauffe de Haiku à l'ouverture du micro, la mémoire des consignes mesurée, le mode diagnostic, le rapport remis en ordre
+# Lot 37 (v239 : plus aucune préchauffe à l'ouverture du micro), la mémoire des consignes mesurée, le mode diagnostic, le rapport remis en ordre
 def rep(body):
-    if body.get("max_tokens") == 1:   # la préchauffe
-        return {"content": [{"type": "text", "text": "."}], "stop_reason": "max_tokens", "usage": {"input_tokens": 3, "cache_creation_input_tokens": 15000, "cache_read_input_tokens": 0, "output_tokens": 1}}
     last = body["messages"][-1]["content"]; txt = last.rsplit("\n", 1)[-1] if isinstance(last, str) else ""
     u = {"input_tokens": 300, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 15000, "output_tokens": 20}
     if "pain" in txt:
@@ -29,18 +27,15 @@ async def main():
         await pg.evaluate("""(async()=>{ MEM.tok='A'.repeat(43); MEM.key = await crypto.subtle.generateKey({name:'AES-GCM',length:256}, false, ['encrypt','decrypt']); })()""")
         r = {}
         r["outils_communs"] = await pg.evaluate("JV_AGENTS.secretaire.outils === JV_AGENTS.intendant.outils && JV_AGENTS.intendant.outils === JV_AGENTS.documentaliste.outils && JV_OUTILS_HAIKU.includes('meteo') && JV_OUTILS_HAIKU.includes('noter')")
-        # 1. la préchauffe à l'ouverture du micro, une seule fois
+        # 1. à l'ouverture du micro, aucun appel à Claude
         n0 = len(calls)
         await pg.evaluate("try { startListen(); } catch (e) {}"); await pg.wait_for_timeout(800)
-        await pg.evaluate("try { stopListen && stopListen(); } catch (e) {} try { idle(); } catch (e) {}")
-        await pg.evaluate("try { startListen(); } catch (e) {}"); await pg.wait_for_timeout(600)
         await pg.evaluate("try { stopListen && stopListen(); } catch (e) {} try { idle(); hide(); } catch (e) {}"); await pg.wait_for_timeout(300)
-        pre = [c for c in calls[n0:] if c.get("max_tokens") == 1]
-        r["prechauffe"] = {"une_seule": len(pre) == 1, "haiku": bool(pre) and "haiku" in pre[0]["model"], "ttl": bool(pre) and pre[0]["system"][0]["cache_control"].get("ttl") == "1h"}
-        # le spécialiste envoie exactement le même préfixe (outils puis consignes) : la mémoire réveillée sert
+        r["aucune_prechauffe"] = len(calls) == n0 and await pg.evaluate("typeof jvChauffeHaiku === 'undefined' && typeof jvChauffeDictee === 'undefined'")
+        # les spécialistes partagent le même préfixe (outils puis consignes), mis en cache 5 min
         n0 = len(calls); await pg.evaluate("cvSend('Acheter du pain demain', {})"); await pg.wait_for_timeout(1200)
         sec = [c for c in calls[n0:] if c.get("tools") and c.get("max_tokens") == 2000][0]
-        r["meme_prefixe"] = bool(pre) and [t["name"] for t in sec["tools"]] == [t["name"] for t in pre[0]["tools"]] and json.dumps(sec["system"]) == json.dumps(pre[0]["system"])
+        r["cache_5_min"] = sec["system"][0]["cache_control"] == {"type": "ephemeral"}
         n0 = len(calls); await pg.evaluate("cvSend('va-t-il pleuvoir demain ?', {})"); await pg.wait_for_timeout(1200)
         intd = [c for c in calls[n0:] if c.get("tools") and c.get("max_tokens") == 2000][0]
         r["intendant_meme_prefixe"] = [t["name"] for t in intd["tools"]] == [t["name"] for t in sec["tools"]]
@@ -64,7 +59,7 @@ async def main():
         # 4. le rapport
         rap = await pg.evaluate("jvRapportTech(7)")
         i5, i6 = rap.find("\n\n5. LE VEILLEUR"), rap.find("\n\n6. POUR LA SÉANCE")
-        r["rapport"] = {"ordre": 0 < i5 < i6, "cache": "mémoire des consignes" in rap and "secrétaire : chaud au 1er appel" in rap, "prechauffe": "préchauffes Haiku : 1" in rap,
+        r["rapport"] = {"ordre": 0 < i5 < i6, "cache": "mémoire des consignes" in rap and "secrétaire : chaud au 1er appel" in rap, "sans_prechauffe": "préchauffe" not in rap,
                         "avant34": "avant le lot 34" in rap, "plus_de_point_d_interrogation": "· ? (" not in rap}
         open("/tmp/nt/rapport37.txt", "w").write(rap)
         r["conso"] = await pg.evaluate("Object.keys(cvMonth().par || {})")

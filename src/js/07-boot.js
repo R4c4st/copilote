@@ -177,15 +177,13 @@ if (NATIVE) {
 if (CFG.gmail) setTimeout(() => gmailColis(false), 4000);
 
 /* ===================================================================================================
-   Jarvis — lot c : mémoire chiffrée + conversation (Claude Sonnet)
+   Jarvis — lot c : mémoire chiffrée + conversation (Claude Haiku)
    - La phrase secrète ne quitte jamais le téléphone. Elle donne la clé de chiffrement (gardée ici,
      non exportable) et un jeton d'accès au serveur, qui ne voit que du chiffré.
    - La recherche dans la mémoire se fait ici ; seuls les souvenirs utiles à la question partent chez Claude.
    - Claude propose de retenir ou d'oublier ; rien n'est gardé ni effacé sans ton OK.
    =================================================================================================== */
 const M_FN = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/copilote-memoire";
-const CV_MODEL = "claude-sonnet-5-5";
-const CV_PRICE = { in: 2, cw: 2.5, cw1h: 4, cr: 0.10, out: 10 };   // $ par million de jetons, tarif Anthropic de Claude Sonnet 5.5 (nov. 2026)
 const CV_HIST = 13;                                       // messages gardés dans la conversation envoyée (6 échanges + la question)
 const CV_PAUSE = 30 * 60e3, CV_GARDE = 24 * 3600e3;      // 30 min sans échange : écran vierge ; l'ancienne reste 24 h à reprendre
 const TE = new TextEncoder(), TD = new TextDecoder();

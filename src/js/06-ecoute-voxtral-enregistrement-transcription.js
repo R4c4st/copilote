@@ -2,8 +2,6 @@
 let LISTEN_OPTS = {}, nsT = null;
 const listenHint = o => o.cr ? "compte rendu · je t'écoute" : o.follow ? "une correction ? sinon je me tais" : "je t'écoute";
 function startListen(opts){
-  try { if (typeof jvChauffeHaiku === "function") jvChauffeHaiku(); } catch (e) {}   // lot 37 : Haiku se prépare pendant qu'il parle
-  try { if (typeof jvChauffeDictee === "function") jvChauffeDictee(); } catch (e) {}   // lot vitesse : le majordome aussi
   opts = opts || {};
   if ($("ring").classList.contains("think") || !micAwake()) return;
   opts._gen = ++MIC_GEN;
@@ -431,9 +429,10 @@ function allOpen(){
   return out;
 }
 async function claudeText(system, user, max){
+  if (cvPlein()) throw new Error("plafond du mois");
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
     headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: max || 600, output_config: { effort: "low" }, system, messages: [{ role: "user", content: user }] }) });   // lot 54
+    body: JSON.stringify({ model: CV_MODEL, max_tokens: max || 600, output_config: { effort: "low" }, system, messages: [{ role: "user", content: user }] }) });   // lot 54
   if (!r.ok) throw new Error("API " + r.status);
   const jr = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jr.usage, "petits appels"); } catch (e) {}
   return (jr.content || []).map(c => c.text || "").join("").trim();

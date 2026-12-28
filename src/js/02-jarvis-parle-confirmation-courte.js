@@ -276,7 +276,7 @@ function paintPoint(){
 }
 let briefT = null, briefBusy = false;
 function scheduleBrief(){
-  if (!CFG.key || briefBusy) return;
+  if (!CFG.key || briefBusy || cvPlein()) return;
   if (S.brief && S.brief.v === 4 && S.brief.sig === openSig()) return;
   if (!S.items.some(i => !i.done && !isMemo(i))) return;
   clearTimeout(briefT); briefT = setTimeout(makeBrief, 1800);
@@ -291,7 +291,7 @@ async function makeBrief(){
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 220, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66 ; v147 : 120 coupait parfois la phrase en route
+      body: JSON.stringify({ model: CV_MODEL, max_tokens: 220, thinking: { type: "disabled" }, output_config: { effort: "low" },   // lot 66 ; v147 : 120 coupait parfois la phrase en route
         system: `Tu tournes, pour ${myName()}, la phrase d'accueil de sa journée. Il est ${WD[d.getDay()]} ${nowHM()}. Les faits qu'on te donne sont exacts et complets : n'en change aucun nombre, n'en ajoute aucun, ne parle de rien d'autre. UNE seule phrase courte et complète, de 14 mots au plus, trait d'esprit compris, qui se termine par un point. Ne dis jamais ce qu'il n'y a pas (ni « aucun retard » ni « rien d'urgent »). Nombres en lettres, heures écrites « 9h ». Tutoiement, à la manière de Jarvis, le majordome de Tony Stark : sobre et calme, ${jvTonCourt()}, jamais « monsieur » ni de vouvoiement, pas d'exclamation, pas de guillemets, pas de deux-points, pas d'emoji. Réponds par la phrase seule.`,
         messages: [{ role: "user", content: faits }] })
     });

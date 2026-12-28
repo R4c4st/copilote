@@ -758,7 +758,7 @@ let JV_WEB_ERR = "";   // pourquoi la dernière recherche web n'a rien donné (a
 async function jvWeb(sys, user, maxUses, cat){
   JV_WEB_ERR = "";
   if (!CFG.key) { JV_WEB_ERR = "pas de clé Claude"; return null; }
-  if (cvMonth().usd >= cvCap()) { JV_WEB_ERR = "plafond du mois atteint"; return null; }
+  if (cvPlein()) { JV_WEB_ERR = "plafond du mois atteint"; return null; }
   const head = { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" };
   for (const v of ["web_search_20260318", "web_search_20250305"]) {
     let msgs = [{ role: "user", content: user }], autre = false;
@@ -772,7 +772,7 @@ async function jvWeb(sys, user, maxUses, cat){
       if (!r.ok) { JV_WEB_ERR = "erreur " + r.status + (j && j.error && j.error.message ? " · " + String(j.error.message).slice(0, 80) : ""); if (r.status === 400 && step === 0) { autre = true; break; } return null; }   // version de l'outil refusée : on essaie l'autre
       cvCount(j.usage, cat || "recherche web");
       const n = +((j.usage && j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests) || 0);
-      if (n) { const m = cvMonth(); m.usd += n * 0.01; m.par = m.par || {}; const k = cat || "recherche web"; m.par[k] = (m.par[k] || 0) + n * 0.01; LS.set("copilote_conso", m); try { pfNote(k, n * 0.01, null, { plus: 1 }); } catch (e) {} }
+      if (n) { const m = cvMonth(); m.usd += n * 0.01; m.par = m.par || {}; const k = cat || "recherche web"; m.par[k] = (m.par[k] || 0) + n * 0.01; cvConsoEcrit(m); try { pfNote(k, n * 0.01, null, { plus: 1 }); } catch (e) {} }
       const c = j.content || [];
       if (j.stop_reason === "pause_turn") { msgs = msgs.concat([{ role: "assistant", content: c }]); continue; }
       let k = -1; c.forEach((b, i) => { if (b.type === "web_search_tool_result" || b.type === "server_tool_use") k = i; });

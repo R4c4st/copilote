@@ -78,6 +78,15 @@ if (!CFG.sp) CFG.sp = { pro: pickPer(), perso: Object.assign({}, PERSO_DEFAULTS)
 if (CFG.meSign === undefined) { const pr = ((CFG.sp.pro && CFG.sp.pro.profile) || "").match(/^([^,\n(]{3,40}),\s*([^,\n(]{3,70})/); CFG.meSign = pr ? `${pr[1].trim()}, ${pr[2].trim()}` : ""; LS.set("zap_cfg", CFG); }
 Object.assign(CFG, CFG.sp[SPACE]);
 const save = () => { LS.set(SKEY(SPACE), S); schedulePushSync(); };
+/* v239 · un seul modèle pour tout ; tarif en $ par million de jetons, plus cher au-delà de 100 000 jetons d'entrée */
+const CV_MODEL = "claude-haiku-5-5";
+const CV_PRICE = { in: 0.10, cw: 0.125, cw1h: 0.20, cr: 0.01, out: 0.50 };
+const CV_PRICE_LONG = { in: 0.50, cw: 0.625, cw1h: 1, cr: 0.05, out: 2.50 };
+function cvUsd(u){
+  const e = u.input_tokens || 0, w = u.cache_creation_input_tokens || 0, r = u.cache_read_input_tokens || 0, P = e + w + r > 100000 ? CV_PRICE_LONG : CV_PRICE;
+  const w1h = (u.cache_creation && u.cache_creation.ephemeral_1h_input_tokens) || 0;
+  return (e * P.in + (w - w1h) * P.cw + w1h * P.cw1h + r * P.cr + (u.output_tokens || 0) * P.out) / 1e6;
+}
 const saveCfg = () => { CFG.sp[SPACE] = pickPer(); LS.set("zap_cfg", CFG); };
 
 const CATS_PRO = { appel: "appel", rdv: "rendez-vous", message: "texto", mail: "mail", memo: "mémo", materiel: "matériel", equipe: "équipe", chantier: "chantier", remarque: "remarque" };
@@ -110,7 +119,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 238;
+const TEMPO_BUILD = 239;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -424,6 +433,7 @@ ICI CE NE SONT PAS DES DICTÉES : ce sont des SMS, WhatsApp et messages (Snapcha
 - Les lignes NOTIFICATION viennent d'applis qu'il a choisies lui-même (Outlook, Teams, Doctolib…) : même règle, garde seulement ce qui demande une action ou un rendez-vous.
 - Mets toujours l'expéditeur dans note (« SMS de Paul », « Snapchat de Léa »). Si rien n'est utile : {"items":[],"updates":[]}.`;
 async function aiParse(text, kind, ctx, maxTok){
+  if (kind === "mail" && cvPlein()) throw new Error("plafond du mois");   // au plafond, seul le tri des dictées continue
   const d = new Date();
   const last = kind || (ctx && ctx.ligneMail) ? [] : lastItems();
   const cr = ctx && ctx.cr;
@@ -475,7 +485,7 @@ Réponds UNIQUEMENT en JSON : {"items":[{"title":"","sp":"pro|perso","cat":"${(C
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", signal: ctl.signal,
     headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: maxTok || 1500, output_config: { effort: "low" }, system: sys + (kind === "mail" ? `
+    body: JSON.stringify({ model: CV_MODEL, max_tokens: maxTok || 1500, output_config: { effort: "low" }, system: sys + (kind === "mail" ? `
 
 ICI CE NE SONT PAS DES DICTÉES : ce sont des mails qu'il a reçus. Extrais uniquement ce que LUI doit faire (répondre, rappeler, commander, intervenir, transmettre…). Ignore pubs, newsletters, notifications automatiques, mails purement informatifs. Mets l'expéditeur et l'objet dans note. Si une réponse est attendue d'un contact clé, prépare "mail" (réponse). Si le mail confirme un rendez-vous ou une intervention qu'il a organisé pour un technicien de son équipe (SAV, dépannage, mise en service…) et non pour lui-même, ajoute "pour" : le prénom du technicien si le mail le nomme${team().length ? " (son équipe : " + team().join(", ") + ")" : ""}, sinon "pour": "?". Si rien n'est à faire : {"items":[],"updates":[]}.` : kind === "phone" ? PHONEX : kind === "cr" ? `
 
@@ -531,11 +541,12 @@ function aiRaison(e){
   return "pas de réponse";
 }
 async function aiMail(it){
+  if (cvPlein()) throw new Error("plafond du mois");
   const sys = `Tu rédiges un mail pour ${myName()}.\n\nQUI IL EST\n${CFG.profile}\n\nCONTACTS :\n${contacts().map(c => "- " + c.name + (c.role ? " : " + c.role : "")).join("\n")}\n\nSA FAÇON D'ÉCRIRE :\n${CFG.style}\n\nN'invente ni quantité, ni référence, ni date. Réponds UNIQUEMENT en JSON : {"to":"prénom","subject":"","body":""}`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 800, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: `${it.cat === "message" ? "C'EST UN TEXTO (SMS), pas un mail : court, sans objet ni signature, avec ses mots. Mets subject à \"\".\n" : ""}Tâche : ${it.title}${it.ch ? "\nChantier : " + it.ch : ""}${it.note ? "\nNote : " + it.note : ""}${it.raw ? "\nCe qu'il a dicté : " + it.raw : ""}` }] })
+    body: JSON.stringify({ model: CV_MODEL, max_tokens: 800, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: `${it.cat === "message" ? "C'EST UN TEXTO (SMS), pas un mail : court, sans objet ni signature, avec ses mots. Mets subject à \"\".\n" : ""}Tâche : ${it.title}${it.ch ? "\nChantier : " + it.ch : ""}${it.note ? "\nNote : " + it.note : ""}${it.raw ? "\nCe qu'il a dicté : " + it.raw : ""}` }] })
   });
   if (!r.ok) throw new Error("API " + r.status);
   const jm = await r.json(); try { if (typeof jvCountHaiku === "function") jvCountHaiku(jm.usage, "rédaction mail"); } catch (e) {}

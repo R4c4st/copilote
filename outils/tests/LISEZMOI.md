@@ -91,3 +91,4 @@ Aucune clé, aucune donnée personnelle : les noms sont fictifs.
 - `test113.py` couvre le lot 2 (capter), v222 : débrief après appel côté page (état envoyé au téléphone, lien forgé sans effet, rattachement), « note ça », « Pourquoi ? ». Téléphone simulé ; le Java (notification) n'est pas couvert.
 - `test114.py` couvre la ville en réglage privé : sans ville (météo, nuit, bus, consignes) puis avec ville saisie dans les réglages, maison prioritaire. Tout est simulé, données fictives.
 - test119 (v238, appli 65 simulée) : santé qui ne répond pas (délai, fraîcheur, pouls gardé), suites simples chez le secrétaire et accusé à voix haute, surnoms, rapport technique sans texte, veilleur qui propose de trancher.
+- test120 (v239) : aucune requête vers Sonnet ni préchauffe, outils (noter, fait, reporter, agenda, santé, confirmation), tarif et palier Haiku, migration du plafond à 2 $, avertissement à 80 %, arrêt au plafond

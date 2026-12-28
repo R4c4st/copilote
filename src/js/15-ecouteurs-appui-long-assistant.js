@@ -136,7 +136,7 @@ for (const k of ["derniers_messages", "mails", "lire_mail"]) { const f = JV_LOCA
    ====================================================================== */
 var JV_SR_DER = 0, JV_ECOUTE = null, JV_ROUTE = null, JV_ROUTE_DER = null, JV_CACHE_R = 2, JV_RATE_ATT = null, JV_SRC34 = "";
 const JV_BN_LS = "copilote_bn";
-const JV_HAIKU = "claude-haiku-5-5";
+const JV_HAIKU = CV_MODEL;
 const JV_AGENTS = {
   majordome: { nom: "majordome", model: null, outils: null, role: "conversation, conseils, actions" },
   secretaire: { nom: "secrétaire", model: JV_HAIKU, role: "tâches, rappels, agenda",
@@ -144,7 +144,7 @@ const JV_AGENTS = {
 };
 const jvAgentActif = k => !!JV_AGENTS[k] && (!JV_AGENTS[k].actif || JV_AGENTS[k].actif());
 function jvAgent(k, pq, tri){ const a = JV_AGENTS[k] || JV_AGENTS.majordome; return { ag: JV_AGENTS[k] ? k : "majordome", nom: a.nom, model: a.model, outils: a.outils ? new Set(a.outils) : null, effort: a.effort || null, pq: pq || "", tri: tri || 0 }; }
-const jvRouteAutre = () => JV_ROUTE && JV_ROUTE.model && JV_ROUTE.model !== CV_MODEL ? JV_ROUTE : null;
+const jvRouteAutre = () => JV_ROUTE && JV_ROUTE.ag !== "majordome" ? JV_ROUTE : null;   // un spécialiste (même modèle que le majordome, réglages à lui)
 function jvOutilsRoute(){ const T = jvOutils(), o = JV_ROUTE && JV_ROUTE.outils; if (!o) return T; const L = T.filter(t => o.has(t.name)); return L.length ? L : T; }
 const jvModeleCourt = m => /haiku/.test(m || "") ? "haiku" : /sonnet/.test(m || "") ? "sonnet" : /opus/.test(m || "") ? "opus" : /fable/.test(m || "") ? "fable" : String(m || "");
 const jvNorm34 = t => cvNorm(String(t || "")).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();   // apostrophes comprises : « qu'est-ce » → « qu est ce »
@@ -232,7 +232,7 @@ async function jvTriModele(text){
       body: JSON.stringify({ model: JV_HAIKU, max_tokens: 160, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: JV_TRI_SYS(), messages: [{ role: "user", content: String(text).slice(0, 700) }] }) });   // lot 66 : Haiku 5.5 réfléchit par défaut, même en effort bas : réflexion coupée, la lettre tout de suite
     if (!r.ok) { jvBN("erreur", "tri", "petit modèle " + r.status, { ag: "aiguilleur" }); return null; }
     const j = await r.json();
-    try { cvCount(j.usage, "aiguilleur", CV_PRIX_HAIKU); } catch (e) {}
+    try { cvCount(j.usage, "aiguilleur"); } catch (e) {}
     const brut = String(((j.content || []).find(b => b.type === "text") || {}).text || "").trim();
     const c = jvTriLettre(brut);   // lot 38 : « S », « **S** », « Réponse : S », « Secrétaire »… tout se lit
     if (!c) jvBN("incompris", "tri", "petit modèle : « " + brut.replace(/\s+/g, " ").slice(0, 24) + " »" + (brut ? "" : ` · arrêt ${j.stop_reason || "?"} · blocs ${(j.content || []).map(b => b.type).join("+") || "aucun"} · ${String(text).length} car.`), { ag: "aiguilleur" });   // lot 47 : pourquoi rien
@@ -442,9 +442,9 @@ async function jvRapportTech(jours){
   // 4. réglages
   const m = cvMonth();
   L.push("", "4. RÉGLAGES",
-    `- modèles : majordome ${CV_MODEL} · ` + Object.keys(JV_AGENTS).filter(k => k !== "majordome").map(k => `${JV_AGENTS[k].nom} ${JV_AGENTS[k].model}${jvAgentActif(k) ? "" : " (inactif)"}`).join(" · ") + ` · tri ${JV_HAIKU}`,
+    `- modèle unique : ${CV_MODEL} · ` + Object.keys(JV_AGENTS).map(k => `${JV_AGENTS[k].nom}${jvAgentActif(k) ? "" : " (inactif)"}`).join(" · ") + " · tri",
     `- aiguilleur ${CFG.jvAiguille === false ? "coupé" : "actif"} · flux ${CFG.cvFlux === false ? "non" : "oui"} · effort ${CFG.cvEffort || "auto"} · dictée ${CFG.vMode || "google"} · voix ${typeof jvVoixMistral === "function" && jvVoixMistral() ? "Mistral" : "téléphone"} · un seul Nestor ${CFG.jvUnique === false ? "non" : "oui"}`,
-    `- Claude ce mois : ${cvMoney(m.usd)} sur ${cvMoney(cvCap())}${m.haiku ? " · dictées Haiku " + cvMoney(m.haiku) : ""}`,
+    `- Claude ce mois : ${cvEtatTxt()}${m.haiku ? " · dont tri, lecteur et petits appels " + cvMoney(m.haiku) : ""}`,
     jvRapportDepenses(m),
     `- seuils de lenteur : écoute ${JV_SEUILS["écoute"]} s · réflexion ${JV_SEUILS["réflexion"]} s · voix ${JV_SEUILS.voix} s`);
   L.push("", "6. POUR LA SÉANCE DE RÉGLAGES", "- Fichier à analyser avec Claude : en tirer les corrections par lot, à faire valider avant toute modification de Nestor.");
@@ -659,7 +659,7 @@ async function jvVeilleurNuit(force){
   if (!force && now.getHours() < 3) return null;
   const v = jvVeil(); if (!force && v.hist.some(h => h.j === j)) return null;
   const essai = LS.get("copilote_veil_essai", null) || {}; if (!force && essai.j === j && (essai.n >= 3 || Date.now() - essai.at < 25 * 60000)) return null;
-  if (navigator.onLine === false || cvMonth().usd >= cvCap()) return null;
+  if (navigator.onLine === false || cvPlein()) return null;
   const choix = jvVeilChoix(j); if (choix) { try { jvVeilleurLivre(); } catch (e) {} return choix; }
   LS.set("copilote_veil_essai", { j, n: (essai.j === j ? essai.n || 0 : 0) + 1, at: Date.now() });
   const S = await jvVeilleurSignaux();

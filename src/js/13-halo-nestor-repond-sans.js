@@ -514,7 +514,7 @@ function cvPaint(){
     return `<div class="cv-p"><div class="sub" style="margin:0 0 4px">${head}</div><div>${esc(v.t)}</div>${v.why ? `<div class="sub">${esc(v.why)}</div>` : ""}${act}</div>`;
   }).join("") + `<div style="display:flex;justify-content:center;gap:22px">${JV.view.length ? `<button class="cv-new" id="cvNew">nouvelle conversation</button>` : ""}<button class="cv-new" id="cvBrief">brief du jour</button></div>`;
   const m = cvMonth();
-  $("cvCost").textContent = `Claude Sonnet · ce mois : ${cvMoney(m.usd)} sur ${cvMoney(cvCap())} · ${MEM.items.size} souvenir${MEM.items.size > 1 ? "s" : ""}` + (jvChronoTxt() ? " · " + jvChronoTxt() : "") + (cvDetailConso() ? " · " + cvDetailConso() : "");
+  $("cvCost").textContent = `Claude Haiku · ce mois : ${cvEtatTxt()} · ${MEM.items.size} souvenir${MEM.items.size > 1 ? "s" : ""}` + (jvChronoTxt() ? " · " + jvChronoTxt() : "") + (cvDetailConso() ? " · " + cvDetailConso() : "");
   L.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => cvDecide(+b.dataset.ok, true));
   L.querySelectorAll("[data-no]").forEach(b => b.onclick = () => cvDecide(+b.dataset.no, false));
   L.querySelectorAll("[data-vtc]").forEach(b => b.onclick = () => cvDecide(+b.dataset.vtc, b.dataset.app));

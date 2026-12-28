@@ -399,7 +399,7 @@ function jvCarnetPrepare(){
     try {
       const C = LS.get(JV_CARNET_LS, null), tx = !jvFcOn() && C && C.d === jvCarnetCle() && C.fige && C.fige.txt;
       if (tx) { const b = "\n\nLe carnet du jour (ce qu'il t'a dit aujourd'hui, du plus ancien au plus récent ; sers-t'en pour relier ce qu'il dit maintenant)\n" + tx;
-        if (Array.isArray(c.system)) c.system = c.system.concat({ type: "text", text: b, cache_control: { type: "ephemeral", ttl: "1h" } }); else c.system = String(c.system) + b; }
+        if (Array.isArray(c.system)) c.system = c.system.concat({ type: "text", text: b, cache_control: { type: "ephemeral" } }); else c.system = String(c.system) + b; }
     } catch (e) {}
     return c;
   }; }

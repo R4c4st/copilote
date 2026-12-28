@@ -266,7 +266,7 @@ function jvPiqueNotifs(list){
     });
   } catch (e) { return list; }
 }
-/* lot 87, resserré en v150 : seuls les conseils et les coups de mou montent chez Sonnet ; agenda, tâches et infos pratiques restent au petit modèle */
+/* lot 87, resserré en v150 : seuls les conseils et les coups de mou vont au majordome ; agenda, tâches et infos pratiques restent aux spécialistes */
 { const f = jvAiguillage; jvAiguillage = async function(text, opt){
     const R = await f.apply(this, arguments);
     try { if (R && R.ag !== "majordome" && !jvCalme() && jvCurseurs().impertinence >= 50 && (typeof jvMunitions !== "function" || jvMunitions().length > 0) && jvTriLocal(text).sig.some(x => x === "conseil" || x === "émotion")) {

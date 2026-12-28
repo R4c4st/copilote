@@ -165,7 +165,7 @@ async function veResume(su, src){
       body: JSON.stringify({ model: JV_HAIKU, max_tokens: 700, thinking: { type: "disabled" }, output_config: { effort: "low" }, system: VE_SYS(), messages: [{ role: "user", content: user }] }) });
   } catch (e) { return null; } finally { clearTimeout(to); }
   if (!r.ok) return null;
-  const j = await r.json(); try { cvCount(j.usage, VE_CAT, CV_PRIX_HAIKU); } catch (e) {}
+  const j = await r.json(); try { cvCount(j.usage, VE_CAT); } catch (e) {}
   const txt = (j.content || []).map(x => x.text || "").join("");
   let o = null; try { const m = txt.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; } catch (e) {}
   if (!o || !Array.isArray(o.pts)) return null;
@@ -179,14 +179,14 @@ async function vePasse(main){
   if (!CFG.key) return { st: "sans clé" };
   if (!jvWebOn()) return { st: "sans web" };
   if (navigator.onLine === false) return { st: "hors ligne" };
-  if (cvMonth().usd >= cvCap() * VE_PART) return { st: "plafond" };
+  if (cvPlein(VE_PART)) return { st: "plafond" };
   const auj = ymd(new Date()), A = S.filter(su => !veCarnet(su.i).some(o => o.j === auj));
   if (!A.length) { LS.set(VE_LS, Object.assign(veEtat(), { j: auj })); return { st: "fait", n: 0 }; }   // au plus une fois par jour et par sujet, même à la main
   VER.busy = true; try { if (regVu("memoire")) vePaint(); } catch (e) {}
   const u0 = cvMonth().usd, dernier = JV_WEB_DERNIER; let n = 0, err = "";
   try {
     for (const su of A) {
-      if (cvMonth().usd >= cvCap() * VE_PART) { err = "plafond"; break; }
+      if (cvPlein(VE_PART)) { err = "plafond"; break; }
       const r = await jvChercher([su.q || su.s], { type: "fast", recence: "semaine", max: 5, cat: VE_CAT });
       if (r.erreur) { err = r.erreur; continue; }
       const src = [];
@@ -214,7 +214,7 @@ async function veTick(){
     if (JV.busy || cvVisible() || (typeof jvFcOn === "function" && jvFcOn()) || Date.now() - (JV.at || 0) < 10 * 60e3) return;
     const st = veEtat(), n = Date.now();
     if (st.j === ymd(new Date()) || n - (st.essai || 0) < 3600e3) return;
-    if (!jvWebOn() || cvMonth().usd >= cvCap() * VE_PART || !(await moEnCharge())) return;
+    if (!jvWebOn() || cvPlein(VE_PART) || !(await moEnCharge())) return;
     await vePasse(false);
   } catch (e) {}
 }

@@ -1,27 +1,12 @@
 /* ======================================================================
    lot 37 · la vitesse des spécialistes
-   1. Les trois spécialistes Haiku partagent la même boîte à outils : une seule mémoire des consignes (cache) pour les trois.
-      À l'ouverture du micro, une mini-requête la réveille (au plus une fois toutes les 50 min) : pendant qu'il parle, Haiku se prépare.
+   1. Les trois spécialistes partagent la même boîte à outils : une seule mémoire des consignes (cache) pour les trois.
    2. Le chrono note la mémoire des consignes à chaque réponse (lue, écrite, chaude ou froide au premier appel).
    3. Le mode diagnostic (Coulisses, coupé par défaut) écrit en petit, sous chaque réponse, qui a répondu et en combien de temps.
    ====================================================================== */
-var JV_CHAUD_H = 0, JV_DIAG_M = null;
+var JV_DIAG_M = null;
 const JV_OUTILS_HAIKU = [...new Set(["secretaire", "documentaliste", "intendant"].flatMap(k => JV_AGENTS[k].outils))];
 ["secretaire", "documentaliste", "intendant"].forEach(k => { JV_AGENTS[k].outils = JV_OUTILS_HAIKU; });
-async function jvChauffeHaiku(){
-  try {
-    if (CFG.jvAiguille === false || !CFG.key || navigator.onLine === false || JV_CACHE_R < 1 || JV.busy || jvFcOn()) return false;
-    if (Date.now() - JV_CHAUD_H < 50 * 60000 || cvMonth().usd >= cvCap()) return false;
-    JV_CHAUD_H = Date.now();
-    const vus = new Set(); let ok = false;   // le préfixe est celui de chaque spécialiste (outils de sa route, maison comprise) : un seul envoi par préfixe distinct
-    for (const k of ["secretaire", "intendant", "documentaliste"]) {
-      const c = jvPdCorps(k); if (!c) continue;
-      const sig = JSON.stringify(c.tools).length + ":" + c.tools.map(t => t.name).join(","); if (vus.has(sig)) continue; vus.add(sig);
-      if (await jvPdEnvoie(k, false)) ok = true;
-    }
-    return ok;
-  } catch (e) { return false; }
-}
 /* la mémoire des consignes, réponse par réponse */
 function jvCacheNote(u, step){
   if (!JV_CHRONO || !u) return;
@@ -61,11 +46,11 @@ function jvDiagMaj(e){
 }
 $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg(); try { cvPaint(); } catch (e) {} };
 { const f = jvCoulissesPeins; jvCoulissesPeins = function(){ const r = f.apply(this, arguments); try { $("couDiagChk").checked = CFG.jvDiag === true; } catch (e) {} return r; }; }
-/* le rapport : la mémoire des consignes par spécialiste, et les préchauffes */
+/* le rapport : la mémoire des consignes par spécialiste, et la voix */
 { const f = jvRapportTech; jvRapportTech = async function(jours){
   const t = await f.apply(this, arguments);
   try {
-    const dep = Date.now() - (jours || 7) * 864e5, C = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep && e.c1 != null), P = (LS.get("copilote_chauffe", null) || []).filter(x => x.at >= dep && !x.pd);
+    const dep = Date.now() - (jours || 7) * 864e5, T = (LS.get(JV_CHR_LS, null) || []).filter(e => (e.at || e.id) >= dep), C = T.filter(e => e.c1 != null);
     const L = ["- mémoire des consignes (cache) :"];
     const ags = [...new Set(C.map(e => e.ag || ""))];
     if (!ags.length) L.push("  aucune mesure encore (arrive avec le lot 37)");
@@ -74,7 +59,8 @@ $("couDiagChk").onchange = () => { CFG.jvDiag = $("couDiagChk").checked; saveCfg
       const cr = F.reduce((a, e) => a + (e.cr || 0), 0), cw = F.reduce((a, e) => a + (e.cw || 0), 0), ci = F.reduce((a, e) => a + (e.ci || 0), 0);
       L.push(`  ${jvAgNom(F[0])} : chaud au 1er appel ${ch.length}/${F.length} · lu ${jvPct(cr, cr + cw + ci)} des jetons d'entrée · niveau ${F[F.length - 1].cn == null ? "?" : F[F.length - 1].cn} · réflexion chaud ${jvS(jvQuant(ch.map(e => e.premier != null ? e.premier : e.total), .5))} s / froid ${jvS(jvQuant(fr.map(e => e.premier != null ? e.premier : e.total), .5))} s`);
     });
-    L.push(`- préchauffes Haiku : ${P.length}${P.length ? ` (réussies ${P.filter(x => x.ok).length}, déjà chaudes ${P.filter(x => x.cr > 0).length}, durée médiane ${jvS(jvQuant(P.map(x => x.ms / 1000), .5))} s)` : ""} · coût ce mois ${cvMoney((cvMonth().par || {})["préchauffe"] || 0)}`);
+    const V = T.filter(e => e.voix != null), M = T.filter(e => e.mu === 1);
+    L.push(`- voix : ${V.length} réponse${V.length > 1 ? "s" : ""} mesurée${V.length > 1 ? "s" : ""} · ${M.length} sans voix (téléphone en discret ou silencieux, ou voix coupée) · sur ${T.length}`);
     return t.replace("\n\n3. BOÎTE NOIRE", "\n" + L.join("\n") + "\n\n3. BOÎTE NOIRE");
   } catch (e) { return t; }
 }; }
@@ -614,7 +600,7 @@ async function repAide(id, texte){
   const msg = `Aide-moi à répondre à ${f.nom} (${f.app}${f.g ? ", groupe" : ""}). Le fil, du plus ancien au plus récent :\n${L}\n\n${texte ? `Ce que je veux répondre, en gros : « ${texte} »\n\n` : ""}Propose-moi une réponse prête à envoyer, écrite comme moi avec cette personne (tutoiement ou vouvoiement comme dans le fil, mes mots, pas de formule lissée). S'il y a un calcul ou une décision à peser, fais-le brièvement avant. Quand je dis « envoie », passe par repondre_message.`;
   try { hide(); } catch (e) {}
   try { await openConv(); } catch (e) {}
-  const av = CFG.jvAiguille; CFG.jvAiguille = false;   // le majordome (Sonnet), pas le tri
+  const av = CFG.jvAiguille; CFG.jvAiguille = false;   // le majordome, pas le tri
   try {
     const p = cvSend(msg, { src: "texte" });
     const v = JV.view[JV.view.length - 1]; if (v && v.r === "u" && v.t === msg) { v.t = court; try { cvPaint(); } catch (e) {} }

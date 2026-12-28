@@ -33,6 +33,7 @@ async function jvChercher(questions, o){
   if (!jvWebOn()) return { erreur: "recherche web pas branchée" };
   const qs = [...new Set((Array.isArray(questions) ? questions : [questions]).map(jvWebNeutre).filter(q => q.length > 2))].slice(0, 5);
   if (!qs.length) return { erreur: "recherche vide" };
+  if (cvPlein()) return { erreur: "plafond du mois atteint" };
   const type = o.type === "web" ? "web" : "fast";
   const r = await wFn({ action: "chercher", questions: qs, type, recence: o.recence || "", sites: o.sites || [], max: o.max || 5, long: !!o.long }, o.long ? 25000 : 15000);
   if (!r || !r.ok) {
@@ -40,7 +41,7 @@ async function jvChercher(questions, o){
     return { erreur: !r ? "réseau" : r.error === "plafond" ? "plafond du mois atteint pour la recherche web" : r.error === "config" ? "clé Perplexity absente côté serveur" : r.error === "reseau" ? "pas de réseau" : r.error === "trop long" ? "Perplexity trop long à répondre" : "Perplexity : " + (r.detail || r.error || "erreur") };
   }
   const n = +r.n || 0, usd = n * JV_WEB_PRIX[type], m = cvMonth(), k = o.cat || "recherche web";
-  m.usd += usd; m.par = m.par || {}; m.par[k] = (m.par[k] || 0) + usd; LS.set("copilote_conso", m);
+  m.usd += usd; m.par = m.par || {}; m.par[k] = (m.par[k] || 0) + usd; cvConsoEcrit(m);
   try { pfNote(k, usd, r.__ms); } catch (e) {}
   const e = jvWebEtatLu(); if (e.pret) { e.mois = (e.mois || 0) + n; LS.set("copilote_web_etat", e); }
   const res = (r.resultats || []).filter(x => Array.isArray(x.r));
@@ -62,6 +63,7 @@ function jvWebTexte(res, max){
 }
 const JV_WEB_RECENCE = { jour: "jour", semaine: "semaine", mois: "mois", an: "an" };
 async function toolRechercheWeb(x){
+  if (cvPlein()) return { erreur: "plafond du mois atteint" };
   const qs = [x.requete].concat(Array.isArray(x.autres_requetes) ? x.autres_requetes.slice(0, 2) : []);
   const sites = (Array.isArray(x.sites) ? x.sites : []).map(s => String(s).replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "")).filter(s => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)).slice(0, 5);
   /* lot 24 : la réponse rédigée par Perplexity (Agent API) d'abord, plus sûre que des extraits ; sinon les extraits, comme avant */
@@ -72,7 +74,7 @@ async function toolRechercheWeb(x){
       const r = await wFn({ action: "repondre", question: q, recence: JV_WEB_RECENCE[x.fraicheur] || "", approfondi: !!x.approfondi }, x.approfondi ? 35000 : 18000);
       if (r && r.ok && r.reponse) {
         const usd = x.approfondi ? JV_WEB_PRIX.reponsePlus : JV_WEB_PRIX.reponse, m = cvMonth();
-        m.usd += usd; m.par = m.par || {}; m.par["recherche web"] = (m.par["recherche web"] || 0) + usd; LS.set("copilote_conso", m);
+        m.usd += usd; m.par = m.par || {}; m.par["recherche web"] = (m.par["recherche web"] || 0) + usd; cvConsoEcrit(m);
         try { pfNote("recherche web", usd, r.__ms); } catch (e) {}
         const e = jvWebEtatLu(); if (e.pret) { e.mois = (e.mois || 0) + 1; LS.set("copilote_web_etat", e); }
         const src = (Array.isArray(r.sources) ? r.sources : []).slice(0, 4);
@@ -111,9 +113,10 @@ function jvWebContexte(){
   if (!d || Date.now() - d.at > 15 * 60e3 || !d.sources.length) return "";
   return "Sources de ta dernière recherche web (à donner s'il les demande) :\n" + d.sources.map(p => `${p.site} · ${p.titre}${p.date ? " (" + p.date + ")" : ""} · ${p.url}`).join("\n");
 }
-/* Perplexity cherche, Sonnet rédige une seule fois (sans outil) ; sinon, la recherche web de Claude, comme avant */
+/* Perplexity cherche, Claude rédige une seule fois (sans outil) ; sinon, la recherche web de Claude, comme avant */
 async function jvRedige(sys, user, cat, max){
   if (!CFG.key) { JV_WEB_ERR = "pas de clé Claude"; return null; }
+  if (cvPlein()) { JV_WEB_ERR = "plafond du mois atteint"; return null; }
   let r, j;
   try {
     r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": CFG.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
@@ -133,7 +136,7 @@ async function jvWebPuisClaude(sys, user, questions, cat, maxUses, recence){
     if (r.erreur) pp = r.erreur;
     else if (!r.resultats.some(x => x.r.length)) pp = "Perplexity n'a rien trouvé";
     else {
-      if (cvMonth().usd >= cvCap()) { JV_WEB_ERR = "plafond du mois atteint"; return null; }
+      if (cvPlein()) { JV_WEB_ERR = "plafond du mois atteint"; return null; }
       const txt = await jvRedige(sys + "\n\nTu n'as pas d'accès direct au web : voici, dans <web>, des extraits de pages trouvés pour toi (titre, site, date, extrait). Appuie-toi uniquement sur eux. Une information absente des extraits est inconnue : dis-le au lieu de la deviner.",
         user + "\n\n<web>\n" + jvWebTexte(r.resultats, 16000) + "\n</web>", cat);
       if (txt) return txt;

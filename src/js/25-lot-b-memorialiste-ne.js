@@ -213,7 +213,7 @@ async function moPasse(main){
   if (!MEM.key) { let ok = false; try { ok = await memUnlock(); } catch (e) {} if (!ok) return { st: "verrouillée" }; }
   if (!CFG.key) return { st: "sans clé" };
   if (navigator.onLine === false) return { st: "hors ligne" };
-  if (cvMonth().usd >= cvCap()) return { st: "plafond" };
+  if (cvPlein()) return { st: "plafond" };
   MOR.busy = true; MOR.err = ""; try { if (regVu("memoire")) moPaint(); } catch (e) {}
   try {
     try { await jrnFlush(); } catch (e) {}
@@ -230,7 +230,7 @@ async function moPasse(main){
     } finally { clearTimeout(to); }
     if (!r.ok) throw new Error("Haiku " + r.status);
     const j = await r.json();
-    let usd = 0; try { usd = cvCount(j.usage, MO_CAT, CV_PRIX_HAIKU); } catch (e) {}
+    let usd = 0; try { usd = cvCount(j.usage, MO_CAT); } catch (e) {}
     const txt = (j.content || []).map(x => x.text || "").join("");
     let o = null; try { const m = txt.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; } catch (e) {}
     if (!o || !Array.isArray(o.p)) throw new Error("réponse illisible");
@@ -257,7 +257,7 @@ async function moTick(){
     if (CFG.memoAuto !== false && !MOR.busy && !document.hidden && MEM.key && CFG.key && navigator.onLine !== false
       && !JV.busy && !cvVisible() && !(typeof jvFcOn === "function" && jvFcOn()) && Date.now() - (JV.at || 0) > 10 * 60e3) {
       const st = moEtat(), n = Date.now();
-      if (n - (st.at || 0) >= 24 * 3600e3 && n - (st.essai || 0) >= 3600e3 && cvMonth().usd < cvCap() && await moEnCharge()) await moPasse(false);
+      if (n - (st.at || 0) >= 24 * 3600e3 && n - (st.essai || 0) >= 3600e3 && !cvPlein() && await moEnCharge()) await moPasse(false);
     }
   } catch (e) {}
   try { moRecap(); } catch (e) {}
@@ -484,17 +484,17 @@ function pfStats(nj){
 }
 /* fin de mois : ce qui est déjà dépensé (le compteur du plafond) + le rythme des 7 derniers jours complets */
 function pfProjection(){
-  const m = cvMonth(), cap = cvCap(), now = new Date(), y = now.getFullYear(), mo = now.getMonth();
+  const m = cvMonth(), cap = cvCap(), cpt = cvCompte(m), now = new Date(), y = now.getFullYear(), mo = now.getMonth();
   const nbJ = new Date(y, mo + 1, 0).getDate(), ecoule = now.getDate() - 1 + (now.getHours() * 60 + now.getMinutes()) / 1440, restant = Math.max(0, nbJ - ecoule);
   const P = pfLit(), prem = Object.keys(P.j).sort()[0] || "", jours = [];
-  for (let i = 1; i <= 7; i++) { const d = ymd(new Date(now.getTime() - i * 864e5)); if (prem && d >= prem) jours.push(d); }
+  for (let i = 1; i <= 7; i++) { const d = ymd(new Date(now.getTime() - i * 864e5)); if (prem && d >= prem && !(CFG.cvMigJour && d <= CFG.cvMigJour)) jours.push(d); }   // v239 : les jours à l'ancien tarif ne disent rien du rythme
   let rythme, base;
-  if (jours.length >= 2) { rythme = jours.reduce((a, d) => a + Object.values(P.j[d] || {}).filter(c => !c.h).reduce((s, c) => s + (+c.u || 0), 0), 0) / jours.length; base = jours.length + " derniers jours"; }
-  else { rythme = m.usd / Math.max(1, ecoule); base = "depuis le début du mois"; }
-  const fin = m.usd + rythme * restant, pct = Math.round(fin / cap * 100);
+  if (jours.length >= 2) { rythme = jours.reduce((a, d) => a + Object.entries(P.j[d] || {}).filter(([k]) => k !== "dictée").reduce((s, [, c]) => s + (+c.u || 0), 0), 0) / jours.length; base = jours.length + " derniers jours"; }
+  else { const mig = CFG.cvMigJour && CFG.cvMigJour.slice(0, 7) === m.month ? +CFG.cvMigJour.slice(8) - 1 : 0; rythme = cpt / Math.max(1, ecoule - mig); base = mig ? "depuis le nouveau plafond" : "depuis le début du mois"; }
+  const fin = cpt + rythme * restant, pct = Math.round(fin / cap * 100);
   let jourPlein = null;
-  if (fin > cap && rythme > 0) { const j = Math.ceil(ecoule + Math.max(0, cap - m.usd) / rythme); jourPlein = Math.min(nbJ, Math.max(now.getDate(), j)); }
-  return { usd: m.usd, cap, fin, pct, rythme, base, jourPlein, deja: m.usd >= cap };
+  if (fin > cap && rythme > 0) { const j = Math.ceil(ecoule + Math.max(0, cap - cpt) / rythme); jourPlein = Math.min(nbJ, Math.max(now.getDate(), j)); }
+  return { usd: cpt, dep: cvDepense(m), cap, fin, pct, rythme, base, jourPlein, deja: cvPlein() };
 }
 /* ce qui ralentit ou coûte le plus (3 lignes au plus, des faits mesurés) */
 function pfAlertes(S){
@@ -515,18 +515,18 @@ function pfPaint(){
   const box = $("pfBox"); if (!box) return;
   const S = pfStats(30), pr = pfProjection(), A = pfAlertes(S), S2 = s => esc(String(s == null ? "" : s));
   const maxU = Math.max(0.0001, ...S.L.map(x => x.u)), maxP = Math.max(1, ...S.L.map(x => x.p90 || 0));
-  const proj = `<div class="pfAl">ce mois : <b>${cvMoney(pr.usd)}</b> sur ${cvMoney(pr.cap)} · fin de mois prévue <b>${cvMoney(pr.fin)}</b> (${pr.pct} %)</div>
+  const proj = `<div class="pfAl">ce mois : <b>${cvEtatTxt()}</b> · fin de mois prévue sur le plafond <b>${cvMoney(pr.fin)}</b> (${pr.pct} %)</div>
     <div class="pfBar" aria-hidden="true"><i style="width:${Math.min(100, pr.usd / pr.cap * 100).toFixed(1)}%"></i><b style="left:${Math.min(99, pr.pct)}%"></b></div>
-    <p class="small" style="margin:2px 0 8px">${pr.deja ? "plafond atteint : Nestor se tait jusqu'au mois prochain (ou monte le plafond ci-dessus)" : pr.jourPlein ? `à ce rythme, le plafond sera atteint vers le ${pr.jourPlein}` : "à ce rythme, le plafond tient"} · rythme ${cvMoney(pr.rythme)} par jour (${S2(pr.base)})</p>`;
+    <p class="small" style="margin:2px 0 8px">${pr.deja ? "plafond atteint : seul le tri des dictées continue jusqu'au mois prochain (ou monte le plafond ci-dessus)" : pr.jourPlein ? `à ce rythme, le plafond sera atteint vers le ${pr.jourPlein}` : "à ce rythme, le plafond tient"} · rythme ${cvMoney(pr.rythme)} par jour (${S2(pr.base)})</p>`;
   const al = A.length ? A.map(a => `<div class="pfAl" data-pfa="${a.k}">${S2(a.t)} <span>· ${S2(a.d)}</span></div>`).join("") : `<p class="small" style="margin:4px 0">Rien à signaler.</p>`;
-  const lignes = S.L.length ? S.L.map(x => `<div class="pfR" data-pfc="${S2(x.k)}"><div class="pfH"><span class="pfN">${S2(x.k)}${x.h ? " <span class=\"pfV\">· hors plafond</span>" : ""}</span><span class="pfV">${x.n} · ${x.med != null ? pfSec(x.med) + " / " + pfSec(x.p90) : "—"}</span><span class="pfV">${cvMoney(x.u)}</span></div>
+  const lignes = S.L.length ? S.L.map(x => `<div class="pfR" data-pfc="${S2(x.k)}"><div class="pfH"><span class="pfN">${S2(x.k)}${x.h ? " <span class=\"pfV\">· à part</span>" : ""}</span><span class="pfV">${x.n} · ${x.med != null ? pfSec(x.med) + " / " + pfSec(x.p90) : "—"}</span><span class="pfV">${cvMoney(x.u)}</span></div>
       <div class="pfBar" aria-hidden="true"><i style="width:${(x.u / maxU * 100).toFixed(1)}%"></i></div>${x.p90 != null ? `<div class="pfBar lat" aria-hidden="true"><i style="width:${(x.p90 / maxP * 100).toFixed(1)}%"></i></div>` : ""}</div>`).join("")
     : `<p class="small" style="margin:4px 0">Pas encore de mesure : elles arrivent avec les premiers appels.</p>`;
   const D = S.D.slice(-14), maxD = Math.max(0.0001, ...D.map(d => d.u + d.h));
   if (!PFR.jour || !D.some(d => d.d === PFR.jour)) PFR.jour = D[D.length - 1].d;
   const dj = D.find(d => d.d === PFR.jour), parJ = Object.entries(dj.par).filter(([, v]) => v >= 0.001).sort((a, b) => b[1] - a[1]);
   const jours = `<div class="pfJ" role="group" aria-label="coût par jour">${D.map(d => `<button data-pfj="${d.d}" class="${d.d === PFR.jour ? "on" : ""}" aria-label="${S2(pfJourTxt(d.d))} ${cvMoney(d.u + d.h)}"><u style="height:${(d.h / maxD * 100).toFixed(1)}%"></u><i style="height:${(d.u / maxD * 100).toFixed(1)}%"></i></button>`).join("")}</div>
-    <p class="small" id="pfJour" style="margin:4px 0">${S2(pfJourTxt(PFR.jour))} : ${cvMoney(dj.u)}${dj.h >= 0.001 ? ` + ${cvMoney(dj.h)} hors plafond` : ""}${parJ.length ? " · " + parJ.slice(0, 6).map(([k, v]) => `${S2(k)} ${cvMoney(v)}`).join(", ") : " · rien"}</p>`;
+    <p class="small" id="pfJour" style="margin:4px 0">${S2(pfJourTxt(PFR.jour))} : ${cvMoney(dj.u)}${dj.h >= 0.001 ? ` + ${cvMoney(dj.h)} à part` : ""}${parJ.length ? " · " + parJ.slice(0, 6).map(([k, v]) => `${S2(k)} ${cvMoney(v)}`).join(", ") : " · rien"}</p>`;
   box.innerHTML = `<p class="small" style="margin-top:0">Mesuré ici, sur le téléphone : la durée et le coût de chaque appel, par usage. Aucun texte, aucune clé, rien n'est envoyé.</p>
     ${proj}${al}
     <div class="sub" style="margin-top:12px">Par usage · 30 jours · appels · médiane / 9 sur 10 · coût</div>${lignes}
@@ -548,8 +548,8 @@ try { pfReglages(); } catch (e) {}
     let t = await f.apply(this, arguments);
     try {
       const S = pfStats(30), pr = pfProjection();
-      t += `\n\nLOT D · VITESSE ET COÛT (30 jours)\nce mois ${cvMoney(pr.usd)} sur ${cvMoney(pr.cap)} · fin de mois prévue ${cvMoney(pr.fin)} (${pr.pct} %)${pr.jourPlein ? " · plafond vers le " + pr.jourPlein : ""}\n`
-        + (S.L.slice(0, 10).map(x => `${x.k}${x.h ? " (hors plafond)" : ""} : ${x.n} appels · médiane ${pfSec(x.med)} · p90 ${pfSec(x.p90)} · ${cvMoney(x.u)}`).join("\n") || "aucune mesure")
+      t += `\n\nLOT D · VITESSE ET COÛT (30 jours)\nce mois ${cvEtatTxt()} · fin de mois prévue ${cvMoney(pr.fin)} (${pr.pct} %)${pr.jourPlein ? " · plafond vers le " + pr.jourPlein : ""}\n`
+        + (S.L.slice(0, 10).map(x => `${x.k}${x.h ? " (à part)" : ""} : ${x.n} appels · médiane ${pfSec(x.med)} · p90 ${pfSec(x.p90)} · ${cvMoney(x.u)}`).join("\n") || "aucune mesure")
         + (pfAlertes(S).length ? "\n" + pfAlertes(S).map(a => a.t + " · " + a.d).join("\n") : "");
     } catch (e) {}
     return t;

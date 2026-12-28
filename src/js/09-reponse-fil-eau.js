@@ -240,29 +240,26 @@ function jvChronoTxt(){
   const d = L[L.length - 1], f = v => v == null ? "—" : String(v).replace(".", ",") + " s";
   return `dernière réponse : premier mot ${f(d.premier)}, complète ${f(d.total)}${d.voix != null ? ", voix " + f(d.voix) : ""}${d.pe != null ? ", perçu " + f(d.pe) : ""}` + (jvVJTxt() ? " · " + jvVJTxt() : "");
 }
-function cvCount(u, cat, P){
+function cvCount(u, cat){
   if (!u) return 0;
-  const CV_PRICE_ = P || CV_PRICE;
-  const c1h = (u.cache_creation && u.cache_creation.ephemeral_1h_input_tokens) || 0, cw = (u.cache_creation_input_tokens || 0) - c1h;
-  const usd = ((u.input_tokens || 0) * CV_PRICE_.in + cw * CV_PRICE_.cw + c1h * CV_PRICE_.cw1h + (u.cache_read_input_tokens || 0) * CV_PRICE_.cr + (u.output_tokens || 0) * CV_PRICE_.out) / 1e6;
-  const m = cvMonth(); m.usd += usd; m.n++; m.par = m.par || {}; const k = cat || "autre"; m.par[k] = (m.par[k] || 0) + usd; LS.set("copilote_conso", m);
+  const usd = cvUsd(u);
+  const m = cvMonth(); m.usd += usd; m.n++; m.par = m.par || {}; const k = cat || "autre"; m.par[k] = (m.par[k] || 0) + usd; cvConsoEcrit(m);
   try { pfNote(k, usd, u.__ms); } catch (e) {}   // lot D : vitesse et coût par jour
   return usd;
 }
-/* les dictées rangées par Haiku : comptées à part (hors plafond Sonnet), pour voir l'ensemble */
-const CV_PRIX_HAIKU = { in: 0.10, cw: 0.125, cw1h: 0.20, cr: 0.01, out: 0.50 };
+/* le tri des dictées, le lecteur, les petits appels : comptés à part, et compris dans le total du mois */
 function jvCountHaiku(u, cat){
   if (!u) return 0;
-  const usd = ((u.input_tokens || 0) * CV_PRIX_HAIKU.in + (u.cache_creation_input_tokens || 0) * CV_PRIX_HAIKU.cw + (u.cache_read_input_tokens || 0) * CV_PRIX_HAIKU.cr + (u.output_tokens || 0) * CV_PRIX_HAIKU.out) / 1e6;
-  const m = cvMonth(); m.haiku = (m.haiku || 0) + usd; LS.set("copilote_conso", m);
-  try { pfNote(cat || "tri", usd, u.__ms, { hp: 1 }); } catch (e) {}   // lot D : hors plafond, mais compté par jour
+  const usd = cvUsd(u);
+  const m = cvMonth(); m.haiku = (m.haiku || 0) + usd; cvConsoEcrit(m);
+  try { pfNote(cat || "tri", usd, u.__ms, { hp: 1 }); } catch (e) {}
   return usd;
 }
 function cvDetailConso(){
   const m = cvMonth(), par = m.par || {}, L = Object.entries(par).filter(([, v]) => v >= 0.005).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${cvMoney(v)}`);
   const reste = m.usd - Object.values(par).reduce((a, b) => a + b, 0);
   if (reste >= 0.05) L.push(`avant le détail ${cvMoney(reste)}`);
-  return (L.length ? "détail : " + L.join(", ") : "") + (m.haiku >= 0.005 ? (L.length ? " · " : "") + `dictées (Haiku, hors plafond) ${cvMoney(m.haiku)}` : "");
+  return (L.length ? "détail : " + L.join(", ") : "") + (m.haiku >= 0.005 ? (L.length ? " · " : "") + `tri, lecteur et petits appels ${cvMoney(m.haiku)}` : "");
 }
 async function cvSend(text, opt){
   text = (text || "").trim(); if (!text || JV.busy) return false;
@@ -284,9 +281,15 @@ async function cvSend(text, opt){
   }
   if (!jvFcOn() && jvFcDemande(text)) jvFcDebut();   // lot 28 : « faisons connaissance » → l'entretien, mené par Haiku
   if (jvFcOn()) { JV_FC.at = Date.now(); JV_FC.cible = JV_FC.piste || []; JV_FC.piste = []; }
-  if (secours && (!CFG.key || cvMonth().usd >= cvCap())) return false;   // le tri rapide (Haiku, hors plafond) prend le relais
+  if (secours && (!CFG.key || cvPlein())) return false;   // le tri simple des dictées prend le relais, même au plafond
   if (!CFG.key) { JV.view.push({ r: "a", t: "Il me faut ta clé Claude : réglages > Claude." }); cvPaint(); return; }
-  if (cvMonth().usd >= cvCap()) { JV.view.push({ r: "a", t: `J'ai bien peur que le plafond du mois soit atteint (${cvMoney(cvCap())}). Tu peux le changer dans l'onglet mémoire.` }); cvPaint(); return; }
+  if (cvPlein()) {
+    let t = `Le plafond du mois est atteint (${cvMoney(cvCap())}). Je range encore tes dictées ; pour le reste, attends le 1er ou monte le plafond dans Réglages.`;
+    if (/^Mon brief du jour/.test(text)) { const br = jvBriefNotif(ymd(new Date()), "matin"); t = "Plafond du mois atteint, voici le brief sans rédaction.\n" + ((br && br.body) || localPoint()); }
+    JV.view.push({ r: "a", t, usd: 0 }); cvPaint();
+    if (opt && opt.voix && CFG.jvParle !== false && CFG.vSay !== "0") { try { speak(jvPourVoix(t)); } catch (e) {} }
+    return;
+  }
   cvFraiche();
   const val = JV.notes.length ? `<validations>\n${JV.notes.join("\n")}\n</validations>\n` : "";
   JV.notes = [];
@@ -325,7 +328,7 @@ async function cvSend(text, opt){
       etapes = step + 1;
       const j = await cvCallFlux(undefined, surTexte, effort);
       try { jvCacheNote(j.usage, step); } catch (e) {}   // lot 37
-      usd += fcm ? cvCount(j.usage, "faire connaissance", CV_PRIX_HAIKU) : jvRouteAutre() ? cvCount(j.usage, JV_ROUTE.nom, CV_PRIX_HAIKU) : cvCount(j.usage, /^Mon brief du jour/.test(text) ? "brief" : /\bcheck\b/i.test(text) ? "check" : opt && opt.cercle ? "rond (dictées)" : "conversation");
+      usd += fcm ? cvCount(j.usage, "faire connaissance") : jvRouteAutre() ? cvCount(j.usage, JV_ROUTE.nom) : cvCount(j.usage, /^Mon brief du jour/.test(text) ? "brief" : /\bcheck\b/i.test(text) ? "check" : opt && opt.cercle ? "rond (dictées)" : "conversation");
       const content = j.content || [];
       const uses = content.filter(b => b.type === "tool_use");
       if (uses.some(u => u.name !== "maison_agir")) autresOutils = true;

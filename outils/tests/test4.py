@@ -11,7 +11,7 @@ async def main():
             u=r.request.url
             if "api.anthropic.com" in u:
                 body=json.loads(r.request.post_data); bodies.append(body)
-                resp = HAIKU if body["model"].startswith("claude-haiku") else R
+                resp = R if body.get("tools") else HAIKU
                 return await r.fulfill(status=200, content_type="application/json", body=json.dumps(resp))
             if u.startswith("file://"): return await r.continue_()
             return await r.fulfill(status=200, content_type="application/json", body="{}")

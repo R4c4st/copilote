@@ -175,9 +175,32 @@ const CV_TOOLS = [
       quand: { type: "string", description: "Ex. « vers 23h30 »." } },
       required: ["destination"] } }
 ];
-const cvMonth = () => { const u = LS.get("copilote_conso", null); return u && u.month === curMonth() ? u : { month: curMonth(), usd: 0, n: 0 }; };
-const cvCap = () => Math.max(1, +CFG.cvCap || 20);
-const cvMoney = x => x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+/* le compteur du mois : usd (conversation, web, voix…) + haiku (tri, lecteur, petits appels) ; base = déjà dépensé avant le plafond à 2 $ (ce mois-là seulement) */
+function cvMonth(){ const u = LS.get("copilote_conso", null); return u && u.month === curMonth() ? u : { month: curMonth(), usd: 0, n: 0 }; }
+function cvCap(){ return Math.max(1, +CFG.cvCap || 2); }
+function cvDepense(m){ m = m || cvMonth(); return (m.usd || 0) + (m.haiku || 0); }
+function cvCompte(m){ m = m || cvMonth(); return Math.max(0, cvDepense(m) - (m.base || 0)); }
+/* la seule porte du plafond : part = fraction du plafond laissée à un poste */
+function cvPlein(part){ return cvCompte() >= cvCap() * (part || 1); }
+function cvMoney(x){ return x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $"; }
+function cvEtatTxt(){
+  const m = cvMonth();
+  return `${cvMoney(cvDepense(m))} dépensés · reste ${cvMoney(Math.max(0, cvCap() - cvCompte(m)))} sur ${cvMoney(cvCap())}` + (m.base >= 0.005 ? ` (compté après ${cvMoney(m.base)} déjà dépensés)` : "");
+}
+function cvConsoEcrit(m){ LS.set("copilote_conso", m); try { cvAlerte(); } catch (e) {} }
+/* une fois à 80 %, une fois au plafond */
+function cvAlerte(){
+  const m = cvMonth(), c = cvCompte(m), cap = cvCap(), k = c >= cap ? "dit100" : c >= cap * 0.8 ? "dit80" : "";
+  if (!k || m[k]) return;
+  m[k] = m.dit80 = 1; LS.set("copilote_conso", m);
+  const t = k === "dit100" ? `Le plafond du mois est atteint (${cvMoney(cap)}). Je continue de ranger tes dictées ; tout le reste s'arrête jusqu'au 1er du mois, sauf si tu montes le plafond dans Réglages.` : `Tu as utilisé 80 % du plafond du mois : ${cvMoney(c)} sur ${cvMoney(cap)}.`;
+  setTimeout(function dire(){ try { if (JV.busy) return void setTimeout(dire, 800); JV.view.push({ r: "a", t, usd: 0 }); cvSave(); cvPaint(); toast(t, "", null, 9000); } catch (e) {} }, 0);
+}
+/* migration unique (v239) : plafond ramené à 2 $, sans couper le mois en cours */
+if (!CFG.cvMig239) {
+  if ((+CFG.cvCap || 20) > 2) { const m = cvMonth(); m.base = cvDepense(m); if (m.base > 0) { LS.set("copilote_conso", m); CFG.cvMigJour = ymd(new Date()); } CFG.cvCap = 2; }
+  CFG.cvMig239 = 1; saveCfg();
+}
 async function cvSave(){
   if (!MEM.key) return;
   const sansLoc = v => (v || []).filter(x => !x.loc);
@@ -211,7 +234,7 @@ async function jvEvJour(day){
   JV_EV_P = { day, p }; return p;
 }
 /* lot 25 · l'état du jour, préparé en coulisses : à l'ouverture de l'appli et dès qu'il appuie sur le rond.
-   Le temps qu'il parle, sa position, son agenda et sa santé sont prêts : Sonnet répond sans attendre le GPS ni appeler d'outil. */
+   Le temps qu'il parle, sa position, son agenda et sa santé sont prêts : Claude répond sans attendre le GPS ni appeler d'outil. */
 const JV_ETAT = { at: 0, ici: "", iciAt: 0, p: null };
 function jvEtatPrep(){
   if (JV_ETAT.p) return JV_ETAT.p;
@@ -363,7 +386,7 @@ const jvSys = () => CV_SYS.replace(/\{WEB\}/g, jvWebOn() ? " ; pour le monde ext
   + (jvVoixMistral() && CFG.jvParle !== false ? "\n\nTa voix (lue par Mistral)\n- Ta voix est celle d'un majordome anglais qui parle français : son accent sert ton flegme. Elle garde un seul ton, posé et légèrement souriant, du début à la fin, humour compris : aucune balise d'émotion pour une plaisanterie ou une pique.\n- Deux exceptions, en balise juste devant la phrase concernée : une mauvaise nouvelle, [emotion=calm] ; une urgence, [emotion=urgent]. Aucune autre balise.\n- Pour faire entendre une chute, une virgule ou des points de suspension juste avant suffisent.\n- Jamais de balise dans ce que tu ranges avec noter, ni dans un mail, un texto, une liste ou un souvenir." : "")
   + jvSysEquipe() + jvSysEcoute() + jvSysBruit()
   + "\n\nSa ville\n- " + (jvVille() ? `${jvVille()} : c'est elle quand il dit « en ville ».` : "Tu ne la connais pas : n'en suppose aucune. Si ta réponse en dépend (météo, commerce, « en ville »), demande-la-lui en une phrase ; elle se règle dans réglages › Moi.")
-  + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
+  + "\n\nQuand tu ne sais pas faire\n- Si aucun de tes outils ne permet ce qu'il demande, dis-le franchement en une phrase, propose ce que tu peux faire à la place, et note la demande avec noter_evolution : Claude la lira à la prochaine session de développement. Ne prétends jamais avoir fait ce que tu n'as pas pu faire.\n- Si la demande te dépasse manifestement (calcul ou raisonnement technique délicat, longue analyse ou rédaction, savoir pointu dont tu n'es pas sûr), n'invente rien : dis-le en une phrase et propose-lui de la poser à Claude.\n- Pour envoyer, copier ou exporter une liste ou un texte (mail, fichier texte, partage), utilise partager. Pour sa liste de courses en cours, source courses."
   + (jvSanteOn() ? "\n\nSa santé (sa montre et sa balance)\n- Pour un bilan santé, son sommeil, son poids, son pouls ou son activité, appelle sante_bilan (jours : 7 par défaut, 30 pour le mois, davantage pour suivre le poids).\n- Le bilan : court et parlé, quelques chiffres seulement. Compare sa période à ses propres habitudes (la référence), pas à des normes générales. Termine par un point positif et un point à surveiller.\n- Tu commentes des tendances, jamais de diagnostic. Si un signal dure (pouls au repos haut plusieurs jours, poids qui baisse sans qu'il le cherche, nuits très courtes en série), conseille-lui simplement d'en parler à son médecin.\n- N'en parle jamais de toi-même : seulement quand il le demande." : "");
 /* début de la fenêtre envoyée à Claude, fixé pour toute une réponse : si on le décale pendant qu'il utilise ses outils,
    sa réflexion (signée pour ce début de conversation) est refusée (erreur 400 « bound to a different conversation ») */
@@ -373,7 +396,7 @@ function cvFenetre(){
   return s;
 }
 /* économies (27/11) : ses souvenirs et le contexte ne sont envoyés qu'avec sa dernière question (plus répétés à chaque message de l'historique),
-   et les consignes + outils restent en mémoire chez Claude une heure au lieu de 5 minutes. Niveau 2 : tout ; 1 : consignes 1 h ; 0 : sans */
+   et les consignes + outils restent en mémoire chez Claude 5 minutes (v239 : avec ses longues pauses, l'écriture « 1 h » à 2× ne se remboursait pas). Niveau 2 : tout ; 1 : consignes seules ; 0 : sans */
 let JV_CACHE = 2;
 const cvSansBlocs = t => String(t).replace(/<proches>[\s\S]*?<\/proches>\n?/, "").replace(/<pistes>[\s\S]*?<\/pistes>\n?/, "").replace(/<souvenirs>[\s\S]*?<\/souvenirs>\n?/, "").replace(/<contexte>[\s\S]*?<\/contexte>\n?/, "").replace(/<validations>[\s\S]*?<\/validations>\n?/, "").replace(/<themes>[\s\S]*?<\/themes>\n?/, "").replace(/<deja_demande>[\s\S]*?<\/deja_demande>\n?/, "").replace(/<contacts_trouves>[\s\S]*?<\/contacts_trouves>\n?/, "").replace(/^\n+/, "");
 function cvCorps(from, niv){
@@ -383,7 +406,7 @@ function cvCorps(from, niv){
   const messages = M.map((m, i) => i !== last && m.role === "user" && typeof m.content === "string" ? { role: "user", content: cvSansBlocs(m.content) || "(…)" }
     : i === last && fil ? { role: "user", content: fil + m.content } : m.ag || m.rech ? { role: m.role, content: m.content } : m);
   const sys = jvSys();
-  return { system: niv >= 1 ? [{ type: "text", text: sys, cache_control: { type: "ephemeral", ttl: "1h" } }] : sys, messages };
+  return { system: niv >= 1 ? [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }] : sys, messages };
 }
 const cvNiv = x => x === false ? 0 : typeof x === "number" ? x : JV_CACHE;
 const cvNivSuivant = (niv, j) => /output_config|effort/i.test(JSON.stringify(j || "")) ? 0 : niv - 1;   // l'effort refusé : sans rien ; seule la mise en cache refusée : un cran en dessous

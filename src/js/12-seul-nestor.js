@@ -1,10 +1,10 @@
 /* ---------- lot 24 · un seul Nestor ----------
-   Tout ce qu'il dit au rond va au même cerveau que la conversation (Sonnet, mêmes souvenirs, même historique) :
+   Tout ce qu'il dit au rond va au même cerveau que la conversation (Claude, mêmes souvenirs, même historique) :
    il range avec l'outil noter, répond, agit ou pose une question. La bulle ne s'ouvre que s'il a quelque chose à dire ;
    une simple note reste discrète (le bilan « 1 notée · annuler », comme avant). S'il ne répond pas, le tri rapide reprend. */
 function jvUniqueOn(){ return CFG.jvUnique !== false && !!CFG.key; }
 async function jvCerveau(text, src){
-  if (JV.busy || !CFG.key || navigator.onLine === false || cvMonth().usd >= cvCap()) return false;
+  if (JV.busy || !CFG.key || navigator.onLine === false || cvPlein()) return false;
   try { ringState("think"); hint("un instant…"); } catch (e) {}
   try { await memUnlock(); } catch (e) {}
   const n0 = JV.view.length; let B = null; window.JV_MAISON_SILENCE = "";
@@ -504,7 +504,7 @@ JV_RACCOURCIS.push(
 );
 /* ---------- lot 28 · ses proches : des fiches, l'entretien « faisons connaissance » (Haiku), et les questions au fil de l'eau ----------
    Une fiche = un souvenir chiffré avec pe = { nom, surnom, lien, cat, tel, anniv, notes }. Les numéros viennent de ses contacts, jamais dictés. */
-const JV_FC_MODEL = "claude-haiku-5-5";
+const JV_FC_MODEL = CV_MODEL;
 const JV_PROCHE_CATS = ["famille", "ami", "golf", "travail", "quotidien", "autre"];
 function jvProches(){ return [...MEM.items.values()].filter(i => i && i.pe && i.pe.nom); }
 function jvProcheTxt(pe){ return `${pe.nom}${jvSurnoms(pe).length ? ` (${jvSurnoms(pe).map(s => `« ${s} »`).join(", ")})` : ""} : ${pe.lien || pe.cat || "un proche"}${pe.tel ? ` · tél. ${pe.tel}` : ""}${pe.anniv ? ` · anniversaire le ${pe.anniv}` : ""}${pe.notes ? ` · ${pe.notes}` : ""}`; }

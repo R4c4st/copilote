@@ -1,6 +1,5 @@
-# 17/12/2026 (lot vitesse) : préchauffe du cache du majordome (Sonnet) dès le début d'une dictée. Une seule, avec exactement le préfixe du vrai appel
-# (même modèle, mêmes outils, mêmes consignes), pas de deuxième tant que le cache est chaud (1 h) ; les spécialistes Haiku se préchauffent avec leurs
-# vrais outils ; la mesure « voix » est enregistrée ; le rapport compte les préchauffes de dictée. API Claude simulée, clé factice, aucune donnée réelle.
+# 17/12/2026 (lot vitesse), revu en v239 : plus aucune préchauffe (ni début de dictée ni ouverture du micro) ; le premier appel est le vrai ;
+# la mesure « voix » reste enregistrée et le rapport la compte. API Claude simulée, clé factice, aucune donnée réelle.
 import json, os
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get("NESTOR_BASE", "http://127.0.0.1:8765")
@@ -34,40 +33,17 @@ with sync_playwright() as p:
     ev("CFG.key = 'sk-ant-factice'; LS.set('copilote_chauffe_ag', {}); LS.set('copilote_chauffe', []); LS.set(JV_CHR_LS, [])")
     pre = lambda: [c for c in calls if c.get("max_tokens") == 1 and c.get("tools")]
     reel = lambda: [c for c in calls if c.get("tools") and c.get("max_tokens", 0) > 1]
-    r["demarrage_branche"] = ev("fetch('/src/js/06-ecoute-voxtral-enregistrement-transcription.js').then(x => x.text()).then(t => /function startListen\\(opts\\)\\{\\s*try \\{[^\\n]*jvChauffeHaiku[^\\n]*\\n\\s*try \\{ if \\(typeof jvChauffeDictee/.test(t))")
-    # 1. début de dictée → une préchauffe du majordome
-    ev("jvChauffeDictee()"); pg.wait_for_timeout(600)
-    r["une_prechauffe"] = len(pre()) == 1 and pre()[0]["model"] == ev("CV_MODEL")
-    # 2. une deuxième dictée dans la foulée : rien de plus (même en doublon simultané)
-    ev("Promise.all([jvChauffeDictee(), jvChauffeDictee()])"); pg.wait_for_timeout(600)
-    r["pas_de_deuxieme"] = len(pre()) == 1
-    # 3. le vrai appel : même préfixe (modèle, outils, consignes) octet pour octet
+    r["prechauffe_retiree"] = ev("typeof jvChauffeDictee === 'undefined' && typeof jvChauffeHaiku === 'undefined' && typeof jvPdCorps === 'undefined'")
+    ev("try { startListen({}) } catch (e) {}"); pg.wait_for_timeout(700); ev("try { stopListen() } catch (e) {} try { hide() } catch (e) {}"); pg.wait_for_timeout(300)
+    r["micro_sans_appel"] = not calls
     ev("cvSend('quelle heure est-il', { voix: true, src: 'rond', cercle: true, phrase: t => {} })"); pg.wait_for_timeout(2500)
-    P, R = pre()[0], reel()
-    r["vrai_appel"] = len(R) >= 1
-    if R:
-        R = R[0]
-        r["meme_modele"] = P["model"] == R["model"]
-        r["memes_outils"] = json.dumps(P["tools"], sort_keys=False) == json.dumps(R["tools"], sort_keys=False)
-        r["memes_consignes"] = json.dumps(P["system"], ensure_ascii=False) == json.dumps(R["system"], ensure_ascii=False)
-        r["meme_effort"] = P.get("output_config") == R.get("output_config")
-    # 4. après le vrai appel, toujours chaud : pas de préchauffe ; après 60 min sans contact : une nouvelle
-    ev("jvChauffeDictee()"); pg.wait_for_timeout(500); r["chaud_donc_rien"] = len(pre()) == 1
-    ev("LS.set('copilote_chauffe_ag', { majordome: Date.now() - 60 * 60000 })"); ev("jvChauffeDictee()"); pg.wait_for_timeout(600)
-    r["froid_donc_une"] = len(pre()) == 2
+    r["vrai_appel"] = len(reel()) >= 1 and not pre()
     # 5. mesure voix enregistrée, chrono marqué « après préchauffe », taux chaud au 1er appel
     e = ev("(LS.get(JV_CHR_LS, null) || []).slice(-1)[0]")
     r["voix_mesuree"] = e is not None and e.get("voix") is not None and ev("jvVoixPure((LS.get(JV_CHR_LS, null) || []).slice(-1)[0])") is not None
-    r["chrono_prechauffe"] = e is not None and e.get("pw") == 1 and e.get("c1") == 1
-    # 6. les spécialistes : la préchauffe Haiku porte les outils de leur vraie route
-    n0 = len(calls)
-    ev("JV_CHAUD_H = 0; jvChauffeHaiku()"); pg.wait_for_timeout(800)
-    H = [c for c in calls[n0:] if c.get("max_tokens") == 1 and c.get("tools") and "haiku" in c["model"]]
-    noms = ev("(JV_ROUTE = jvAgent('secretaire', 'x'), JV_ROUTE_tmp = jvOutilsRoute().map(t => t.name), JV_ROUTE = null, JV_ROUTE_tmp)")
-    r["haiku_outils_route"] = len(H) >= 1 and [t["name"] for t in H[0]["tools"]] == noms
-    # 7. le rapport
+    r["chrono_cache"] = e is not None and e.get("c1") == 1
     txt = ev("jvRapportTech(7)")
-    r["rapport_dictee"] = "préchauffes pendant la dictée : 2" in txt and "majordome chaud au 1er appel" in txt and "- voix : 1 réponse mesurée" in txt
+    r["rapport"] = "préchauffe" not in txt and "- voix : 1 réponse mesurée" in txt
     r["errors"] = errs
     b.close()
 for k, v in r.items(): print(k, json.dumps(v, ensure_ascii=False))

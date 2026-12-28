@@ -20,7 +20,7 @@ async function jvPropositions(force){
   const n = new Date();
   if (!force && (n.getDay() !== 0 || n.getHours() < 17)) return null;
   const cle = jvSemaineCle(n); if (!force && LS.get("copilote_prop_sem", "") === cle) return null;
-  if (!CFG.key || cvMonth().usd >= cvCap()) return null;
+  if (!CFG.key || cvPlein()) return null;
   const L = (LS.get(JV_FRIC_LS, null) || []).filter(e => n - e.at < 7 * 864e5);
   LS.set("copilote_prop_sem", cle);
   if (L.length < 3) return [];
@@ -477,13 +477,13 @@ const jvVoixGoogle = () => /^g:fr-FR-Chirp3-HD-/.test(CFG.jvVoix || "");
 const JV_VOIX_M = [["voice_1788", "David"], ["voice_3147", "Howard"], ["voice_3149", "Hugo"], ["voice_591", "Fred"], ["voice_3150", "James (américain)"], ["voice_485", "Rob (américain)"]];
 const JV_PRIX_VM = 0.016 / 1000;   // $ par caractère (Voxtral TTS)
 const JV_EMO_FOND = "[emotion=warm]";   // v59 : le ton de fond, posé et souriant, du début à la fin
-function jvVoixMistral(){ return /^m:voice_\d+$/.test(CFG.jvVoix || ""); }
+function jvVoixMistral(){ return /^m:voice_\d+$/.test(CFG.jvVoix || "") && !cvPlein(); }   // au plafond : la voix du téléphone
 function jvVoixEnLigne(){ return jvVoixGoogle() || (jvVoixMistral() && !!CFG.mkey); }
 function jvExpr(){ return Math.min(5, Math.max(1, Math.round((+CFG.jvExpr || 2.8) * 10) / 10)); }
 function jvVoixMCompte(n){
   try {
     const u = LS.get("copilote_mvoix", null), cur = u && u.m === curMonth() ? u.n : 0; LS.set("copilote_mvoix", { m: curMonth(), n: cur + n });
-    const m = cvMonth(), usd = n * JV_PRIX_VM; m.usd += usd; m.par = m.par || {}; m.par["voix Mistral"] = (m.par["voix Mistral"] || 0) + usd; LS.set("copilote_conso", m);
+    const m = cvMonth(), usd = n * JV_PRIX_VM; m.usd += usd; m.par = m.par || {}; m.par["voix Mistral"] = (m.par["voix Mistral"] || 0) + usd; cvConsoEcrit(m);
     try { pfNote("voix Mistral", usd, null); } catch (e) {}
   } catch (e) {}
 }
@@ -634,7 +634,7 @@ $("fiche").addEventListener("click", e => { if (e.target.closest("#fiWaze") && t
 $("cvImpFile").onclick = () => $("cvImpIn").click();
 $("cvImpIn").onchange = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { $("cvImpTxt").value = await f.text(); impRead(); } catch (err) { toast("fichier illisible"); } };
 $("cvImpGo").onclick = impRead;
-$("cvCapIn").onchange = () => { CFG.cvCap = Math.min(200, Math.max(1, Math.round(+$("cvCapIn").value) || 20)); saveCfg(); paintMem(); };
+$("cvCapIn").onchange = () => { CFG.cvCap = Math.min(200, Math.max(1, Math.round(+$("cvCapIn").value) || 2)); saveCfg(); const m = cvMonth(); delete m.dit80; delete m.dit100; cvConsoEcrit(m); paintMem(); };
 $("cvLockBtn").onclick = async () => { const b = $("cvLockBtn"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "sûr ? touche encore"; return; } await memLock(); cvLockUI(); };
 setTimeout(() => { memUnlock().then(ok => { if (ok) { memSync(); jvGeoSync(); } }).catch(() => {}).finally(() => setTimeout(jvJournalier, 3000)); }, 2500);
 setInterval(jvJournalier, 30 * 60000);
