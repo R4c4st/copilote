@@ -608,8 +608,7 @@ public class NestorFond extends WallpaperService {
                 int[] col = PAL[C0.optInt("ci")], lcol = PAL[C0.optInt("lci")];
                 String rp = rappel();
                 if (rp != null) { int[] rc = "retard".equals(rp) ? PAL[8] : PAL[7]; float v = (float) (.55 + .45 * Math.sin(t * Math.PI));
-                    lueur(c, cx, cy, 250 * kc, rc, .4f * v * ka);
-                    trait.setColor(couleur(rc, .55f * v * ka)); trait.setStrokeWidth(2.4f); c.drawCircle(cx, cy, (158 + 8 * v) * kc, trait); }
+                    lueur(c, cx, cy, 250 * kc, rc, .4f * v * ka); }
                 lueur(c, cx, cy, 115 * kc, col, .2f * ka);
                 px += (tx - px) * .15f; py += (ty - py) * .15f;
                 double yaw = t * .14 + px * 1.4, pitch = .22 - py * .9;

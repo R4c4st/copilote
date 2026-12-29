@@ -258,11 +258,10 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       }
     }
     for (let i = ondes.length - 1; i >= 0; i--) { const w = ondes[i], age = t - w[2]; if (age > 1.4) { ondes.splice(i, 1); continue; }   // les ondes du toucher
-      const f = age / 1.4; xa.strokeStyle = rgba(PAL[1], .55 * (1 - f)); xa.lineWidth = 2; xa.beginPath(); xa.arc(w[0], w[1], 20 + 260 * Math.sqrt(f), 0, 6.2832); xa.stroke(); lueur(w[0], w[1], 120, PAL[1], .25 * (1 - f)); }
-    // un rappel proche (ambre) ou en retard (rouge) : un anneau qui bat autour de la constellation de Nestor
+      const f = age / 1.4; lueur(w[0], w[1], 120, PAL[1], .25 * (1 - f)); }
+    // un rappel proche (ambre) ou en retard (rouge) : une lueur qui bat derrière la constellation de Nestor
     if (rappel) { const r = $("constel").getBoundingClientRect(), cx = (r.left + r.width / 2), cy = (r.top + r.height / 2), rc = rappel === "retard" ? PAL[8] : PAL[7], v = .55 + .45 * Math.sin(t * Math.PI), R = Math.min(r.width, r.height) * .5;
-      xa.setTransform(dpr, 0, 0, dpr, 0, 0); xa.globalAlpha = .4 * v; xa.drawImage(lueurCv(rc), cx - R * 1.5, cy - R * 1.5, R * 3, R * 3); xa.globalAlpha = 1;
-      xa.strokeStyle = rgba(rc, .55 * v); xa.lineWidth = 2; xa.beginPath(); xa.arc(cx, cy, R * (1.02 + .05 * v), 0, 6.2832); xa.stroke(); }
+      xa.setTransform(dpr, 0, 0, dpr, 0, 0); xa.globalAlpha = .4 * v; xa.drawImage(lueurCv(rc), cx - R * 1.5, cy - R * 1.5, R * 3, R * 3); xa.globalAlpha = 1; }
   }
   function onde(e){
     if (!sc || e.target.closest("button,a,input,textarea,.mnCard,.tiroir,.sheet,#ring")) return;

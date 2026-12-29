@@ -1087,7 +1087,7 @@ body.cielOn .stage{height:clamp(360px,calc(100vh - 330px),520px);padding-top:34p
 /* v114 : filet de secours, dans son propre script pour survivre à un plantage du reste.
    Si l'écran plante au démarrage, Nestor cherche quand même une mise à jour (sinon une page cassée ne peut plus se réparer seule),
    et garde la dernière erreur pour le rapport technique. */
-window.NESTOR_BUILD = 239;
+window.NESTOR_BUILD = 240;
 window.addEventListener("error", e => { try { localStorage.setItem("nestor_derniere_erreur", JSON.stringify({ t: Date.now(), v: window.NESTOR_BUILD, m: String(e.message || "").slice(0, 300), l: e.lineno || 0 })); } catch (x) {} });
 setTimeout(async () => {
   if (window.__nestorPret && window.__nestorRendu) return;
@@ -1223,7 +1223,7 @@ const WD = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const MO = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 
 /* ===== APPLI ANDROID (Capacitor) : la même page, avec les pouvoirs du téléphone ===== */
-const TEMPO_BUILD = 239;
+const TEMPO_BUILD = 240;
 const CAP = window.Capacitor;
 const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* tablette Android : grand écran tactile, hors Apple (une tablette Samsung se dit parfois « ordinateur ») */
@@ -4109,7 +4109,6 @@ function cvFrame(t){
     if (eclatRed) { const g2 = CX.createRadialGradient(CC, CC, 0, CC, CC, 150); g2.addColorStop(0, `rgba(${STAR_RGB},${.22 * (1 - f)})`); g2.addColorStop(1, `rgba(${STAR_RGB},0)`); CX.fillStyle = g2; CX.fillRect(0, 0, CW, CW); }
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
-      CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
       for (const p of PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
         CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 2) * cvR, 0, 6.283); CX.fill();
@@ -19415,11 +19414,10 @@ setTimeout(() => { try { lnNettoie(); } catch (e) {} }, 5000);
       }
     }
     for (let i = ondes.length - 1; i >= 0; i--) { const w = ondes[i], age = t - w[2]; if (age > 1.4) { ondes.splice(i, 1); continue; }   // les ondes du toucher
-      const f = age / 1.4; xa.strokeStyle = rgba(PAL[1], .55 * (1 - f)); xa.lineWidth = 2; xa.beginPath(); xa.arc(w[0], w[1], 20 + 260 * Math.sqrt(f), 0, 6.2832); xa.stroke(); lueur(w[0], w[1], 120, PAL[1], .25 * (1 - f)); }
-    // un rappel proche (ambre) ou en retard (rouge) : un anneau qui bat autour de la constellation de Nestor
+      const f = age / 1.4; lueur(w[0], w[1], 120, PAL[1], .25 * (1 - f)); }
+    // un rappel proche (ambre) ou en retard (rouge) : une lueur qui bat derrière la constellation de Nestor
     if (rappel) { const r = $("constel").getBoundingClientRect(), cx = (r.left + r.width / 2), cy = (r.top + r.height / 2), rc = rappel === "retard" ? PAL[8] : PAL[7], v = .55 + .45 * Math.sin(t * Math.PI), R = Math.min(r.width, r.height) * .5;
-      xa.setTransform(dpr, 0, 0, dpr, 0, 0); xa.globalAlpha = .4 * v; xa.drawImage(lueurCv(rc), cx - R * 1.5, cy - R * 1.5, R * 3, R * 3); xa.globalAlpha = 1;
-      xa.strokeStyle = rgba(rc, .55 * v); xa.lineWidth = 2; xa.beginPath(); xa.arc(cx, cy, R * (1.02 + .05 * v), 0, 6.2832); xa.stroke(); }
+      xa.setTransform(dpr, 0, 0, dpr, 0, 0); xa.globalAlpha = .4 * v; xa.drawImage(lueurCv(rc), cx - R * 1.5, cy - R * 1.5, R * 3, R * 3); xa.globalAlpha = 1; }
   }
   function onde(e){
     if (!sc || e.target.closest("button,a,input,textarea,.mnCard,.tiroir,.sheet,#ring")) return;

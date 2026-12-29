@@ -604,7 +604,6 @@ function cvFrame(t){
     if (eclatRed) { const g2 = CX.createRadialGradient(CC, CC, 0, CC, CC, 150); g2.addColorStop(0, `rgba(${STAR_RGB},${.22 * (1 - f)})`); g2.addColorStop(1, `rgba(${STAR_RGB},0)`); CX.fillStyle = g2; CX.fillRect(0, 0, CW, CW); }
     else {
       const front = f * 190, env = Math.sin(Math.PI * f);
-      CX.strokeStyle = `rgba(${STAR_RGB},${.22 * env})`; CX.lineWidth = 1 * cvR; CX.beginPath(); CX.arc(CC, CC, front, 0, 6.283); CX.stroke();
       for (const p of PTS.concat(STARS)) {
         const w = Math.exp(-Math.pow((Math.hypot(p.x - CC, p.y - CC) - front) / 26, 2)); if (w < .05) continue;
         CX.fillStyle = `rgba(${STAR_RGB},${w * .22 * env})`; CX.beginPath(); CX.arc(p.x, p.y, ((p.s || 2) * 2) * cvR, 0, 6.283); CX.fill();
