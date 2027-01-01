@@ -1,0 +1,92 @@
+name: estelle
+
+on:
+  push:
+    branches: [neuf-estelle]
+
+concurrency:
+  group: estelle
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  essai:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Référence PyTorch, port Rust de Kyutai, export ONNX
+        run: |
+          set -o pipefail
+          {
+            nproc; lscpu | head -30
+            pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+            pip install -q pocket-tts==4.0.1 tokenizers==0.23.3
+            python voix-locale/outils/reference.py voix-locale/outils/phrases.txt /tmp/son
+            hf() { python -c 'import sys;from huggingface_hub import hf_hub_download as h;print(h(sys.argv[1],sys.argv[2],revision=sys.argv[3]))' "$@"; }
+            D=kyutai/pocket-tts-without-voice-cloning
+            poids=$(hf $D languages/french/model.safetensors 1e08e6a23401048648a9fdcfde2f89348215c2a7)
+            jetons=$(hf $D languages/french/tokenizer.json 8843db76457a91db32077edf8dfcd1c0e3e755fd)
+            for r in a7056f505a4a8ca72d8b5fb1440071d6f1a35739 0fc18535ef60b43603130f82832a2b6dbbe6b04b; do
+              v=$(hf $D languages/french/embeddings/estelle.safetensors $r); sha256sum "$v"; stat -Lc "%s %n" "$v"
+              [ -n "$voix" ] || voix=$v
+            done
+            sha256sum "$poids" "$jetons"; stat -Lc "%s %n" "$poids" "$jetons"
+
+            git clone -q https://github.com/kyutai-labs/pocket-tts /tmp/amont
+            git -C /tmp/amont checkout -q 04646ed0edc57442c3b5bb1d3465c4b8e9e31d17
+            python - "$poids" "$jetons" <<'FIN'
+          import re, sys
+          y = open("/tmp/amont/pocket_tts/config/french.yaml").read()
+          y = re.sub(r"(?m)^weights_path.*$", "weights_path: " + sys.argv[1], y, count=1)
+          y = re.sub(r"(?m)^weights_path_without.*\n", "", y)
+          y = re.sub(r"(?m)^    tokenizer_path:.*$", "    tokenizer_path: " + sys.argv[2], y)
+          open("/tmp/french.yaml", "w").write(y)
+          FIN
+            (cd /tmp/amont/rust && cargo build --release -q)
+            b=/tmp/amont/rust/target/release/pocket-tts
+            for q in --no-quantize --quantize; do
+              for fils in 1 2 4; do
+                n=0
+                while read -r p; do
+                  n=$((n+1))
+                  RAYON_NUM_THREADS=$fils /usr/bin/time -f "MESURE rust $q fils=$fils phrase=$n mur=%es memoire=%MKo" \
+                    $b generate --config /tmp/french.yaml --voice "$voix" $q --text "$p" --output-path /tmp/son/rust$q-$n.wav 2>&1 |
+                    grep -E "MESURE|Generated|step time|rror" | sed "s/^/MESURE rust $q fils=$fils phrase=$n | /"
+                done < voix-locale/outils/phrases.txt
+              done
+            done
+            python -c 'import glob,scipy.io.wavfile as w
+          for f in sorted(glob.glob("/tmp/son/rust*.wav")):
+              r,s=w.read(f); print("MESURE duree", f, round(len(s)/r,2))'
+
+            python -c 'from huggingface_hub import snapshot_download as s; print(s("Vincweb/pocket-tts-french-onnx", local_dir="/tmp/onnx"))'
+            (cd /tmp/onnx; find . -type f -not -path "./.cache/*" | xargs stat -c "%s %n"; cat manifest.json)
+            python -c 'from huggingface_hub import HfApi; print("revision onnx", HfApi().model_info("Vincweb/pocket-tts-french-onnx").sha)'
+          } 2>&1 | tee /tmp/journal.log
+          mkdir -p /tmp/export && cp -r /tmp/onnx/export /tmp/onnx/manifest.json /tmp/onnx/README.md /tmp/export/ || true
+      - name: Journal
+        if: always()
+        env:
+          JETON: ${{ github.token }}
+          STATUT: ${{ job.status }}
+        run: |
+          d=$(mktemp -d)
+          echo "$STATUT $GITHUB_SHA" > "$d/status.txt"
+          cp /tmp/journal.log "$d/" || true
+          cp -r /tmp/export "$d/" || true
+          cp /tmp/son/*.wav "$d/" || true
+          cd "$d"
+          git init -q -b neuf-estelle-journal
+          git config user.name actions
+          git config user.email actions@users.noreply.github.com
+          git add -A
+          git commit -qm "journal $GITHUB_SHA"
+          git push -qf "https://x-access-token:$JETON@github.com/$GITHUB_REPOSITORY.git" neuf-estelle-journal
