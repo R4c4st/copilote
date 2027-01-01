@@ -38,13 +38,14 @@ private fun EtatUi.arc(): Arc {
         return ((t.hour * 60 + t.minute - DEBUT_JOURNEE) / (FIN_JOURNEE - DEBUT_JOURNEE)).coerceIn(0f, 1f)
     }
     val aVenir = flux.avance.aujourdhui.filter { !it.faite && it.prevue != null && it.prevue!! > maintenant }
-    return Arc(position(maintenant), aVenir.map { position(it.prevue!!) })
+    val rendezVous = duJour(rdv, maintenant, zone).filter { !it.journee && it.debut > maintenant }
+    return Arc(position(maintenant), aVenir.map { position(it.prevue!!) }, rendezVous.map { position(it.debut) })
 }
 
 @Composable
 fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
     val t = LocalTeintes.current
-    val resume = resumer(etat.flux, etat.rappels, etat.maintenant, etat.zone)
+    val resume = resumer(etat.flux, etat.rappels, etat.maintenant, etat.zone, etat.rdv)
     Box(Modifier.fillMaxSize()) {
         Fond()
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp)) {

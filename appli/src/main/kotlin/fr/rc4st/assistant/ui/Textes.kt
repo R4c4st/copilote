@@ -1,5 +1,6 @@
 package fr.rc4st.assistant.ui
 
+import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Rappel
 import java.time.DayOfWeek
@@ -63,40 +64,66 @@ data class Resume(
     val pilule: String? = null,
 )
 
-fun resumer(flux: Flux, rappels: List<Rappel>, maintenant: Long, zone: ZoneId): Resume {
+/** Les rendez-vous du jour, y compris ceux commencés avant et qui durent encore. */
+fun duJour(rdv: List<RendezVous>, maintenant: Long, zone: ZoneId): List<RendezVous> {
+    val demain = ici(maintenant, zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return rdv.filter { it.debut < demain }
+}
+
+fun resumer(
+    flux: Flux,
+    rappels: List<Rappel>,
+    maintenant: Long,
+    zone: ZoneId,
+    rdv: List<RendezVous> = emptyList(),
+): Resume {
+    val duJour = duJour(rdv, maintenant, zone)
     val avance = flux.avance
     val questions = flux.aTrancher.size + flux.autresATrancher.size
     val pilule = when {
         questions == 1 -> "1 chose à trancher"
         questions > 1 -> "$questions choses à trancher"
-        !avance.vide || flux.reste.isNotEmpty() -> "Ma journée"
+        !avance.vide || flux.reste.isNotEmpty() || duJour.isNotEmpty() -> "Ma journée"
         flux.plusTard.isNotEmpty() -> "Plus tard"
         flux.remarque != null -> "J'ai remarqué quelque chose"
         else -> null
     }
     val retard = avance.enRetard.size + flux.reste.count { it.prevue != null && it.prevue!! < maintenant }
-    val prochain = avance.aujourdhui.filter { !it.faite && it.prevue != null && it.prevue!! >= maintenant }
-        .minByOrNull { it.prevue!! }
+    // Le prochain, chose ou rendez-vous : l'heure et le titre.
+    val prochain = (
+        avance.aujourdhui.filter { !it.faite && it.prevue != null && it.prevue!! >= maintenant }
+            .map { it.prevue!! to it.titre } +
+            duJour.filter { !it.journee && it.debut >= maintenant }.map { it.debut to it.titre }
+        ).minByOrNull { it.first }
+    val journee = duJour.firstOrNull { it.journee }
     val ouvert = avance.sansDate.isNotEmpty() || questions > 0
     return when {
         retard > 0 -> Resume(
             titre = if (retard == 1) "Une chose\nattend encore." else "$retard choses\nattendent encore.",
-            sousTitre = prochain?.let { "Ensuite, à ${heureLisible(it.prevue!!, zone)} : ${it.titre}." },
+            sousTitre = prochain?.let { "Ensuite, à ${heureLisible(it.first, zone)} : ${it.second}." },
             pilule = pilule,
         )
         prochain != null -> Resume(
-            titre = "Jusqu'à ${heureLisible(prochain.prevue!!, zone)},\nrien ne presse.",
-            sousTitre = "Après : ${prochain.titre}.",
+            titre = "Jusqu'à ${heureLisible(prochain.first, zone)},\nrien ne presse.",
+            sousTitre = "Après : ${prochain.second}.",
             pilule = pilule,
         )
-        ouvert -> Resume(titre = "Rien ne presse\naujourd'hui.", pilule = pilule)
+        ouvert || journee != null -> Resume(
+            titre = "Rien ne presse\naujourd'hui.",
+            sousTitre = journee?.let { "Toute la journée : ${it.titre}." },
+            pilule = pilule,
+        )
         else -> {
-            val suivant = rappels.filter { it.prevue >= maintenant }.minByOrNull { it.prevue }
+            val suivant = (
+                rappels.filter { it.prevue >= maintenant }.map { it.prevue to true } +
+                    rdv.filter { it.debut >= maintenant }.map { it.debut to !it.journee }
+                ).minByOrNull { it.first }
             Resume(
-                silence = suivant?.let {
-                    val jour = jourLisible(it.prevue, maintenant, zone)
+                silence = suivant?.let { (quand, aUneHeure) ->
+                    val jour = jourLisible(quand, maintenant, zone)
                     val lien = if (jour.first().isDigit()) "au " else ""
-                    "Rien d'ici $lien$jour, ${heureLisible(it.prevue, zone)}."
+                    val heure = if (aUneHeure) ", ${heureLisible(quand, zone)}" else ""
+                    "Rien d'ici $lien$jour$heure."
                 } ?: "Rien de prévu.",
                 pilule = pilule,
             )

@@ -75,6 +75,7 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
                 is Panneau.Saisie -> Saisie(etat, panneau, gestes)
                 is Panneau.Notee -> Notee(etat, panneau, gestes)
                 is Panneau.UneChose -> UneChose(etat, panneau, gestes)
+                is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
             }
         }
     }
@@ -176,5 +177,19 @@ private fun UneChose(etat: EtatUi, panneau: Panneau.UneChose, gestes: Gestes) {
                 BoutonTexte("Oublier") { gestes.demanderOubli(true) }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PanneauHorloge(panneau: Panneau.Horloge, gestes: Gestes) {
+    Discret(panneau.titre)
+    Text(panneau.detail, style = style(19))
+    if (panneau.ouvrir) {
+        Bouton("Ouvrir l'Horloge", Modifier.fillMaxWidth()) { gestes.ouvrirHorloge(panneau.minuteur) }
+    }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        panneau.explication?.let { cle -> BoutonTexte("Pourquoi ?") { gestes.pourquoiAction(cle) } }
+        BoutonTexte("C'est bon", couleur = LocalTeintes.current.accent, action = gestes::fermerPanneau)
     }
 }

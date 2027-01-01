@@ -50,6 +50,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                         else "Ce téléphone n'a pas de code de verrouillage.",
                     )
                 }
+                CarteAgenda(etat, gestes)
                 CarteSauvegarde(etat, gestes)
                 if (etat.sensCoupes.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

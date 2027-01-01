@@ -12,6 +12,11 @@ import androidx.lifecycle.viewModelScope
 import fr.rc4st.assistant.cerveau.ContenuIllisible
 import fr.rc4st.assistant.cerveau.FichierCorrompu
 import fr.rc4st.assistant.cle.CleIllisible
+import fr.rc4st.assistant.horloge.Demande
+import fr.rc4st.assistant.prise.Commande
+import fr.rc4st.assistant.prise.commandeHorloge
+import fr.rc4st.assistant.ui.heureLisible
+import fr.rc4st.assistant.ui.quandLisible
 import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
@@ -62,6 +67,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             // Une panne de lecture est montrée par l'écran.
             runCatching { appli.apresRestauration() }
             runCatching { planifierSauvegarde(appli, sauvegardes.configuree) }
+            runCatching { appli.agenda.planifier() }
             appli.changements.collect { rafraichir() }
         }
     }
@@ -94,8 +100,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val flux = cerveau.flux(maintenant)
         val rappels = cerveau.rappelsAVenir(maintenant)
         val coupes = if (etat.ecran == Ecran.Reglages) cerveau.sensCoupes() else etat.sensCoupes
+        val agenda = appli.agenda.etat()
+        val rdv = appli.agenda.rendezVous(maintenant)
         changer {
             it.copy(
+                agenda = agenda, rdv = rdv,
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
                 flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
@@ -107,10 +116,123 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         agir { lire() }
     }
 
-    /** Après une écriture : relire, puis remettre les alarmes d'accord. */
+    /** Après une écriture : relire, puis remettre les alarmes et l'agenda d'accord. */
     private suspend fun apresEcriture() {
         lire()
         appli.rappels.replanifier()
+        accorderAgenda()
+    }
+
+    private suspend fun accorderAgenda() {
+        // Une réponse à l'agenda peut avoir déplacé ou abandonné une chose.
+        if (appli.agenda.synchroniser()) {
+            lire()
+            appli.rappels.replanifier()
+        } else if (etat.agenda.actif) {
+            lire()
+        }
+    }
+
+    fun synchroniser() {
+        agir { accorderAgenda() }
+    }
+
+    private var observation: Job? = null
+
+    /** L'agenda du téléphone a bougé : on attend qu'il se calme. */
+    fun agendaChange() {
+        observation?.cancel()
+        observation = viewModelScope.launch {
+            delay(700)
+            synchroniser()
+        }
+    }
+
+    // Agenda
+
+    private var brancheEnCours = false
+
+    fun choisirAgendas() {
+        agir {
+            val agendas = appli.agenda.agendas()
+            val actuel = appli.agenda.etat()
+            changer {
+                val lus = if (actuel.actif) actuel.lus else agendas.map { a -> a.id }.toSet()
+                it.copy(
+                    ecran = Ecran.Agendas(agendas, actuel.cible?.id, lus, actuel.actif),
+                    agendaRefuse = false, debranchement = false,
+                )
+            }
+        }
+    }
+
+    fun choisirCible(id: String) = changer {
+        val e = it.ecran as? Ecran.Agendas ?: return@changer it
+        it.copy(ecran = e.copy(cible = id))
+    }
+
+    fun basculerLecture(id: String) = changer {
+        val e = it.ecran as? Ecran.Agendas ?: return@changer it
+        it.copy(ecran = e.copy(lus = if (id in e.lus) e.lus - id else e.lus + id))
+    }
+
+    fun validerAgendas() {
+        val e = etat.ecran as? Ecran.Agendas ?: return
+        val cible = e.cible ?: return
+        if (brancheEnCours) return
+        brancheEnCours = true
+        agir {
+            appli.agenda.brancher(cible, e.lus)
+            changer { it.copy(ecran = Ecran.Reglages) }
+            lire()
+            appli.rappels.replanifier()
+        }.invokeOnCompletion { brancheEnCours = false }
+    }
+
+    fun agendaRefuse() = changer { it.copy(agendaRefuse = true) }
+
+    fun demanderDebranchement(ouvert: Boolean) = changer { it.copy(debranchement = ouvert) }
+
+    fun debrancherAgenda(retirer: Boolean) {
+        agir {
+            val fait = appli.agenda.debrancher(retirer)
+            changer { it.copy(debranchement = false) }
+            lire()
+            if (!fait) montrer(Bandeau("Je n'ai pas pu retirer les entrées. L'agenda reste branché."))
+        }
+    }
+
+    // Horloge
+
+    private fun heureOuMinuteur(commande: Commande, texte: String, apres: () -> Unit) {
+        enTrainDeNoter = true
+        agir {
+            val reponse = appli.horloge.demander(commande, texte)
+            val maintenant = System.currentTimeMillis()
+            val zone = ZoneId.systemDefault()
+            val minuteur = commande is Commande.Minuteur
+            val panneau = when (reponse) {
+                is Demande.Envoyee ->
+                    Panneau.Horloge("Demandé à l'Horloge", reponse.message, minuteur, true, reponse.explication)
+                is Demande.Differee -> Panneau.Horloge(
+                    "Pas encore demandé",
+                    "L'Horloge ne prend pas de date. Je te rappelle ${quandLisible(reponse.rappel, maintenant, zone).lowercase()} " +
+                        "de poser ton réveil de ${heureLisible(reponse.reveil, zone)}.",
+                    minuteur, false, reponse.chose,
+                )
+                is Demande.SansHorloge -> Panneau.Horloge(
+                    "Rien de demandé", "Aucune application d'horloge sur ce téléphone.", minuteur, false, reponse.explication,
+                )
+                is Demande.Echec -> Panneau.Horloge("Rien de demandé", reponse.message, minuteur, true, reponse.explication)
+            }
+            changer { it.copy(panneau = panneau) }
+            apresEcriture()
+            if (reponse is Demande.Differee) apres()
+        }.invokeOnCompletion { enTrainDeNoter = false }
+    }
+
+    fun pourquoiAction(cle: String) {
+        expliquer(cle, constat = false)
     }
 
     private fun montrer(bandeau: Bandeau) {
@@ -125,6 +247,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun noter(apres: () -> Unit) {
         val texte = (etat.panneau as? Panneau.Saisie)?.texte?.trim().orEmpty()
         if (texte.isEmpty() || enTrainDeNoter) return
+        val commande = commandeHorloge(texte, System.currentTimeMillis(), ZoneId.systemDefault())
+        if (commande != null) return heureOuMinuteur(commande, texte, apres)
         enTrainDeNoter = true
         // La saisie reste là tant que ce n'est pas écrit : un échec ne perd pas la phrase.
         agir {
@@ -227,7 +351,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun repondre(question: String, choix: String) {
         agir {
             cerveau.repondre(question, choix)
-            lire()
+            apresEcriture()
         }
     }
 

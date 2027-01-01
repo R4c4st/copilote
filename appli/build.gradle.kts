@@ -12,8 +12,8 @@ android {
         applicationId = "fr.rc4st.assistant"
         minSdk = 31
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
     buildTypes {
         // Non signée ici : la signature se fait ailleurs.
@@ -37,6 +37,7 @@ android {
 dependencies {
     implementation(project(":prise"))
     implementation(project(":cerveau"))
+    implementation(project(":executeurs"))
 
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)
@@ -54,3 +55,6 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.39.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// La fabrication signée lance les tests de l'application : les vérifications des exécuteurs passent avec.
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":executeurs:verifier") }

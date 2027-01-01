@@ -60,12 +60,13 @@ fun PourquoiEcran(etat: EtatUi, ecran: Ecran.Explication, gestes: Gestes) {
                     ),
                 )
                 if (p == null) return@Column
+                val montrees = if (ecran.constat) PREUVES_MONTREES else p.preuves.size
                 val jugees = p.preuves.filter { it.tenue != null }
                 if (ecran.constat && jugees.isNotEmpty()) Grappes(jugees)
                 Column {
-                    p.preuves.take(PREUVES_MONTREES).forEach { LignePreuve(it, etat, ecran.constat) }
+                    p.preuves.take(montrees).forEach { LignePreuve(it, etat, ecran.constat) }
                 }
-                val autres = p.total - minOf(PREUVES_MONTREES, p.preuves.size)
+                val autres = p.total - minOf(montrees, p.preuves.size)
                 if (autres > 0) Discret(if (autres == 1) "et 1 autre" else "et $autres autres")
                 if (ecran.constat) Discret("Sans nouvelle preuve, ce constat s'effacera tout seul.")
             }

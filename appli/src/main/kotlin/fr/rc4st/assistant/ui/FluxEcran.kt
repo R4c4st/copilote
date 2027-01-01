@@ -1,5 +1,6 @@
 package fr.rc4st.assistant.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,10 +10,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Question
 
@@ -50,7 +56,8 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false) {
                 verticalArrangement = Arrangement.spacedBy(34.dp),
             ) {
                 if (flux.aTrancher.isNotEmpty()) ATrancher(flux.aTrancher + flux.autresATrancher, gestes)
-                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty()) {
+                val rdv = duJour(etat.rdv, etat.maintenant, etat.zone)
+                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || rdv.isNotEmpty()) {
                     CeQuiAvance(etat, gestes, plusTardOuvert)
                 }
                 flux.remarque?.let { constat ->
@@ -80,7 +87,7 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false) {
                     }
                 }
                 if (flux.aTrancher.isEmpty() && flux.avance.vide && flux.reste.isEmpty() &&
-                    flux.plusTard.isEmpty() && flux.remarque == null
+                    flux.plusTard.isEmpty() && flux.remarque == null && rdv.isEmpty()
                 ) {
                     Discret("Rien pour l'instant.", taille = 17)
                 }
@@ -132,9 +139,18 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
             Groupe("En retard")
             avance.enRetard.forEach { Ligne(it, etat, gestes) }
         }
-        if (avance.aujourdhui.isNotEmpty()) {
+        val rdv = duJour(etat.rdv, etat.maintenant, etat.zone)
+        if (avance.aujourdhui.isNotEmpty() || rdv.isNotEmpty()) {
             if (avance.enRetard.isNotEmpty()) Groupe("Aujourd'hui")
-            avance.aujourdhui.forEach { Ligne(it, etat, gestes, it.id == prochaine) }
+            // Choses et rendez-vous dans l'ordre de la journée ; les journées entières d'abord.
+            val lignes: List<Pair<Long, Any>> = avance.aujourdhui.map { (it.prevue ?: Long.MAX_VALUE) to it } +
+                rdv.map { (if (it.journee) Long.MIN_VALUE else it.debut) to it }
+            lignes.sortedBy { it.first }.forEach { (_, ligne) ->
+                when (ligne) {
+                    is Chose -> Ligne(ligne, etat, gestes, ligne.id == prochaine)
+                    is RendezVous -> LigneRendezVous(ligne, etat, gestes)
+                }
+            }
         }
         if (avance.sansDate.isNotEmpty()) {
             Groupe("Sans date")
@@ -192,6 +208,33 @@ private fun Ligne(chose: Chose, etat: EtatUi, gestes: Gestes, prochaine: Boolean
             Modifier.semantics { contentDescription = if (chose.faite) "Faite" else "À faire" },
         )
         Text(chose.titre, Modifier.weight(1f).padding(vertical = 6.dp), style = style(16))
+        Discret(quand)
+    }
+}
+
+/** Un rendez-vous de l'agenda : un trait, pas un point, et rien à cocher. */
+@Composable
+private fun LigneRendezVous(rdv: RendezVous, etat: EtatUi, gestes: Gestes) {
+    val t = LocalTeintes.current
+    val quand = when {
+        rdv.journee -> "journée"
+        else -> quandCourt(rdv.debut, etat.maintenant, etat.zone)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { gestes.ouvrirRendezVous(rdv) },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(3.dp).height(14.dp).background(t.accent, RoundedCornerShape(2.dp)))
+        }
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(rdv.titre, style = style(16))
+            Discret("Agenda", taille = 13)
+        }
         Discret(quand)
     }
 }

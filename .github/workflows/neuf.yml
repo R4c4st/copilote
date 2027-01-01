@@ -32,7 +32,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :prise:test :appli:testDebugUnitTest \
+            :cerveau:verifier :executeurs:verifier :prise:test :appli:testDebugUnitTest \
             :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
 
       - name: Aucune permission réseau

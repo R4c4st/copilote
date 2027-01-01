@@ -148,8 +148,8 @@ private fun Modifier.respire(temps: () -> Float) = graphicsLayer {
     rotationZ = 1.6f * sin(s * TOUR / 37f)
 }
 
-/** L'arc de la journée : [fait] entre 0 et 1, [aVenir] les positions des choses encore à faire. */
-data class Arc(val fait: Float, val aVenir: List<Float>)
+/** L'arc de la journée : [fait] entre 0 et 1, [aVenir] les choses encore à faire, [rendezVous] ceux de l'agenda. */
+data class Arc(val fait: Float, val aVenir: List<Float>, val rendezVous: List<Float> = emptyList())
 
 @Composable
 fun Constellation(modifier: Modifier = Modifier, arc: Arc? = null, anime: Boolean = true) {
@@ -180,6 +180,18 @@ fun Constellation(modifier: Modifier = Modifier, arc: Arc? = null, anime: Boolea
                     for (u in arc.aVenir) {
                         drawCircle(t.creux, 4.5f, surArc(u))
                         drawCircle(t.fils, 4.5f, surArc(u), style = Stroke(1.6f))
+                    }
+                    // Un losange : un rendez-vous n'est pas une chose.
+                    for (u in arc.rendezVous) {
+                        val c = surArc(u)
+                        val losange = Path().apply {
+                            moveTo(c.x, c.y - 6f)
+                            lineTo(c.x + 6f, c.y)
+                            lineTo(c.x, c.y + 6f)
+                            lineTo(c.x - 6f, c.y)
+                            close()
+                        }
+                        drawPath(losange, t.accent)
                     }
                     drawCircle(t.soleil.copy(alpha = 0.32f), 15f, surArc(arc.fait))
                     drawCircle(t.soleil, 5.5f, surArc(arc.fait))

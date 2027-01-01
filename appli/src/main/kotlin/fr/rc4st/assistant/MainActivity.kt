@@ -6,9 +6,16 @@ import android.app.DatePickerDialog
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.TimePickerDialog
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -27,6 +34,8 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.lifecycleScope
+import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
+import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.ui.ChoixDate
@@ -66,6 +75,30 @@ class MainActivity : ComponentActivity(), Gestes {
         etatDuTelephone()
         // Les notifications peuvent maintenant sortir.
         modele.rafraichir()
+    }
+
+    private val permissionAgenda = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (appli.agenda.autorise) {
+            observerAgenda()
+            modele.choisirAgendas()
+        } else {
+            modele.agendaRefuse()
+        }
+    }
+
+    private var observateur: ContentObserver? = null
+
+    /** Tant que l'écran est visible : un changement dans l'agenda se voit tout de suite. */
+    private fun observerAgenda() {
+        if (observateur != null || !appli.agenda.autorise) return
+        observateur = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                if (!modele.etat.verrouille && appli.agenda.actif) modele.agendaChange()
+            }
+        }.also {
+            // Un téléphone sans fournisseur d'agenda ne doit pas faire tomber l'application.
+            runCatching { contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, it) }
+        }
     }
 
     private val destination = registerForActivityResult(
@@ -111,6 +144,7 @@ class MainActivity : ComponentActivity(), Gestes {
         super.onStart()
         if (appli.quitteA != 0L && SystemClock.elapsedRealtime() - appli.quitteA > GRACE) appli.ouvert = false
         etatDuTelephone()
+        observerAgenda()
         if (modele.etat.verrouille) deverrouiller()
     }
 
@@ -120,11 +154,14 @@ class MainActivity : ComponentActivity(), Gestes {
         if (!modele.etat.verrouille) {
             modele.rafraichir()
             replanifier()
+            modele.synchroniser()
         }
     }
 
     override fun onStop() {
         super.onStop()
+        observateur?.let(contentResolver::unregisterContentObserver)
+        observateur = null
         if (!isChangingConfigurations) appli.quitteA = SystemClock.elapsedRealtime()
     }
 
@@ -190,6 +227,7 @@ class MainActivity : ComponentActivity(), Gestes {
         etatDuTelephone()
         modele.rafraichir()
         replanifier()
+        modele.synchroniser()
     }
 
     override fun basculerVerrou() {
@@ -345,4 +383,42 @@ class MainActivity : ComponentActivity(), Gestes {
     override fun confirmerRestauration() = modele.confirmerRestauration()
 
     override fun revenirEnArriere() = modele.revenirEnArriere()
+
+    override fun brancherAgenda() {
+        if (appli.agenda.autorise) modele.choisirAgendas() else permissionAgenda.launch(PERMISSIONS_AGENDA)
+    }
+
+    override fun choisirCible(id: String) = modele.choisirCible(id)
+
+    override fun basculerLecture(id: String) = modele.basculerLecture(id)
+
+    override fun validerAgendas() = modele.validerAgendas()
+
+    override fun demanderDebranchement(ouvert: Boolean) = modele.demanderDebranchement(ouvert)
+
+    override fun debrancherAgenda(retirer: Boolean) = modele.debrancherAgenda(retirer)
+
+    override fun reglagesApplication() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", packageName, null)),
+        )
+    }
+
+    override fun ouvrirRendezVous(rdv: RendezVous) {
+        val adresse = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, rdv.entree.toLong())
+        runCatching {
+            startActivity(
+                Intent(Intent.ACTION_VIEW).setData(adresse)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, rdv.debut)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, rdv.fin),
+            )
+        }
+    }
+
+    override fun ouvrirHorloge(minuteur: Boolean) {
+        val action = if (minuteur) AlarmClock.ACTION_SHOW_TIMERS else AlarmClock.ACTION_SHOW_ALARMS
+        runCatching { startActivity(Intent(action)) }
+    }
+
+    override fun pourquoiAction(cle: String) = modele.pourquoiAction(cle)
 }

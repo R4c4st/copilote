@@ -27,6 +27,9 @@ import fr.rc4st.assistant.cerveau.choses
 import fr.rc4st.assistant.cerveau.sens.Aisance
 import fr.rc4st.assistant.cerveau.sens.Evitements
 import fr.rc4st.assistant.cerveau.sens.Rythme
+import fr.rc4st.assistant.executeurs.Action
+import fr.rc4st.assistant.executeurs.FAITE
+import fr.rc4st.assistant.executeurs.pourquoiAction
 import fr.rc4st.assistant.prise.Avance
 import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Chose
@@ -100,6 +103,9 @@ class CerveauReel(
     }
 
     suspend fun fermer() = tour.withLock { fermerMaintenant() }
+
+    /** Pour les connecteurs qui agissent : le moteur lui-même, un appel à la fois. */
+    suspend fun <T> avecCoeur(travail: (Coeur) -> T): T = avec(travail)
 
     /** Rien n'écrit dans le journal pendant [travail] : la copie est cohérente. */
     suspend fun <T> figer(travail: () -> T): T = avec { travail() }
@@ -256,6 +262,9 @@ class CerveauReel(
         val evts = c.evenements()
         val toutes = choses(evts)
         toutes[cle]?.let { return@avec histoire(it, evts, z) }
+        pourquoiAction(c, cle, horloge())?.let { (fait, cause) ->
+            return@avec Pourquoi(fait, listOf(Preuve(cause)), 1)
+        }
         val i = c.etat(horloge()).inferences[cle] ?: return@avec null
         constat(i, toutes.values, evts, z)
     }
@@ -307,7 +316,7 @@ class CerveauReel(
     private fun histoire(chose: ChoseDuCoeur, evts: List<Evenement>, z: ZoneId): Pourquoi {
         val format = DateTimeFormatter.ofPattern("d MMMM 'à' H 'h' mm", Locale.FRANCE)
         fun date(ms: Long) = format.format(Instant.ofEpochMilli(ms).atZone(z)).removeSuffix(" 00")
-        val lignes = evts.filter { it.id in chose.evenements }
+        val lignes = evts.filter { it.id in chose.evenements || (it.type == FAITE && it.contenu?.get("chose") == chose.id) }
             .sortedWith(compareBy({ it.survenu }, { it.rang }))
             .mapNotNull { e ->
                 val contenu = e.contenu!!
@@ -320,6 +329,8 @@ class CerveauReel(
                     CHOSE_FAITE -> "Faite"
                     CHOSE_ROUVERTE -> "Rouverte"
                     CHOSE_ABANDONNEE -> "Abandonnée"
+                    FAITE -> contenu.getValue("detail") +
+                        if (contenu["action"] == Action.ProjeterAgenda.type) " (réglage « Écrire dans mon agenda »)" else ""
                     else -> return@mapNotNull null
                 }
                 Preuve(texte, e.survenu)

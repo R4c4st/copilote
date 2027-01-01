@@ -7,8 +7,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.branchement.CerveauDemo
+import fr.rc4st.assistant.executeurs.AgendaDuTelephone
+import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Flux
+import fr.rc4st.assistant.prise.Pourquoi
+import fr.rc4st.assistant.prise.Preuve
 import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.sauvegarde.Apercu
@@ -180,4 +185,117 @@ class CapturesTest {
         "refus",
         plein.copy(ecran = Ecran.Refus("Ce fichier est incomplet : il a été coupé.", Ecran.Reglages)),
     )
+
+    private val perso = AgendaDuTelephone("1", "Perso", "camille@exemple.test", true)
+    private val agendas = listOf(
+        perso,
+        AgendaDuTelephone("2", "Famille", "camille@exemple.test", true),
+        AgendaDuTelephone("3", "Jours fériés en France", "camille@exemple.test", false),
+    )
+
+    private fun rdv(titre: String, heure: Long, journee: Boolean = false) =
+        RendezVous(titre, titre, heure, heure + 3_600_000L, journee)
+
+    private val rendezVous = listOf(
+        rdv("Anniversaire de Camille", CerveauDemo.maintenant - 37_800_000L, journee = true),
+        rdv("Réunion d'équipe", CerveauDemo.maintenant + 1_800_000L),
+        rdv("Cours de piano", CerveauDemo.maintenant + 27_000_000L),
+    )
+    private val branche = EtatAgenda(actif = true, autorise = true, cible = perso, lus = setOf("1", "2"))
+    private val avecAgenda = plein.copy(agenda = branche, rdv = rendezVous)
+
+    @Test
+    fun accueilRendezVous() = ecran("accueil-rdv", avecAgenda)
+
+    @Test
+    fun accueilRendezVousGrand() = ecran("accueil-rdv-police13", avecAgenda, 1.3f)
+
+    @Test
+    fun accueilRendezVousSeuls() = ecran(
+        "accueil-rdv-seuls",
+        avecAgenda.copy(flux = Flux(), rappels = emptyList(), rdv = rendezVous.take(1)),
+    )
+
+    @Test
+    fun fluxRendezVous() = ecran("flux-rdv", avecAgenda.copy(ecran = Ecran.LesFlux, flux = Flux(avance = CerveauDemo.flux.avance)))
+
+    @Test
+    fun fluxRendezVousGrand() = ecran(
+        "flux-rdv-police13", avecAgenda.copy(ecran = Ecran.LesFlux, flux = Flux(avance = CerveauDemo.flux.avance)), 1.3f,
+    )
+
+    private fun agenda(nom: String, etat: EtatUi, police: Float = 1f) =
+        ecran(nom, etat.copy(ecran = Ecran.Reglages, version = "0.3"), police)
+
+    @Test
+    fun agendaDebranche() = agenda("agenda-debranche", plein)
+
+    @Test
+    fun agendaRefuse() = agenda("agenda-refuse", plein.copy(agendaRefuse = true))
+
+    @Test
+    fun agendaBranche() = agenda("agenda-branche", plein.copy(agenda = branche))
+
+    @Test
+    fun agendaIntrouvable() = agenda("agenda-introuvable-police13", plein.copy(agenda = branche.copy(cible = null)), 1.3f)
+
+    @Test
+    fun agendaDebranchement() =
+        agenda("agenda-debranchement-police13", plein.copy(agenda = branche, debranchement = true), 1.3f)
+
+    @Test
+    fun agendaChoix() = ecran("agenda-choix", plein.copy(ecran = Ecran.Agendas(agendas, "1", setOf("1", "2", "3"))))
+
+    @Test
+    fun agendaChoixGrand() =
+        ecran("agenda-choix-police13", plein.copy(ecran = Ecran.Agendas(agendas, null, setOf("1"))), 1.3f)
+
+    @Test
+    fun horlogeDemande() = ecran(
+        "horloge-demande",
+        plein.copy(
+            panneau = Panneau.Horloge("Demandé à l'Horloge", "Réveil à 6 h 45 demain, demandé à l'Horloge.", false, true, "x"),
+        ),
+    )
+
+    @Test
+    fun horlogeDifferee() = ecran(
+        "horloge-differee-police13",
+        plein.copy(
+            panneau = Panneau.Horloge(
+                "Pas encore demandé",
+                "L'Horloge ne prend pas de date. Je te rappelle dimanche 17 à 20 h de poser ton réveil de 7 h.",
+                false, false, "x",
+            ),
+        ),
+        1.3f,
+    )
+
+    @Test
+    fun horlogeAbsente() = ecran(
+        "horloge-absente",
+        plein.copy(
+            panneau = Panneau.Horloge("Rien de demandé", "Aucune application d'horloge sur ce téléphone.", true, false, "x"),
+        ),
+    )
+
+    @Test
+    fun pourquoiAgenda() = ecran(
+        "pourquoi-agenda",
+        plein.copy(
+            ecran = Ecran.Explication(
+                "d2", false,
+                Pourquoi(
+                    "« Visite » est là parce que tu l'as notée.",
+                    listOf(
+                        Preuve("Notée, prévue le 15 janvier à 14 h"),
+                        Preuve("Ajoutée à ton agenda (réglage « Écrire dans mon agenda »)"),
+                    ),
+                    2,
+                ),
+                Ecran.LesFlux,
+            ),
+        ),
+    )
 }
+

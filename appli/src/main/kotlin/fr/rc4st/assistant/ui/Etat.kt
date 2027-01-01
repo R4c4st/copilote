@@ -1,5 +1,8 @@
 package fr.rc4st.assistant.ui
 
+import fr.rc4st.assistant.agenda.EtatAgenda
+import fr.rc4st.assistant.executeurs.AgendaDuTelephone
+import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Jugement
@@ -17,6 +20,14 @@ sealed interface Ecran {
     data object LesFlux : Ecran
 
     data object Reglages : Ecran
+
+    /** Où écrire, et quoi montrer. [branche] : on modifie un réglage déjà actif. */
+    data class Agendas(
+        val agendas: List<AgendaDuTelephone>,
+        val cible: String?,
+        val lus: Set<String>,
+        val branche: Boolean = false,
+    ) : Ecran
 
     data class Phrase(val but: But, val depuis: Ecran, val erreur: String? = null, val travaille: Boolean = false) : Ecran
 
@@ -50,6 +61,15 @@ sealed interface Panneau {
         val dateOuverte: Boolean = false,
     ) : Panneau
 
+    /** [explication] : la clé pour « Pourquoi ? ». [ouvrir] : proposer l'Horloge. */
+    data class Horloge(
+        val titre: String,
+        val detail: String,
+        val minuteur: Boolean,
+        val ouvrir: Boolean,
+        val explication: String?,
+    ) : Panneau
+
     data class UneChose(val chose: Chose, val report: Boolean = false, val confirmerOubli: Boolean = false) : Panneau
 }
 
@@ -77,6 +97,12 @@ data class EtatUi(
     /** Demande à l'activité d'ouvrir le sélecteur de destination. */
     val choisirDestination: Boolean = false,
     val version: String = "",
+    val agenda: EtatAgenda = EtatAgenda(),
+    /** Les rendez-vous à venir des agendas lus. */
+    val rdv: List<RendezVous> = emptyList(),
+    val agendaRefuse: Boolean = false,
+    /** On demande quoi faire des entrées créées. */
+    val debranchement: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -118,4 +144,14 @@ interface Gestes {
     fun validerPhrase(phrase: String) {}
     fun confirmerRestauration() {}
     fun revenirEnArriere() {}
+    fun brancherAgenda() {}
+    fun choisirCible(id: String) {}
+    fun basculerLecture(id: String) {}
+    fun validerAgendas() {}
+    fun demanderDebranchement(ouvert: Boolean) {}
+    fun debrancherAgenda(retirer: Boolean) {}
+    fun reglagesApplication() {}
+    fun ouvrirRendezVous(rdv: RendezVous) {}
+    fun ouvrirHorloge(minuteur: Boolean) {}
+    fun pourquoiAction(cle: String) {}
 }

@@ -4,9 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import fr.rc4st.assistant.agenda.ConnecteurAgenda
 import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.branchement.ouvrirCerveau
 import fr.rc4st.assistant.cle.TrousseauAndroid
+import fr.rc4st.assistant.horloge.ConnecteurHorloge
 import fr.rc4st.assistant.rappels.ServiceRappels
 import fr.rc4st.assistant.sauvegarde.DocumentAndroid
 import fr.rc4st.assistant.sauvegarde.Sauvegardes
@@ -21,6 +23,8 @@ class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
     val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
     val rappels by lazy { ServiceRappels(this) { cerveau } }
+    val agenda by lazy { ConnecteurAgenda(this, { cerveau }) }
+    val horloge by lazy { ConnecteurHorloge(this, { cerveau }) }
     val sauvegardes by lazy {
         Sauvegardes(
             filesDir,
@@ -55,6 +59,7 @@ class Appli : Application() {
     suspend fun apresRestauration() {
         val faite = sauvegardes.apresRestauration {
             rappels.toutOublier()
+            agenda.oublier()
             rappels.replanifier()
         }
         if (faite) planifierSauvegarde(this, false)

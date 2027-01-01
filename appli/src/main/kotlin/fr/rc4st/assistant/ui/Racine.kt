@@ -30,6 +30,7 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
                     is Ecran.Explication -> PourquoiEcran(etat, e, gestes)
+                    is Ecran.Agendas -> ChoixAgendas(e, gestes)
                     // Traités plus haut.
                     is Ecran.Phrase, is Ecran.Resume, is Ecran.Refus -> {}
                 }

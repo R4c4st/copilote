@@ -15,6 +15,7 @@ private fun BroadcastReceiver.enFond(contexte: Context, travail: suspend Appli.(
     CoroutineScope(Dispatchers.Default).launch {
         try {
             appli.travail()
+            if (appli.agenda.synchroniser()) appli.rappels.replanifier()
             appli.changements.value++
         } catch (e: Exception) {
             // Pas de contenu dans le journal système, seulement la nature de la panne.

@@ -79,7 +79,7 @@ private val AMORCE = Regex(
 private val NON_COMPRIS =
     motif("tous les|toutes les|chaque|en huit|en quinze|sur deux|semaine prochaine|mois prochain")
 
-private val NOMBRES = mapOf(
+internal val NOMBRES = mapOf(
     "un" to 1, "une" to 1, "deux" to 2, "trois" to 3, "quatre" to 4, "cinq" to 5, "six" to 6,
     "sept" to 7, "huit" to 8, "neuf" to 9, "dix" to 10, "onze" to 11, "douze" to 12,
     "treize" to 13, "quatorze" to 14, "quinze" to 15, "vingt" to 20, "trente" to 30,
