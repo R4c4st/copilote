@@ -1,150 +1,23 @@
-
-note: This error originates from a subprocess, and is likely not a problem with pip.
+curated-tokenizers         0.0.10
+kokoro                     0.9.4
+pocket-tts                 4.0.1
+tokenizers                 0.23.3
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-Traceback (most recent call last):
-  File "<stdin>", line 15, in <module>
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 388, in load_model
-    tts_model = cls._from_pydantic_config_with_weights(
-        model_config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 218, in _from_pydantic_config_with_weights
-    tts_model = cls._from_pydantic_config(
-        config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 142, in _from_pydantic_config
-    flow_lm = FlowLMModel.from_pydantic_config(
-        config.flow_lm,
-        latent_dim=config.mimi.quantizer.dimension,
-        insert_bos_before_voice=config.flow_lm.insert_bos_before_voice,
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/flow_lm.py", line 252, in from_pydantic_config
-    conditioner = LUTConditioner(
-        n_bins=config.lookup_table.n_bins,
-    ...<4 lines>...
-        rank=config.lookup_table.rank,
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 138, in __init__
-    self.tokenizer = build_tokenizer(n_bins, tokenizer_path, tokenizer)
-                     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 95, in build_tokenizer
-    return JsonTokenizer(nbins, tokenizer_path)
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 61, in __init__
-    vocab_size = self.tokenizer.get_vocab_size()
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AttributeError: 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
-Traceback (most recent call last):
-  File "<stdin>", line 15, in <module>
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 388, in load_model
-    tts_model = cls._from_pydantic_config_with_weights(
-        model_config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 218, in _from_pydantic_config_with_weights
-    tts_model = cls._from_pydantic_config(
-        config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 142, in _from_pydantic_config
-    flow_lm = FlowLMModel.from_pydantic_config(
-        config.flow_lm,
-        latent_dim=config.mimi.quantizer.dimension,
-        insert_bos_before_voice=config.flow_lm.insert_bos_before_voice,
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/flow_lm.py", line 252, in from_pydantic_config
-    conditioner = LUTConditioner(
-        n_bins=config.lookup_table.n_bins,
-    ...<4 lines>...
-        rank=config.lookup_table.rank,
-    )
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 138, in __init__
-    self.tokenizer = build_tokenizer(n_bins, tokenizer_path, tokenizer)
-                     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 95, in build_tokenizer
-    return JsonTokenizer(nbins, tokenizer_path)
-  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 61, in __init__
-    vocab_size = self.tokenizer.get_vocab_size()
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AttributeError: 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
-french weights_path: hf://kyutai/pocket-tts/languages/french/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06
-weights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7
-
-remove_semicolons: true
-# Replace characters that are absent from the training data.
-replace_characters:
-  '"': ''
-  '“': ''
-  '”': ''
-  '„': ''
-  '«': ''
-  '»': ''
-  '’': "'"
-  '‘': "'"
-  ':': ','
-  '(': ''
-  ')': ''
-  '[': ''
-  ']': ''
-  '–': ','
-
-flow_lm:
-  insert_bos_before_voice: true
-  dtype: float32
-  flow:
-    depth: 6
-    dim: 512
-  transformer:
-    d_model: 1024
-    hidden_scale: 4
-    max_period: 10000
-    num_heads: 16
-    num_layers: 6
-  lookup_table:
-    dim: 1024
-    n_bins: 4000
-    tokenizer: tokenizers
-    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/tokenizer.json@8843db
-french_24l weights_path: hf://kyutai/pocket-tts/languages/french_24l/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06
-weights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/french_24l/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7
-
-remove_semicolons: true
-# Replace characters that are absent from the training data.
-replace_characters:
-  '"': ''
-  '“': ''
-  '”': ''
-  '„': ''
-  '«': ''
-  '»': ''
-  '’': "'"
-  '‘': "'"
-  ':': ','
-  '(': ''
-  ')': ''
-  '[': ''
-  ']': ''
-  '–': ','
-
-flow_lm:
-  insert_bos_before_voice: true
-  dtype: float32
-  flow:
-    depth: 6
-    dim: 512
-  transformer:
-    d_model: 1024
-    hidden_scale: 4
-    max_period: 10000
-    num_heads: 16
-    num_layers: 24
-  lookup_table:
-    dim: 1024
-    n_bins: 4000
-    tokenizer: tokenizers
-    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/french_24l/tokenize
+/tmp/e/lib/python3.12/site-packages/torch/nn/modules/rnn.py:1012: UserWarning: dropout option adds dropout after all but last recurrent layer, so non-zero dropout expects num_layers greater than 1, but got dropout=0.2 and num_layers=1
+  super().__init__("LSTM", *args, **kwargs)
+/tmp/e/lib/python3.12/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
 (language: str | None = None, config: str | pathlib.Path | None = None, temp: float | None = None, sampler_decode_steps: int = 1, noise_clamp: float | None = None, eos_threshold: float | None = None, quantize: bool = False, checkpoint: str | pathlib.Path | None = None, lsd_decode_steps: int | None = None) -> Self
-KO modele french_24l 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
-KO modele french 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
-KO kokoro No module named 'kokoro'
-[in#0 @ 0x564ef6fc3c40] Error opening input: No such file or directory
-Error opening input file *.wav.
-Error opening input files: No such file or directory
-rm: cannot remove '*.wav': No such file or directory
+OK estelle-french_24l 5.8 s en 4.7
+OK cosette-french_24l 6.6 s en 5.1
+OK fantine-french_24l 5.3 s en 4.2
+OK eponine-french_24l 6.6 s en 5.2
+OK azelma-french_24l 6.2 s en 4.9
+OK anna-french_24l 6.4 s en 5.1
+OK vera-french_24l 6.7 s en 5.2
+OK alba-french_24l 6.2 s en 4.8
+KO dev-french_24l ValueError We could not download the weights for the model with voice cloning, but you're trying to use voice cloning. Without voice cloning, you can use our catalog of voices ['cosette', 'marius', 'javert', 'alba', 'jean', 'anna', 'vera', 'fantine', 'charles', 'paul', 'eponine', 'azelma', 'george', 'mary', 'j
+OK estelle-french 5.9 s en 1.4
+WARNING: Defaulting repo_id to hexgrad/Kokoro-82M. Pass repo_id='hexgrad/Kokoro-82M' to suppress this warning.
+OK siwis
 False cc-by-4.0 ['languages/dutch/embeddings/estelle.safetensors', 'languages/dutch_24l/embeddings/estelle.safetensors', 'languages/english/embeddings/estelle.safetensors', 'languages/english_18m_2026-10/embeddings/estelle.safetensors', 'languages/english_18m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_2026-01/embeddings/estelle.safetensors', 'languages/english_2026-04/embeddings/estelle.safetensors', 'languages/english_2026-04_24l/embeddings/estelle.safetensors', 'languages/english_2026-09/embeddings/estelle.safetensors', 'languages/english_2026-09_2/embeddings/estelle.safetensors', 'languages/english_2026-09_24l/embeddings/estelle.safetensors', 'languages/english_2026-10/embeddings/estelle.safetensors', 'languages/english_2026-10_wer_rl/embeddings/estelle.safetensors', 'languages/english_2m_2026-10/embeddings/estelle.safetensors', 'languages/english_2m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_7m_2026-10/embeddings/estelle.safetensors', 'languages/english_7m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_drifting_26-09/embeddings/estelle.safetensors', 'languages/french/embeddings/alba.safetensors', 'languages/french/embeddings/anna.safetensors', 'languages/french/embeddings/azelma.safetensors', 'languages/french/embeddings/bill_boerst.safetensors', 'languages/french/embeddings/caro_davy.safetensors', 'languages/french/embeddings/charles.safetensors', 'languages/french/embeddings/cosette.safetensors', 'languages/french/embeddings/daan.safetensors', 'languages/french/embeddings/eponine.safetensors', 'languages/french/embeddings/estelle.safetensors', 'languages/french/embeddings/eve.safetensors', 'languages/french/embeddings/fantine.safetensors', 'languages/french/embeddings/george.safetensors', 'languages/french/embeddings/giovanni.safetensors', 'languages/french/embeddings/jane.safetensors', 'languages/french/embeddings/javert.safetensors', 'languages/french/embeddings/jean.safetensors', 'languages/french/embeddings/juergen.safetensors', 'languages/french/embeddings/lola.safetensors', 'languages/french/embeddings/marius.safetensors', 'languages/french/embeddings/mary.safetensors', 'languages/french/embeddings/michael.safetensors', 'languages/french/embeddings/paul.safetensors', 'languages/french/embeddings/peter_yearsley.safetensors', 'languages/french/embeddings/rafael.safetensors', 'languages/french/embeddings/stuart_bell.safetensors', 'languages/french/embeddings/vera.safetensors', 'languages/french/model.safetensors', 'languages/french/tokenizer.json', 'languages/french/tokenizer.model', 'languages/french_24l/embeddings/alba.safetensors', 'languages/french_24l/embeddings/anna.safetensors', 'languages/french_24l/embeddings/azelma.safetensors', 'languages/french_24l/embeddings/bill_boerst.safetensors', 'languages/french_24l/embeddings/caro_davy.safetensors', 'languages/french_24l/embeddings/charles.safetensors', 'languages/french_24l/embeddings/cosette.safetensors', 'languages/french_24l/embeddings/daan.safetensors', 'languages/french_24l/embeddings/eponine.safetensors', 'languages/french_24l/embeddings/estelle.safetensors', 'languages/french_24l/embeddings/eve.safetensors', 'languages/french_24l/embeddings/fantine.safetensors', 'languages/french_24l/embeddings/george.safetensors', 'languages/french_24l/embeddings/giovanni.safetensors', 'languages/french_24l/embeddings/jane.safetensors', 'languages/french_24l/embeddings/javert.safetensors', 'languages/french_24l/embeddings/jean.safetensors', 'languages/french_24l/embeddings/juergen.safetensors', 'languages/french_24l/embeddings/lola.safetensors', 'languages/french_24l/embeddings/marius.safetensors', 'languages/french_24l/embeddings/mary.safetensors', 'languages/french_24l/embeddings/michael.safetensors', 'languages/french_24l/embeddings/paul.safetensors', 'languages/french_24l/embeddings/peter_yearsley.safetensors', 'languages/french_24l/embeddings/rafael.safetensors', 'languages/french_24l/embeddings/stuart_bell.safetensors', 'languages/french_24l/embeddings/vera.safetensors', 'languages/french_24l/model.safetensors', 'languages/french_24l/tokenizer.json', 'languages/french_24l/tokenizer.model', 'languages/german/embeddings/estelle.safetensors', 'languages/german_24l/embeddings/estelle.safetensors', 'languages/italian/embeddings/estelle.safetensors', 'languages/italian_24l/embeddings/estelle.safetensors', 'languages/portuguese/embeddings/estelle.safetensors', 'languages/portuguese_24l/embeddings/estelle.safetensors', 'languages/spanish/embeddings/estelle.safetensors', 'languages/spanish_24l/embeddings/estelle.safetensors']
