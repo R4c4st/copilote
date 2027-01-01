@@ -1,0 +1,407 @@
++ git clone -q --depth 1 https://github.com/gradium-ai/xn-ptts /tmp/xn
++ tail -2
++ cat /tmp/xn/README.md
++ head -260
+<p align="center">
+  <a href="https://gradium.ai/phonon"><img src="docs/readme/hero.webp" alt="Phonon" width="100%"></a>
+</p>
+
+Phonon brings natural text-to-speech to phones, laptops, browsers, and local
+services. It is built for offline assistants, accessibility tools, and
+interactive experiences that need speech without a cloud round trip. The runtime
+is written in Rust and needs no PyTorch.
+
+<p align="center">
+  <a href="https://github.com/gradium-ai/xn-ptts/actions/workflows/rust-ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gradium-ai/xn-ptts/rust-ci.yml?branch=main&label=rust&style=flat-square&labelColor=000" alt="Rust CI"></a>
+  <a href="https://github.com/gradium-ai/xn-ptts/actions/workflows/maturin-pub.yml"><img src="https://img.shields.io/github/actions/workflow/status/gradium-ai/xn-ptts/maturin-pub.yml?branch=main&label=python%20wheels&style=flat-square&labelColor=000" alt="Python wheels"></a>
+  <a href="https://github.com/gradium-ai/xn-ptts/actions/workflows/npm-publish.yml"><img src="https://img.shields.io/github/actions/workflow/status/gradium-ai/xn-ptts/npm-publish.yml?branch=main&label=npm&style=flat-square&labelColor=000" alt="Browser package"></a>
+  <a href="https://github.com/gradium-ai/xn-ptts/actions/workflows/cli-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/gradium-ai/xn-ptts/cli-release.yml?branch=main&label=native%20packages&style=flat-square&labelColor=000" alt="Native packages"></a>
+  <a href="https://github.com/gradium-ai/xn-ptts/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/gradium-ai/xn-ptts/docker.yml?branch=main&label=docker&style=flat-square&labelColor=000" alt="Docker builds"></a>
+</p>
+
+<p align="center">
+  <a href="#license"><img src="https://img.shields.io/badge/code-MIT%20OR%20Apache--2.0-F2F2F2?style=flat-square&labelColor=000" alt="Code license: MIT OR Apache-2.0"></a>
+  <a href="https://discord.gg/T85yt8kD33"><img src="https://img.shields.io/badge/discord-join%20the%20community-F2F2F2?logo=discord&logoColor=white&style=flat-square&labelColor=000" alt="Discord"></a>
+</p>
+
+<p align="center">
+  <a href="https://crates.io/crates/ptts"><img src="https://img.shields.io/crates/v/ptts?label=crates.io&style=flat-square&labelColor=000&color=DAFF53" alt="Published Rust version"></a>
+  <a href="https://pypi.org/project/ptts/"><img src="https://img.shields.io/pypi/v/ptts?label=pypi&style=flat-square&labelColor=000&color=DAFF53" alt="Published Python version"></a>
+  <a href="https://www.npmjs.com/package/phonon-tts"><img src="https://img.shields.io/npm/v/phonon-tts?label=npm&style=flat-square&labelColor=000&color=DAFF53" alt="Published npm version"></a>
+  <a href="https://github.com/gradium-ai/xn-ptts/releases"><img src="https://img.shields.io/github/v/release/gradium-ai/xn-ptts?label=native%20downloads&style=flat-square&labelColor=000&color=DAFF53" alt="Native downloads"></a>
+  <a href="#swift"><img src="https://img.shields.io/github/v/release/gradium-ai/xn-ptts?label=swift&style=flat-square&labelColor=000&color=DAFF53" alt="Swift package"></a>
+  <a href="#android"><img src="https://img.shields.io/github/v/release/gradium-ai/xn-ptts?label=android&style=flat-square&labelColor=000&color=DAFF53" alt="Android package"></a>
+</p>
+
+<p align="center">
+  <a href="#try-it">[1]&nbsp;TRY&nbsp;IT</a>&nbsp;&nbsp;&nbsp;
+  <a href="#what-you-get">[2]&nbsp;WHAT&nbsp;YOU&nbsp;GET</a>&nbsp;&nbsp;&nbsp;
+  <a href="#choose-an-integration">[3]&nbsp;INTEGRATIONS</a>&nbsp;&nbsp;&nbsp;
+  <a href="#voices">[4]&nbsp;VOICES</a>&nbsp;&nbsp;&nbsp;
+  <a href="#quickstart">[5]&nbsp;QUICKSTART</a>&nbsp;&nbsp;&nbsp;
+  <a href="#examples">[6]&nbsp;EXAMPLES</a>&nbsp;&nbsp;&nbsp;
+  <a href="#guides">[7]&nbsp;GUIDES</a>
+</p>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## Try it
+
+With [uv](https://docs.astral.sh/uv/), one line writes a WAV:
+
+```sh
+uvx ptts --lang en "Hello from Phonon." -o speech.wav
+```
+
+The first run downloads the default model and caches it. See [Model
+setup](#model-setup) to use another model.
+
+## What you get
+
+- **Small enough to ship:** Choose Phonon 4.5m, 6.8m, 13m, 31m or 40m. Each can ship
+  inside a mobile app or load in a browser tab.
+- **Fifteen languages:** Speak English, French, German, Spanish, Portuguese,
+  Arabic, Dutch, Finnish, Hindi, Italian, Japanese, Korean, Norwegian, Polish,
+  and Swedish, with more languages available on request.
+- **Fast across devices:** A custom inference stack runs in browsers and on
+  phones, laptops, and embedded hardware, with Core ML on Apple devices, QNN on
+  supported Snapdragon NPUs, and GPU support. Multiple backends
+  deliver faster inference than Kokoro and llama.cpp-based runtimes on the same
+  hardware.
+- **Voices ready to use or make your own:** Choose from ready-to-use voices, or
+  design or clone your own and bring it to your device with [two
+  scripts](#voices).
+- **Control the delivery:** Set the speaking rate with the `duration_delta`
+  condition, and start playing streamed audio before the full utterance is ready.
+
+## Performance
+
+Two model sizes, one inference stack. Each cell is how many seconds of audio Phonon makes per
+second of compute (higher is faster; above 1x is faster than real time) and the time to first
+byte (TTFB). CPU rows use the number of cores shown; the Neural Engine row runs on the accelerator.
+
+| Device | Phonon 31m | Phonon 40m |
+|---|---|---|
+| MacBook Air M5, CPU + KleidiAI, 1 core | 26x · 5 ms | 20x · 7 ms |
+| MacBook Air M5, CPU + KleidiAI, 4 cores | 41x · 6 ms | 39x · 8 ms |
+| iPhone 16 Pro, Neural Engine | 22x · 9 ms | 20x · 12 ms |
+| Raspberry Pi 5, CPU, 1 core | 2.3x · 68 ms | 2.2x · 88 ms |
+
+- TTFB stays under 20 ms on Apple devices, because Phonon streams frame by frame instead of waiting
+  for the whole sentence.
+- On one MacBook Air core, Phonon 40m reaches 20x real time with a 7 ms TTFB. Kokoro (82M), through
+  its own PyTorch package on the same core, reaches 7.3x with a 776 ms TTFB, since it makes the whole
+  sentence before returning any audio.
+
+## Choose an integration
+
+Each goal links to its quickstart below.
+
+| You want to… | Package | Get it | Details |
+|---|---|---|---|
+| [Generate a speech file](#command-line) | Desktop `ptts` command | [GitHub Releases](https://github.com/gradium-ai/xn-ptts/releases) or [Homebrew tap](https://github.com/gradium-ai/homebrew-tap) | Linux x64/ARM64, Mac Apple silicon/Intel, and Windows x64 archives, with checksums. No Python or Rust needed. [CLI guide](docs/cli.md). |
+| [Add speech to a script or backend](#python) | Python `ptts` | [PyPI](https://pypi.org/project/ptts/) | Wheels for supported platforms; CPython 3.9+. [Python guide](ptts-pyo3/README.md). |
+| [Run speech in a web app](#browser) | `phonon-tts` | [npm](https://www.npmjs.com/package/phonon-tts) | Worker, single-thread and threaded Wasm builds, and TypeScript declarations. [Browser guide](ptts-wasm/js/README.md). |
+| [Add speech to an iPhone or Mac app](#swift) | Swift `ptts` | Swift Package Manager: `https://github.com/gradium-ai/xn-ptts.git`, or [GitHub Releases](https://github.com/gradium-ai/xn-ptts/releases) | The package at each release tag, or `ptts-swift-<version>.zip`, with its matching compiled framework. Needs a Core ML model bundle: the release has one for Phonon 31m, or export your own. [Swift guide](ios/PhononTTS/README.md). |
+| [Add speech to an Android app](#android) | Android `ptts` (QNN) | [QNN Android guide](qnn/android/README.md) | Kotlin API and AAR for supported Snapdragon NPUs. Not published to Maven Central yet. |
+| | Android CPU library | [Build guide](android/README.md#1-build-the-library) | `libptts_ffi.so` and a Kotlin wrapper, built from source with Rust and the Android NDK. |
+| [Give Home Assistant's voice assistant a local voice](ptts-openai-server/README.md#home-assistant) | Home Assistant app | [phonon-home-assistant](https://github.com/gradium-ai/phonon-home-assistant) | App for Home Assistant OS that runs the server image and connects it to your voice assistants. No custom integration. |
+| [Connect an existing app or self-host](#docker-and-openai-compatible-api) | `ptts-openai-server` | `ghcr.io/gradium-ai/ptts-openai-server:<version>` | CPU image for amd64 and arm64, and a `-vulkan` one for a GPU; it downloads the default model on first start, or mounts your own. [Server guide](ptts-openai-server/README.md). |
+| [Embed the runtime in Rust](#rust) | Rust `ptts` | [crates.io](https://crates.io/crates/ptts) | Library API; add the `cli` feature to install the command. [Rust guide](ptts/README.md). |
+| [Call Phonon from C, C++ or another language](#c) | C library | [Build guide](ptts-ffi/README.md#1-build-the-library) | `ptts.h` and `libptts_ffi`, built from source with Rust, for Linux, Windows, macOS, iOS and Android. Works from any language that can call C. [C guide](ptts-ffi/README.md). |
+
+The packages are named **`ptts`**, except the npm package **`phonon-tts`**; Swift apps `import PhononTTS`.
+
+## Model setup
+
+Without a model argument, the command line, Python, the browser package, the servers and Rust download the default model from Hugging Face on first use and cache it. The default is Phonon 31m, [`hf://gradium/phonon-31m-en`](https://huggingface.co/gradium/phonon-31m-en), pinned to one commit. Swift, Android and the C library load a model folder you supply.
+
+The Phonon models on Hugging Face:
+
+| Model | Hugging Face repo | Languages | License |
+|---|---|---|---|
+| Phonon 4.5m | [`gradium/phonon-4.5m-en-9voices`](https://huggingface.co/gradium/phonon-4.5m-en-9voices) | English, nine built-in voices | CC BY-NC 4.0 |
+| Phonon 6.8m | [`gradium/phonon-6.8m-en`](https://huggingface.co/gradium/phonon-6.8m-en) | English | CC BY-NC 4.0 |
+| Phonon 13m | [`gradium/phonon-13m-en`](https://huggingface.co/gradium/phonon-13m-en) | English | CC BY-NC 4.0 |
+| Phonon 31m | [`gradium/phonon-31m-en`](https://huggingface.co/gradium/phonon-31m-en) | English | Apache 2.0 |
+| Phonon 40m | `gradium/phonon-40m-`[`en`](https://huggingface.co/gradium/phonon-40m-en), [`fr`](https://huggingface.co/gradium/phonon-40m-fr), [`de`](https://huggingface.co/gradium/phonon-40m-de), [`es`](https://huggingface.co/gradium/phonon-40m-es), [`pt`](https://huggingface.co/gradium/phonon-40m-pt), [`ar`](https://huggingface.co/gradium/phonon-40m-ar), [`nl`](https://huggingface.co/gradium/phonon-40m-nl), [`fi`](https://huggingface.co/gradium/phonon-40m-fi), [`hi`](https://huggingface.co/gradium/phonon-40m-hi), [`it`](https://huggingface.co/gradium/phonon-40m-it), [`ja`](https://huggingface.co/gradium/phonon-40m-ja), [`ko`](https://huggingface.co/gradium/phonon-40m-ko), [`no`](https://huggingface.co/gradium/phonon-40m-no), [`pl`](https://huggingface.co/gradium/phonon-40m-pl), [`sv`](https://huggingface.co/gradium/phonon-40m-sv) | English, French, German, Spanish, Portuguese, Arabic, Dutch, Finnish, Hindi, Italian, Japanese, Korean, Norwegian, Polish, Swedish: one model each | CC BY-NC 4.0 |
+| Phonon 40m multilingual | [`gradium/phonon-40m-multilingual`](https://huggingface.co/gradium/phonon-40m-multilingual) | English, French, German, Spanish, Portuguese, in one model | CC BY-NC 4.0 |
+
+Phonon 31m is public. Phonon 4.5m, 6.8m and 13m and the Phonon 40m models are gated. To use one, accept its terms on its Hugging Face page; approval is automatic. Then set `HF_TOKEN` or run `hf auth login`, and the command line, Python, the servers and Rust download it like any other model. The browser package has no token to send, so it loads only Phonon 31m from Hugging Face. To use a gated model in a browser, download its files and serve them with your app, under the model's license.
+
+To use another model, pass a Hugging Face repo as `hf://OWNER/MODEL`, adding a commit as `hf://OWNER/MODEL@COMMIT_SHA` for a repeatable version, or a local checkpoint folder. Private repos also need `HF_TOKEN` or a saved HF login. Local folders require no Hub access.
+
+### Community builds
+
+Builds made by the community. We link them here but do not test or support them.
+
+| Build | Based on | What it is |
+|---|---|---|
+| [`edge37/phonon-31m-en-small`](https://huggingface.co/edge37/phonon-31m-en-small) | Phonon 31m | Mixed-precision weights, 43 MB instead of 64.5 MB, from [#328](https://github.com/gradium-ai/xn-ptts/issues/328) |
+
+## Voices
+
+Each checkpoint comes with a default voice. The voice catalog
+[`gradium/phonon-voices`](https://huggingface.co/gradium/phonon-voices) has
+many more, in every language Phonon speaks. When a checkpoint does not have the
+voice you ask for, the command line and Python look it up there and download
+only that voice. The servers serve the catalog's voices in their language and in
+the languages the checkpoint lists. `ptts
+--list-voices` lists the catalog with each voice's language. Pick a voice in the
+language of your text.
+
+```sh
+ptts --lang en --voice Zoey "Hello from Phonon." -o speech.wav
+```
+
+### Download a voice from Gradium Studio
+
+<table>
+<tr>
+<td width="50%">
+<img src="docs/readme/download-voice.gif" alt="A voice card in Gradium Studio: its ⋮ menu opened and Download for Phonon clicked" width="100%">
+</td>
+<td>
+
+1. Sign in to [Gradium Studio](https://studio.gradium.ai/).
+2. Design a voice in **Voice Design**, or open one of your custom voices in the **catalog**.
+3. Click **⋮** on the voice, then **Download for Phonon**.
+
+Pass the file you get to `--voice` of the desktop `ptts` command, or to `tts.add_voice` in Python. It works with every Phonon checkpoint.
+
+</td>
+</tr>
+</table>
+
+You can also design a voice from a
+text description in [Gradium Studio](https://studio.gradium.ai/), or clone one
+from a short recording, and download it from the command line. Two scripts download these voices as voice files. They
+need [uv](https://docs.astral.sh/uv/) and a Gradium API key, which you can
+create in Gradium Studio. The voice files work with every Phonon checkpoint.
+Run the scripts from a clone of this repository, or pass their URL to `uv run`,
+for example `uv run https://raw.githubusercontent.com/gradium-ai/xn-ptts/main/scripts/download-voice.py --list`.
+
+```sh
+export GRADIUM_API_KEY=...
+
+# List your voices, with their IDs
+uv run scripts/download-voice.py --list
+
+# Download a voice you designed or cloned, by ID
+uv run scripts/download-voice.py VOICE_ID -o voice.safetensors
+
+# Clone a voice from a recording; 10 seconds of clear speech are used
+uv run scripts/clone-voice.py speaker.wav --lang en -o voice.safetensors
+
+ptts --lang en --voice voice.safetensors "Hello from Phonon." -o speech.wav
+```
+
+A voice file path works with the desktop `ptts` command; the Python command takes voice names only. In Python, register the file with `tts.add_voice("NAME", "voice.safetensors")`. To use it by name in the servers too, save it in a local checkpoint folder's `voices/`: `-o model/voices/NAME.safetensors` adds the voice `NAME`. A cloned voice is also saved in your Gradium account, so `download-voice.py` can fetch it again by the ID `clone-voice.py` prints. Clone a voice only with the speaker's consent.
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## Quickstart
+
+These examples use the default model.
+
+### Command line
+
+<details>
+<summary>Show command line quickstart</summary>
+
+On Mac or Linux, install the prebuilt desktop command from Gradium's Homebrew
+tap:
+
+```sh
+brew install gradium-ai/tap/ptts
+```
+
+You can also extract a [desktop archive](docs/cli.md) and put `ptts` on your
+`PATH`. Neither path needs Python or Rust. Generate a mono 24 kHz WAV:
+
+```sh
+ptts --lang en "Hello from Phonon." -o speech.wav
+```
+
+Use `--model` for another model (see [Model setup](#model-setup)), `--quant q8` for faster q8 weights on the CPU, and `--voice NAME` to choose a voice, from the model or the [voice catalog](#voices); omitting it uses the model's default voice. Run `ptts --help` for the remaining options. [CLI guide →](docs/cli.md)
+
+</details>
+
+### Python
+
+<details>
+<summary>Show Python quickstart</summary>
+
+Install the Python package into your environment:
+
+```sh
+python -m pip install ptts
+```
+
+Then save speech in four lines:
+
+```python
+import ptts
+
+tts = ptts.TTS(lang="en")
+tts.save("speech.wav", "Hello from Phonon.")
+```
+
+Reuse `tts`. `tts.synth(text)` returns a float32 NumPy array; `tts.stream(text)` yields audio chunks:
+
+```python
+with tts.stream("Speech can play while the rest is being generated.") as audio:
+    for pcm in audio:
+        # Send each chunk to your player at audio.sample_rate.
+        print(pcm.shape)
+```
+
+Leaving the `with` block stops generation and releases its workers. To use another model, pass a local folder or a Hugging Face repo as the first argument, for example `ptts.TTS("hf://gradium/phonon-40m-fr", lang="fr")`. Phonon 40m is gated: see [Model setup](#model-setup).
+
+The wheel also provides a command:
+
+```sh
+python -m ptts --lang en "Hello from Phonon." -o speech.wav
++ ls /tmp/xn /tmp/xn/android/ /tmp/xn/docs/ /tmp/xn/graphon/ /tmp/xn/ios/ /tmp/xn/ptts-coreml/ /tmp/xn/ptts-ffi/ /tmp/xn/ptts-openai-server/ /tmp/xn/ptts-pyo3/ /tmp/xn/ptts-server-common/ /tmp/xn/ptts-wasm/ /tmp/xn/ptts-ws-server/ /tmp/xn/ptts/ /tmp/xn/qnn/ /tmp/xn/scripts/
++ head -80
+/tmp/xn:
+CLAUDE.md
+CONTRIBUTING.md
+Cargo.lock
+Cargo.toml
+LICENSE-APACHE
+LICENSE-MIT
+Package.swift
+README.md
+android
+docs
+graphon
+ios
+ptts
+ptts-coreml
+ptts-ffi
+ptts-openai-server
+ptts-pyo3
+ptts-server-common
+ptts-wasm
+ptts-ws-server
+qnn
+rustfmt.toml
+scripts
+
+/tmp/xn/android/:
+Graphon.kt
+PhononTTS.kt
+README.md
+build.gradle.kts
+build.sh
+engine-common
+gradle
+gradle.properties
+gradlew
+settings.gradle.kts
+stt-engine
+tts-engine
+
+/tmp/xn/docs/:
+cli.md
+development.md
+readme
+
+/tmp/xn/graphon/:
+Cargo.toml
+README.md
+examples
+src
+tests
+
+/tmp/xn/ios/:
+PhononTTS
+README.md
+build-xcframework.sh
+
+/tmp/xn/ptts-coreml/:
+Cargo.toml
+examples
+src
+tests
+
+/tmp/xn/ptts-ffi/:
+Cargo.toml
+README.md
+examples
+include
+src
+
+/tmp/xn/ptts-openai-server/:
+Cargo.toml
+Dockerfile
+Dockerfile.dockerignore
+README.md
+build.rs
+compose.hub.yaml
+compose.yaml
+docker-build.sh
+select-cpu.sh
+src
++ head -20 /tmp/xn/LICENSE-APACHE /tmp/xn/LICENSE-MIT
+==> /tmp/xn/LICENSE-APACHE <==
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+
+==> /tmp/xn/LICENSE-MIT <==
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
++ for r in phonon-40m-fr phonon-40m-multilingual
++ curl -sL https://huggingface.co/api/models/gradium/phonon-40m-fr
++ python3 -c $'\nimport sys,json\nd=json.load(sys.stdin); print(d.get(\'id\'),d.get(\'sha\'),d.get(\'gated\'),d.get(\'cardData\')); print([s[\'rfilename\'] for s in d.get(\'siblings\',[])])'
+gradium/phonon-40m-fr dfb11c3a9bf695b4276d3fa6a79c99030e96813e auto {'license': 'cc-by-nc-4.0', 'language': ['fr'], 'pipeline_tag': 'text-to-speech', 'library_name': 'transformers', 'tags': ['text-to-speech', 'tts', 'streaming', 'on-device', 'phonon']}
+['.gitattributes', 'README.md', 'chat_template.jinja', 'config.json', 'default-voice.safetensors', 'generation_config.json', 'model.q4k.gguf', 'model.q8.gguf', 'model.safetensors', 'processor_config.json', 'tokenizer.5.0.0.json', 'tokenizer.json', 'tokenizer.model', 'tokenizer_config.json']
++ curl -sL https://huggingface.co/gradium/phonon-40m-fr/raw/main/README.md
++ head -150
+Access to model gradium/phonon-40m-fr is restricted. You must have access to it and be authenticated to access it. Please log in.+ for r in phonon-40m-fr phonon-40m-multilingual
++ curl -sL https://huggingface.co/api/models/gradium/phonon-40m-multilingual
++ python3 -c $'\nimport sys,json\nd=json.load(sys.stdin); print(d.get(\'id\'),d.get(\'sha\'),d.get(\'gated\'),d.get(\'cardData\')); print([s[\'rfilename\'] for s in d.get(\'siblings\',[])])'
+gradium/phonon-40m-multilingual fa10c749e661c88989b7cf5506243ec6f3ee71f1 auto {'license': 'cc-by-nc-4.0', 'language': ['en', 'fr', 'de', 'es', 'pt'], 'pipeline_tag': 'text-to-speech', 'library_name': 'transformers', 'tags': ['text-to-speech', 'tts', 'streaming', 'on-device', 'phonon']}
+['.gitattributes', 'README.md', 'chat_template.jinja', 'config.json', 'default-voice.safetensors', 'generation_config.json', 'model.q4k.gguf', 'model.q8.gguf', 'model.safetensors', 'processor_config.json', 'tokenizer.5.0.0.json', 'tokenizer.json', 'tokenizer.model', 'tokenizer_config.json']
++ curl -sL https://huggingface.co/gradium/phonon-40m-multilingual/raw/main/README.md
++ head -150
+Access to model gradium/phonon-40m-multilingual is restricted. You must have access to it and be authenticated to access it. Please log in.+ pip download -q --no-deps pocket-tts -d /tmp/p
++ python3 -
+['pocket_tts/config/dutch.yaml', 'pocket_tts/config/dutch_24l.yaml', 'pocket_tts/config/english.yaml', 'pocket_tts/config/english_18m_2026-10.yaml', 'pocket_tts/config/english_18m_refl_2026-10.yaml', 'pocket_tts/config/english_2026-01.yaml', 'pocket_tts/config/english_2026-04.yaml', 'pocket_tts/config/english_2026-04_24l.yaml', 'pocket_tts/config/english_2026-09.yaml', 'pocket_tts/config/english_2026-09_2.yaml', 'pocket_tts/config/english_2026-09_24l.yaml', 'pocket_tts/config/english_2026-10.yaml', 'pocket_tts/config/english_2m_2026-10.yaml', 'pocket_tts/config/english_2m_refl_2026-10.yaml', 'pocket_tts/config/english_7m_2026-10.yaml', 'pocket_tts/config/english_7m_refl_2026-10.yaml', 'pocket_tts/config/english_drifting_26-09.yaml', 'pocket_tts/config/french.yaml', 'pocket_tts/config/french_24l.yaml', 'pocket_tts/config/german.yaml', 'pocket_tts/config/german_24l.yaml', 'pocket_tts/config/italian.yaml', 'pocket_tts/config/italian_24l.yaml', 'pocket_tts/config/portuguese.yaml', 'pocket_tts/config/portuguese_24l.yaml', 'pocket_tts/config/spanish.yaml', 'pocket_tts/config/spanish_24l.yaml', 'pocket_tts/utils/config.py']
