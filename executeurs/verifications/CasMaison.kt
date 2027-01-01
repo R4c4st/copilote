@@ -294,7 +294,7 @@ val CAS_MAISON = listOf(
                 "java\\.nio\\.channels\\.(Socket|ServerSocket|Datagram|Asynchronous)",
         )
         val racine = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
-        val fautifs = listOf("appli", "cerveau", "prise", "observation", "executeurs", "modeles").flatMap { module ->
+        val fautifs = listOf("appli", "cerveau", "prise", "observation", "executeurs", "modeles", "voix-locale").flatMap { module ->
             File(racine, "$module/src/main").walk().filter { it.extension == "kt" || it.extension == "java" }.toList()
         }.filter { reseau.containsMatchIn(it.readText()) }.map { it.name }
         // Le client de l'IA ne connaît qu'un hôte ; le client de la maison, aucun d'écrit d'avance.
@@ -302,7 +302,11 @@ val CAS_MAISON = listOf(
         val hotes = File(racine, "modeles/src/main").walk().filter { it.extension == "kt" }.flatMap { f ->
             Regex("\"https?://([^/\"$]+)").findAll(f.readText()).map { it.groupValues[1] }
         }.toSet()
-        ia && hotes == setOf("api.anthropic.com") &&
-            fautifs.sorted() == listOf("ClientMaison.kt", "FournisseurClaude.kt")
+        // La voix ne demande que Hugging Face, et rien d'autre que son téléchargement.
+        val voix = File(racine, "voix-locale/src/main").walk().filter { it.extension == "kt" }.flatMap { f ->
+            Regex("\"https?://([^/\"$]+)").findAll(f.readText()).map { it.groupValues[1] }
+        }.toSet()
+        ia && hotes == setOf("api.anthropic.com") && voix == setOf("huggingface.co") &&
+            fautifs.sorted() == listOf("ClientMaison.kt", "FournisseurClaude.kt", "Modele.kt")
     },
 )

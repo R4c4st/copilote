@@ -262,12 +262,14 @@ fun Visuel(
     niveau: () -> Float = { 0f },
     mots: () -> Int = { 0 },
     dernierGeste: () -> Long = { 0L },
+    parole: () -> Float = { -1f },
 ) {
     val contexte = LocalContext.current
     val peintre = remember { Peintre() }
     var image by remember { mutableIntStateOf(0) }
     val actuelle by rememberUpdatedState(entree)
     val son by rememberUpdatedState(niveau)
+    val voix by rememberUpdatedState(parole)
     val dits by rememberUpdatedState(mots)
     val geste by rememberUpdatedState(dernierGeste)
     val cycle = LocalLifecycleOwner.current
@@ -325,7 +327,7 @@ fun Visuel(
                                     dit = dits()
                                     scene.impulsion()
                                 }
-                                scene.avancer((t - avant) / 1e9f, e, son())
+                                scene.avancer((t - avant) / 1e9f, e, son(), parole = voix())
                                 image++
                                 avant = t
                                 vue = e

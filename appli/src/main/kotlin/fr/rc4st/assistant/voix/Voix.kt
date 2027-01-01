@@ -30,9 +30,12 @@ interface Suivi {
 
     fun mot()
 
+    /** Le niveau réel du son à cet instant, de 0 à 1, quand la voix sait le donner. */
+    fun niveau(valeur: Float) {}
+
     fun fini()
 
-    /** Pas de voix française sur le téléphone, ou une panne. */
+    /** Aucune voix n'a pu parler, ou une panne. */
     fun echec()
 }
 
@@ -54,6 +57,8 @@ class Voix(
     private val plusTard: (Long, () -> Unit) -> () -> Unit,
     private val change: (VueVoix?) -> Unit,
     private val impulsion: () -> Unit = {},
+    /** Le niveau réel de la parole ; négatif quand il n'y en a pas. */
+    private val niveau: (Float) -> Unit = {},
 ) {
     private var tour = 0
     private var vue: VueVoix? = null
@@ -71,6 +76,7 @@ class Voix(
 
     private fun oublier() {
         tour++
+        niveau(-1f)
         attentes.forEach { it() }
         attentes.clear()
     }
@@ -134,6 +140,10 @@ class Voix(
 
                 override fun mot() {
                     if (ici == tour) impulsion()
+                }
+
+                override fun niveau(valeur: Float) {
+                    if (ici == tour) this@Voix.niveau(valeur)
                 }
 
                 override fun fini() {

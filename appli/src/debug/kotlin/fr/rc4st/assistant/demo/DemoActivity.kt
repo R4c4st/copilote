@@ -24,6 +24,8 @@ import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.Theme
+import fr.rc4st.assistant.voix.Transfert
+import fr.rc4st.assistant.voix.VueEstelle
 import fr.rc4st.assistant.voix.VueVoix
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -92,6 +94,10 @@ class DemoActivity : ComponentActivity() {
             "carte" -> base.copy(panneau = Panneau.UneChose(colis))
             "journee" -> base.copy(ecran = Ecran.LesFlux)
             "reglages" -> base.copy(ecran = Ecran.Reglages, groupesOuverts = setOf("voix"))
+            "voix-estelle" -> base.copy(
+                ecran = Ecran.Reglages, groupesOuverts = setOf("voix"),
+                estelle = VueEstelle(Transfert(installee = true, recu = 226_846_855), choisie = true, premierSon = 240),
+            )
             "parle" -> base.copy(voix = VueVoix(PHRASE, ecrit = false))
             "parle-muet" -> base.copy(voix = VueVoix(PHRASE, ecrit = true, vus = PHRASE.split(' ').size))
             "previent" -> base.copy(previent = true)

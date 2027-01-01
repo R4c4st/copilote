@@ -4,7 +4,8 @@ Assistant personnel Android, en français : noter, être rappelé, voir trois fl
 Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
 commande la maison (Home Assistant), et peut lire messages et SMS pour montrer les colis à retirer et les messages
 sans réponse. Avec une clé saisie dans les réglages, une IA comprend les phrases ; sans clé, des règles sur le
-téléphone. Le réseau ne va qu'à la maison et à cette IA ; rien des messages n'y passe.
+téléphone. Le réseau ne va qu'à la maison, à cette IA et, si on la demande, une fois chercher la voix d'Estelle sur
+Hugging Face (un téléchargement, aucun texte envoyé) ; rien des messages n'y passe.
 
 ## L'accueil
 
@@ -25,7 +26,14 @@ capteur arrêtés hors premier plan ; image fixe en économie d'énergie ou anim
 
 Son actif : Alma parle et rien de ce qu'elle dit ne s'écrit. Son coupé (vibreur, silencieux, volume des médias à zéro,
 Réglages › Voix › « Alma parle » décoché, ou pas de voix française sur le téléphone) : ses mots s'affichent un à un.
-Avec un lecteur d'écran, le texte est affiché et elle ne parle pas. Seules les voix installées sur le téléphone servent.
+Avec un lecteur d'écran, le texte est affiché et elle ne parle pas.
+
+**Estelle** (`voix-locale`, Pocket TTS de Kyutai, CC BY 4.0) se télécharge depuis Réglages › Voix : 227 Mo, une fois, depuis
+`huggingface.co` (et son CDN), en Wi-Fi par défaut ; aucun texte n'est envoyé. Elle devient alors la voix choisie, calculée
+sur le téléphone. La voix du téléphone prend le relais si les poids manquent, si le chargement a échoué ou n'est pas fini,
+si la mémoire manque, ou après un premier son trop long. Elle se charge à l'ouverture et au début de l'écoute, et rend sa
+mémoire après deux minutes hors de l'écran ou quand Android la réclame. Sans Estelle, seules les voix installées sur le
+téléphone servent.
 Elle parle après une chose dite au micro, pour une question ou une réponse à une demande dite au micro, et quand une
 chose arrive à l'heure alors que l'accueil est ouvert. Le contenu d'un message reçu n'est jamais lu.
 
@@ -121,7 +129,8 @@ Infos de l'appli › menu ⋮ › Autoriser les paramètres restreints.
 
 Réglages › « Maison » : l'adresse à la maison, celle du dehors (facultative) et un jeton d'accès longue durée.
 
-- `ClientMaison.kt` est le seul code réseau (un test et la fabrication le vérifient). HTTPS seulement, certificats vérifiés
+- `ClientMaison.kt` est le seul code réseau vers la maison ; les deux autres sont `FournisseurClaude.kt` (l'IA) et
+  `Modele.kt` (le téléchargement de la voix). Un test et la fabrication vérifient qu'il n'y en a pas d'autre. HTTPS seulement, certificats vérifiés
   par le système, aucune redirection suivie, réponses bornées. La maison doit donc avoir un certificat reconnu :
   un certificat auto-signé ou d'une autorité ajoutée à la main est refusé.
 - L'adresse à la maison est essayée 1,5 s, puis celle du dehors. Une commande partie n'est jamais renvoyée : on relit l'état.
@@ -162,6 +171,9 @@ Des données illisibles remplacées sont gardées dans `abimes-N/`.
 Sur GitHub Actions (`.github/workflows/neuf.yml`). Résultat, erreurs et captures sur la branche `neuf-journal`.
 La variante release est assemblée non signée. Aucun APK n'est publié.
 
+Avant Gradle, `voix-locale/natif/construire.sh` fabrique la bibliothèque Rust de la voix (cargo et cargo-ndk) : arm64
+dans la version livrée, x86_64 en plus pour les essais sur émulateur.
+
 ## Limites
 
 - L'IA n'a été essayée qu'avec un faux transport : ni vraie clé, ni vraie réponse, ni vraie mesure de temps.
@@ -172,7 +184,8 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
   titre d'une telle chose peut partir (sauf « Répondre à… »).
 - La fin de l'écoute reste six secondes de silence : toucher la constellation va bien plus vite.
 
-- La voix, l'inclinaison et le sommeil n'ont pas été essayés sur un vrai téléphone.
+- La voix, l'inclinaison et le sommeil n'ont pas été essayés sur un vrai téléphone : ni la vitesse d'Estelle, ni sa
+  mémoire, ni son téléchargement écran éteint.
 - Messages et colis n'ont été essayés qu'avec de faux messages inventés : ni vrai téléphone, ni vraie appli de messagerie.
 - Une réponse faite ailleurs (autre appareil, appli qui ne la montre pas dans sa notification) n'est pas vue.
 - Sans les contacts, un même correspondant peut apparaître sous son numéro et sous son nom ; deux homonymes se confondent.

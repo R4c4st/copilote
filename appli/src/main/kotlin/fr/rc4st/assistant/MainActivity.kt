@@ -159,7 +159,10 @@ class MainActivity : ComponentActivity(), Gestes {
                         choisirDestination()
                     }
                 }
-                Racine(etat, this, niveau = { modele.niveauVoix }, mots = { modele.mots })
+                Racine(
+                    etat, this, niveau = { modele.niveauVoix }, mots = { modele.mots },
+                    parole = { modele.niveauParole },
+                )
             }
         }
     }
@@ -337,6 +340,20 @@ class MainActivity : ComponentActivity(), Gestes {
     override fun geste() = modele.geste()
 
     override fun basculerVoix() = modele.basculerVoix()
+
+    override fun telechargerVoix() = modele.telechargerVoix()
+
+    override fun annulerVoix() = modele.annulerVoix()
+
+    override fun basculerWifiSeul() = modele.basculerWifiSeul()
+
+    override fun choisirVoix(estelle: Boolean) = modele.choisirVoix(estelle)
+
+    override fun demanderSuppressionVoix(ouvert: Boolean) = modele.demanderSuppressionVoix(ouvert)
+
+    override fun supprimerVoix() = modele.supprimerVoix()
+
+    override fun essayerVoix() = modele.essayerVoix()
 
     override fun annulerEcoute() = modele.arreterEcoute(garder = false)
 

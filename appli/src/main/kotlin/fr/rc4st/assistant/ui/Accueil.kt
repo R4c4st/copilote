@@ -72,6 +72,7 @@ fun Accueil(
     anime: Boolean = true,
     niveau: () -> Float = { 0f },
     mots: () -> Int = { 0 },
+    parole: () -> Float = { -1f },
     scene: Scene = remember { Scene() },
 ) {
     var dernierGeste by remember { mutableLongStateOf(0L) }
@@ -104,6 +105,7 @@ fun Accueil(
             anime = anime,
             niveau = niveau,
             mots = mots,
+            parole = parole,
             dernierGeste = { dernierGeste },
         )
         // Toucher la constellation, c'est parler ; le reste dépend de ce qu'elle fait.

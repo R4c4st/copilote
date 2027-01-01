@@ -17,7 +17,14 @@ android {
     }
     buildTypes {
         // Non signée ici : la signature se fait ailleurs.
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            // -Pminifier : essai des règles R8 du module de voix. La version livrée n'est pas minifiée.
+            if (providers.gradleProperty("minifier").isPresent) {
+                isMinifyEnabled = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -40,6 +47,7 @@ dependencies {
     implementation(project(":executeurs"))
     implementation(project(":observation"))
     implementation(project(":modeles"))
+    implementation(project(":voix-locale"))
 
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)
@@ -59,4 +67,4 @@ dependencies {
 }
 
 // La fabrication signée lance les tests de l'application : les vérifications des autres modules passent avec.
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":executeurs:verifier", ":observation:verifier", ":modeles:verifier", ":modeles:test", ":prise:test") }
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":executeurs:verifier", ":observation:verifier", ":modeles:verifier", ":modeles:test", ":prise:test", ":voix-locale:testDebugUnitTest") }

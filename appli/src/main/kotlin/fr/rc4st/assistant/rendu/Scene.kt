@@ -346,8 +346,9 @@ class Scene(graine: Int = 7) {
     /**
      * Avance de [dt] secondes et place tout. [son] : le niveau du micro.
      * [calme] : rien ne bouge, l'image est tout de suite celle de l'état demandé.
+     * [parole] : le niveau réel de sa voix, négatif quand on ne l'a pas.
      */
-    fun avancer(dt: Float, entree: Entree, son: Float, calme: Boolean = false) {
+    fun avancer(dt: Float, entree: Entree, son: Float, calme: Boolean = false, parole: Float = -1f) {
         val pas = if (calme) 0f else dt.coerceIn(0f, .1f)
         temps += pas
         ranger(entree, calme)
@@ -382,9 +383,11 @@ class Scene(graine: Int = 7) {
         centre = vers(centre, but, .08f)
         serre = vers(serre, if (entree.bas > 0) borne(place / (hauteur * .62f), .5f, 1f) else 1f, .08f)
 
-        // La voix : un rythme simulé, relancé par les mots quand la synthèse les signale.
+        // La voix : le niveau réel quand on l'a ; sinon un rythme simulé, relancé par les mots signalés.
         val t = temps
-        val rythme = if (e == EtatVisuel.PARLE && !calme) {
+        val rythme = if (e == EtatVisuel.PARLE && !calme && parole >= 0f) {
+            min(1f, parole * 1.25f)
+        } else if (e == EtatVisuel.PARLE && !calme) {
             ((.25 + .75 * abs(sin(t * 8.7) * sin(t * 3.3 + 1))) * if (sin(t * 1.7) > -.8) 1.0 else .1).toFloat()
         } else 0f
         niveau = vers(niveau, rythme, .22f)

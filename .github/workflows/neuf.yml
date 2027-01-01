@@ -14,7 +14,7 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,21 +27,41 @@ jobs:
         with:
           gradle-version: 8.11.1
 
+      # La voix locale : la bibliothèque Rust se fabrique avant Gradle. Seuls les téléchargements de cargo sont gardés.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ hashFiles('voix-locale/natif/Cargo.lock') }}
+      - name: Bibliothèque de la voix locale (arm64 et x86_64 d'essai)
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install --locked cargo-ndk --version 4.1.2
+          export ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}
+          sh voix-locale/natif/construire.sh android
+
       - name: Vérifications, tests, captures, lint, assemblages
         id: fabrique
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :appli:testDebugUnitTest \
-            :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
+            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :voix-locale:testDebugUnitTest \
+            :appli:testDebugUnitTest :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
+          stat -c "MESURE apk %s %n" appli/build/outputs/apk/release/*.apk | tee -a journal.log
+          unzip -l appli/build/outputs/apk/release/*.apk | grep -E "lib/" | sed 's/^/MESURE /' | tee -a journal.log
+          ! unzip -l appli/build/outputs/apk/release/*.apk | grep -q "lib/x86" ||
+            { echo "error: x86_64 dans la version livrée" | tee -a journal.log; exit 1; }
 
-      - name: Réseau limité à la maison et à l'IA (INTERNET seule, HTTPS, deux clients)
+      - name: Réseau limité à la maison et à l'IA (HTTPS, deux clients, un téléchargement)
         id: reseau
         run: |
           set -o pipefail
           echec() { echo "error: $1" | tee -a journal.log; exit 1; }
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           voulues="com.android.alarm.permission.SET_ALARM
+          android.permission.ACCESS_NETWORK_STATE
           android.permission.INTERNET
           android.permission.POST_NOTIFICATIONS
           android.permission.READ_CALENDAR
@@ -63,14 +83,42 @@ jobs:
             "$aapt" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'usesCleartextTraffic.*=false' ||
               echec "le trafic en clair n'est pas interdit dans $apk"
           done
+          # La seule exception de la voix : le fichier qui télécharge ses poids, et lui seul.
+          voix=voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt
           autres=$(grep -rlE 'java\.net\.|javax\.net\.|okhttp|android\.net\.http|android\.webkit|DownloadManager|java\.nio\.channels\.(Socket|ServerSocket|Datagram|Asynchronous)' \
             */src/main --include=*.kt --include=*.java |
             grep -vx -e 'executeurs/src/main/kotlin/ClientMaison.kt' \
-              -e 'modeles/src/main/kotlin/fr/rc4st/assistant/modeles/claude/FournisseurClaude.kt' || true)
+              -e 'modeles/src/main/kotlin/fr/rc4st/assistant/modeles/claude/FournisseurClaude.kt' \
+              -e "$voix" || true)
           [ -z "$autres" ] || echec "code réseau hors des clients : $autres"
           hotes=$(grep -rhoE '"https?://[^/"$]+' modeles/src/main | sed 's|.*//||' | sort -u)
           [ "$hotes" = "api.anthropic.com" ] || echec "hôtes inattendus : $hotes"
+          # Il ne demande que huggingface.co, et ne suit un renvoi que vers les domaines de son CDN.
+          hotes=$(grep -rhoE --include=*.kt --include=*.java '"https?://[^/"$]+' voix-locale/src/main | sed 's|.*//||' | sort -u)
+          [ "$hotes" = "huggingface.co" ] || echec "hôtes inattendus pour la voix : $hotes"
+          grep -qF 'private const val HOTE = "huggingface.co"' "$voix" || echec "hôte de la voix changé"
+          grep -qF 'private val RENVOIS = listOf(".huggingface.co", ".hf.co")' "$voix" || echec "renvois de la voix changés"
+          grep -qF 'if (https && !hoteAdmis(url.host)) throw' "$voix" || echec "la voix ne filtre plus ses hôtes"
+          # La partie Rust n'a aucun client réseau.
+          ! grep -qE '^name = "(reqwest|hf-hub|hyper|ureq|curl|isahc|attohttpc|tokio|socket2)"' voix-locale/natif/Cargo.lock ||
+            echec "client réseau dans la bibliothèque Rust"
           echo "Réseau vérifié" | tee -a journal.log
+
+      # Pour l'émulateur seulement (x86_64, signature de débogage) : la version release telle que livrée,
+      # et la même minifiée par R8. Après les contrôles : ces sorties remplacent la version mesurée.
+      - name: Versions release d'essai
+        run: |
+          set -o pipefail
+          signer() {
+            "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" sign --ks ~/.android/debug.keystore \
+              --ks-pass pass:android --key-pass pass:android --out "$2" "$1"
+          }
+          mkdir -p essai
+          gradle --console=plain :appli:assembleRelease -Pemulateur -Pminifier 2>&1 | tee -a journal.log
+          grep -E "^fr\.rc4st\.voix\.Natif" appli/build/outputs/mapping/release/mapping.txt | sed 's/^/MESURE R8 /' | tee -a journal.log
+          signer appli/build/outputs/apk/release/*.apk essai/minifiee.apk
+          gradle --console=plain :appli:assembleRelease -Pemulateur 2>&1 | tee -a journal.log
+          signer appli/build/outputs/apk/release/*.apk essai/release.apk
 
       - name: Accès à la virtualisation
         run: |
@@ -86,8 +134,13 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
+          # La voix calculée demande de la mémoire libre et 227 Mo de poids.
+          ram-size: 4096M
+          disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash appli/emulateur.sh
+          script: |
+            bash appli/emulateur.sh
+            bash appli/essai-voix.sh
 
       - name: Journal sur la branche neuf-journal
         if: always()

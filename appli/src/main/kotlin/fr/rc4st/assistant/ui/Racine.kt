@@ -27,6 +27,7 @@ fun Racine(
     anime: Boolean = true,
     niveau: () -> Float = { 0f },
     mots: () -> Int = { 0 },
+    parole: () -> Float = { -1f },
 ) {
     // La constellation se souvient de ses étoiles d'un écran à l'autre : une chose faite ailleurs naît au retour.
     val scene = remember { Scene() }
@@ -39,7 +40,7 @@ fun Racine(
             !etat.pret -> Fond()
             else -> {
                 when (val e = etat.ecran) {
-                    Ecran.Accueil -> Accueil(etat, gestes, anime, niveau, mots, scene)
+                    Ecran.Accueil -> Accueil(etat, gestes, anime, niveau, mots, scene = scene, parole = parole)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
                     Ecran.Cerveau -> ReglagesCerveau(etat, gestes)

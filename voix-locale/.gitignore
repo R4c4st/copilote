@@ -1,0 +1,6 @@
+src/main/jniLibs/
+src/debug/jniLibs/
+natif/target-dotprod/
+outils/banc/build/
+outils/banc/.gradle/
+outils/banc/.kotlin/

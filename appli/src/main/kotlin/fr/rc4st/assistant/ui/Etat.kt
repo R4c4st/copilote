@@ -24,6 +24,7 @@ import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.sauvegarde.Apercu
 import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
+import fr.rc4st.assistant.voix.VueEstelle
 import fr.rc4st.assistant.voix.VueVoix
 import java.time.ZoneId
 
@@ -223,6 +224,7 @@ data class EtatUi(
     val envoi: String? = null,
     /** Réglage « Autoriser les captures d'écran », le verrou restant. */
     val captures: Boolean = false,
+    val estelle: VueEstelle = VueEstelle(),
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -315,6 +317,13 @@ interface Gestes {
     fun taire() {}
     fun geste() {}
     fun basculerVoix() {}
+    fun telechargerVoix() {}
+    fun annulerVoix() {}
+    fun basculerWifiSeul() {}
+    fun choisirVoix(estelle: Boolean) {}
+    fun demanderSuppressionVoix(ouvert: Boolean) {}
+    fun supprimerVoix() {}
+    fun essayerVoix() {}
     fun validerEcoute() {}
     fun annulerEcoute() {}
     fun basculerGroupe(cle: String) {}

@@ -1,11 +1,17 @@
 package fr.rc4st.assistant
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.branchement.CerveauDemo
@@ -37,7 +43,11 @@ import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.FluxEcran
 import fr.rc4st.assistant.ecoute.VueEcoute
+import fr.rc4st.assistant.voix.Transfert
+import fr.rc4st.assistant.voix.VueEstelle
 import fr.rc4st.assistant.voix.VueVoix
+import fr.rc4st.assistant.ui.Fond
+import fr.rc4st.assistant.ui.VoixEstelleReglages
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
@@ -579,6 +589,38 @@ class CapturesTest {
     fun sourcesOuvertes() = capturer("sources-ouvertes-police13", 1.3f) {
         ReglagesObservation(avecMessages, rien, ouvertes = true)
     }
+
+    private fun voix(nom: String, vue: VueEstelle, police: Float = 1f) = capturer(nom, police) {
+        Box(Modifier.fillMaxSize()) {
+            Fond()
+            Column(Modifier.padding(24.dp)) { VoixEstelleReglages(vue, rien) }
+        }
+    }
+
+    @Test
+    fun voixAbsente() = voix("voix-absente", VueEstelle())
+
+    @Test
+    fun voixEnRoute() = voix(
+        "voix-en-route", VueEstelle(Transfert(recu = 96_000_000, enCours = true)),
+    )
+
+    @Test
+    fun voixInterrompue() = voix(
+        "voix-interrompue-police13",
+        VueEstelle(Transfert(recu = 96_000_000, message = "Téléchargement interrompu. Ce qui est reçu est gardé.")),
+        1.3f,
+    )
+
+    @Test
+    fun voixPrete() = voix(
+        "voix-prete", VueEstelle(Transfert(installee = true, recu = 226_846_855), choisie = true, premierSon = 240),
+    )
+
+    @Test
+    fun voixSuppression() = voix(
+        "voix-suppression", VueEstelle(Transfert(installee = true, recu = 226_846_855), suppression = true),
+    )
 
     @Test
     fun accueilSourceMuette() = ecran(

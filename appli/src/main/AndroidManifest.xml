@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- INTERNET, pour la maison saisie dans les réglages et rien d'autre : un seul code réseau (ClientMaison). -->
+    <!-- INTERNET : la maison saisie dans les réglages (ClientMaison), l'IA si une clé est saisie
+         (FournisseurClaude) et, à la demande, le téléchargement de la voix (voix-locale, Modele). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Savoir si l'on est en Wi-Fi avant de télécharger la voix. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />

@@ -34,6 +34,9 @@ import fr.rc4st.assistant.modeles.DELAI_TOTAL
 import fr.rc4st.assistant.modeles.Panne
 import fr.rc4st.assistant.modeles.valider
 import fr.rc4st.assistant.voix.Sortie
+import fr.rc4st.assistant.voix.Suivi
+import fr.rc4st.assistant.voix.VoixEstelle
+import fr.rc4st.assistant.voix.VueEstelle
 import fr.rc4st.assistant.maison.Branchement
 import fr.rc4st.assistant.maison.CompteRendu
 import fr.rc4st.assistant.maison.VueMaison
@@ -87,6 +90,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Hors de l'écran au-delà de ce temps, la voix rend sa mémoire. */
+private const val VOIX_EN_ARRIERE_PLAN = 2 * 60_000L
+
+private const val PHRASE_D_ESSAI = "Bonjour, je suis Alma. Voici comment je parle."
+
 /** Combien de temps on attend la réponse à « À quelle heure ? ». */
 private const val ATTENTE_HEURE = 10 * 60_000L
 
@@ -122,6 +130,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             version = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
             voixSurAppareil = reconnaissanceSurAppareil(application),
             almaParle = application.getSharedPreferences("reglages", Context.MODE_PRIVATE).getBoolean("parle", true),
+            estelle = application.getSharedPreferences("reglages", Context.MODE_PRIVATE).let {
+                VueEstelle(wifiSeul = it.getBoolean("voixWifiSeul", true), choisie = it.getString("voix", null) == "estelle")
+            },
         ),
     )
         private set
@@ -129,23 +140,39 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     // La voix d'Alma
 
     private val preferences get() = appli.getSharedPreferences("reglages", Context.MODE_PRIVATE)
-    private val synthese = VoixAndroid(application)
+    private val telephone = VoixAndroid(application)
+    private val estelle get() = appli.estelle
+    private val estelleChoisie get() = preferences.getString("voix", null) == "estelle"
+
+    private fun plusTard(ms: Long, acte: () -> Unit): () -> Unit {
+        val attente = viewModelScope.launch {
+            delay(ms)
+            acte()
+        }
+        return { attente.cancel() }
+    }
+
+    private val synthese = VoixEstelle(
+        appli.estelle, telephone, { estelleChoisie }, ::plusTard, SystemClock::elapsedRealtime,
+    )
+
+    /** Le niveau réel de la parole, pour la constellation ; négatif quand il n'est pas connu. */
+    var niveauParole = -1f
+        private set
+
+    /** « Essayer » est en train de se faire entendre. */
+    private var essai = false
+    private var liberation: Job? = null
 
     /** Le compte des mots prononcés, à part : il ne concerne que la constellation. */
     var mots by mutableIntStateOf(0)
         private set
     private val voix = Voix(
         synthese,
-        plusTard = { ms, acte ->
-            val attente = viewModelScope.launch {
-                delay(ms)
-                acte()
-            }
-            val renoncer = { attente.cancel() }
-            renoncer
-        },
+        plusTard = ::plusTard,
         change = { vue -> etat = etat.copy(voix = vue) },
         impulsion = { mots++ },
+        niveau = { niveauParole = it },
     )
     private var visible = false
     private var alerte: Job? = null
@@ -155,7 +182,84 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun visible(oui: Boolean) {
         visible = oui
-        if (!oui) taire()
+        liberation?.cancel()
+        if (oui) {
+            preparerVoix()
+        } else {
+            taire()
+            finEssai()
+            liberation = viewModelScope.launch {
+                delay(VOIX_EN_ARRIERE_PLAN)
+                estelle.liberer()
+            }
+        }
+    }
+
+    /** Estelle se charge d'avance, quand c'est elle qui parlera. */
+    private fun preparerVoix() {
+        if (estelleChoisie && etat.almaParle) estelle.charger()
+    }
+
+    private fun voirEstelle(f: (VueEstelle) -> VueEstelle) {
+        etat = etat.copy(estelle = f(etat.estelle))
+    }
+
+    fun telechargerVoix() = appli.telechargement.lancer(etat.estelle.wifiSeul)
+
+    fun annulerVoix() = appli.telechargement.annuler()
+
+    fun basculerWifiSeul() {
+        val oui = !etat.estelle.wifiSeul
+        preferences.edit().putBoolean("voixWifiSeul", oui).apply()
+        voirEstelle { it.copy(wifiSeul = oui) }
+    }
+
+    fun choisirVoix(estelleVoulue: Boolean) {
+        taire()
+        finEssai()
+        preferences.edit().putString("voix", if (estelleVoulue) "estelle" else "telephone").apply()
+        voirEstelle { it.copy(choisie = estelleVoulue) }
+        if (estelleVoulue) preparerVoix() else estelle.liberer()
+    }
+
+    fun demanderSuppressionVoix(ouvert: Boolean) = voirEstelle { it.copy(suppression = ouvert) }
+
+    fun supprimerVoix() {
+        choisirVoix(false)
+        appli.telechargement.supprimer()
+        estelle.premierSon.value = null
+        voirEstelle { it.copy(suppression = false, essai = null) }
+    }
+
+    private fun finEssai() {
+        if (!essai) return
+        essai = false
+        estelle.taire()
+    }
+
+    fun essayerVoix() {
+        taire()
+        essai = true
+        voirEstelle {
+            it.copy(essai = if (son(appli).volume == 0) "Le volume des médias est à zéro." else null)
+        }
+        estelle.essayer(
+            PHRASE_D_ESSAI,
+            object : Suivi {
+                override fun commence() {}
+
+                override fun mot() {}
+
+                override fun fini() {
+                    essai = false
+                }
+
+                override fun echec() {
+                    essai = false
+                    voirEstelle { it.copy(essai = "Estelle n'a pas pu parler : mémoire insuffisante ou fichiers abîmés.") }
+                }
+            },
+        )
     }
 
     fun taire() {
@@ -174,6 +278,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         preferences.edit().putBoolean("parle", oui).apply()
         if (!oui) taire()
         changer { it.copy(almaParle = oui) }
+        if (oui) preparerVoix()
     }
 
     /** La carte ou la barre qui porte la phrase [dit] la tait, ou la reprend. */
@@ -234,7 +339,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        synthese.fermer()
+        synthese.taire()
+        telephone.fermer()
+        estelle.liberer()
     }
 
     private val sauvegardes get() = appli.sauvegardes
@@ -250,12 +357,23 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             runCatching { appli.agenda.planifier() }
             appli.changements.collect { rafraichir() }
         }
+        viewModelScope.launch {
+            var installee = appli.telechargement.etat.value.installee
+            appli.telechargement.etat.collect { t ->
+                // Le téléchargement réussi a fait d'Estelle la voix choisie.
+                voirEstelle { it.copy(transfert = t, choisie = estelleChoisie) }
+                if (t.installee && !installee && visible) preparerVoix()
+                installee = t.installee
+            }
+        }
+        viewModelScope.launch { estelle.premierSon.collect { ms -> voirEstelle { it.copy(premierSon = ms) } } }
     }
 
     fun changer(f: (EtatUi) -> EtatUi) {
         etat = f(etat)
         // Hors de l'accueil, ou au clavier, elle se tait.
         if (etat.ecran != Ecran.Accueil || etat.verrouille || etat.panneau is Panneau.Saisie) taire()
+        if (etat.ecran != Ecran.Reglages || etat.verrouille) finEssai()
     }
 
     /** Un geste à la fois, dans l'ordre ; les pannes de lecture mènent à l'écran d'erreur. */
@@ -963,6 +1081,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         taire()
         effacement?.cancel()
         changer { it.copy(panneau = null, bandeau = null) }
+        preparerVoix()
         viewModelScope.launch { runCatching { ia.prechauffer() } }
         // Après un court silence, on demande déjà ; rien ne s'exécute avant la fin.
         fun certain(mots: String) = trier(

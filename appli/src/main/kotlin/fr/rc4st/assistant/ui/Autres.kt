@@ -83,6 +83,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                             Switch(checked = etat.almaParle, onCheckedChange = null)
                         }
                         Discret("Téléphone en vibreur ou silencieux, ou volume des médias à zéro : elle écrit au lieu de parler.")
+                        VoixEstelleReglages(etat.estelle, gestes)
                     }
                 }
                 if (etat.sensCoupes.isNotEmpty()) {

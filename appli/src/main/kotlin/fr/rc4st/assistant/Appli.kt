@@ -1,7 +1,10 @@
 package fr.rc4st.assistant
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.util.Log
 import fr.rc4st.assistant.agenda.ConnecteurAgenda
@@ -16,7 +19,11 @@ import fr.rc4st.assistant.rappels.ServiceRappels
 import fr.rc4st.assistant.sauvegarde.DocumentAndroid
 import fr.rc4st.assistant.sauvegarde.Sauvegardes
 import fr.rc4st.assistant.sauvegarde.planifierSauvegarde
+import fr.rc4st.assistant.voix.EstelleLocale
+import fr.rc4st.assistant.voix.Reseau
+import fr.rc4st.assistant.voix.Telechargement
 import java.io.File
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +51,37 @@ class Appli : Application() {
             TrousseauAndroid(),
             { DocumentAndroid(contentResolver, Uri.parse(it)) },
         )
+    }
+
+    private val voixLocale = lazy { EstelleLocale(this) }
+    val estelle by voixLocale
+
+    /** Tient au processus, pas à l'écran. */
+    val telechargement by lazy {
+        val fil = Executors.newSingleThreadExecutor()
+        Telechargement(
+            estelle.dossier, ::reseau, { fil.execute(it) },
+            { getSharedPreferences("reglages", Context.MODE_PRIVATE).edit().putString("voix", "estelle").apply() },
+        )
+    }
+
+    private fun reseau(): Reseau {
+        val connexions = getSystemService(ConnectivityManager::class.java)
+        val capacites = connexions.getNetworkCapabilities(connexions.activeNetwork)
+        return when {
+            capacites == null || !capacites.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Reseau.AUCUN
+            capacites.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Reseau.WIFI
+            else -> Reseau.MOBILE
+        }
+    }
+
+    /** La voix rend sa mémoire dès qu'Android en demande, l'écran caché. */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val presse = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (presse && voixLocale.isInitialized()) estelle.liberer()
     }
 
     /** Avance quand les données changent hors de l'écran. */
