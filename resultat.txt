@@ -1,91 +1,150 @@
-╰─> See above for output.
 
 note: This error originates from a subprocess, and is likely not a problem with pip.
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 Traceback (most recent call last):
-  File "<stdin>", line 2, in <module>
-ModuleNotFoundError: No module named 'numpy'
-[in#0 @ 0x55816ccfac40] Error opening input: No such file or directory
+  File "<stdin>", line 15, in <module>
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 388, in load_model
+    tts_model = cls._from_pydantic_config_with_weights(
+        model_config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 218, in _from_pydantic_config_with_weights
+    tts_model = cls._from_pydantic_config(
+        config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 142, in _from_pydantic_config
+    flow_lm = FlowLMModel.from_pydantic_config(
+        config.flow_lm,
+        latent_dim=config.mimi.quantizer.dimension,
+        insert_bos_before_voice=config.flow_lm.insert_bos_before_voice,
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/flow_lm.py", line 252, in from_pydantic_config
+    conditioner = LUTConditioner(
+        n_bins=config.lookup_table.n_bins,
+    ...<4 lines>...
+        rank=config.lookup_table.rank,
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 138, in __init__
+    self.tokenizer = build_tokenizer(n_bins, tokenizer_path, tokenizer)
+                     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 95, in build_tokenizer
+    return JsonTokenizer(nbins, tokenizer_path)
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 61, in __init__
+    vocab_size = self.tokenizer.get_vocab_size()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
+Traceback (most recent call last):
+  File "<stdin>", line 15, in <module>
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 388, in load_model
+    tts_model = cls._from_pydantic_config_with_weights(
+        model_config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 218, in _from_pydantic_config_with_weights
+    tts_model = cls._from_pydantic_config(
+        config, temp, sampler_decode_steps, noise_clamp, eos_threshold, origin=origin
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/tts_model.py", line 142, in _from_pydantic_config
+    flow_lm = FlowLMModel.from_pydantic_config(
+        config.flow_lm,
+        latent_dim=config.mimi.quantizer.dimension,
+        insert_bos_before_voice=config.flow_lm.insert_bos_before_voice,
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/models/flow_lm.py", line 252, in from_pydantic_config
+    conditioner = LUTConditioner(
+        n_bins=config.lookup_table.n_bins,
+    ...<4 lines>...
+        rank=config.lookup_table.rank,
+    )
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 138, in __init__
+    self.tokenizer = build_tokenizer(n_bins, tokenizer_path, tokenizer)
+                     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 95, in build_tokenizer
+    return JsonTokenizer(nbins, tokenizer_path)
+  File "/home/runner/.local/lib/python3.14/site-packages/pocket_tts/modules/text_conditioner.py", line 61, in __init__
+    vocab_size = self.tokenizer.get_vocab_size()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
+french weights_path: hf://kyutai/pocket-tts/languages/french/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06
+weights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7
+
+remove_semicolons: true
+# Replace characters that are absent from the training data.
+replace_characters:
+  '"': ''
+  '“': ''
+  '”': ''
+  '„': ''
+  '«': ''
+  '»': ''
+  '’': "'"
+  '‘': "'"
+  ':': ','
+  '(': ''
+  ')': ''
+  '[': ''
+  ']': ''
+  '–': ','
+
+flow_lm:
+  insert_bos_before_voice: true
+  dtype: float32
+  flow:
+    depth: 6
+    dim: 512
+  transformer:
+    d_model: 1024
+    hidden_scale: 4
+    max_period: 10000
+    num_heads: 16
+    num_layers: 6
+  lookup_table:
+    dim: 1024
+    n_bins: 4000
+    tokenizer: tokenizers
+    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/french/tokenizer.json@8843db
+french_24l weights_path: hf://kyutai/pocket-tts/languages/french_24l/model.safetensors@3e82814a68665eec246ff649b14c71331f955c06
+weights_path_without_voice_cloning: hf://kyutai/pocket-tts-without-voice-cloning/languages/french_24l/model.safetensors@1e08e6a23401048648a9fdcfde2f89348215c2a7
+
+remove_semicolons: true
+# Replace characters that are absent from the training data.
+replace_characters:
+  '"': ''
+  '“': ''
+  '”': ''
+  '„': ''
+  '«': ''
+  '»': ''
+  '’': "'"
+  '‘': "'"
+  ':': ','
+  '(': ''
+  ')': ''
+  '[': ''
+  ']': ''
+  '–': ','
+
+flow_lm:
+  insert_bos_before_voice: true
+  dtype: float32
+  flow:
+    depth: 6
+    dim: 512
+  transformer:
+    d_model: 1024
+    hidden_scale: 4
+    max_period: 10000
+    num_heads: 16
+    num_layers: 24
+  lookup_table:
+    dim: 1024
+    n_bins: 4000
+    tokenizer: tokenizers
+    tokenizer_path: hf://kyutai/pocket-tts-without-voice-cloning/languages/french_24l/tokenize
+(language: str | None = None, config: str | pathlib.Path | None = None, temp: float | None = None, sampler_decode_steps: int = 1, noise_clamp: float | None = None, eos_threshold: float | None = None, quantize: bool = False, checkpoint: str | pathlib.Path | None = None, lsd_decode_steps: int | None = None) -> Self
+KO modele french_24l 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
+KO modele french 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
+KO kokoro No module named 'kokoro'
+[in#0 @ 0x564ef6fc3c40] Error opening input: No such file or directory
 Error opening input file *.wav.
 Error opening input files: No such file or directory
 rm: cannot remove '*.wav': No such file or directory
-# Kyutai TTS voices
-
-Voices available for Kyutai TTS models: Pocket TTS and Kyutai TTS 1.6B.
-To find voices you like, go to the ["Files and versions" tab on this site](https://huggingface.co/kyutai/tts-voices/tree/main) or use the interactive widget on the
-[Kyutai site](https://kyutai.org/tts).
-
-Do you want more voices?
-Help us by [donating your voice](https://unmute.sh/voice-donation)
-or open an issue in the [repo of Kyutai TTS 1.6B](https://github.com/kyutai-labs/delayed-streams-modeling/) to suggest permissively-licensed datasets of voices we could add here.
-
-Discussions and PRs are disabled for this repo.
-For questions, please use the GitHub issues of the [Kyutai TTS 1.6B repo](https://github.com/kyutai-labs/delayed-streams-modeling).
-
-For some datasets, we also provide enhanced (cleaned) versions of the original recordings, look for `*_enhanced.wav`. Created using [ai-coustics](https://ai-coustics.com/).
-
-For TTS 1.6B, we provide embeddings for both the original and enhanced versions.
-The embeddings for the original versions are also cleaned using an internal model based on [Demucs](https://github.com/facebookresearch/demucs),
-but the enhancement effect might not be as strong as the `_enhanced.wav` version.
-
-## voice-donations/
-
-Voices of volunteers submitted through our [Unmute Voice Donation Project](https://unmute.sh/voice-donation), licensed as CC0.
-The Voice Donation project ran from June 2025 to February 2026 and collected 228 voices that passed verification, out of a total 374 submissions.
-A big thank you to all participants ❤️
-
-If you use the voice donations in academic work, please cite:
-
-```bibtex
-@misc{unmute_voice_donation,
-  title={Unmute Voice Donation Project},
-  author={Volhejn, V\'{a}clav},
-  year={2025},
-  url={https://unmute.sh/voice-donation}
-}
-```
-
-## vctk/
-
-From the [Voice Cloning Toolkit](https://datashare.ed.ac.uk/handle/10283/3443) dataset,
-licensed under the Creative Commons License: Attribution 4.0 International.
-
-Each recording was done with two mics, here we used the `mic1` recordings.
-We chose sentence 23 for every speaker because it's generally the longest one to pronounce.
-
-## expresso/
-
-From the [Expresso](https://speechbot.github.io/expresso/) dataset,
-licensed under the Creative Commons License: Attribution-NonCommercial 4.0 International.
-**Non-commercial use only.**
-
-We select clips from the "conversational" files.
-For each pair of "kind" and channel (`ex04-ex01_laughing`, channel 1),
-we find one segment with at least 10 consecutive seconds of speech using `VAD_segments.txt`.
-We don't include more segments per (kind, channel) to keep the number of voices manageable.
-
-The name of the file indicates how it was selected.
-For instance, `ex03-ex02_narration_001_channel1_674s.wav` 
-comes from the first audio channel of `audio_48khz/conversational/ex03-ex02/narration/ex03-ex02_narration_001.wav`,
-meaning it's speaker `ex03`.
-It's a 10-second clip starting at 674 seconds of the original file.
-
-## unmute-prod-website
-
-Voices used at [Unmute.sh](https://unmute.sh/).
-
-Licensing:
-
-- `degaulle-2.wav`: comes from the [Appeal of 18 June](https://en.wikipedia.org/wiki/Appeal_of_18_June), recording [here](https://www.youtube.com/watch?v=ung6UiY3YY4). I don't understand how the license here works exactly, but I think it's safe to assume this recording is in the public domain since it's from 1940.
-- `ex04_narration_longform_00001.wav`: comes from the Expresso dataset, so CC-NC
-- `p329_022.wav`: comes from VCTK, so CC BY 4.0
-
-The others are our own recordings and you may use them as CC0.
-
-## cml-tts/fr/
-
-French voices selected from the [CML-TTS Dataset](https://openslr.org/146/),
-licensed under the Creative Commons License: Attribution 4.0 International.
-
-We also provide enhanced (cleaned) versions of the original recordings, look for `*_enhanced.wav`. Created using [ai-coustics](https://ai-coustics.com/).
-
-auto cc-by-4.0
+False cc-by-4.0 ['languages/dutch/embeddings/estelle.safetensors', 'languages/dutch_24l/embeddings/estelle.safetensors', 'languages/english/embeddings/estelle.safetensors', 'languages/english_18m_2026-10/embeddings/estelle.safetensors', 'languages/english_18m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_2026-01/embeddings/estelle.safetensors', 'languages/english_2026-04/embeddings/estelle.safetensors', 'languages/english_2026-04_24l/embeddings/estelle.safetensors', 'languages/english_2026-09/embeddings/estelle.safetensors', 'languages/english_2026-09_2/embeddings/estelle.safetensors', 'languages/english_2026-09_24l/embeddings/estelle.safetensors', 'languages/english_2026-10/embeddings/estelle.safetensors', 'languages/english_2026-10_wer_rl/embeddings/estelle.safetensors', 'languages/english_2m_2026-10/embeddings/estelle.safetensors', 'languages/english_2m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_7m_2026-10/embeddings/estelle.safetensors', 'languages/english_7m_refl_2026-10/embeddings/estelle.safetensors', 'languages/english_drifting_26-09/embeddings/estelle.safetensors', 'languages/french/embeddings/alba.safetensors', 'languages/french/embeddings/anna.safetensors', 'languages/french/embeddings/azelma.safetensors', 'languages/french/embeddings/bill_boerst.safetensors', 'languages/french/embeddings/caro_davy.safetensors', 'languages/french/embeddings/charles.safetensors', 'languages/french/embeddings/cosette.safetensors', 'languages/french/embeddings/daan.safetensors', 'languages/french/embeddings/eponine.safetensors', 'languages/french/embeddings/estelle.safetensors', 'languages/french/embeddings/eve.safetensors', 'languages/french/embeddings/fantine.safetensors', 'languages/french/embeddings/george.safetensors', 'languages/french/embeddings/giovanni.safetensors', 'languages/french/embeddings/jane.safetensors', 'languages/french/embeddings/javert.safetensors', 'languages/french/embeddings/jean.safetensors', 'languages/french/embeddings/juergen.safetensors', 'languages/french/embeddings/lola.safetensors', 'languages/french/embeddings/marius.safetensors', 'languages/french/embeddings/mary.safetensors', 'languages/french/embeddings/michael.safetensors', 'languages/french/embeddings/paul.safetensors', 'languages/french/embeddings/peter_yearsley.safetensors', 'languages/french/embeddings/rafael.safetensors', 'languages/french/embeddings/stuart_bell.safetensors', 'languages/french/embeddings/vera.safetensors', 'languages/french/model.safetensors', 'languages/french/tokenizer.json', 'languages/french/tokenizer.model', 'languages/french_24l/embeddings/alba.safetensors', 'languages/french_24l/embeddings/anna.safetensors', 'languages/french_24l/embeddings/azelma.safetensors', 'languages/french_24l/embeddings/bill_boerst.safetensors', 'languages/french_24l/embeddings/caro_davy.safetensors', 'languages/french_24l/embeddings/charles.safetensors', 'languages/french_24l/embeddings/cosette.safetensors', 'languages/french_24l/embeddings/daan.safetensors', 'languages/french_24l/embeddings/eponine.safetensors', 'languages/french_24l/embeddings/estelle.safetensors', 'languages/french_24l/embeddings/eve.safetensors', 'languages/french_24l/embeddings/fantine.safetensors', 'languages/french_24l/embeddings/george.safetensors', 'languages/french_24l/embeddings/giovanni.safetensors', 'languages/french_24l/embeddings/jane.safetensors', 'languages/french_24l/embeddings/javert.safetensors', 'languages/french_24l/embeddings/jean.safetensors', 'languages/french_24l/embeddings/juergen.safetensors', 'languages/french_24l/embeddings/lola.safetensors', 'languages/french_24l/embeddings/marius.safetensors', 'languages/french_24l/embeddings/mary.safetensors', 'languages/french_24l/embeddings/michael.safetensors', 'languages/french_24l/embeddings/paul.safetensors', 'languages/french_24l/embeddings/peter_yearsley.safetensors', 'languages/french_24l/embeddings/rafael.safetensors', 'languages/french_24l/embeddings/stuart_bell.safetensors', 'languages/french_24l/embeddings/vera.safetensors', 'languages/french_24l/model.safetensors', 'languages/french_24l/tokenizer.json', 'languages/french_24l/tokenizer.model', 'languages/german/embeddings/estelle.safetensors', 'languages/german_24l/embeddings/estelle.safetensors', 'languages/italian/embeddings/estelle.safetensors', 'languages/italian_24l/embeddings/estelle.safetensors', 'languages/portuguese/embeddings/estelle.safetensors', 'languages/portuguese_24l/embeddings/estelle.safetensors', 'languages/spanish/embeddings/estelle.safetensors', 'languages/spanish_24l/embeddings/estelle.safetensors']
