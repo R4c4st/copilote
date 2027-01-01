@@ -3,5 +3,8 @@
     <color name="fond">#000000</color>
     <style name="Theme.Appli" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fond</item>
+        <!-- Démarrage noir et sans icône : le visage n'apparaît qu'une fois, sur l'accueil. -->
+        <item name="android:windowSplashScreenBackground">@color/fond</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

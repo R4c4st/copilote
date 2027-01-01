@@ -68,6 +68,14 @@ fi
 adb shell am start -S -W -n "$p/.MainActivity" >/dev/null
 sleep 3
 
+# L'icône, dans la liste des applications.
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+read -r l h <<< "$(adb shell wm size | tail -1 | sed 's/.*: //' | tr 'x' ' ' | tr -d '\r')"
+adb shell input swipe $((l / 2)) $((h * 4 / 5)) $((l / 2)) $((h / 5)) 300
+sleep 3
+capturer reel-applications
+
 adb logcat -d > emulateur.log
 grep -qE "FATAL EXCEPTION|ANR in $p" emulateur.log && echec "plantage : $(grep -A6 -E 'FATAL EXCEPTION|ANR in' emulateur.log | head -12)"
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- L'image fournie tient tout entière dans le fond ; le monochrome sert à l'icône à thème. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/fond" />
-    <foreground android:drawable="@drawable/icone_avant" />
-    <monochrome android:drawable="@drawable/icone_mono" />
+    <background android:drawable="@mipmap/icone_fond" />
+    <foreground android:drawable="@android:color/transparent" />
+    <monochrome android:drawable="@mipmap/icone_mono" />
 </adaptive-icon>
