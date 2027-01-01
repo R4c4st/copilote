@@ -276,8 +276,8 @@ class AgendaAndroidTest {
         cerveau.reporter(id, apres, null)
         c.synchroniser()
         val lignes = cerveau.pourquoi(id)!!.preuves.map { it.libelle }
-        assertTrue("Ajoutée à ton agenda (réglage « Écrire dans mon agenda »)" in lignes)
-        assertTrue("Déplacée dans ton agenda (réglage « Écrire dans mon agenda »)" in lignes)
+        assertTrue("Ajoutée à ton agenda (réglage « Mon agenda »)" in lignes)
+        assertTrue("Déplacée dans ton agenda (réglage « Mon agenda »)" in lignes)
     }
 
     @Test

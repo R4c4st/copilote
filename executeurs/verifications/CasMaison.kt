@@ -188,7 +188,7 @@ val CAS_MAISON = listOf(
             val e = c.etats()
             e.map { it.id }.none { it.startsWith("lock.") || it == "switch.porte" || it == "scene.depart" } &&
                 e.first { it.id == "light.bureau" }.nom == "Bureau éteins tout" &&
-                e.first { it.id == "climate.salon" }.netatmo && c.pieces()["light.salon"] == "Salon"
+                e.first { it.id == "climate.salon" }.netatmo && c.pieces()?.get("light.salon") == "Salon"
         }
     },
     Cas("réseau : pas Home Assistant, le jeton n'est jamais envoyé") {

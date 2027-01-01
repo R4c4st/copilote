@@ -315,6 +315,9 @@ class CapturesTest {
     fun maisonAccueil() = ecran("maison-accueil-police13", avecMaison, 1.3f)
 
     @Test
+    fun maisonSaisie() = ecran("maison-saisie", avecMaison.copy(panneau = Panneau.Saisie("allume la lampe du salon")))
+
+    @Test
     fun maisonPanneau() = ecran("maison-panneau", avecMaison.copy(ecran = Ecran.Maison))
 
     @Test
@@ -417,7 +420,7 @@ class CapturesTest {
                     "« Visite » est là parce que tu l'as notée.",
                     listOf(
                         Preuve("Notée, prévue le 15 janvier à 14 h"),
-                        Preuve("Ajoutée à ton agenda (réglage « Écrire dans mon agenda »)"),
+                        Preuve("Ajoutée à ton agenda (réglage « Mon agenda »)"),
                     ),
                     2,
                 ),

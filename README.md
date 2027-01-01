@@ -84,7 +84,7 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
 - Les actions automatiques à une heure donnée n'existent pas : la phrase est notée comme chose à faire.
 - Une nouvelle maison réutilisant les mêmes identifiants d'appareils garde les cases cochées : « Oublier » d'abord.
 - Agenda et horloge n'ont pas été essayés sur un vrai téléphone. Google peut ajouter ses rappels par défaut aux entrées.
-- Les rendez-vous ne sont montrés que si « Écrire dans mon agenda » est activé.
+- Les rendez-vous ne sont montrés que si « Mon agenda » est activé.
 - Une entrée semblable (même titre, même heure) déjà dans l'agenda : la nôtre n'est pas créée.
 - Marque perdue et titre et heure changés à la main : l'entrée passe pour supprimée.
 - Une entrée que tu rends répétitive n'est plus jamais touchée.

@@ -64,8 +64,8 @@ interface ServiceMaison {
     /** Vérifie que c'est bien Home Assistant et que le jeton est accepté. */
     fun verifier() {}
 
-    /** Les pièces, si la maison les donne. */
-    fun pieces(): Map<String, String> = emptyMap()
+    /** Les pièces ; nul si la maison les refuse à ce jeton. */
+    fun pieces(): Map<String, String>? = emptyMap()
 
     /** Le certificat d'une adresse a expiré, même si une autre a répondu. */
     val certificatExpire: Boolean get() = false
@@ -113,7 +113,7 @@ class ClientMaison(
     }
 
     /** Demande l'accès d'un administrateur : sans lui, pas de pièces. */
-    override fun pieces(): Map<String, String> = try {
+    override fun pieces(): Map<String, String>? = try {
         val gabarit = "{% for s in states if s.domain in ['light','switch','scene','climate'] %}" +
             "{{ s.entity_id }}\t{{ area_name(s.entity_id) or '' }}\n{% endfor %}"
         requete("POST", "/api/template", Json.ecrire(mapOf("template" to gabarit)), sansRefusJeton = true)
@@ -122,7 +122,7 @@ class ClientMaison(
                 if (c.size == 2 && ID.matches(c[0])) c[0] to propre(c[1]) else null
             }.toMap()
     } catch (e: PanneMaison) {
-        emptyMap()
+        if (e.souci == Souci.REFUS) null else emptyMap()
     }
 
     override fun appeler(domaine: String, service: String, donnees: Map<String, Any>) {

@@ -156,15 +156,21 @@ class ConnecteurMaison(
         } catch (e: Exception) {
             return@seul Branchement.Refuse("Le téléphone n'a pas pu protéger le jeton.")
         }
-        preferences.edit().putString("locale", ici).putString("dehors", loin).putString("jeton", chiffre).commit()
+        preferences.edit().putString("locale", ici).putString("dehors", loin).putString("jeton", chiffre)
+            .remove("sansPieces").commit()
         Branchement.Fait(essais.firstOrNull { it.second != null }?.let { "${it.first} : ${it.second!!.message}" })
     }
 
-    suspend fun voir(): VueMaison = seul {
+    /** [avecPieces] : pour les réglages seulement, le panneau se sert des pièces gardées. */
+    suspend fun voir(avecPieces: Boolean = true): VueMaison = seul {
         val service = service() ?: return@seul VueMaison(erreur = illisible)
         try {
             val appareils = service.etats()
-            val pieces = service.pieces()
+            // Un refus n'est demandé qu'une fois : Home Assistant le compte comme une connexion ratée.
+            val demander = avecPieces && !preferences.getBoolean("sansPieces", false)
+            val lues = if (demander) service.pieces() else emptyMap()
+            if (lues == null) preferences.edit().putBoolean("sansPieces", true).commit()
+            val pieces = reglage().permis.associate { it.id to it.piece } + lues.orEmpty()
             // Les noms gardés suivent ceux de la maison.
             garder(reglage().permis.map { c ->
                 appareils.firstOrNull { it.id == c.id }?.let { Candidat(c.id, it.nom, pieces[c.id] ?: c.piece) } ?: c

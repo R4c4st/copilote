@@ -21,6 +21,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,7 +139,7 @@ fun PanneauMaison(etat: EtatUi, gestes: Gestes) {
                 Titre("Scènes")
                 scenes.forEach { s ->
                     val nom = noms[s.id] ?: s.nom
-                    Bouton(nom, Modifier.fillMaxWidth()) { gestes.agirMaison(GesteMaison.Scene(s.id), "Maison : lancer « $nom »") }
+                    Bouton(nom, Modifier.fillMaxWidth()) { gestes.agirMaison(GesteMaison.Scene(s.id), "Panneau Maison : lancer $nom") }
                 }
             }
         }
@@ -154,7 +155,7 @@ private fun Thermostat(a: Appareil, nom: String, lecture: Int, gestes: Gestes) {
         val v = voulue
         if (v != null && v != a.consigne) {
             delay(900)
-            gestes.agirMaison(GesteMaison.Regler(listOf(a.id), v, null), "Maison : « $nom » à ${degres(v)}")
+            gestes.agirMaison(GesteMaison.Regler(listOf(a.id), v, null), "Panneau Maison : $nom à ${degres(v)}")
         }
     }
     fun changer(pas: Double) {
@@ -188,7 +189,7 @@ private fun Thermostat(a: Appareil, nom: String, lecture: Int, gestes: Gestes) {
                         Discret("En automatique", Modifier.padding(vertical = 14.dp))
                     } else {
                         Bouton("Automatique") {
-                            gestes.agirMaison(GesteMaison.Auto(listOf(a.id)), "Maison : « $nom » en automatique")
+                            gestes.agirMaison(GesteMaison.Auto(listOf(a.id)), "Panneau Maison : $nom en automatique")
                         }
                     }
                 }
@@ -211,7 +212,7 @@ private fun Lampe(a: Appareil, nom: String, lecture: Int, gestes: Gestes) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(allumee, enabled = a.disponible, role = Role.Switch) {
                 val verbe = if (it) "allumer" else "éteindre"
-                gestes.agirMaison(GesteMaison.Eclairer(listOf(a.id), it), "Maison : $verbe « $nom »")
+                gestes.agirMaison(GesteMaison.Eclairer(listOf(a.id), it), "Panneau Maison : $verbe $nom")
             },
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -229,9 +230,14 @@ private fun Lampe(a: Appareil, nom: String, lecture: Int, gestes: Gestes) {
                 onValueChange = { valeur = it },
                 valueRange = 1f..100f,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Intensité de $nom" },
+                colors = SliderDefaults.colors(
+                    thumbColor = LocalTeintes.current.accent,
+                    activeTrackColor = LocalTeintes.current.accent,
+                    inactiveTrackColor = LocalTeintes.current.discret.copy(alpha = 0.25f),
+                ),
                 onValueChangeFinished = {
                     val pct = valeur.roundToInt()
-                    gestes.agirMaison(GesteMaison.Eclairer(listOf(a.id), true, pct), "Maison : « $nom » à $pct %")
+                    gestes.agirMaison(GesteMaison.Eclairer(listOf(a.id), true, pct), "Panneau Maison : $nom à $pct %")
                 },
             )
         }

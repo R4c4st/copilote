@@ -43,7 +43,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.prise.RAISONS_DE_REPORT
+import fr.rc4st.assistant.prise.Comprise
 import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.prise.commandeHorloge
+import fr.rc4st.assistant.prise.comprendreMaison
 
 /** Une feuille posée en bas, au-dessus du clavier. Toucher à côté la ferme. */
 @Composable
@@ -103,7 +106,10 @@ private fun Saisie(etat: EtatUi, panneau: Panneau.Saisie, gestes: Gestes) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (etat.dicteePossible) Bouton("Dicter", Modifier.weight(1f), action = gestes::dicter)
-        Bouton("Noter", Modifier.weight(1f), Genre.PLEIN, gestes::noter)
+        // Ce que le bouton fera se lit dessus.
+        val agira = etat.maison.branchee && commandeHorloge(panneau.texte, etat.maintenant, etat.zone) == null &&
+            comprendreMaison(panneau.texte, etat.maison.permis, etat.maintenant, etat.zone) is Comprise.Faire
+        Bouton(if (agira) "Faire" else "Noter", Modifier.weight(1f), Genre.PLEIN, gestes::noter)
     }
 }
 

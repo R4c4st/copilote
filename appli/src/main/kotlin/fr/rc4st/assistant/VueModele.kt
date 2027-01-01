@@ -212,7 +212,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         lectureMaison?.cancel()
         lectureMaison = viewModelScope.launch {
             changer { it.copy(vueMaison = it.vueMaison.copy(chargement = true)) }
-            val vue = appli.maison.voir()
+            val vue = appli.maison.voir(avecPieces = etat.ecran is Ecran.ReglagesMaison)
             changer { it.copy(vueMaison = vue, maison = appli.maison.reglage()) }
         }
     }
