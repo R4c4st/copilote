@@ -76,6 +76,8 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
                 is Panneau.Notee -> Notee(etat, panneau, gestes)
                 is Panneau.UneChose -> UneChose(etat, panneau, gestes)
                 is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
+                is Panneau.Demande -> DemandeMaison(panneau, gestes)
+                is Panneau.Maison -> CompteMaison(panneau.compte, gestes)
             }
         }
     }
@@ -128,6 +130,7 @@ private fun Notee(etat: EtatUi, panneau: Panneau.Notee, gestes: Gestes) {
         else -> null
     }
     precision?.let { Discret(it) }
+    panneau.remarque?.let { Discret(it) }
     if (panneau.dateOuverte) Dates(etat, ChoixDate.entries, gestes::corrigerDate)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         BoutonTexte("Annuler", action = gestes::annulerNote)

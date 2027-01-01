@@ -10,6 +10,16 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.branchement.CerveauDemo
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
+import fr.rc4st.assistant.executeurs.Appareil
+import fr.rc4st.assistant.executeurs.Issue
+import fr.rc4st.assistant.executeurs.Souci
+import fr.rc4st.assistant.executeurs.Sorte
+import fr.rc4st.assistant.maison.CompteRendu
+import fr.rc4st.assistant.maison.ReglageMaison
+import fr.rc4st.assistant.maison.VueMaison
+import fr.rc4st.assistant.prise.Candidat
+import fr.rc4st.assistant.prise.Choix
+import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Pourquoi
@@ -27,6 +37,7 @@ import fr.rc4st.assistant.ui.FluxEcran
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
+import fr.rc4st.assistant.ui.ReglagesMaison
 import fr.rc4st.assistant.ui.Theme
 import org.junit.Rule
 import org.junit.Test
@@ -277,6 +288,123 @@ class CapturesTest {
         plein.copy(
             panneau = Panneau.Horloge("Rien de demandé", "Aucune application d'horloge sur ce téléphone.", true, false, "x"),
         ),
+    )
+
+    private val appareils = listOf(
+        Appareil("light.salon", "Lampe du salon", "on", intensite = 60, reglable = true),
+        Appareil("light.chevet_1", "Chevet", "off"),
+        Appareil("light.chevet_2", "Chevet", "unavailable"),
+        Appareil("light.plafond", "Plafonniers", "off", membres = listOf("light.a", "light.b", "light.c")),
+        Appareil("switch.bouilloire", "Bouilloire", "off"),
+        Appareil("scene.lecture", "Lecture", "unknown"),
+        Appareil("scene.soiree", "Soirée film", "unknown"),
+        Appareil(
+            "climate.salon", "Thermostat salon", "heat", temperature = 18.5, consigne = 20.0,
+            modes = listOf("auto", "heat"), prereglages = listOf("schedule", "away"), prereglage = "away",
+        ),
+    )
+    private val pieces = mapOf("light.chevet_1" to "Chambre", "light.chevet_2" to "Chambre d'amis", "light.salon" to "Salon")
+    private val permis = appareils.map { Candidat(it.id, it.nom, pieces[it.id].orEmpty()) }
+    private val reglageMaison = ReglageMaison(
+        true, "https://maison.exemple.test:8123", "https://ailleurs.exemple.test", permis,
+    )
+    private val vue = VueMaison(appareils = appareils, pieces = pieces)
+    private val avecMaison = plein.copy(maison = reglageMaison, vueMaison = vue)
+
+    @Test
+    fun maisonAccueil() = ecran("maison-accueil-police13", avecMaison, 1.3f)
+
+    @Test
+    fun maisonPanneau() = ecran("maison-panneau", avecMaison.copy(ecran = Ecran.Maison))
+
+    @Test
+    fun maisonPanneauGrand() = ecran("maison-panneau-police13", avecMaison.copy(ecran = Ecran.Maison), 1.3f)
+
+    @Test
+    fun maisonLumieres() = capturer("maison-lumieres") {
+        Racine(
+            avecMaison.copy(
+                ecran = Ecran.Maison,
+                vueMaison = vue.copy(appareils = appareils.filter { !it.id.startsWith("climate.") }),
+            ),
+            rien, anime = false,
+        )
+    }
+
+    @Test
+    fun maisonChargement() =
+        ecran("maison-chargement", avecMaison.copy(ecran = Ecran.Maison, vueMaison = VueMaison(chargement = true)))
+
+    @Test
+    fun maisonPanne() = ecran(
+        "maison-panne-police13",
+        avecMaison.copy(ecran = Ecran.Maison, vueMaison = VueMaison(erreur = Souci.CERTIFICAT_EXPIRE.message)),
+        1.3f,
+    )
+
+    @Test
+    fun maisonConnexion() = ecran(
+        "maison-connexion",
+        plein.copy(ecran = Ecran.ReglagesMaison(formulaire = true), refusMaison = "À la maison : La maison refuse le jeton."),
+    )
+
+    @Test
+    fun maisonConnexionGrand() = ecran(
+        "maison-connexion-police13", plein.copy(ecran = Ecran.ReglagesMaison(formulaire = true), connexion = true), 1.3f,
+    )
+
+    private val coches = avecMaison.copy(
+        ecran = Ecran.ReglagesMaison(), maison = reglageMaison.copy(permis = permis.take(2)),
+    )
+
+    @Test
+    fun maisonReglages() = ecran("maison-reglages", coches)
+
+    @Test
+    fun maisonReglagesOuverts() = capturer("maison-reglages-ouverts-police13", 1.3f) {
+        ReglagesMaison(coches, Ecran.ReglagesMaison(), rien, ouvertes = setOf(Sorte.LUMIERE))
+    }
+
+    @Test
+    fun maisonCarte() = ecran("maison-carte", avecMaison.copy(ecran = Ecran.Reglages, version = "0.4"))
+
+    @Test
+    fun maisonDemande() = ecran(
+        "maison-demande",
+        avecMaison.copy(
+            panneau = Panneau.Demande(
+                "allume le chevet", "Lequel ?",
+                listOf("Chevet (Chambre)", "Chevet (Chambre d'amis)", "Toutes").map { Choix(it, GesteMaison.Partir) },
+            ),
+        ),
+    )
+
+    @Test
+    fun maisonEchec() = ecran(
+        "maison-echec-police13",
+        avecMaison.copy(
+            panneau = Panneau.Maison(CompteRendu(Issue.INCERTAINE, "Pas confirmé : Lampe du salon.", "x")),
+        ),
+        1.3f,
+    )
+
+    @Test
+    fun maisonReussite() = ecran(
+        "maison-reussite-police13",
+        avecMaison.copy(
+            bandeau = Bandeau("Consigne à 21 °C : Thermostat salon. Jusqu'à 12 h.", pourquoi = "x", defaire = "x"),
+        ),
+        1.3f,
+    )
+
+    @Test
+    fun agendaLectureSeule() = agenda(
+        "agenda-lecture-seule", plein.copy(agenda = branche.copy(cible = null, lectureSeule = true)),
+    )
+
+    @Test
+    fun agendaChoixNullePart() = ecran(
+        "agenda-choix-nulle-part-police13", plein.copy(ecran = Ecran.Agendas(agendas, "", setOf("1"))), 1.3f,
     )
 
     @Test

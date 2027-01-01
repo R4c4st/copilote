@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.provider.AlarmClock
 import fr.rc4st.assistant.agenda.ConnecteurAgenda
+import fr.rc4st.assistant.agenda.NULLE_PART
 import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
 import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.horloge.ConnecteurHorloge
@@ -81,6 +82,40 @@ class AgendaAndroidTest {
             ),
         )
         assertTrue(faux.texte("SELECT * FROM reminders").isEmpty())
+    }
+
+    @Test
+    fun `nulle part, les rendez-vous sont montrés et rien n'est écrit`() = runBlocking {
+        cerveau.noter("Visite", visite)
+        faux.base.execSQL("INSERT INTO instances VALUES(99, 'Cours', $visite, ${visite + 3_600_000}, 0, 0, 1, $perso)")
+        val c = connecteur()
+        c.brancher(NULLE_PART, setOf(perso))
+        c.synchroniser()
+        assertTrue(lignes().isEmpty())
+        assertTrue(c.etat().lectureSeule)
+        assertEquals(listOf("Cours"), c.rendezVous(heure).map { it.titre })
+    }
+
+    @Test
+    fun `un réglage d'avant, sans « nulle part », écrit toujours`() = runBlocking {
+        contexte.getSharedPreferences("agenda", Context.MODE_PRIVATE).edit()
+            .putBoolean("actif", true).putString("cible", perso).putLong("depuis", heure)
+            .putStringSet("lus", setOf(perso)).commit()
+        cerveau.noter("Visite", visite)
+        val c = connecteur()
+        c.synchroniser()
+        assertFalse(c.etat().lectureSeule)
+        assertEquals(1, lignes().size)
+    }
+
+    @Test
+    fun `passer d'un agenda à « nulle part » n'écrit plus`() = runBlocking {
+        val (c, _) = posee()
+        c.brancher(NULLE_PART, setOf(perso))
+        cerveau.noter("Autre", apres)
+        c.synchroniser()
+        assertEquals(1, lignes().size)
+        assertTrue(c.etat().entrees)
     }
 
     @Test

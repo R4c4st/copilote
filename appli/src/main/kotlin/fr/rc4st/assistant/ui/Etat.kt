@@ -3,6 +3,11 @@ package fr.rc4st.assistant.ui
 import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 import fr.rc4st.assistant.executeurs.RendezVous
+import fr.rc4st.assistant.maison.CompteRendu
+import fr.rc4st.assistant.maison.ReglageMaison
+import fr.rc4st.assistant.maison.VueMaison
+import fr.rc4st.assistant.prise.Choix
+import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Jugement
@@ -20,6 +25,12 @@ sealed interface Ecran {
     data object LesFlux : Ecran
 
     data object Reglages : Ecran
+
+    /** Le panneau de la maison. */
+    data object Maison : Ecran
+
+    /** Adresses, jeton et appareils permis. [formulaire] : on ressaisit les adresses et le jeton. */
+    data class ReglagesMaison(val formulaire: Boolean = false) : Ecran
 
     /** Où écrire, et quoi montrer. [branche] : on modifie un réglage déjà actif. */
     data class Agendas(
@@ -59,7 +70,14 @@ sealed interface Panneau {
         val prevue: Long?,
         val suppositions: Set<Supposition> = emptySet(),
         val dateOuverte: Boolean = false,
+        val remarque: String? = null,
     ) : Panneau
+
+    /** [phrase] peut être notée ; [choix] : ce que je pourrais faire. */
+    data class Demande(val phrase: String, val message: String, val choix: List<Choix>) : Panneau
+
+    /** Le compte rendu de la maison. */
+    data class Maison(val compte: CompteRendu) : Panneau
 
     /** [explication] : la clé pour « Pourquoi ? ». [ouvrir] : proposer l'Horloge. */
     data class Horloge(
@@ -74,7 +92,13 @@ sealed interface Panneau {
 }
 
 /** La petite barre du bas : un message, et « Annuler » si [annuler] désigne une chose. */
-data class Bandeau(val message: String, val annuler: String? = null)
+data class Bandeau(
+    val message: String,
+    val annuler: String? = null,
+    /** Un compte rendu de la maison : à expliquer, ou à défaire. */
+    val pourquoi: String? = null,
+    val defaire: String? = null,
+)
 
 data class EtatUi(
     val maintenant: Long,
@@ -103,6 +127,13 @@ data class EtatUi(
     val agendaRefuse: Boolean = false,
     /** On demande quoi faire des entrées créées. */
     val debranchement: Boolean = false,
+    val maison: ReglageMaison = ReglageMaison(),
+    val vueMaison: VueMaison = VueMaison(),
+    /** La connexion à la maison est en cours. */
+    val connexion: Boolean = false,
+    val refusMaison: String? = null,
+    /** On demande de confirmer « Oublier cette maison ». */
+    val oubliMaison: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -154,4 +185,15 @@ interface Gestes {
     fun ouvrirRendezVous(rdv: RendezVous) {}
     fun ouvrirHorloge(minuteur: Boolean) {}
     fun pourquoiAction(cle: String) {}
+    fun ouvrirMaison() {}
+    fun reglagesMaison(formulaire: Boolean) {}
+    fun connecterMaison(locale: String, dehors: String, jeton: String) {}
+    fun rechargerMaison() {}
+    fun permettre(ids: List<String>, oui: Boolean) {}
+    fun baisserEnPartant(oui: Boolean) {}
+    fun demanderOubliMaison(ouvert: Boolean) {}
+    fun oublierMaison() {}
+    fun agirMaison(geste: GesteMaison, libelle: String) {}
+    fun noterQuandMeme(phrase: String) {}
+    fun defaireMaison(evenement: String) {}
 }

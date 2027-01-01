@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import fr.rc4st.assistant.agenda.NULLE_PART
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 
 /** La carte « Agenda » des réglages. */
@@ -32,12 +33,17 @@ fun CarteAgenda(etat: EtatUi, gestes: Gestes) {
     Carte {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = agenda.actif, role = Role.Switch) {
-                if (agenda.actif) gestes.demanderDebranchement(!etat.debranchement) else gestes.brancherAgenda()
+                when {
+                    !agenda.actif -> gestes.brancherAgenda()
+                    // Rien n'a été écrit : il n'y a rien à demander.
+                    agenda.lectureSeule && !agenda.entrees -> gestes.debrancherAgenda(false)
+                    else -> gestes.demanderDebranchement(!etat.debranchement)
+                }
             },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Écrire dans mon agenda", Modifier.weight(1f), style = style(17))
+            Text("Mon agenda", Modifier.weight(1f), style = style(17))
             Switch(checked = agenda.actif, onCheckedChange = null)
         }
         when {
@@ -52,6 +58,10 @@ fun CarteAgenda(etat: EtatUi, gestes: Gestes) {
             etat.agendaRefuse || (agenda.actif && !agenda.autorise) -> {
                 Discret("L'accès à l'agenda est refusé. Tout le reste marche sans.")
                 BoutonTexte("Réglages du téléphone", couleur = accent, marge = 0.dp, action = gestes::reglagesApplication)
+            }
+            agenda.actif && agenda.lectureSeule -> {
+                Discret("Je montre tes rendez-vous, sans rien écrire. ${lus(agenda.lus.size)}")
+                BoutonTexte("Choisir les agendas", couleur = accent, marge = 0.dp, action = gestes::brancherAgenda)
             }
             agenda.actif && agenda.cible == null -> {
                 Discret("L'agenda choisi n'est plus là ou ne se modifie plus. Je n'écris nulle part.")
@@ -86,6 +96,16 @@ fun ChoixAgendas(ecran: Ecran.Agendas, gestes: Gestes) {
                 val modifiables = ecran.agendas.filter { it.modifiable }
                 Titre("Où écrire ?")
                 if (modifiables.isEmpty()) Discret("Aucun agenda modifiable sur ce téléphone.")
+                val nullePart = ecran.cible == NULLE_PART
+                Row(
+                    Modifier.selectable(nullePart, role = Role.RadioButton) { gestes.choisirCible(NULLE_PART) }
+                        .fillMaxWidth().heightIn(min = 56.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = nullePart, onClick = null)
+                    Text("Nulle part, montrer seulement", Modifier.weight(1f), style = style(16))
+                }
                 modifiables.forEach { a ->
                     val choisi = ecran.cible == a.id
                     Choix(a, Modifier.selectable(choisi, role = Role.RadioButton) { gestes.choisirCible(a.id) }) {
@@ -103,9 +123,9 @@ fun ChoixAgendas(ecran: Ecran.Agendas, gestes: Gestes) {
                 }
             }
             Column(Modifier.padding(horizontal = 28.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (ecran.cible == null && ecran.agendas.any { it.modifiable }) {
+                if (ecran.cible == null) {
                     Discret("Choisis un agenda où écrire.", taille = 14)
-                } else if (ecran.cible != null) {
+                } else {
                     Bouton(
                         if (ecran.branche) "Enregistrer" else "Brancher",
                         Modifier.fillMaxWidth(), Genre.PLEIN, gestes::validerAgendas,

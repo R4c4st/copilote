@@ -59,6 +59,9 @@ class RecepteurSysteme : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in attendues) return
-        enFond(context) { rappels.replanifier() }
+        enFond(context) {
+            maison.replanifier()
+            rappels.replanifier()
+        }
     }
 }

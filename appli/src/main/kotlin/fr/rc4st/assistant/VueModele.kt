@@ -12,7 +12,15 @@ import androidx.lifecycle.viewModelScope
 import fr.rc4st.assistant.cerveau.ContenuIllisible
 import fr.rc4st.assistant.cerveau.FichierCorrompu
 import fr.rc4st.assistant.cle.CleIllisible
+import fr.rc4st.assistant.agenda.NULLE_PART
 import fr.rc4st.assistant.horloge.Demande
+import fr.rc4st.assistant.maison.Branchement
+import fr.rc4st.assistant.maison.CompteRendu
+import fr.rc4st.assistant.maison.VueMaison
+import fr.rc4st.assistant.prise.Choix
+import fr.rc4st.assistant.prise.Comprise
+import fr.rc4st.assistant.prise.GesteMaison
+import fr.rc4st.assistant.prise.comprendreMaison
 import fr.rc4st.assistant.prise.Commande
 import fr.rc4st.assistant.prise.commandeHorloge
 import fr.rc4st.assistant.ui.heureLisible
@@ -41,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Une durée que l'application tient elle-même peut devoir prévenir. */
+private val GesteMaison.aUneDuree get() = this is GesteMaison.Regler && minutes != null
 
 class VueModele(application: Application) : AndroidViewModel(application) {
     private val appli = application as Appli
@@ -104,7 +115,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val rdv = appli.agenda.rendezVous(maintenant)
         changer {
             it.copy(
-                agenda = agenda, rdv = rdv,
+                agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
                 flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
@@ -148,6 +159,105 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Maison, hors de la file des gestes : une maison lente ne bloque rien.
+
+    private var enTrainDAgir = false
+    private var lectureMaison: Job? = null
+
+    fun agirMaison(geste: GesteMaison, phrase: String) = surLaMaison { appli.maison.executer(geste, phrase) }
+
+    fun defaireMaison(evenement: String) = surLaMaison { appli.maison.annuler(evenement) }
+
+    private fun surLaMaison(acte: suspend () -> CompteRendu) {
+        // Un geste à la fois : rien n'est mis en file pour plus tard.
+        if (enTrainDAgir) return montrer(Bandeau("J'attends encore la maison : rien d'envoyé."))
+        enTrainDAgir = true
+        effacement?.cancel()
+        changer { it.copy(panneau = null, bandeau = Bandeau("Je demande à la maison…")) }
+        viewModelScope.launch {
+            try {
+                val compte = acte()
+                when {
+                    !compte.reussi || '\n' in compte.message ->
+                        changer { it.copy(panneau = Panneau.Maison(compte), bandeau = null) }
+                    else -> montrer(Bandeau(compte.message, pourquoi = compte.evenement, defaire = compte.annulable))
+                }
+            } catch (e: Exception) {
+                Log.e("maison", e.javaClass.simpleName)
+                montrer(Bandeau("Ça n'a pas marché. Vérifie la maison."))
+            } finally {
+                enTrainDAgir = false
+            }
+            if (etat.ecran == Ecran.Maison) lireMaison()
+        }
+    }
+
+    fun ouvrirMaison() {
+        changer { it.copy(ecran = Ecran.Maison, panneau = null, vueMaison = VueMaison(chargement = true)) }
+        lireMaison()
+    }
+
+    fun reglagesMaison(formulaire: Boolean) {
+        val branchee = appli.maison.reglage().branchee
+        changer {
+            it.copy(
+                ecran = Ecran.ReglagesMaison(formulaire || !branchee), maison = appli.maison.reglage(),
+                vueMaison = VueMaison(chargement = branchee), refusMaison = null, oubliMaison = false,
+            )
+        }
+        if (branchee) lireMaison()
+    }
+
+    fun lireMaison() {
+        lectureMaison?.cancel()
+        lectureMaison = viewModelScope.launch {
+            changer { it.copy(vueMaison = it.vueMaison.copy(chargement = true)) }
+            val vue = appli.maison.voir()
+            changer { it.copy(vueMaison = vue, maison = appli.maison.reglage()) }
+        }
+    }
+
+    fun connecterMaison(locale: String, dehors: String, jeton: String) {
+        if (etat.connexion) return
+        changer { it.copy(connexion = true, refusMaison = null) }
+        viewModelScope.launch {
+            when (val r = appli.maison.brancher(locale, dehors, jeton)) {
+                is Branchement.Refuse -> changer { it.copy(connexion = false, refusMaison = r.message) }
+                is Branchement.Fait -> {
+                    changer { it.copy(connexion = false) }
+                    // La personne est partie entre-temps : on ne l'y ramène pas.
+                    if (etat.ecran is Ecran.ReglagesMaison) reglagesMaison(false)
+                    changer { it.copy(maison = appli.maison.reglage()) }
+                    r.remarque?.let { montrer(Bandeau(it)) }
+                }
+            }
+        }
+    }
+
+    fun permettre(ids: List<String>, oui: Boolean) {
+        appli.maison.permettre(ids, oui, etat.vueMaison)
+        changer { it.copy(maison = appli.maison.reglage()) }
+    }
+
+    fun baisserEnPartant(oui: Boolean) {
+        appli.maison.baisser(oui)
+        changer { it.copy(maison = appli.maison.reglage()) }
+    }
+
+    fun demanderOubliMaison(ouvert: Boolean) = changer { it.copy(oubliMaison = ouvert) }
+
+    fun oublierMaison() {
+        lectureMaison?.cancel()
+        viewModelScope.launch {
+            appli.maison.oublier()
+            changer {
+                it.copy(
+                    ecran = Ecran.Reglages, maison = appli.maison.reglage(), vueMaison = VueMaison(), oubliMaison = false,
+                )
+            }
+        }
+    }
+
     // Agenda
 
     private var brancheEnCours = false
@@ -159,7 +269,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             changer {
                 val lus = if (actuel.actif) actuel.lus else agendas.map { a -> a.id }.toSet()
                 it.copy(
-                    ecran = Ecran.Agendas(agendas, actuel.cible?.id, lus, actuel.actif),
+                    ecran = Ecran.Agendas(agendas, if (actuel.lectureSeule) NULLE_PART else actuel.cible?.id, lus, actuel.actif),
                     agendaRefuse = false, debranchement = false,
                 )
             }
@@ -251,15 +361,39 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun noter(apres: () -> Unit) {
         val texte = (etat.panneau as? Panneau.Saisie)?.texte?.trim().orEmpty()
         if (texte.isEmpty() || enTrainDeNoter) return
-        val commande = commandeHorloge(texte, System.currentTimeMillis(), ZoneId.systemDefault())
+        val maintenant = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val commande = commandeHorloge(texte, maintenant, zone)
         if (commande != null) return heureOuMinuteur(commande, texte, apres)
+        val maison = appli.maison.reglage()
+        var remarque: String? = null
+        if (maison.branchee) {
+            val comprise = comprendreMaison(texte, maison.permis, maintenant, zone)
+            fun demander(message: String, choix: List<Choix> = emptyList()) =
+                changer { it.copy(panneau = Panneau.Demande(texte, message, choix), bandeau = null) }
+            when (comprise) {
+                null -> {}
+                is Comprise.Faire -> return agirMaison(comprise.geste, texte).also { if (comprise.geste.aUneDuree) apres() }
+                is Comprise.Douter -> return demander(
+                    "Noter, ou faire ?", listOf(comprise.choix.copy(libelle = "Faire : ${comprise.choix.libelle}")),
+                )
+                is Comprise.Choisir -> return demander("Lequel ?", comprise.choix)
+                is Comprise.Introuvable -> return demander(comprise.message)
+                Comprise.PlusTard -> remarque = "Agir tout seul plus tard n'existe pas encore : je le garde comme chose à faire."
+            }
+        }
+        noterChose(texte, remarque, apres)
+    }
+
+    fun noterChose(texte: String, remarque: String? = null, apres: () -> Unit) {
+        if (enTrainDeNoter) return
         enTrainDeNoter = true
         // La saisie reste là tant que ce n'est pas écrit : un échec ne perd pas la phrase.
         agir {
             val maintenant = System.currentTimeMillis()
             val a = analyser(texte, maintenant, ZoneId.systemDefault())
             val id = cerveau.noter(a.titre, a.prevue)
-            changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions)) }
+            changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions, remarque = remarque)) }
             apresEcriture()
             if (a.prevue != null) apres()
         }.invokeOnCompletion { enTrainDeNoter = false }

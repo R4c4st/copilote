@@ -330,7 +330,7 @@ class CerveauReel(
                     CHOSE_ROUVERTE -> "Rouverte"
                     CHOSE_ABANDONNEE -> "Abandonnée"
                     FAITE -> contenu.getValue("detail") +
-                        if (contenu["action"] == Action.ProjeterAgenda.type) " (réglage « Écrire dans mon agenda »)" else ""
+                        if (contenu["action"] == Action.ProjeterAgenda.type) " (réglage « Mon agenda »)" else ""
                     else -> return@mapNotNull null
                 }
                 Preuve(texte, e.survenu)

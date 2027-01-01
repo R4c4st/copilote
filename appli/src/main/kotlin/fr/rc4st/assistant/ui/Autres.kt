@@ -51,6 +51,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                     )
                 }
                 CarteAgenda(etat, gestes)
+                CarteMaison(etat, gestes)
                 CarteSauvegarde(etat, gestes)
                 if (etat.sensCoupes.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

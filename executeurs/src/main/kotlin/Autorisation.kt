@@ -26,6 +26,17 @@ sealed class Action(val type: String, val reversible: Boolean) {
     data object ProjeterAgenda : Action("agenda.projeter", true)
     data class PoserReveil(val heure: Int, val minute: Int, val libelle: String) : Action("reveil.poser", false)
     data class LancerMinuteur(val secondes: Int, val libelle: String) : Action("minuteur.lancer", false)
+    data class Eclairer(val cibles: List<String>, val allumer: Boolean, val intensite: Int? = null) :
+        Action("maison.commander", true)
+    data class LancerScene(val scene: String) : Action("maison.scene", false)
+    /** N'éteint que des lumières ; [baisser] : et baisse le chauffage. */
+    data class JePars(val baisser: Boolean) : Action("maison.partir", true)
+    data class ReglerChauffage(val cibles: List<String>, val temperature: Double, val minutes: Int?) :
+        Action("chauffage.regler", true)
+    data class ChauffageAuto(val cibles: List<String>) : Action("chauffage.auto", true)
+    /** La fin d'une durée demandée : seulement si la consigne est encore la nôtre. */
+    data class FinDeDuree(val cibles: List<String>, val consigne: Double, val avant: String) : Action("chauffage.retour", true)
+    data class AnnulerChauffage(val avant: String) : Action("chauffage.annuler", true)
 }
 
 /**

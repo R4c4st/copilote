@@ -1,7 +1,8 @@
 # Assistant (nom provisoire)
 
-Assistant personnel Android, en français, sans réseau : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
-Il écrit dans l'agenda du téléphone, montre les rendez-vous, et demande réveils et minuteurs à l'Horloge.
+Assistant personnel Android, en français : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
+Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
+et commande la maison (Home Assistant). Le seul réseau est celui de la maison saisie dans les réglages.
 
 ## Modules
 
@@ -9,8 +10,8 @@ Il écrit dans l'agenda du téléphone, montre les rendez-vous, et demande réve
 | --- | --- |
 | `cerveau` | Le moteur, Kotlin pur. Seule source de vérité. Ses vérifications : `gradle :cerveau:verifier` |
 | `prise` | L'interface `Cerveau`, ses types, et la lecture des phrases françaises |
-| `executeurs` | Ce qui agit (agenda, horloge), Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
-| `appli` | Les connecteurs : écrans, rappels, agenda, horloge, clé, verrou |
+| `executeurs` | Ce qui agit (agenda, horloge, maison) et le seul client réseau, Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
+| `appli` | Les connecteurs : écrans, rappels, agenda, horloge, maison, clé, verrou |
 
 ## Où se branche le cerveau
 
@@ -19,13 +20,32 @@ l'adaptateur entre la prise et le moteur. Un seul exemplaire par processus.
 
 ## Agenda
 
-Débranché par défaut (Réglages › « Écrire dans mon agenda »), par CalendarProvider : le téléphone synchronise, l'appli n'a pas de réseau.
+Débranché par défaut (Réglages › « Mon agenda »), par CalendarProvider : c'est le téléphone qui synchronise.
+
+- « Nulle part, montrer seulement » : les rendez-vous sont lus, rien n'est écrit. Les entrées déjà créées restent telles quelles.
 
 - Chaque chose datée ouverte a une entrée de 30 minutes, sans rappel ; elle suit la date, et part quand la chose est faite, abandonnée ou oubliée.
 - On ne touche qu'à ses propres entrées (marque `CUSTOM_APP_PACKAGE` et `CUSTOM_APP_URI`, plus un registre local : identifiants, heures, empreinte du titre). Dans le doute, rien n'est créé.
 - Entrée déplacée ou supprimée à la main : une question, jamais d'écrasement ni de recréation.
 - Les rendez-vous des agendas choisis sont lus à la volée et ne vont pas dans le journal.
 - Passe après chaque changement, quand l'agenda bouge écran visible, et une fois par jour. Après une restauration, l'agenda est débranché.
+
+## Maison
+
+Réglages › « Maison » : l'adresse à la maison, celle du dehors (facultative) et un jeton d'accès longue durée.
+
+- `ClientMaison.kt` est le seul code réseau (un test et la fabrication le vérifient). HTTPS seulement, certificats vérifiés
+  par le système, aucune redirection suivie, réponses bornées. La maison doit donc avoir un certificat reconnu :
+  un certificat auto-signé ou d'une autorité ajoutée à la main est refusé.
+- L'adresse à la maison est essayée 1,5 s, puis celle du dehors. Une commande partie n'est jamais renvoyée : on relit l'état.
+- Le jeton est chiffré par une clé Keystore à part ; il n'est ni journalisé ni sauvegardé. « Oublier cette maison » efface tout.
+- Lumières, prises, scènes, thermostats : rien n'est permis tant que ce n'est pas coché. Serrures, alarmes, volets,
+  scripts, automatisations, prises nommées porte, portail, garage… et scènes qui y touchent ne sont jamais proposés.
+- Les phrases sont lues sur le téléphone (`PhraseMaison.kt`). Au doute : « Noter » ou « Faire ».
+- « je pars » éteint les lumières permises allumées, et baisse le chauffage si l'option est cochée (absent, sinon 16 °C).
+  « je rentre » remet le chauffage en automatique et n'allume rien. « éteins tout » ne touche pas aux prises.
+- Chauffage : 7 à 24 °C. Une durée est confiée au thermostat Netatmo ; sinon une alarme de l'application remet
+  le chauffage, si la consigne n'a pas changé entre-temps.
 
 ## Réveils et minuteurs
 
@@ -57,6 +77,12 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
 
 ## Limites
 
+- La maison n'a été essayée qu'avec une fausse : ni vrai Home Assistant, ni vrai thermostat, ni vrai téléphone.
+- Les pièces ne sont lues que si le jeton est celui d'un administrateur.
+- Le retour après une durée demande un téléphone allumé qui joint la maison à l'heure dite ; sinon il est dit, pas rejoué.
+  Il passe par une alarme : une maison très lente peut dépasser le temps qu'Android lui laisse.
+- Les actions automatiques à une heure donnée n'existent pas : la phrase est notée comme chose à faire.
+- Une nouvelle maison réutilisant les mêmes identifiants d'appareils garde les cases cochées : « Oublier » d'abord.
 - Agenda et horloge n'ont pas été essayés sur un vrai téléphone. Google peut ajouter ses rappels par défaut aux entrées.
 - Les rendez-vous ne sont montrés que si « Écrire dans mon agenda » est activé.
 - Une entrée semblable (même titre, même heure) déjà dans l'agenda : la nôtre n'est pas créée.

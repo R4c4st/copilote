@@ -40,6 +40,8 @@ class TrousseauAndroid(private val alias: String = "emballage") : Emballeur {
         return c.doFinal(emballe, 1 + n, emballe.size - 1 - n)
     }
 
+    fun detruire() = trousseau().deleteEntry(alias)
+
     private companion object {
         const val FOURNISSEUR = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

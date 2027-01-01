@@ -2,7 +2,9 @@ package fr.rc4st.assistant.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,8 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     Ecran.Accueil -> Accueil(etat, gestes, anime)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
+                    Ecran.Maison -> PanneauMaison(etat, gestes)
+                    is Ecran.ReglagesMaison -> ReglagesMaison(etat, e, gestes)
                     is Ecran.Explication -> PourquoiEcran(etat, e, gestes)
                     is Ecran.Agendas -> ChoixAgendas(e, gestes)
                     // Traités plus haut.
@@ -45,7 +49,25 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
 private fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier) {
     val t = LocalTeintes.current
     val forme = RoundedCornerShape(24.dp)
-    Row(
+    val boutons = bandeau.pourquoi != null || bandeau.defaire != null
+    if (boutons) {
+        // Le message au-dessus, les boutons dessous : rien ne s'écrase en grand texte.
+        Column(
+            modifier
+                .safeDrawingPadding()
+                .padding(16.dp)
+                .fillMaxWidth()
+                .background(t.carte, forme)
+                .border(1.dp, t.discret, forme)
+                .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Text(bandeau.message, Modifier.padding(top = 12.dp, end = 12.dp), style = style(15))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                bandeau.pourquoi?.let { cle -> BoutonTexte("Pourquoi ?") { gestes.pourquoiAction(cle) } }
+                bandeau.defaire?.let { cle -> BoutonTexte("Annuler", couleur = t.accent) { gestes.defaireMaison(cle) } }
+            }
+        }
+    } else Row(
         modifier
             .safeDrawingPadding()
             .padding(16.dp)

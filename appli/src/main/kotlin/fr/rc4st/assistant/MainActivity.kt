@@ -37,6 +37,7 @@ import androidx.lifecycle.lifecycleScope
 import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Chose
+import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.ui.ChoixDate
 import fr.rc4st.assistant.ui.Ecran
@@ -155,6 +156,7 @@ class MainActivity : ComponentActivity(), Gestes {
             modele.rafraichir()
             replanifier()
             modele.synchroniser()
+            if (modele.etat.ecran == Ecran.Maison) modele.lireMaison()
         }
     }
 
@@ -191,7 +193,9 @@ class MainActivity : ComponentActivity(), Gestes {
 
     /** Pas de capture d'écran quand le verrou est actif, ni pendant la saisie d'une phrase. */
     private fun securiser() {
-        if ((verrouActif && verrouPossible) || modele.etat.ecran is Ecran.Phrase) {
+        val ecran = modele.etat.ecran
+        val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire
+        if ((verrouActif && verrouPossible) || secret) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -282,6 +286,9 @@ class MainActivity : ComponentActivity(), Gestes {
         when {
             it.panneau != null -> it.copy(panneau = null)
             ecran is Ecran.Explication -> it.copy(ecran = ecran.depuis)
+            ecran is Ecran.ReglagesMaison && ecran.formulaire && it.maison.branchee ->
+                it.copy(ecran = Ecran.ReglagesMaison(), refusMaison = null)
+            ecran is Ecran.ReglagesMaison -> it.copy(ecran = Ecran.Reglages, oubliMaison = false, refusMaison = null)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             else -> it.copy(ecran = Ecran.Accueil)
         }
@@ -421,4 +428,30 @@ class MainActivity : ComponentActivity(), Gestes {
     }
 
     override fun pourquoiAction(cle: String) = modele.pourquoiAction(cle)
+
+    override fun ouvrirMaison() = modele.ouvrirMaison()
+
+    override fun reglagesMaison(formulaire: Boolean) = modele.reglagesMaison(formulaire)
+
+    override fun connecterMaison(locale: String, dehors: String, jeton: String) =
+        modele.connecterMaison(locale, dehors, jeton)
+
+    override fun rechargerMaison() = modele.lireMaison()
+
+    override fun permettre(ids: List<String>, oui: Boolean) = modele.permettre(ids, oui)
+
+    override fun baisserEnPartant(oui: Boolean) = modele.baisserEnPartant(oui)
+
+    override fun demanderOubliMaison(ouvert: Boolean) = modele.demanderOubliMaison(ouvert)
+
+    override fun oublierMaison() = modele.oublierMaison()
+
+    override fun agirMaison(geste: GesteMaison, libelle: String) {
+        modele.agirMaison(geste, libelle)
+        if (geste is GesteMaison.Regler && geste.minutes != null) demanderNotifications()
+    }
+
+    override fun noterQuandMeme(phrase: String) = modele.noterChose(phrase, apres = ::demanderNotifications)
+
+    override fun defaireMaison(evenement: String) = modele.defaireMaison(evenement)
 }

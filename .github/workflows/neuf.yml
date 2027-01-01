@@ -35,14 +35,34 @@ jobs:
             :cerveau:verifier :executeurs:verifier :prise:test :appli:testDebugUnitTest \
             :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
 
-      - name: Aucune permission réseau
+      - name: Réseau limité à la maison (INTERNET seule, HTTPS, un seul client)
         id: reseau
         run: |
+          set -o pipefail
+          echec() { echo "error: $1" | tee -a journal.log; exit 1; }
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          voulues="com.android.alarm.permission.SET_ALARM
+          android.permission.INTERNET
+          android.permission.POST_NOTIFICATIONS
+          android.permission.READ_CALENDAR
+          android.permission.RECEIVE_BOOT_COMPLETED
+          android.permission.SCHEDULE_EXACT_ALARM
+          android.permission.USE_BIOMETRIC
+          android.permission.USE_EXACT_ALARM
+          android.permission.WRITE_CALENDAR"
+          voulues=$(echo "$voulues" | tr -d ' ' | LC_ALL=C sort)
           for apk in appli/build/outputs/apk/*/*.apk; do
             "$aapt" dump permissions "$apk" | tee -a journal.log
-            ! "$aapt" dump permissions "$apk" | grep -q "android.permission.INTERNET"
+            lues=$("$aapt" dump permissions "$apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" |
+              grep -v '^fr\.rc4st\.assistant\.' | LC_ALL=C sort)
+            [ "$lues" = "$voulues" ] || echec "permissions inattendues dans $apk"
+            "$aapt" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'usesCleartextTraffic.*=false' ||
+              echec "le trafic en clair n'est pas interdit dans $apk"
           done
+          autres=$(grep -rlE 'java\.net\.|javax\.net\.|okhttp|android\.net\.http|android\.webkit|DownloadManager|java\.nio\.channels\.(Socket|ServerSocket|Datagram|Asynchronous)' \
+            */src/main --include=*.kt --include=*.java | grep -v '^executeurs/src/main/kotlin/ClientMaison.kt$' || true)
+          [ -z "$autres" ] || echec "code réseau hors du client : $autres"
+          echo "Réseau vérifié" | tee -a journal.log
 
       - name: Journal sur la branche neuf-journal
         if: always()
@@ -57,6 +77,7 @@ jobs:
           tail -250 journal.log > "$d/fin.txt"
           grep -E "^[0-9]+ sur [0-9]+$" journal.log > "$d/verifications.txt" || true
           grep -h "<testsuite " */build/test-results/*/*.xml 2>/dev/null | sed 's/ hostname=.*//' > "$d/bilan.txt" || true
+          grep -h "Réseau vérifié" journal.log > "$d/reseau.txt" || true
           grep -h "MESURE" appli/build/test-results/testDebugUnitTest/*.xml > "$d/mesures.txt" 2>/dev/null || true
           mkdir -p "$d/captures" "$d/tests"
           cp appli/build/captures/*.png "$d/captures/" 2>/dev/null || true

@@ -83,6 +83,7 @@ fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 BoutonTexte("Écrire", action = gestes::ecrire)
+                if (etat.maison.branchee) BoutonTexte("Maison", action = gestes::ouvrirMaison)
                 BoutonTexte("Réglages", action = gestes::ouvrirReglages)
             }
         }

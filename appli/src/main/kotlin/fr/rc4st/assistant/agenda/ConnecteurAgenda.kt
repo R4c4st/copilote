@@ -37,6 +37,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val REGLE = "agenda"
+
+/** « Nulle part, montrer seulement » dans « Où écrire ? ». */
+const val NULLE_PART = ""
 private const val JOUR = 86_400_000L
 
 val PERMISSIONS_AGENDA = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
@@ -49,6 +52,10 @@ data class EtatAgenda(
     /** L'agenda où écrire ; nul s'il n'est plus là ou plus modifiable. */
     val cible: AgendaDuTelephone? = null,
     val lus: Set<String> = emptySet(),
+    /** Branché pour montrer les rendez-vous, sans rien écrire. */
+    val lectureSeule: Boolean = false,
+    /** Des entrées créées par l'application sont encore suivies. */
+    val entrees: Boolean = false,
 )
 
 /** Ce qu'on a créé dans l'agenda : des identifiants, des heures et une empreinte, hors du journal. */
@@ -99,6 +106,8 @@ class ConnecteurAgenda(
 
     private val cible get() = reglages.getString("cible", null)
 
+    private val lectureSeule get() = reglages.getBoolean("nullePart", false)
+
     private val lus get() = reglages.getStringSet("lus", emptySet()).orEmpty().toSet()
 
     private suspend fun <T> seul(travail: suspend () -> T): T = withContext(Dispatchers.IO) {
@@ -112,7 +121,10 @@ class ConnecteurAgenda(
 
     suspend fun etat(): EtatAgenda = seul {
         val presents = if (actif && autorise) sinon(emptyList()) { service.agendas() } else emptyList()
-        EtatAgenda(actif, autorise, presents.firstOrNull { it.id == cible && it.modifiable }, lus)
+        EtatAgenda(
+            actif, autorise, presents.firstOrNull { it.id == cible && it.modifiable }, lus,
+            lectureSeule, registre.lire().isNotEmpty(),
+        )
     }
 
     private inline fun <T> sinon(repli: T, geste: () -> T): T = try {
@@ -124,9 +136,16 @@ class ConnecteurAgenda(
 
     suspend fun brancher(cible: String, lus: Set<String>) {
         seul {
-            val e = reglages.edit().putString("cible", cible).putStringSet("lus", lus)
-            if (!actif) e.putLong("depuis", horloge()).putBoolean("actif", true)
-            e.commit()
+            val e = reglages.edit().putStringSet("lus", lus).putBoolean("nullePart", cible == NULLE_PART)
+            if (cible == NULLE_PART) {
+                e.remove("cible")
+                if (!actif) e.remove("depuis")
+                cerveau().avecCoeur { c -> if (REGLE in c.etat(horloge()).regles) c.retirerRegle(REGLE, horloge()) }
+            } else {
+                e.putString("cible", cible)
+                if (!actif || !reglages.contains("depuis")) e.putLong("depuis", horloge())
+            }
+            e.putBoolean("actif", true).commit()
         }
         planifier()
         synchroniser()
@@ -158,7 +177,7 @@ class ConnecteurAgenda(
     /** Remet l'agenda d'accord. Vrai si une chose ou une question a changé. Sans effet s'il est répété. */
     suspend fun synchroniser(): Boolean = seul {
         val cible = cible
-        if (!actif || !autorise || cible == null) return@seul false
+        if (!actif || !autorise || lectureSeule || cible == null) return@seul false
         sinon(false) {
             cerveau().avecCoeur { c ->
                 val maintenant = horloge()
@@ -208,7 +227,7 @@ class ConnecteurAgenda(
     /** La passe quotidienne, tant que l'agenda est branché. */
     fun planifier() {
         val planificateur = contexte.getSystemService(JobScheduler::class.java)
-        if (!actif) {
+        if (!actif || lectureSeule) {
             planificateur.cancel(TACHE)
         } else if (planificateur.getPendingJob(TACHE) == null) {
             planificateur.schedule(

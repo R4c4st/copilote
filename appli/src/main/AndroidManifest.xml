@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Aucune permission réseau, et c'est voulu. -->
+    <!-- INTERNET, pour la maison saisie dans les réglages et rien d'autre : un seul code réseau (ClientMaison). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -29,6 +30,7 @@
     <application
         android:name=".Appli"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/extraction"
         android:fullBackupContent="false"
         android:icon="@mipmap/icone"
@@ -57,6 +59,7 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".rappels.RecepteurAlarme" android:exported="false" />
+        <receiver android:name=".maison.RecepteurChauffage" android:exported="false" />
         <receiver android:name=".rappels.RecepteurAction" android:exported="false" />
         <receiver android:name=".rappels.RecepteurSysteme" android:exported="false">
             <intent-filter>
