@@ -33,6 +33,10 @@ data class Trace(
     val tour: Int = 0,
     /** Supprimée à la main : on ne la recrée pas. */
     val supprimee: Boolean = false,
+    /** Déplacement en cours : notée avant d'écrire, pour reconnaître une réponse perdue. */
+    val vise: Long? = null,
+    /** Effacement en cours : une entrée absente est alors de notre fait. */
+    val efface: Boolean = false,
 )
 
 interface RegistreAgenda {
@@ -92,6 +96,7 @@ class Agenda(
             if (e != null) retirerCopies(copies - e, e, t, chose)
             if (chose == null) {
                 if (e != null && !e.recurrente) {
+                    if (t != null) registre.ecrire(id, t.copy(entree = e.id, efface = true))
                     effacer(e.id)
                     if (id in toutes) compteRendu(ordre, at, id, "Retirée de ton agenda")
                 }
@@ -117,6 +122,8 @@ class Agenda(
             val pareille = service.debutantA(voulu)
                 .any { it.agenda == cible && it.chose == null && empreinte(it.titre) == empreinte(chose.titre) }
             if (pareille) return
+            // Noté avant d'écrire : sans identifiant, la création est à vérifier ou à refaire.
+            registre.ecrire(id, trace("", cible, null, voulu, tour))
             val neuve = service.creer(cible, chose.titre, voulu, voulu + DUREE_ENTREE, id)
             ecritures++
             registre.ecrire(id, trace(neuve, cible, null, voulu, tour))
@@ -126,6 +133,8 @@ class Agenda(
         if (e == null) {
             when {
                 ancienne == null -> if (voulu >= minute(depuis)) creer(0)
+                // Une écriture à nous, restée en route : ce n'est pas un geste de l'utilisateur.
+                ancienne.entree.isEmpty() || ancienne.efface -> creer(ancienne.tour + 1)
                 // Une nouvelle date vaut une nouvelle entrée.
                 ancienne.debut != voulu -> creer(ancienne.tour + 1)
                 // Une entrée qui lui ressemble est là : peut-être la nôtre, remplacée. Rien à faire.
@@ -153,10 +162,13 @@ class Agenda(
 
         // Retrouvée sans trace (réponse perdue, réinstallation) : on la suppose posée à l'heure voulue.
         var t = ancienne?.takeUnless { it.supprimee } ?: trace(e.id, e.agenda, e.synchro, voulu, ancienne?.tour ?: 0)
-        t = t.copy(entree = e.id, agenda = e.agenda, synchro = e.synchro ?: t.synchro)
+        t = t.copy(entree = e.id, agenda = e.agenda, synchro = e.synchro ?: t.synchro, efface = false)
+        // Le déplacement en cours a eu lieu.
+        if (e.debut == t.vise) t = t.copy(debut = e.debut, vise = null, tour = t.tour + 1)
         val intacte = !e.journee && !e.recurrente && e.debut == t.debut
 
         if (e.agenda != cible && intacte && empreinte(e.titre) == t.titre) {
+            registre.ecrire(id, t.copy(efface = true))
             effacer(e.id)
             registre.ecrire(id, null)
             creer(t.tour + 1)
@@ -166,9 +178,10 @@ class Agenda(
         fun deplacer() {
             // La durée choisie à la main et le titre restent.
             val duree = if (e.journee) DUREE_ENTREE else maxOf(0, e.fin - e.debut)
+            registre.ecrire(id, t.copy(debut = e.debut, vise = voulu))
             service.deplacer(e.id, voulu, voulu + duree)
             ecritures++
-            t = t.copy(debut = voulu, tour = t.tour + 1)
+            t = t.copy(debut = voulu, vise = null, tour = t.tour + 1)
             compteRendu(ordre, at, id, "Déplacée dans ton agenda")
         }
 
@@ -195,7 +208,7 @@ class Agenda(
                 }
             }
         }
-        if (t != ancienne) registre.ecrire(id, t)
+        if (t != registre.lire()[id]) registre.ecrire(id, t)
     }
 
     /** Sans la marque : par son identifiant, puis par son identité serveur. Un identifiant seul ne suffit pas. */
@@ -203,7 +216,8 @@ class Agenda(
         fun plausible(e: Entree) = (e.chose == null || e.chose == chose) && e.agenda == t.agenda
         service.lire(t.entree)?.let {
             val memeSerie = t.synchro == null || it.synchro == null || it.synchro == t.synchro
-            if (plausible(it) && memeSerie && (empreinte(it.titre) == t.titre || it.debut == t.debut)) return it
+            val memeHeure = it.debut == t.debut || it.debut == t.vise
+            if (plausible(it) && memeSerie && (empreinte(it.titre) == t.titre || memeHeure)) return it
         }
         return t.synchro?.let(service::parSynchro)?.takeIf(::plausible)
     }

@@ -172,6 +172,21 @@ val CAS = listOf(
         noter("c1", "Visite", MARDI); val r = essai(); synchro()
         r == null && fa.entrees.size == 1 && fa.ecritures == 1
     },
+    Cas("panne : création perdue puis chose déplacée, aucune question") {
+        fa.panne = Genre.PANNE; fa.effet = true
+        noter("c1", "Visite", MARDI); essai(); planifier("c1", JEUDI); synchro()
+        seule().debut == JEUDI && questions().isEmpty()
+    },
+    Cas("panne : déplacement perdu puis redéplacé, aucune question") {
+        posee(); fa.panne = Genre.PANNE; fa.effet = true
+        planifier("c1", JEUDI); essai(); planifier("c1", JEUDI + H); synchro()
+        seule().debut == JEUDI + H && questions().isEmpty()
+    },
+    Cas("panne : effacement perdu puis chose rouverte, recréée sans question") {
+        posee(); fa.panne = Genre.PANNE; fa.effet = true
+        finir("c1"); essai(); rouvrir("c1"); synchro()
+        fa.entrees.size == 1 && questions().isEmpty()
+    },
     Cas("panne : rien n'a eu lieu, créée à la passe suivante") {
         fa.panne = Genre.PANNE
         noter("c1", "Visite", MARDI); essai(); synchro()

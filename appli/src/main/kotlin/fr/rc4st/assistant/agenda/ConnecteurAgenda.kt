@@ -54,8 +54,11 @@ data class EtatAgenda(
 /** Ce qu'on a créé dans l'agenda : des identifiants, des heures et une empreinte, hors du journal. */
 class RegistrePreferences(private val preferences: SharedPreferences) : RegistreAgenda {
     override fun lire(): Map<String, Trace> = preferences.all.mapNotNull { (chose, valeur) ->
-        val p = (valeur as? String)?.split('\t')?.takeIf { it.size == 7 } ?: return@mapNotNull null
-        chose to Trace(p[0], p[1], p[2].ifEmpty { null }, p[3].toLong(), p[4], p[5].toInt(), p[6] == "1")
+        val p = (valeur as? String)?.split('\t')?.takeIf { it.size == 9 } ?: return@mapNotNull null
+        chose to Trace(
+            p[0], p[1], p[2].ifEmpty { null }, p[3].toLong(), p[4], p[5].toInt(), p[6] == "1",
+            p[7].toLongOrNull(), p[8] == "1",
+        )
     }.toMap()
 
     override fun ecrire(chose: String, trace: Trace?) {
@@ -64,11 +67,11 @@ class RegistrePreferences(private val preferences: SharedPreferences) : Registre
             e.remove(chose)
         } else {
             val t = trace
-            e.putString(
-                chose,
-                listOf(t.entree, t.agenda, t.synchro.orEmpty(), t.debut, t.titre, t.tour, if (t.supprimee) 1 else 0)
-                    .joinToString("\t"),
+            val champs = listOf(
+                t.entree, t.agenda, t.synchro.orEmpty(), t.debut, t.titre, t.tour, if (t.supprimee) 1 else 0,
+                t.vise ?: "", if (t.efface) 1 else 0,
             )
+            e.putString(chose, champs.joinToString("\t"))
         }
         e.commit()
     }
