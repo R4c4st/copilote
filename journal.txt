@@ -1,0 +1,38 @@
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources NO-SOURCE
+> Task :processTestResources NO-SOURCE
+
+> Task :compileKotlin
+w: file:///home/runner/work/copilote/copilote/voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt:150:19 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/copilote/copilote/voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt:162:19 'constructor(p0: URL!, p1: String!): URL' is deprecated. Deprecated in Java.
+
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :compileTestKotlin
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :test
+
+SonBrutTest > brut STANDARD_OUT
+    MESURE brut phrase=1 echantillons=80640 crete=0.48077157
+    MESURE brut phrase=2 echantillons=67200 crete=0.34892592
+    MESURE brut phrase=3 echantillons=107520 crete=0.39279932
+    MESURE brut phrase=4 echantillons=78720 crete=0.5190088
+    MESURE brut phrase=5 echantillons=67200 crete=0.6284592
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798844258531.json
+
+BUILD SUCCESSFUL in 33s
+4 actionable tasks: 4 executed
