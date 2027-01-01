@@ -1,13 +1,16 @@
-pip install -q torch --index-url https://download.pytorch.org/whl/cpu > /tmp/pip.txt 2>&1; tail -2 /tmp/pip.txt
-pip install -q pocket-tts soundfile numpy pyyaml > /tmp/pip.txt 2>&1; tail -2 /tmp/pip.txt
-pip install -q kokoro > /tmp/pip2.txt 2>&1; tail -2 /tmp/pip2.txt
+pip install -q uv > /dev/null 2>&1
+uv venv -q -p 3.12 /tmp/e; . /tmp/e/bin/activate
+uv pip install -q torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2
+uv pip install -q pocket-tts soundfile numpy pyyaml 'tokenizers<0.23' pip 2>&1 | tail -2
+uv pip install -q kokoro 2>&1 | tail -3
+uv pip list 2>/dev/null | grep -i 'tokenizers\|pocket\|kokoro'
 sudo apt-get install -yq ffmpeg espeak-ng > /dev/null 2>&1
-python3 - <<'P'
+python - <<'P'
 import inspect,time,traceback,glob,os
 import numpy as np, soundfile as sf, yaml, pocket_tts
 from pocket_tts import TTSModel
 d=os.path.dirname(pocket_tts.__file__)
-for n in('french','french_24l'): print(n,open(f'{d}/config/{n}.yaml').read()[:900])
+
 print(inspect.signature(TTSModel.load_model))
 P="Bonsoir, c'est Alma. C'est noté : golf avec Camille, demain à quatorze heures. Tu veux que je te prévienne avant de partir ?"
 def essai(m,voix,nom):
