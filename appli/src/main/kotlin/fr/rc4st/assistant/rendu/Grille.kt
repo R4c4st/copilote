@@ -89,8 +89,10 @@ private val LETTRES: Map<Char, Array<String>> = (
     morceaux[0][0] to morceaux.drop(1).toTypedArray()
 }
 
+/** Sur deux rangs, pour qu'un É, un È et un Ë ne se confondent pas : des paires (colonne, hauteur au-dessus de la lettre). */
 private val ACCENTS = mapOf(
-    '\u0301' to intArrayOf(1, 2), '\u0300' to intArrayOf(0, 1), '\u0302' to intArrayOf(0, 1, 2), '\u0308' to intArrayOf(0, 2),
+    '\u0301' to intArrayOf(1, 2, 2, 3), '\u0300' to intArrayOf(1, 2, 0, 3),
+    '\u0302' to intArrayOf(0, 2, 1, 3, 2, 2), '\u0308' to intArrayOf(0, 2, 2, 2),
 )
 
 internal class Lettre(val g: Array<String>) {
@@ -125,6 +127,8 @@ internal class Texte(val pages: List<List<List<Mot>>>, val duree: Int)
 
 /** Des pages de trois lignes, sans jamais couper un mot, sauf un mot plus large que la grille. */
 internal fun mettre(texte: String, colonnes: Int): Texte {
+    // Un point de marge de chaque côté.
+    val place = colonnes - 2
     val pages = ArrayList<List<List<Mot>>>()
     var page = ArrayList<List<Mot>>()
     var ligne = ArrayList<Mot>()
@@ -151,14 +155,14 @@ internal fun mettre(texte: String, colonnes: Int): Texte {
         var reste = tout
         while (reste.isNotEmpty()) {
             var pris = reste.size
-            while (pris > 1 && large(reste.subList(0, pris)) > colonnes) pris--
+            while (pris > 1 && large(reste.subList(0, pris)) > place) pris--
             val r = reste.subList(0, pris)
             reste = reste.subList(pris, reste.size)
             val w = large(r)
-            if (x > 0 && x + 3 + w > colonnes) finir()
-            val place = if (x > 0) x + 3 else 0
-            ligne.add(Mot(r, n++, place, w))
-            x = place + w
+            if (x > 0 && x + 3 + w > place) finir()
+            val debut = if (x > 0) x + 3 else 0
+            ligne.add(Mot(r, n++, debut, w))
+            x = debut + w
         }
         if (mot.last() in ".?!") {
             finir()
@@ -194,7 +198,7 @@ internal fun Tampon.ecrire(texte: Texte, q: Float, y0: Int) {
                     val rang = lettre.g[b]
                     for (a in rang.indices) if (rang[a] == '#') point(x + a, y + b, v, or)
                 }
-                lettre.accent?.let { for (a in it) point(x + a, y - 2, v * .8f, or) }
+                lettre.accent?.let { for (a in it.indices step 2) point(x + it[a], y - it[a + 1], v * .8f, or) }
                 if (lettre.cedille) point(x + 1, y + 6, v * .8f, or)
                 x += lettre.large + 1
             }

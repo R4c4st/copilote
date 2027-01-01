@@ -360,7 +360,7 @@ class Scene(private val hasard: () -> Float = { Random.nextFloat() }) {
             val k = (((if (calme) .3 else temps * .22) + q / 3.0) % 1).toFloat()
             val n = ((if (q == 1) 3 else if (k > .4f) 4 else 3) * z).roundToInt()
             val x = (cx + (2 + k * 5 + sin(k * 7 + q)) * z).roundToInt()
-            val y = (cy - (7 + k * 10) * z).roundToInt()
+            val y = (cy - (7 + k * 5) * z).roundToInt()
             val l = sin(k * PI.toFloat()) * .6f * doux
             for (i in 0 until n) {
                 p.point(x + i, y, l)
