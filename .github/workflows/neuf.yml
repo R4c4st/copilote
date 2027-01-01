@@ -109,11 +109,14 @@ jobs:
       - name: Versions release d'essai
         run: |
           set -o pipefail
-          signer() {
-            "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" sign --ks ~/.android/debug.keystore \
-              --ks-pass pass:android --key-pass pass:android --out "$2" "$1"
-          }
           mkdir -p essai
+          # Une clé jetable, fabriquée ici et perdue avec la machine.
+          keytool -genkeypair -keystore essai/essai.jks -alias essai -keyalg RSA -keysize 2048 -validity 2 \
+            -dname CN=essai -storepass android -keypass android
+          signer() {
+            "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" sign --ks essai/essai.jks \
+              --ks-pass pass:android --key-pass pass:android --out "$2" "$1" 2>&1 | tee -a journal.log
+          }
           gradle --console=plain :appli:assembleRelease -Pemulateur -Pminifier 2>&1 | tee -a journal.log
           grep -E "^fr\.rc4st\.voix\.Natif" appli/build/outputs/mapping/release/mapping.txt | sed 's/^/MESURE R8 /' | tee -a journal.log
           signer appli/build/outputs/apk/release/*.apk essai/minifiee.apk
