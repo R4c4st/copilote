@@ -1,0 +1,18 @@
+name: Extraits de voix
+on:
+  push:
+    branches: [neuf-voix]
+    paths: ['voix.sh']
+permissions:
+  contents: write
+jobs:
+  extraits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rm -f resultat.txt *.mp3
+          bash voix.sh > resultat.txt 2>&1 || true
+          git config user.name actions; git config user.email actions@users.noreply.github.com
+          git add -A; git commit -qm "extraits"; git push -q
