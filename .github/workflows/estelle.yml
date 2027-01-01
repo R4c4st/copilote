@@ -1,5 +1,7 @@
 name: estelle
 
+# La voix locale (`voix-locale/`) : rien n'est publié ni signé ; les comptes rendus vont sur la
+# branche neuf-estelle-journal.
 on:
   push:
     branches: [neuf-estelle]
@@ -9,12 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  AMONT: 04646ed0edc57442c3b5bb1d3465c4b8e9e31d17
 
 jobs:
-  essai:
+  # Sur un processeur arm64 : la voix, ses mesures, et la comparaison avec la référence PyTorch.
+  arm64:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,67 +28,152 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Référence PyTorch, port Rust de Kyutai, export ONNX
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Bibliothèque (avec et sans les instructions dotprod)
         run: |
           set -o pipefail
           {
-            nproc; lscpu | head -30
+            sh voix-locale/natif/construire.sh hote
+            cd voix-locale/natif
+            RUSTFLAGS="-C target-feature=+dotprod" CARGO_TARGET_DIR=target-dotprod cargo build --release --locked
+          } 2>&1 | tee -a journal.log
+      - name: Référence PyTorch et fichiers officiels
+        run: |
+          set -o pipefail
+          {
+            lscpu | grep -E "Model name|^CPU\(s\)"
             pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-            pip install -q pocket-tts==4.0.1 tokenizers==0.23.3
-            python voix-locale/outils/reference.py voix-locale/outils/phrases.txt /tmp/son || echo "MESURE reference en échec"
-            hf() { python -c 'import sys;from huggingface_hub import hf_hub_download as h;print(h(sys.argv[1],sys.argv[2],revision=sys.argv[3]))' "$@"; }
-            D=kyutai/pocket-tts-without-voice-cloning
-            poids=$(hf $D languages/french/model.safetensors 1e08e6a23401048648a9fdcfde2f89348215c2a7)
-            jetons=$(hf $D languages/french/tokenizer.json 8843db76457a91db32077edf8dfcd1c0e3e755fd)
-            for r in a7056f505a4a8ca72d8b5fb1440071d6f1a35739 0fc18535ef60b43603130f82832a2b6dbbe6b04b; do
-              v=$(hf $D languages/french/embeddings/estelle.safetensors $r); sha256sum "$v"; stat -Lc "%s %n" "$v"
-              [ -n "$voix" ] || voix=$v
-            done
-            sha256sum "$poids" "$jetons"; stat -Lc "%s %n" "$poids" "$jetons"
-
-            git clone -q https://github.com/kyutai-labs/pocket-tts /tmp/amont
-            git -C /tmp/amont checkout -q 04646ed0edc57442c3b5bb1d3465c4b8e9e31d17
-            python - "$poids" "$jetons" <<'FIN'
-          import re, sys
-          y = open("/tmp/amont/pocket_tts/config/french.yaml").read()
-          y = re.sub(r"(?m)^weights_path.*$", "weights_path: " + sys.argv[1], y, count=1)
-          y = re.sub(r"(?m)^weights_path_without.*\n", "", y)
-          y = re.sub(r"(?m)^    tokenizer_path:.*$", "    tokenizer_path: " + sys.argv[2], y)
-          open("/tmp/french.yaml", "w").write(y)
+            pip install -q pocket-tts==4.0.1 tokenizers==0.23.3 faster-whisper
+            python voix-locale/outils/reference.py voix-locale/outils/phrases.txt /tmp/son
+            python voix-locale/outils/reference.py voix-locale/outils/phrases.txt /tmp/son 0
+            python - <<'FIN'
+          import re, shutil, os
+          from huggingface_hub import hf_hub_download
+          source = open("voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt").read()
+          fichiers = re.findall(r'"\$DEPOT/([0-9a-f]{40})/([^"]+)"', source)
+          noms = ["model.safetensors", "tokenizer.json", "estelle.safetensors"]
+          os.makedirs("/tmp/modele", exist_ok=True)
+          for nom, (revision, chemin) in zip(noms, fichiers):
+              shutil.copy(hf_hub_download("kyutai/pocket-tts-without-voice-cloning", chemin, revision=revision), "/tmp/modele/" + nom)
           FIN
-            (cd /tmp/amont/rust && cargo build --release -q)
-            b=/tmp/amont/rust/target/release/pocket-tts
-            for q in --no-quantize --quantize; do
-              for fils in 1 2 4; do
-                n=0
-                while read -r p; do
-                  n=$((n+1))
-                  RAYON_NUM_THREADS=$fils /usr/bin/time -f "MESURE rust $q fils=$fils phrase=$n mur=%es memoire=%MKo" \
-                    $b generate --config /tmp/french.yaml --voice "$voix" $q --text "$p" --output-path /tmp/son/rust$q-$n.wav 2>&1 |
-                    grep -E "MESURE|Generated|step time|rror" | sed "s/^/MESURE rust $q fils=$fils phrase=$n | /"
-                done < voix-locale/outils/phrases.txt
-              done
-            done
-            python -c 'import glob,scipy.io.wavfile as w
-          for f in sorted(glob.glob("/tmp/son/rust*.wav")):
-              r,s=w.read(f); print("MESURE duree", f, round(len(s)/r,2))'
-
-            python -c 'from huggingface_hub import snapshot_download as s; print(s("Vincweb/pocket-tts-french-onnx", local_dir="/tmp/onnx"))'
-            (cd /tmp/onnx; find . -type f -not -path "./.cache/*" | xargs stat -c "%s %n"; cat manifest.json)
-            python -c 'from huggingface_hub import HfApi; print("revision onnx", HfApi().model_info("Vincweb/pocket-tts-french-onnx").sha)'
-          } 2>&1 | tee /tmp/journal.log
-          mkdir -p /tmp/export && cp -r /tmp/onnx/export /tmp/onnx/manifest.json /tmp/onnx/README.md /tmp/export/ || true
-      - name: Journal
+            for f in $(sed -n 's/.*"\(https[^"]*\|\$DEPOT[^"]*\)",$/\1/p' voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt); do
+              u=${f/\$DEPOT/https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve}
+              curl -sIL "$u" | tr -d '\r' | grep -i '^location:' | sed -E 's|^[Ll]ocation: (https://[^/]+)?.*|HOTE redirection \1|'
+            done | sort | uniq -c
+            python voix-locale/outils/jetons_reference.py voix-locale/outils/phrases30.txt /tmp/modele/tokenizer.json /tmp/son/jetons.tsv
+          } 2>&1 | tee -a journal.log
+      - name: Tests JVM et essai réel
+        env:
+          VOIX_MODELE: /tmp/modele
+          VOIX_SORTIE: /tmp/son
+          VOIX_PHRASES: ${{ github.workspace }}/voix-locale/outils/phrases.txt
+        run: |
+          set -o pipefail
+          banc() { gradle --console=plain -q -p voix-locale/outils/banc test "$@" 2>&1 | tee -a journal.log; }
+          banc
+          VOIX_INT8=0 banc --tests '*EssaiReelTest'
+          dot=$PWD/voix-locale/natif/target-dotprod/release
+          mkdir -p /tmp/dot
+          VOIX_LIB=$dot VOIX_NOM=dotprod-int8 VOIX_SORTIE=/tmp/dot banc --tests '*EssaiReelTest'
+          grep -h "<testsuite " voix-locale/outils/banc/build/test-results/test/*.xml | sed 's/ timestamp=.*//' | tee -a journal.log
+      - name: Comparaison (transcription, écart, timbre)
+        run: |
+          set -o pipefail
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          python voix-locale/outils/comparer.py /tmp/son voix-locale/outils/phrases.txt /tmp/rapport 2>&1 | tee -a journal.log
+      - uses: actions/upload-artifact@v4
         if: always()
+        with:
+          name: arm64
+          path: |
+            journal.log
+            /tmp/rapport
+          if-no-files-found: ignore
+
+  # Le module Android : assemblages, tests, lint, puis le moteur et le lecteur sur émulateur.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Bibliothèques arm64 et x86_64, assemblages, tests, lint
+        run: |
+          set -o pipefail
+          {
+            rustup target add aarch64-linux-android x86_64-linux-android
+            cargo install --quiet --locked cargo-ndk
+            export ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}
+            sh voix-locale/natif/construire.sh tout
+            gradle --console=plain --continue :voix-locale:assembleDebug :voix-locale:assembleRelease \
+              :voix-locale:testDebugUnitTest :voix-locale:lintDebug
+            echo "MESURE tailles des bibliothèques :"
+            stat -c "MESURE %s %n" voix-locale/src/*/jniLibs/*/*.so
+            echo "MESURE contenu de l'AAR publié :"
+            unzip -l voix-locale/build/outputs/aar/voix-locale-release.aar | grep -E "\.so|classes" | sed 's/^/MESURE /'
+          } 2>&1 | tee -a journal.log
+      - name: Accès à la virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Émulateur (téléchargement, moteur et AudioTrack réels)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sh voix-locale/outils/emulateur.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: journal.log
+
+  journal:
+    needs: [arm64, android]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: recu
+      - name: Journal sur la branche neuf-estelle-journal
         env:
           JETON: ${{ github.token }}
-          STATUT: ${{ job.status }}
+          ARM: ${{ needs.arm64.result }}
+          ANDROID: ${{ needs.android.result }}
         run: |
           d=$(mktemp -d)
-          echo "$STATUT $GITHUB_SHA" > "$d/status.txt"
-          cp /tmp/journal.log "$d/" || true
-          cp -r /tmp/export "$d/" || true
-          cp /tmp/son/*.wav "$d/" || true
+          echo "arm64=$ARM android=$ANDROID $GITHUB_SHA" > "$d/status.txt"
+          for j in arm64 android; do
+            f=$(find recu/$j -name journal.log 2>/dev/null | head -1)
+            [ -n "$f" ] || continue
+            grep -nE "^e: |error(\[E[0-9]+\])?:|Error:|FAILED|What went wrong|Exception|^KO |MESURE|HOTE|testsuite" -A3 "$f" | head -400 > "$d/$j-erreurs.txt" || true
+            tail -250 "$f" > "$d/$j-fin.txt"
+          done
+          cp -r recu/arm64/tmp/rapport "$d/rapport" 2>/dev/null || find recu/arm64 -name '*.mp3' -o -name rapport.md | while read -r f; do mkdir -p "$d/rapport"; cp "$f" "$d/rapport/"; done
           cd "$d"
           git init -q -b neuf-estelle-journal
           git config user.name actions

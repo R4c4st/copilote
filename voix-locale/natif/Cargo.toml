@@ -1,0 +1,29 @@
+[package]
+name = "voixlocale"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Le modèle : la même version que celle du port Rust de Kyutai (dossier `rust/` de pocket-tts).
+ptts = { git = "https://github.com/gabrieldemarmiesse/xn-ptts", rev = "7efa26973f81bba42cf2ace8da2c1eb9b605d54d", default-features = false, features = ["hf", "audio"] }
+xn = "0.2.11"
+anyhow = "1"
+half = "2"
+jni = "0.21"
+log = "0.4"
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
+rand_distr = "0.5"
+safetensors = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+tokenizers = { version = "0.23.1", default-features = false, features = ["fancy-regex"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

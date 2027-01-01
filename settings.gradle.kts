@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "assistant"
-include(":prise", ":cerveau", ":observation", ":executeurs", ":appli")
+include(":prise", ":cerveau", ":observation", ":executeurs", ":appli", ":voix-locale")
