@@ -72,19 +72,15 @@ class CapturesTest {
         dicteePossible = true,
     )
 
-    private fun capturer(nom: String, police: Float = 1f, themes: List<Boolean> = listOf(false, true), vue: @Composable () -> Unit) {
-        var sombre = androidx.compose.runtime.mutableStateOf(themes.first())
+    private fun capturer(nom: String, police: Float = 1f, vue: @Composable () -> Unit) {
         regle.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, police)) {
-                Theme(sombre.value) { vue() }
+                Theme { vue() }
             }
         }
-        for (s in themes) {
-            sombre.value = s
-            regle.waitForIdle()
-            regle.onRoot().captureRoboImage("build/captures/$nom-${if (s) "sombre" else "clair"}.png")
-        }
+        regle.waitForIdle()
+        regle.onRoot().captureRoboImage("build/captures/$nom.png")
     }
 
     private fun ecran(nom: String, etat: EtatUi, police: Float = 1f) =
@@ -141,7 +137,10 @@ class CapturesTest {
     @Test
     fun reglages() = ecran(
         "reglages",
-        plein.copy(ecran = Ecran.Reglages, version = "0.2", sensCoupes = listOf(SensCoupe("rythme", "Ton rythme"))),
+        plein.copy(
+            ecran = Ecran.Reglages, version = "0.2", sensCoupes = listOf(SensCoupe("rythme", "Ton rythme")),
+            groupesOuverts = setOf("securite", "sens", "voix"),
+        ),
     )
 
     @Test
@@ -152,7 +151,7 @@ class CapturesTest {
 
     private val reglee = InfoSauvegarde(configuree = true, derniere = CerveauDemo.maintenant - 3_600_000L)
     private val apercu = Apercu(CerveauDemo.maintenant - 86_400_000L, 7, 31, donneesPresentes = true, abimees = false)
-    private val reglages = plein.copy(ecran = Ecran.Reglages, version = "0.2")
+    private val reglages = plein.copy(ecran = Ecran.Reglages, version = "0.2", groupesOuverts = setOf("sauvegarde"))
 
     @Test
     fun accueilInvitation() = ecran("accueil-invitation", plein.copy(sauvegarde = InfoSauvegarde(invitation = true)))
@@ -244,7 +243,7 @@ class CapturesTest {
     )
 
     private fun agenda(nom: String, etat: EtatUi, police: Float = 1f) =
-        ecran(nom, etat.copy(ecran = Ecran.Reglages, version = "0.3"), police)
+        ecran(nom, etat.copy(ecran = Ecran.Reglages, version = "0.3", groupesOuverts = setOf("agenda")), police)
 
     @Test
     fun agendaDebranche() = agenda("agenda-debranche", plein)
@@ -377,7 +376,7 @@ class CapturesTest {
     }
 
     @Test
-    fun maisonCarte() = ecran("maison-carte", avecMaison.copy(ecran = Ecran.Reglages, version = "0.4"))
+    fun maisonCarte() = ecran("maison-carte", avecMaison.copy(ecran = Ecran.Reglages, version = "0.4", groupesOuverts = setOf("maison")))
 
     @Test
     fun maisonDemande() = ecran(

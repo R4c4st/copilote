@@ -125,7 +125,6 @@ private fun Message(a: Attente, etat: EtatUi, gestes: Gestes) {
 fun CarteObservation(etat: EtatUi, gestes: Gestes) {
     val r = etat.observation
     Carte {
-        Titre("Messages et colis")
         Discret(
             when {
                 r.notifications && r.sms -> "Je lis les notifications choisies et les SMS."

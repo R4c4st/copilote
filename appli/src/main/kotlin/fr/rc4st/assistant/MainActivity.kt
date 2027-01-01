@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +31,7 @@ import android.speech.RecognizerIntent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.lifecycleScope
 import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
+import fr.rc4st.assistant.ecoute.reconnaissanceDisponible
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.observation.Attente
 import fr.rc4st.assistant.observation.ColisVu
@@ -121,12 +124,13 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         onBackPressedDispatcher.addCallback(this, retourArriere)
         setContent {
             Theme {
                 val etat = modele.etat
-                retourArriere.isEnabled = !etat.verrouille && (etat.panneau != null || etat.ecran != Ecran.Accueil)
+                retourArriere.isEnabled =
+                    !etat.verrouille && (etat.ecoute != null || etat.panneau != null || etat.ecran != Ecran.Accueil)
                 // L'heure avance même sans geste.
                 LaunchedEffect(etat.verrouille) {
                     while (!etat.verrouille) {
@@ -141,7 +145,7 @@ class MainActivity : ComponentActivity(), Gestes {
                         choisirDestination()
                     }
                 }
-                Racine(etat, this)
+                Racine(etat, this, niveau = { modele.niveauVoix })
             }
         }
     }
@@ -171,6 +175,8 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onStop() {
         super.onStop()
+        // Jamais d'écoute sans l'écran.
+        modele.arreterEcoute(garder = true)
         observateur?.let(contentResolver::unregisterContentObserver)
         observateur = null
         if (!isChangingConfigurations) appli.quitteA = SystemClock.elapsedRealtime()
@@ -262,6 +268,33 @@ class MainActivity : ComponentActivity(), Gestes {
         runCatching { dictee.launch(intentionDictee()) }
     }
 
+    private val permissionMicro = registerForActivityResult(ActivityResultContracts.RequestPermission()) { accordee ->
+        if (accordee) ouvrirMicro() else sansMicro()
+    }
+
+    private fun ouvrirMicro() = modele.ecouter(::demanderNotifications, ::sansMicro)
+
+    /** Sans micro à nous : la dictée du système, sinon le clavier. */
+    private fun sansMicro() {
+        if (modele.etat.dicteePossible) dicter() else ecrire()
+    }
+
+    override fun parler() {
+        when {
+            !reconnaissanceDisponible(this) -> sansMicro()
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> ouvrirMicro()
+            else -> permissionMicro.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    override fun validerEcoute() = modele.validerEcoute()
+
+    override fun annulerEcoute() = modele.arreterEcoute(garder = false)
+
+    override fun basculerGroupe(cle: String) = modele.basculerGroupe(cle)
+
+    override fun glisser(chose: Chose, fait: Boolean) = modele.glisser(chose, fait)
+
     /** Au premier rappel seulement. */
     private fun demanderNotifications() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -290,7 +323,12 @@ class MainActivity : ComponentActivity(), Gestes {
         }.show()
     }
 
-    override fun retour() = modele.changer {
+    override fun retour() {
+        if (modele.etat.ecoute != null) return annulerEcoute()
+        reculer()
+    }
+
+    private fun reculer() = modele.changer {
         val ecran = it.ecran
         when {
             it.panneau != null -> it.copy(panneau = null)
@@ -300,6 +338,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran is Ecran.ReglagesMaison -> it.copy(ecran = Ecran.Reglages, oubliMaison = false, refusMaison = null)
             ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
+            ecran == Ecran.Reglages || ecran == Ecran.Maison -> it.copy(ecran = Ecran.LesFlux)
             else -> it.copy(ecran = Ecran.Accueil)
         }
     }

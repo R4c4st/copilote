@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,7 +61,6 @@ import kotlinx.coroutines.delay
 fun CarteMaison(etat: EtatUi, gestes: Gestes) {
     val n = etat.maison.permis.size
     Carte {
-        Titre("Maison")
         Discret(
             when {
                 !etat.maison.branchee -> "Home Assistant, en HTTPS. Sans lui, tout le reste marche."
@@ -410,13 +411,20 @@ private fun Coche(a: Appareil, nom: String, piece: String?, coche: Boolean, gest
 
 @Composable
 fun DemandeMaison(panneau: Panneau.Demande, gestes: Gestes) {
-    Discret(panneau.phrase)
-    Text(panneau.message, style = style(19))
-    panneau.choix.forEach { c ->
-        Bouton(c.libelle, Modifier.fillMaxWidth(), Genre.PLEIN) { gestes.agirMaison(c.geste, panneau.phrase) }
+    // La question en grand, les choix dessous.
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("« ${panneau.phrase} »", style = style(25, FontWeight.Medium), textAlign = TextAlign.Center)
+        Discret(panneau.message, taille = 17)
+        panneau.choix.forEach { c ->
+            Bouton(c.libelle, Modifier.fillMaxWidth()) { gestes.agirMaison(c.geste, panneau.phrase) }
+        }
+        Bouton("Noter", Modifier.fillMaxWidth(), Genre.PLEIN) { gestes.noterQuandMeme(panneau.phrase) }
+        BoutonTexte("Ne rien faire", action = gestes::fermerPanneau)
     }
-    Bouton("Noter", Modifier.fillMaxWidth()) { gestes.noterQuandMeme(panneau.phrase) }
-    BoutonTexte("Ne rien faire", action = gestes::fermerPanneau)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

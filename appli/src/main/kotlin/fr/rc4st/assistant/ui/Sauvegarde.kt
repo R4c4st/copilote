@@ -71,7 +71,6 @@ fun CarteSauvegarde(etat: EtatUi, gestes: Gestes) {
     val accent = LocalTeintes.current.accent
     var confirmer by remember { mutableStateOf(false) }
     Carte {
-        Titre("Sauvegarde")
         if (s.configuree) {
             Discret(s.derniere?.let { "Dernière réussie le ${dateLisible(it, etat.zone)}" } ?: "Pas encore de sauvegarde.")
         } else {

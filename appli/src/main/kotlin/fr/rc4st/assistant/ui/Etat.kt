@@ -1,6 +1,7 @@
 package fr.rc4st.assistant.ui
 
 import fr.rc4st.assistant.agenda.EtatAgenda
+import fr.rc4st.assistant.ecoute.VueEcoute
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.maison.CompteRendu
@@ -105,6 +106,8 @@ sealed interface Panneau {
 data class Bandeau(
     val message: String,
     val annuler: String? = null,
+    /** Avec [annuler] : annuler un report, c'est remettre cette date. */
+    val retablir: Long? = null,
     /** Un compte rendu de la maison : à expliquer, ou à défaire. */
     val pourquoi: String? = null,
     val defaire: String? = null,
@@ -151,6 +154,13 @@ data class EtatUi(
     val alerteSource: String? = null,
     /** On demande de confirmer « Tout oublier des messages ». */
     val oubliMessages: Boolean = false,
+    /** Le micro est ouvert, ou ce qu'il a entendu se range. */
+    val ecoute: VueEcoute? = null,
+    val voixSurAppareil: Boolean = true,
+    /** Les rubriques dépliées des réglages. */
+    val groupesOuverts: Set<String> = emptySet(),
+    /** Une demande à la maison est en cours. */
+    val occupe: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -231,4 +241,10 @@ interface Gestes {
     fun ouvrirMessage(attente: Attente) {}
     fun clore(attente: Attente) {}
     fun noterMessage(attente: Attente) {}
+    fun parler() {}
+    fun validerEcoute() {}
+    fun annulerEcoute() {}
+    fun basculerGroupe(cle: String) {}
+    /** Glisser une ligne : [fait], sinon demain. */
+    fun glisser(chose: Chose, fait: Boolean) {}
 }

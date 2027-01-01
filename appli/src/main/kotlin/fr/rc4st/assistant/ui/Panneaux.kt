@@ -48,6 +48,35 @@ import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.prise.commandeHorloge
 import fr.rc4st.assistant.prise.comprendreMaison
 
+@Composable
+fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
+    when (panneau) {
+        is Panneau.Saisie -> Saisie(etat, panneau, gestes)
+        is Panneau.Colis -> PanneauColis(panneau.colis, etat, gestes)
+        is Panneau.Notee -> Notee(etat, panneau, gestes)
+        is Panneau.UneChose -> UneChose(etat, panneau, gestes)
+        is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
+        is Panneau.Demande -> DemandeMaison(panneau, gestes)
+        is Panneau.Maison -> CompteMaison(panneau.compte, gestes)
+    }
+}
+
+/** Sur l'accueil, ces cartes se posent sous la constellation au lieu de la couvrir. */
+fun EtatUi.poseEnBas() =
+    ecran == Ecran.Accueil && (panneau is Panneau.UneChose || panneau is Panneau.Notee || panneau is Panneau.Demande)
+
+@Composable
+fun CarteEnBas(etat: EtatUi, gestes: Gestes, modifier: Modifier = Modifier) {
+    val panneau = etat.panneau ?: return
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ContenuPanneau(etat, panneau, gestes)
+    }
+}
+
 /** Une feuille posée en bas, au-dessus du clavier. Toucher à côté la ferme. */
 @Composable
 fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
@@ -56,7 +85,7 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (t.sombre) 0.55f else 0.25f))
+            .background(Color.Black.copy(alpha = .6f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = gestes::fermerPanneau)
             .semantics { contentDescription = "Fermer" },
         contentAlignment = Alignment.BottomCenter,
@@ -65,7 +94,7 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
             Modifier
                 .fillMaxWidth()
                 .clip(forme)
-                .background(t.carte)
+                .background(t.creux)
                 .border(1.dp, t.bord, forme)
                 // La feuille absorbe les touches pour ne pas se fermer toute seule.
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
@@ -74,15 +103,7 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            when (panneau) {
-                is Panneau.Saisie -> Saisie(etat, panneau, gestes)
-                is Panneau.Colis -> PanneauColis(panneau.colis, etat, gestes)
-                is Panneau.Notee -> Notee(etat, panneau, gestes)
-                is Panneau.UneChose -> UneChose(etat, panneau, gestes)
-                is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
-                is Panneau.Demande -> DemandeMaison(panneau, gestes)
-                is Panneau.Maison -> CompteMaison(panneau.compte, gestes)
-            }
+            ContenuPanneau(etat, panneau, gestes)
         }
     }
 }

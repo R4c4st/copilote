@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Seulement dans la version de mise au point : des écrans à données inventées, pour l'émulateur. -->
+        <activity android:name=".demo.DemoActivity" android:exported="true" />
+    </application>
+</manifest>

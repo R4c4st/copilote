@@ -2,6 +2,11 @@ package fr.rc4st.assistant.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,23 +38,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Question
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false, messagesOuverts: Boolean = false) {
     val flux = etat.flux
     Box(Modifier.fillMaxSize()) {
-        Fond(reseau = true)
+        Fond()
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Box(Modifier.padding(start = 20.dp, top = 8.dp)) { LienRetour("Accueil", gestes::retour) }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LienRetour("Accueil", gestes::retour)
+                Spacer(Modifier.weight(1f))
+                if (etat.maison.branchee) BoutonTexte("Maison", action = gestes::ouvrirMaison)
+                BoutonTexte("Réglages", action = gestes::ouvrirReglages)
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -55,6 +78,10 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false, mes
                     .padding(horizontal = 28.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(34.dp),
             ) {
+                Text("Ma journée", Modifier.semantics { heading() }, style = style(28))
+                etat.alerteSource?.let {
+                    BoutonTexte("$it Voir", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirObservation)
+                }
                 if (flux.aTrancher.isNotEmpty()) ATrancher(flux.aTrancher + flux.autresATrancher, gestes)
                 val rdv = duJour(etat.rdv, etat.maintenant, etat.zone)
                 if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || rdv.isNotEmpty() ||
@@ -138,6 +165,7 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
     var plusTard by rememberSaveable { mutableStateOf(plusTardOuvert) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Titre("Ce qui avance")
+        if (!avance.vide) Discret("Glisse à droite : fait. À gauche : demain.", taille = 13)
         if (etat.vue.colis.isNotEmpty()) {
             Groupe("Colis à retirer")
             etat.vue.colis.forEach { LigneColis(it, etat, gestes) }
@@ -199,24 +227,72 @@ private fun Ligne(chose: Chose, etat: EtatUi, gestes: Gestes, prochaine: Boolean
         chose.faite -> "fait"
         else -> chose.prevue?.let { quandCourt(it, etat.maintenant, etat.zone) }.orEmpty()
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(enabled = !chose.faite, role = Role.Button) { gestes.choisir(chose) },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Point(
-            when {
-                chose.faite -> t.ambre
-                prochaine -> t.accent
-                else -> null
-            },
-            Modifier.semantics { contentDescription = if (chose.faite) "Faite" else "À faire" },
-        )
-        Text(chose.titre, Modifier.weight(1f).padding(vertical = 6.dp), style = style(16))
-        Discret(quand)
+    Glisse(chose, gestes) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(enabled = !chose.faite, role = Role.Button) { gestes.choisir(chose) }
+                // Les mêmes gestes sans glisser, pour TalkBack.
+                .semantics {
+                    if (!chose.faite) {
+                        customActions = buildList {
+                            add(CustomAccessibilityAction("Fait") { gestes.glisser(chose, true); true })
+                            if (chose.prevue != null) {
+                                add(CustomAccessibilityAction("Reporter à demain") { gestes.glisser(chose, false); true })
+                            }
+                        }
+                    }
+                },
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Point(
+                when {
+                    chose.faite -> t.ambre
+                    prochaine -> t.accent
+                    else -> null
+                },
+                Modifier.semantics { contentDescription = if (chose.faite) "Faite" else "À faire" },
+            )
+            Text(chose.titre, Modifier.weight(1f).padding(vertical = 6.dp), style = style(16))
+            Discret(quand)
+        }
+    }
+}
+
+/** Glisser à droite : fait. À gauche : demain, seulement pour une chose datée (le report doit pouvoir s'annuler). */
+@Composable
+private fun Glisse(chose: Chose, gestes: Gestes, contenu: @Composable () -> Unit) {
+    val t = LocalTeintes.current
+    var decalage by remember(chose.id) { mutableFloatStateOf(0f) }
+    val seuil = with(LocalDensity.current) { 90.dp.toPx() }
+    val actuelle by rememberUpdatedState(chose)
+    Box(Modifier.fillMaxWidth().testTag("glisse:${chose.id}"), contentAlignment = Alignment.CenterStart) {
+        if (decalage != 0f) {
+            Text(
+                if (decalage > 0) "Fait" else "Demain",
+                Modifier.align(if (decalage > 0) Alignment.CenterStart else Alignment.CenterEnd),
+                style = style(15, FontWeight.Medium, if (decalage > 0) t.accent else t.ambre),
+            )
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(decalage.roundToInt(), 0) }
+                .draggable(
+                    rememberDraggableState { d ->
+                        val gauche = if (actuelle.prevue != null) -2 * seuil else 0f
+                        decalage = (decalage + d).coerceIn(gauche, 2 * seuil)
+                    },
+                    Orientation.Horizontal,
+                    enabled = !chose.faite,
+                    onDragStopped = {
+                        val fin = decalage
+                        decalage = 0f
+                        if (abs(fin) >= seuil) gestes.glisser(actuelle, fin > 0)
+                    },
+                ),
+        ) { contenu() }
     }
 }
 

@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
+fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true, niveau: () -> Float = { 0f }) {
     Box(Modifier.fillMaxSize()) {
         val restaure = etat.ecran !== etat.ecran.origine()
         when {
@@ -28,7 +28,7 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
             !etat.pret -> Fond()
             else -> {
                 when (val e = etat.ecran) {
-                    Ecran.Accueil -> Accueil(etat, gestes, anime)
+                    Ecran.Accueil -> Accueil(etat, gestes, anime, niveau)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
                     Ecran.Observation -> ReglagesObservation(etat, gestes)
@@ -39,15 +39,18 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     // Traités plus haut.
                     is Ecran.Phrase, is Ecran.Resume, is Ecran.Refus -> {}
                 }
-                etat.panneau?.let { Feuille(etat, it, gestes) }
-                etat.bandeau?.let { Barre(it, gestes, Modifier.align(Alignment.BottomCenter)) }
+                if (!etat.poseEnBas()) etat.panneau?.let { Feuille(etat, it, gestes) }
+                // Sur l'accueil, le bandeau prend place au-dessus de la barre du bas.
+                if (etat.ecran != Ecran.Accueil) {
+                    etat.bandeau?.let { Barre(it, gestes, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier) {
+fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier) {
     val t = LocalTeintes.current
     val forme = RoundedCornerShape(24.dp)
     val boutons = bandeau.pourquoi != null || bandeau.defaire != null
@@ -55,11 +58,10 @@ private fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier) {
         // Le message au-dessus, les boutons dessous : rien ne s'écrase en grand texte.
         Column(
             modifier
-                .safeDrawingPadding()
                 .padding(16.dp)
                 .fillMaxWidth()
                 .background(t.carte, forme)
-                .border(1.dp, t.discret, forme)
+                .border(1.dp, t.bord, forme)
                 .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Text(bandeau.message, Modifier.padding(top = 12.dp, end = 12.dp), style = style(15))
@@ -70,11 +72,10 @@ private fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier) {
         }
     } else Row(
         modifier
-            .safeDrawingPadding()
             .padding(16.dp)
             .fillMaxWidth()
             .background(t.carte, forme)
-            .border(1.dp, t.discret, forme)
+            .border(1.dp, t.bord, forme)
             .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

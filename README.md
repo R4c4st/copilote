@@ -1,9 +1,26 @@
-# Assistant (nom provisoire)
+# Alma
 
 Assistant personnel Android, en français : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
 Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
 commande la maison (Home Assistant), et peut lire messages et SMS pour montrer les colis à retirer et les messages
 sans réponse. Le seul réseau est celui de la maison saisie dans les réglages ; rien des messages n'y passe.
+
+## L'accueil
+
+La phrase du moment, la constellation, au plus six étoiles dorées (choses et rendez-vous utiles du jour), puis
+« Écrire », le micro et « Ma journée ». Toucher la constellation, c'est parler. « Ma journée » montre tout ; glisser
+une ligne à droite la marque faite, à gauche la reporte à demain (choses datées seulement, pour pouvoir annuler).
+Réglages et Maison s'ouvrent de là.
+
+Le visuel (`appli/.../rendu/`) est en OpenGL ES 3.0 : le « Mélange » du prototype (84 neurones, 36 000 grains, graine
+fixe). Le dosage entre constellation et poussière se règle dans la seule fonction `dose()` de `Scene.kt`. Image fixe en
+économie d'énergie ou animations coupées ; dessin simple si OpenGL manque.
+
+L'écoute (`appli/.../ecoute/`) n'ouvre le micro qu'après un toucher, le ferme dès que l'écran se cache, et attend
+six secondes de silence. Sans reconnaissance sur l'appareil, le service vocal du téléphone est utilisé (dit dans
+Réglages › Voix).
+
+`appli/emulateur.sh` lance la version de mise au point (données inventées) sur un émulateur et en tire des captures.
 
 ## Modules
 

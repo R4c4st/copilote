@@ -1,6 +1,5 @@
 package fr.rc4st.assistant.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,8 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,10 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,17 +63,17 @@ fun Bouton(libelle: String, modifier: Modifier = Modifier, genre: Genre = Genre.
     val plein = genre == Genre.PLEIN
     Box(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 52.dp)
             .clip(Pilule)
-            .background(if (plein) t.texte else Color.Transparent)
-            .border(1.dp, if (plein) t.texte else t.discret, Pilule)
+            .background(if (plein) t.clair else t.carte)
+            .border(1.dp, if (plein) t.clair else t.bord, Pilule)
             .clickable(role = Role.Button, onClick = action)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             libelle,
-            style = style(15, FontWeight.Normal, if (plein) t.creux else t.texte),
+            style = style(15, FontWeight.Normal, if (plein) t.surClair else t.texte),
             textAlign = TextAlign.Center,
         )
     }
@@ -99,21 +99,47 @@ fun BoutonTexte(
     }
 }
 
+/** Dans un groupe des réglages, le groupe fait déjà le cadre. */
+val LocalDansGroupe = compositionLocalOf { false }
+
 @Composable
 fun Carte(modifier: Modifier = Modifier, contenu: @Composable ColumnScope.() -> Unit) {
     val t = LocalTeintes.current
     val forme = RoundedCornerShape(24.dp)
-    val ombre = Color(0xFF145C65).copy(alpha = 0.35f)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .shadow(8.dp, forme, ambientColor = ombre, spotColor = ombre)
-            .background(t.carte, forme)
-            .border(BorderStroke(1.dp, t.bord), forme)
-            .padding(PaddingValues(20.dp)),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        content = contenu,
-    )
+    val cadre = if (LocalDansGroupe.current) Modifier else {
+        Modifier.background(t.carte, forme).border(1.dp, t.bord, forme).padding(20.dp)
+    }
+    Column(modifier.fillMaxWidth().then(cadre), verticalArrangement = Arrangement.spacedBy(16.dp), content = contenu)
+}
+
+/** Une rubrique repliable des réglages. */
+@Composable
+fun Groupe(titre: String, resume: String?, ouvert: Boolean, basculer: () -> Unit, contenu: @Composable () -> Unit) {
+    val t = LocalTeintes.current
+    val forme = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().background(t.carte, forme).border(1.dp, t.bord, forme)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clip(forme)
+                .clickable(role = Role.Button, onClickLabel = if (ouvert) "Replier" else "Déplier", onClick = basculer)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Titre(titre)
+                if (resume != null && !ouvert) Discret(resume, taille = 13)
+            }
+            Chevron(if (ouvert) Sens.HAUT else Sens.BAS)
+        }
+        if (ouvert) {
+            CompositionLocalProvider(LocalDansGroupe provides true) {
+                Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { contenu() }
+            }
+        }
+    }
 }
 
 enum class Sens { GAUCHE, HAUT, BAS }
@@ -153,12 +179,18 @@ fun LienRetour(libelle: String, action: () -> Unit) {
     }
 }
 
-/** Point plein (ambre ou accent) ou évidé. */
+/** Point plein (ambre ou accent) ou évidé, avec une lueur quand il est plein. */
 @Composable
 fun Point(plein: Color?, modifier: Modifier = Modifier) {
     val bord = LocalTeintes.current.discret
     Canvas(modifier.size(16.dp)) {
         val u = size.width / 16f
-        if (plein != null) drawCircle(plein, 4.5f * u) else drawCircle(bord, 4f * u, style = Stroke(1.4f * u))
+        if (plein != null) {
+            drawCircle(plein.copy(alpha = .22f), 8f * u)
+            drawCircle(plein, 4.5f * u)
+        } else drawCircle(bord, 4f * u, style = Stroke(1.4f * u))
     }
 }
+
+@Composable
+fun Fond(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(LocalTeintes.current.degrade))

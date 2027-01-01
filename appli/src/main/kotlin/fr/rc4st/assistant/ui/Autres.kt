@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -26,42 +28,53 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
     Box(Modifier.fillMaxSize()) {
         Fond()
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Box(Modifier.padding(start = 20.dp, top = 8.dp)) { LienRetour("Accueil", gestes::retour) }
+            Box(Modifier.padding(start = 20.dp, top = 8.dp)) { LienRetour("Ma journée", gestes::retour) }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(28.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Carte {
-                    val actif = etat.verrouActif && etat.verrouPossible
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                            value = actif,
-                            enabled = etat.verrouPossible,
-                            role = Role.Switch,
-                        ) { gestes.basculerVerrou() },
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Verrouiller à l'ouverture", Modifier.weight(1f), style = style(17))
-                        Switch(checked = actif, onCheckedChange = null, enabled = etat.verrouPossible)
-                    }
-                    Discret(
-                        if (etat.verrouPossible) "Empreinte ou code du téléphone. Les rappels sonnent quand même."
-                        else "Ce téléphone n'a pas de code de verrouillage.",
-                    )
+                Text("Réglages", Modifier.padding(horizontal = 8.dp).semantics { heading() }, style = style(28))
+
+                @Composable
+                fun groupe(cle: String, titre: String, resume: String?, force: Boolean = false, contenu: @Composable () -> Unit) {
+                    Groupe(titre, resume, force || cle in etat.groupesOuverts, { gestes.basculerGroupe(cle) }, contenu)
                 }
-                CarteAgenda(etat, gestes)
-                CarteMaison(etat, gestes)
-                CarteObservation(etat, gestes)
-                CarteSauvegarde(etat, gestes)
-                if (etat.sensCoupes.isNotEmpty()) {
+                val verrou = etat.verrouActif && etat.verrouPossible
+                groupe("securite", "Sécurité", if (verrou) "Verrouillé à l'ouverture" else "Sans verrou") {
+                    Verrou(etat, gestes)
+                }
+                groupe(
+                    "agenda", "Agenda", if (etat.agenda.actif) "Branché" else "Débranché",
+                    etat.agendaRefuse || etat.debranchement,
+                ) { CarteAgenda(etat, gestes) }
+                groupe("maison", "Maison", if (etat.maison.branchee) "Branchée" else "Pas branchée") {
+                    CarteMaison(etat, gestes)
+                }
+                groupe("messages", "Messages et colis", null) { CarteObservation(etat, gestes) }
+                val s = etat.sauvegarde
+                groupe(
+                    "sauvegarde", "Sauvegarde", if (s.configuree) "Configurée" else "Pas configurée",
+                    s.alerte || s.aReconfigurer,
+                ) { CarteSauvegarde(etat, gestes) }
+                groupe("voix", "Voix", if (etat.voixSurAppareil) "Sur le téléphone" else "Service vocal du téléphone") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Titre("Ce que je ne regarde plus")
-                        etat.sensCoupes.forEach { sens ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(sens.libelle, Modifier.weight(1f), style = style(16))
-                                BoutonTexte("Reprendre", couleur = LocalTeintes.current.accent) {
-                                    gestes.reprendreSens(sens.id)
+                        Text(
+                            if (etat.voixSurAppareil) "La reconnaissance se fait sur l'appareil."
+                            else "La reconnaissance passe par le service vocal du téléphone, qui peut utiliser le réseau.",
+                            style = style(15),
+                        )
+                        Discret("Le micro n'écoute qu'après l'avoir touché, et se ferme dès que l'écran se cache.")
+                    }
+                }
+                if (etat.sensCoupes.isNotEmpty()) {
+                    groupe("sens", "Ce que je ne regarde plus", "${etat.sensCoupes.size}") {
+                        Column {
+                            etat.sensCoupes.forEach { sens ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(sens.libelle, Modifier.weight(1f), style = style(16))
+                                    BoutonTexte("Reprendre", couleur = LocalTeintes.current.accent) {
+                                        gestes.reprendreSens(sens.id)
+                                    }
                                 }
                             }
                         }
@@ -74,14 +87,36 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
 }
 
 @Composable
+private fun Verrou(etat: EtatUi, gestes: Gestes) {
+    Carte {
+        val actif = etat.verrouActif && etat.verrouPossible
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = actif,
+                enabled = etat.verrouPossible,
+                role = Role.Switch,
+            ) { gestes.basculerVerrou() },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Verrouiller à l'ouverture", Modifier.weight(1f), style = style(17))
+            Switch(checked = actif, onCheckedChange = null, enabled = etat.verrouPossible)
+        }
+        Discret(
+            if (etat.verrouPossible) "Empreinte ou code du téléphone. Les rappels sonnent quand même."
+            else "Ce téléphone n'a pas de code de verrouillage.",
+        )
+    }
+}
+
+@Composable
 fun Verrouille(gestes: Gestes) {
     Box(Modifier.fillMaxSize()) {
         Fond()
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom,
         ) {
-            Constellation(Modifier.fillMaxWidth().weight(1f), anime = false)
             Bouton("Déverrouiller", Modifier.fillMaxWidth(), action = gestes::deverrouiller)
         }
     }

@@ -14,7 +14,7 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,6 +49,7 @@ jobs:
           android.permission.READ_SMS
           android.permission.RECEIVE_BOOT_COMPLETED
           android.permission.RECEIVE_SMS
+          android.permission.RECORD_AUDIO
           android.permission.SCHEDULE_EXACT_ALARM
           android.permission.USE_BIOMETRIC
           android.permission.USE_EXACT_ALARM
@@ -67,6 +68,23 @@ jobs:
           [ -z "$autres" ] || echec "code réseau hors du client : $autres"
           echo "Réseau vérifié" | tee -a journal.log
 
+      - name: Accès à la virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Émulateur (rendu réel, captures, journal sans erreur)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash appli/emulateur.sh
+
       - name: Journal sur la branche neuf-journal
         if: always()
         env:
@@ -84,6 +102,9 @@ jobs:
           grep -h "MESURE" appli/build/test-results/testDebugUnitTest/*.xml > "$d/mesures.txt" 2>/dev/null || true
           mkdir -p "$d/captures" "$d/tests"
           cp appli/build/captures/*.png "$d/captures/" 2>/dev/null || true
+          mkdir -p "$d/emulateur"
+          cp appli/build/captures/emulateur/* "$d/emulateur/" 2>/dev/null || true
+          grep -E "^(MESURE|GL prêt|image |KO )" journal.log >> "$d/mesures.txt" 2>/dev/null || true
           grep -l "<failure" */build/test-results/*/*.xml 2>/dev/null | xargs -r cp -t "$d/tests/" || true
           cp appli/build/reports/lint-results-debug.txt "$d/lint.txt" 2>/dev/null || true
           cd "$d"
