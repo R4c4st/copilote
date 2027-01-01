@@ -254,7 +254,7 @@ class CapturesTest {
     fun horlogeDemande() = ecran(
         "horloge-demande",
         plein.copy(
-            panneau = Panneau.Horloge("Demandé à l'Horloge", "Réveil à 6 h 45 demain, demandé à l'Horloge.", false, true, "x"),
+            panneau = Panneau.Horloge("Demandé à l'Horloge", "Réveil à 6 h 45 demain.", false, true, "x"),
         ),
     )
 

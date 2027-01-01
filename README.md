@@ -1,6 +1,7 @@
 # Assistant (nom provisoire)
 
 Assistant personnel Android, en français, sans réseau : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
+Il écrit dans l'agenda du téléphone, montre les rendez-vous, et demande réveils et minuteurs à l'Horloge.
 
 ## Modules
 
@@ -8,12 +9,28 @@ Assistant personnel Android, en français, sans réseau : noter, être rappelé,
 | --- | --- |
 | `cerveau` | Le moteur, Kotlin pur. Seule source de vérité. Ses vérifications : `gradle :cerveau:verifier` |
 | `prise` | L'interface `Cerveau`, ses types, et la lecture des phrases françaises |
-| `appli` | Les connecteurs : écrans, rappels, clé, verrou |
+| `executeurs` | Ce qui agit (agenda, horloge), Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
+| `appli` | Les connecteurs : écrans, rappels, agenda, horloge, clé, verrou |
 
 ## Où se branche le cerveau
 
 `appli/src/main/kotlin/fr/rc4st/assistant/branchement/` : `Branchement.kt` ouvre `CerveauReel`,
 l'adaptateur entre la prise et le moteur. Un seul exemplaire par processus.
+
+## Agenda
+
+Débranché par défaut (Réglages › « Écrire dans mon agenda »), par CalendarProvider : le téléphone synchronise, l'appli n'a pas de réseau.
+
+- Chaque chose datée ouverte a une entrée de 30 minutes, sans rappel ; elle suit la date, et part quand la chose est faite, abandonnée ou oubliée.
+- On ne touche qu'à ses propres entrées (marque `CUSTOM_APP_PACKAGE` et `CUSTOM_APP_URI`, plus un registre local : identifiants, heures, empreinte du titre). Dans le doute, rien n'est créé.
+- Entrée déplacée ou supprimée à la main : une question, jamais d'écrasement ni de recréation.
+- Les rendez-vous des agendas choisis sont lus à la volée et ne vont pas dans le journal.
+- Passe après chaque changement, quand l'agenda bouge écran visible, et une fois par jour. Après une restauration, l'agenda est débranché.
+
+## Réveils et minuteurs
+
+« Réveille-moi à 6h45 », « minuteur 1h30 » : la phrase entière doit être une demande, sinon c'est une chose à noter.
+L'Horloge ne confirme rien et ne prend pas de date : un réveil de plus de 24 h devient un rappel la veille.
 
 ## Sauvegarde
 
@@ -40,6 +57,14 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
 
 ## Limites
 
+- Agenda et horloge n'ont pas été essayés sur un vrai téléphone. Google peut ajouter ses rappels par défaut aux entrées.
+- Les rendez-vous ne sont montrés que si « Écrire dans mon agenda » est activé.
+- Une entrée semblable (même titre, même heure) déjà dans l'agenda : la nôtre n'est pas créée.
+- Marque perdue et titre et heure changés à la main : l'entrée passe pour supprimée.
+- Une entrée que tu rends répétitive n'est plus jamais touchée.
+- Une chose faite efface son entrée, même renommée ou déplacée à la main.
+- Les heures d'un réveil se disent en chiffres (« 7h », pas « sept heures »).
+- La phrase d'une demande de réveil reste dans le journal, même si le rappel associé est oublié.
 - Après un redémarrage, les rappels reviennent une fois le téléphone déverrouillé.
 - Un arrêt forcé de l'application supprime ses alarmes jusqu'à sa prochaine ouverture.
 - Un rappel manqué de plus de douze heures n'est plus annoncé ; la chose reste « en retard ».

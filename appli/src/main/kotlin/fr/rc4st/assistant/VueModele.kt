@@ -213,7 +213,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             val minuteur = commande is Commande.Minuteur
             val panneau = when (reponse) {
                 is Demande.Envoyee ->
-                    Panneau.Horloge("Demandé à l'Horloge", reponse.message, minuteur, true, reponse.explication)
+                    // Le titre dit déjà « demandé » : le détail ne le répète pas.
+                    Panneau.Horloge(
+                        "Demandé à l'Horloge", reponse.message.replace(", demandé à l'Horloge", ""),
+                        minuteur, true, reponse.explication,
+                    )
                 is Demande.Differee -> Panneau.Horloge(
                     "Pas encore demandé",
                     "L'Horloge ne prend pas de date. Je te rappelle ${quandLisible(reponse.rappel, maintenant, zone).lowercase()} " +
