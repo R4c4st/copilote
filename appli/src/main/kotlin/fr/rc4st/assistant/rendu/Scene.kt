@@ -311,7 +311,7 @@ class Scene(graine: Int = 7) {
             val e = ajouter(n)
             e.passagere = true
             // Image fixe : elle est là, sans vol.
-            e.ne = if (calme) temps - 2 else temps + .25
+            e.ne = if (calme) temps - 3.5 else temps + .25
             if (!calme) naitre()
         }
         notee = n
