@@ -1,6 +1,6 @@
 name: estelle
 
-# Mesure ponctuelle : taille de la version release de `neuf` avant la voix locale. Rien n'est publié.
+# Son brut du moteur pour comparaison d'écoute. Rien n'est publié ni signé.
 on:
   push:
     branches: [neuf-estelle]
@@ -9,15 +9,16 @@ permissions:
   contents: write
 
 jobs:
-  taille:
-    runs-on: ubuntu-latest
+  son:
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9844fd692b2669db3f3f3cc70738b9f69b9ef2fe
-          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,17 +26,35 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
-      - run: gradle --console=plain :appli:assembleRelease
+      - name: Poids officiels (révisions de Modele.kt)
+        run: |
+          pip install -q huggingface_hub
+          python - <<'FIN'
+          import re, shutil, os
+          from huggingface_hub import hf_hub_download
+          source = open("voix-locale/src/main/kotlin/fr/rc4st/voix/Modele.kt").read()
+          fichiers = re.findall(r'"\$DEPOT/([0-9a-f]{40})/([^"]+)"', source)
+          noms = ["model.safetensors", "tokenizer.json", "estelle.safetensors"]
+          os.makedirs("/tmp/modele", exist_ok=True)
+          for nom, (revision, chemin) in zip(noms, fichiers):
+              shutil.copy(hf_hub_download("kyutai/pocket-tts-without-voice-cloning", chemin, revision=revision), "/tmp/modele/" + nom)
+          FIN
+      - name: Son brut
+        env:
+          VOIX_MODELE: /tmp/modele
+          VOIX_BRUT: /tmp/brut
+          VOIX_PHRASES: ${{ github.workspace }}/voix-locale/outils/phrases.txt
+        run: |
+          mkdir -p /tmp/brut
+          sh voix-locale/natif/construire.sh hote
+          gradle --console=plain -p voix-locale/outils/banc test --tests '*SonBrutTest' | tee /tmp/brut/journal.txt
       - env:
           JETON: ${{ github.token }}
         run: |
-          d=$(mktemp -d)
-          stat -c "%s %n" appli/build/outputs/apk/release/*.apk > "$d/taille.txt"
-          git rev-parse HEAD >> "$d/taille.txt"
-          cd "$d"
+          cd /tmp/brut
           git init -q -b neuf-estelle-journal
           git config user.name actions
           git config user.email actions@users.noreply.github.com
           git add -A
-          git commit -qm "taille avant la voix locale"
+          git commit -qm "son brut $GITHUB_SHA"
           git push -qf "https://x-access-token:$JETON@github.com/$GITHUB_REPOSITORY.git" neuf-estelle-journal
