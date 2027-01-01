@@ -22,6 +22,18 @@ import fr.rc4st.assistant.ecoute.Souci
 import fr.rc4st.assistant.ecoute.reconnaissanceSurAppareil
 import fr.rc4st.assistant.agenda.NULLE_PART
 import fr.rc4st.assistant.horloge.Demande
+import fr.rc4st.assistant.intelligence.Executeur
+import fr.rc4st.assistant.intelligence.Preparee
+import fr.rc4st.assistant.intelligence.Tri
+import fr.rc4st.assistant.intelligence.trier
+import fr.rc4st.assistant.modeles.Action
+import fr.rc4st.assistant.modeles.Annulation
+import fr.rc4st.assistant.modeles.Anticipation
+import fr.rc4st.assistant.modeles.Comprehension
+import fr.rc4st.assistant.modeles.DELAI_TOTAL
+import fr.rc4st.assistant.modeles.Panne
+import fr.rc4st.assistant.modeles.valider
+import fr.rc4st.assistant.voix.Sortie
 import fr.rc4st.assistant.maison.Branchement
 import fr.rc4st.assistant.maison.CompteRendu
 import fr.rc4st.assistant.maison.VueMaison
@@ -32,7 +44,6 @@ import fr.rc4st.assistant.prise.Comprise
 import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.comprendreMaison
 import fr.rc4st.assistant.prise.Commande
-import fr.rc4st.assistant.prise.commandeHorloge
 import fr.rc4st.assistant.ui.heureLisible
 import fr.rc4st.assistant.ui.quandLisible
 import fr.rc4st.assistant.prise.Cerveau
@@ -60,15 +71,31 @@ import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.instantDe
 import fr.rc4st.assistant.ui.origine
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Combien de temps on attend la réponse à « À quelle heure ? ». */
+private const val ATTENTE_HEURE = 10 * 60_000L
+
+/** Une demande à l'intelligence en route, peut-être avant la fin de l'écoute. */
+private class EnRoute(val reponse: Deferred<Pair<Preparee, Comprehension>>, val annulation: Annulation) {
+    fun abandonner() {
+        annulation.annuler()
+        reponse.cancel()
+    }
+}
 
 /** Une durée que l'application tient elle-même peut devoir prévenir. */
 private val GesteMaison.aUneDuree get() = this is GesteMaison.Regler && minutes != null
@@ -77,6 +104,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private val appli = application as Appli
     private val cerveau: Cerveau get() = appli.cerveau
     private val tour = Mutex()
+    private val ia get() = appli.intelligence
+    /** La chose dont on a demandé l'heure, et quand. */
+    private var attente: Pair<String, Long>? = null
+    private var anticipation: Anticipation<EnRoute>? = null
     private var effacement: Job? = null
     private var enTrainDeNoter = false
 
@@ -147,6 +178,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             is Panneau.Demande -> if (p.dit == dit) p.copy(tue = tue) else p
             is Panneau.Maison -> if (p.dit == dit) p.copy(tue = tue) else p
             is Panneau.Horloge -> if (p.dit == dit) p.copy(tue = tue) else p
+            is Panneau.Compris -> if (p.message == dit) p.copy(tue = tue) else p
+            is Panneau.Reponse -> if (p.message == dit) p.copy(tue = tue) else p
+            is Panneau.Oubli -> if (p.message == dit) p.copy(tue = tue) else p
             else -> p
         }
         it.copy(panneau = panneau, bandeau = it.bandeau?.let { b -> if (b.dit == dit) b.copy(tue = tue) else b })
@@ -255,6 +289,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             it.copy(
                 vue = vue, observation = reglage, alerteSource = alerte,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
+                cerveau = ia.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
                 flux = flux, rappels = rappels, faites = faites, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
@@ -513,36 +548,280 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         traiter(saisie.texte.trim(), saisie.donnee, false, apres)
     }
 
-    /** Le même chemin pour ce qui est écrit et ce qui est dit : heure, maison, doute, ou note. */
-    private fun traiter(texte: String, donnee: Boolean, auMicro: Boolean, apres: () -> Unit) {
-        if (texte.isEmpty() || enTrainDeNoter) return
-        val maintenant = System.currentTimeMillis()
-        val zone = ZoneId.systemDefault()
-        // Un texte venu d'un message se note : il ne règle ni réveil ni maison.
+    /**
+     * Le même chemin pour ce qui est écrit et ce qui est dit. Le certain s'exécute tout de suite ;
+     * le reste va à l'intelligence si elle est là, aux règles sinon. [prete] : demandé pendant l'écoute.
+     */
+    private fun traiter(texte: String, donnee: Boolean, auMicro: Boolean, apres: () -> Unit, prete: EnRoute? = null) {
+        if (texte.isEmpty() || enTrainDeNoter) {
+            prete?.abandonner()
+            return
+        }
+        // Un texte venu d'un message se note : il ne règle ni réveil ni maison, et ne part pas.
         if (donnee) return noterChose(texte, donnee = true, auMicro = false, apres = apres)
-        val commande = commandeHorloge(texte, maintenant, zone)
-        if (commande != null) return heureOuMinuteur(commande, texte, auMicro, apres)
-        val maison = appli.maison.reglage()
-        var remarque: String? = null
-        if (maison.branchee) {
-            val comprise = comprendreMaison(texte, maison.permis, maintenant, zone)
-            fun demander(message: String, choix: List<Choix> = emptyList()) {
-                val dit = message.takeIf { auMicro }
-                changer { it.copy(panneau = Panneau.Demande(texte, message, choix, auMicro, dit), bandeau = null) }
-                dit?.let(::dire)
-            }
-            when (comprise) {
-                null -> {}
-                is Comprise.Faire -> return agirMaison(comprise.geste, texte, auMicro).also { if (comprise.geste.aUneDuree) apres() }
-                is Comprise.Douter -> return demander(
-                    "Noter, ou faire ?", listOf(comprise.choix.copy(libelle = "Faire : ${comprise.choix.libelle}")),
-                )
-                is Comprise.Choisir -> return demander("Lequel ?", comprise.choix)
-                is Comprise.Introuvable -> return demander(comprise.message)
-                Comprise.PlusTard -> remarque = "Agir tout seul plus tard n'existe pas encore : je le garde comme chose à faire."
+        val maintenant = System.currentTimeMillis()
+        val attendue = heureAttendue()
+        val tri = trier(texte, attendue != null, permis(), maintenant, ZoneId.systemDefault())
+        if (tri !is Tri.AComprendre) prete?.abandonner()
+        when (tri) {
+            is Tri.Heure -> completer(checkNotNull(attendue), tri, texte, auMicro, apres)
+            is Tri.Horloge -> heureOuMinuteur(tri.commande, texte, auMicro, apres)
+            is Tri.Maison -> regles(texte, auMicro, apres, tri.comprise)
+            is Tri.AComprendre -> if (ia.disponible()) {
+                reflechir(texte, auMicro, apres, tri.maison, prete)
+            } else {
+                prete?.abandonner()
+                regles(texte, auMicro, apres, tri.maison, ia.avisIndisponible())
             }
         }
+    }
+
+    private fun permis() = appli.maison.reglage().takeIf { it.branchee }?.permis
+
+    private fun heureAttendue() =
+        attente?.takeIf { SystemClock.elapsedRealtime() - it.second < ATTENTE_HEURE }?.first
+
+    private fun demanderMaison(phrase: String, message: String, choix: List<Choix>, auMicro: Boolean) {
+        val dit = message.takeIf { auMicro }
+        changer { it.copy(panneau = Panneau.Demande(phrase, message, choix, auMicro, dit), bandeau = null) }
+        dit?.let(::dire)
+    }
+
+    /** Les règles du téléphone : la maison, le doute, ou la note. [avis] : pourquoi l'intelligence n'a pas servi. */
+    private fun regles(
+        texte: String,
+        auMicro: Boolean,
+        apres: () -> Unit,
+        comprise: Comprise?,
+        avis: String? = null,
+    ) {
+        var remarque = avis
+        when (comprise) {
+            null -> {}
+            is Comprise.Faire -> return agirMaison(comprise.geste, texte, auMicro).also { if (comprise.geste.aUneDuree) apres() }
+            is Comprise.Douter -> return demanderMaison(
+                texte, "Noter, ou faire ?",
+                listOf(comprise.choix.copy(libelle = "Faire : ${comprise.choix.libelle}")), auMicro,
+            )
+            is Comprise.Choisir -> return demanderMaison(texte, "Lequel ?", comprise.choix, auMicro)
+            is Comprise.Introuvable -> return demanderMaison(texte, comprise.message, emptyList(), auMicro)
+            Comprise.PlusTard -> remarque = listOfNotNull(
+                avis, "Agir tout seul plus tard n'existe pas encore : je le garde comme chose à faire.",
+            ).joinToString(" ")
+        }
         noterChose(texte, remarque, auMicro = auMicro, apres = apres)
+    }
+
+    // L'intelligence
+
+    private fun demander(phrase: String): EnRoute {
+        val annulation = Annulation()
+        val attendue = heureAttendue()
+        return EnRoute(
+            viewModelScope.async {
+                val p = ia.preparer(phrase, attendue)
+                p to ia.comprendre(p, annulation)
+            },
+            annulation,
+        )
+    }
+
+    private fun reflechir(texte: String, auMicro: Boolean, apres: () -> Unit, maison: Comprise?, prete: EnRoute?) {
+        enTrainDeNoter = true
+        val debut = SystemClock.elapsedRealtime()
+        changer { it.copy(occupe = true, bandeau = null) }
+        val route = prete ?: demander(texte)
+        viewModelScope.launch {
+            var panne: Panne? = null
+            var actions = emptyList<Action>()
+            try {
+                val recu = withTimeoutOrNull(DELAI_TOTAL) { route.reponse.await() }
+                if (recu == null) {
+                    route.abandonner()
+                    panne = Panne.DELAI
+                } else {
+                    val (p, reponse) = recu
+                    when (reponse) {
+                        is Comprehension.Rate -> panne = reponse.panne
+                        is Comprehension.Actes -> {
+                            actions = valider(reponse.actes, p.choses, System.currentTimeMillis(), ZoneId.systemDefault())
+                            if (actions.isEmpty()) panne = Panne.ILLISIBLE
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("cerveau", e.javaClass.simpleName)
+                panne = Panne.INDISPONIBLE
+            }
+            if (panne == null || panne == Panne.DELAI) ia.mesurer(SystemClock.elapsedRealtime() - debut)
+            enTrainDeNoter = false
+            changer { it.copy(occupe = false, cerveau = ia.reglage()) }
+            val rate = panne
+            val seuleMaison = actions.singleOrNull() as? Action.Maison
+            when {
+                // La phrase n'est jamais perdue : les règles du téléphone prennent le relais.
+                rate != null -> regles(texte, auMicro, apres, maison, ia.avis(rate))
+                seuleMaison != null -> maisonDite(seuleMaison.phrase, auMicro, apres)
+                else -> executer(actions, texte, auMicro, apres)
+            }
+        }
+    }
+
+    private fun comprisePourLaMaison(phrase: String): Comprise? = permis()?.let {
+        comprendreMaison(phrase, it, System.currentTimeMillis(), ZoneId.systemDefault())
+    }
+
+    /** Un ordre pour la maison reformulé par l'intelligence : c'est notre grammaire qui le lit. */
+    private fun maisonDite(phrase: String, auMicro: Boolean, apres: () -> Unit) {
+        when (val comprise = comprisePourLaMaison(phrase)) {
+            null, Comprise.PlusTard -> demanderMaison(phrase, "Je n'ai pas compris pour la maison.", emptyList(), auMicro)
+            else -> regles(phrase, auMicro, apres, comprise)
+        }
+    }
+
+    private val executeur
+        get() = Executeur(
+            cerveau,
+            { commande, dit ->
+                when (val r = appli.horloge.demander(commande, dit)) {
+                    is Demande.Envoyee -> r.message
+                    is Demande.Differee -> "L'Horloge ne prend pas de date : je te rappellerai de poser ce réveil"
+                    is Demande.SansHorloge -> "Aucune application d'horloge sur ce téléphone"
+                    is Demande.Echec -> r.message
+                }
+            },
+            { appli.rappels.retirer(it) },
+            { recues },
+            ::marquerRecue,
+        )
+
+    private val recues get() = preferences.getStringSet("recues", emptySet()).orEmpty()
+
+    private fun marquerRecue(id: String) {
+        preferences.edit().putStringSet("recues", recues + id).apply()
+    }
+
+    /** « 14 h » : la même chose, à la bonne heure, sans rien demander dehors. */
+    private fun completer(id: String, tri: Tri.Heure, texte: String, auMicro: Boolean, apres: () -> Unit) {
+        enTrainDeNoter = true
+        agir {
+            val chose = ia.ouvertes().firstOrNull { it.id == id }
+            attente = null
+            if (chose?.prevue == null) {
+                enTrainDeNoter = false
+                noterChose(texte, auMicro = auMicro, apres = apres)
+                return@agir
+            }
+            val zone = ZoneId.systemDefault()
+            val vers = Instant.ofEpochMilli(chose.prevue!!).atZone(zone).with(tri.heure).toInstant().toEpochMilli()
+            appliquer(listOf(Action.Modifier(chose, chose.titre, vers)), texte, auMicro, apres)
+        }.invokeOnCompletion { enTrainDeNoter = false }
+    }
+
+    private fun executer(actions: List<Action>, texte: String, auMicro: Boolean, apres: () -> Unit) {
+        enTrainDeNoter = true
+        var fait = false
+        agir {
+            appliquer(actions, texte, auMicro, apres)
+            fait = true
+        }.invokeOnCompletion {
+            enTrainDeNoter = false
+            // Rien d'écrit : la phrase revient à l'écran plutôt que de se perdre.
+            if (!fait && etat.panneau !is Panneau.Saisie) changer { it.copy(panneau = Panneau.Saisie(texte)) }
+        }
+    }
+
+    private suspend fun appliquer(actions: List<Action>, texte: String, auMicro: Boolean, apres: () -> Unit) {
+        val maintenant = System.currentTimeMillis()
+        val bilan = executeur.executer(actions, texte, maintenant, ZoneId.systemDefault())
+        val dites = bilan.maison.map { phrase ->
+            val geste = (comprisePourLaMaison(phrase) as? Comprise.Faire)?.geste
+            if (geste == null) "Pour la maison, je n'ai pas compris « $phrase »."
+            else appli.maison.executer(geste, phrase).message
+        }
+        val message = (listOf(bilan.message) + dites).filter { it.isNotBlank() }.joinToString(" ")
+        if (message.isEmpty()) return
+        // Ce qui touche à la maison ne repart pas : ses noms restent ici.
+        if (bilan.maison.isEmpty()) ia.retenir(texte, message)
+        bilan.attente?.let { attente = it to SystemClock.elapsedRealtime() }
+        val seule = bilan.seule
+        val oubli = bilan.oubli
+        val panneau = when {
+            seule != null -> Panneau.Notee(
+                seule.id, seule.titre, seule.prevue, seule.suppositions,
+                remarque = bilan.question, question = bilan.question != null,
+            )
+            oubli != null -> Panneau.Oubli(oubli.id, oubli.titre, message, bilan.defaire)
+            bilan.defaire.isNotEmpty() -> Panneau.Compris(message, bilan.defaire, question = bilan.question != null)
+            // Dit à voix haute, il n'y a rien à laisser à l'écran.
+            auMicro && son(appli).let { sortie(etat.almaParle, it) } == Sortie.VOIX -> null
+            else -> Panneau.Reponse(message)
+        }
+        changer { it.copy(panneau = panneau, bandeau = null) }
+        if (auMicro) dire(message)
+        apresEcriture()
+        if (bilan.datee) apres()
+    }
+
+    fun confirmerOubliCompris() {
+        val p = etat.panneau as? Panneau.Oubli ?: return
+        changer { it.copy(panneau = null) }
+        agir {
+            cerveau.oublier(p.id)
+            appli.rappels.retirer(p.id)
+            ia.memoire.vider()
+            apresEcriture()
+        }
+    }
+
+    fun defaireCompris() {
+        val defaire = when (val p = etat.panneau) {
+            is Panneau.Compris -> p.defaire
+            is Panneau.Oubli -> p.defaire
+            else -> return
+        }
+        changer { it.copy(panneau = null) }
+        attente = null
+        agir {
+            executeur.defaire(defaire)
+            ia.memoire.vider()
+            apresEcriture()
+        }
+    }
+
+    // Réglages du cerveau
+
+    fun ouvrirCerveau() {
+        changer { it.copy(ecran = Ecran.Cerveau, panneau = null, essaiCle = null, cerveau = ia.reglage()) }
+    }
+
+    fun ouvrirCePart() = changer { it.copy(ecran = Ecran.CePart, envoi = ia.dernierEnvoi) }
+
+    fun enregistrerCle(saisie: String) {
+        val bonne = try {
+            ia.enregistrer(saisie)
+        } catch (e: Exception) {
+            Log.e("cerveau", e.javaClass.simpleName)
+            false
+        }
+        changer { it.copy(cerveau = ia.reglage(), essaiCle = if (bonne) null else "Cette clé n'a pas la bonne forme.") }
+        if (bonne) essayerCle()
+    }
+
+    fun essayerCle() {
+        changer { it.copy(essaiCle = "J'essaie…") }
+        viewModelScope.launch {
+            val resultat = ia.essayer()
+            changer { it.copy(essaiCle = resultat, cerveau = ia.reglage()) }
+        }
+    }
+
+    fun retirerCle() {
+        ia.retirer()
+        attente = null
+        changer { it.copy(cerveau = ia.reglage(), essaiCle = null, envoi = null) }
     }
 
     /** [donnee] : le texte vient d'un message reçu. */
@@ -562,12 +841,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             val a = analyser(texte, maintenant, ZoneId.systemDefault())
             val id = cerveau.noter(a.titre, a.prevue)
             ecrit = true
-            if (donnee) {
-                val recues = preferences.getStringSet("recues", emptySet()).orEmpty()
-                preferences.edit().putStringSet("recues", recues + id).apply()
-            }
+            if (donnee) marquerRecue(id)
             changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions, remarque = remarque)) }
-            if (auMicro) dire(phraseNotee(a.titre, a.prevue, maintenant, ZoneId.systemDefault(), a.suppositions, remarque))
+            val dit = phraseNotee(a.titre, a.prevue, maintenant, ZoneId.systemDefault(), a.suppositions, remarque)
+            if (!donnee) ia.retenir(texte, dit)
+            if (auMicro) dire(dit)
             apresEcriture()
             if (a.prevue != null) apres()
         }.invokeOnCompletion {
@@ -580,9 +858,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun annulerNote() {
         val p = etat.panneau as? Panneau.Notee ?: return
         changer { it.copy(panneau = null) }
+        if (attente?.first == p.id) attente = null
         agir {
             cerveau.oublier(p.id)
             appli.rappels.retirer(p.id)
+            ia.memoire.vider()
             apresEcriture()
         }
     }
@@ -592,9 +872,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         if (choix == ChoixDate.SANS_DATE) {
             agir {
                 // Retirer une date, c'est noter à nouveau : le cerveau ne « déplanifie » pas.
+                val recue = p.id in recues
                 cerveau.oublier(p.id)
                 appli.rappels.retirer(p.id)
                 val id = cerveau.noter(p.titre, null)
+                if (recue) marquerRecue(id)
                 changer { it.copy(panneau = Panneau.Notee(id, p.titre, null)) }
                 apresEcriture()
             }
@@ -676,20 +958,39 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         taire()
         effacement?.cancel()
         changer { it.copy(panneau = null, bandeau = null) }
+        viewModelScope.launch { runCatching { ia.prechauffer() } }
+        // Après un court silence, on demande déjà ; rien ne s'exécute avant la fin.
+        val avance = Anticipation<EnRoute>(
+            partir = { mots ->
+                val certain = trier(
+                    mots, heureAttendue() != null, permis(), System.currentTimeMillis(), ZoneId.systemDefault(),
+                ) !is Tri.AComprendre
+                if (certain || !ia.disponible()) null else demander(mots)
+            },
+            abandonner = { it.abandonner() },
+        )
+        anticipation?.annuler()
+        anticipation = avance
         val nouvelle = Ecoute(
             fabrique = { surAppareil -> ReconnaisseurAndroid(appli, surAppareil) },
             horloge = SystemClock::elapsedRealtime,
             surAppareil = etat.voixSurAppareil,
-            change = { vue -> changer { it.copy(ecoute = vue) } },
+            change = { vue ->
+                if (vue != null && !vue.analyse) avance.entendre(vue.mots, SystemClock.elapsedRealtime())
+                changer { it.copy(ecoute = vue) }
+            },
             niveau = { niveauVoix = it },
             fini = { texte ->
+                val prete = avance.conclure(texte.trim())
                 viewModelScope.launch {
-                    delay(600)
                     changer { it.copy(ecoute = null) }
-                    traiter(texte.trim(), false, true, apres)
+                    traiter(texte.trim(), false, true, apres, prete)
                 }
             },
-            echec = { souci -> if (souci == Souci.RIEN) montrer(Bandeau("Je n'ai rien entendu.")) else repli() },
+            echec = { souci ->
+                avance.annuler()
+                if (souci == Souci.RIEN) montrer(Bandeau("Je n'ai rien entendu.")) else repli()
+            },
             sansAppareil = { changer { it.copy(voixSurAppareil = false) } },
         )
         ecoute = nouvelle
@@ -710,6 +1011,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     /** [garder] : l'écran s'est caché, ce qui a été dit reste en saisie. */
     fun arreterEcoute(garder: Boolean) {
         val mots = ecoute?.takeIf { it.active }?.annuler() ?: return
+        anticipation?.annuler()
         if (garder && mots.isNotBlank()) changer { it.copy(panneau = Panneau.Saisie(mots)) }
     }
 

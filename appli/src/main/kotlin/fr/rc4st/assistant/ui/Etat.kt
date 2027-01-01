@@ -4,6 +4,8 @@ import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.ecoute.VueEcoute
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 import fr.rc4st.assistant.executeurs.RendezVous
+import fr.rc4st.assistant.intelligence.Defaire
+import fr.rc4st.assistant.intelligence.ReglageCerveau
 import fr.rc4st.assistant.maison.CompteRendu
 import fr.rc4st.assistant.maison.ReglageMaison
 import fr.rc4st.assistant.maison.VueMaison
@@ -31,6 +33,12 @@ sealed interface Ecran {
     data object LesFlux : Ecran
 
     data object Reglages : Ecran
+
+    /** La clé de l'intelligence, la dépense et les temps. Jamais capturable. */
+    data object Cerveau : Ecran
+
+    /** Le dernier envoi, en clair. */
+    data object CePart : Ecran
 
     /** Les sources des messages et des colis. */
     data object Observation : Ecran
@@ -84,6 +92,28 @@ sealed interface Panneau {
         val dateOuverte: Boolean = false,
         val remarque: String? = null,
         /** Alma l'a dit à voix haute : la phrase ne s'écrit pas. */
+        val tue: Boolean = false,
+        /** Elle attend une réponse : toucher la constellation rouvre le micro. */
+        val question: Boolean = false,
+    ) : Panneau
+
+    /** Plusieurs choses faites d'une phrase, ou une chose changée. */
+    data class Compris(
+        val message: String,
+        val defaire: List<Defaire>,
+        val tue: Boolean = false,
+        val question: Boolean = false,
+    ) : Panneau
+
+    /** Une réponse ou une question, sans rien à défaire. */
+    data class Reponse(val message: String, val tue: Boolean = false) : Panneau
+
+    /** Rien ne s'efface sans un oui. [defaire] : le reste de la même phrase. */
+    data class Oubli(
+        val id: String,
+        val titre: String,
+        val message: String,
+        val defaire: List<Defaire> = emptyList(),
         val tue: Boolean = false,
     ) : Panneau
 
@@ -186,6 +216,13 @@ data class EtatUi(
     /** Une chose vient d'arriver à l'heure. */
     val previent: Boolean = false,
     val dort: Boolean = false,
+    val cerveau: ReglageCerveau = ReglageCerveau(),
+    /** Ce que « Essayer » ou « Enregistrer » ont donné. */
+    val essaiCle: String? = null,
+    /** Le dernier envoi à l'intelligence, pour « Ce qui part ». */
+    val envoi: String? = null,
+    /** Réglage « Autoriser les captures d'écran », le verrou restant. */
+    val captures: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -215,6 +252,14 @@ interface Gestes {
     fun repondre(question: String, choix: String) {}
     fun annuler(id: String) {}
     fun basculerVerrou() {}
+    fun basculerCaptures() {}
+    fun ouvrirCerveau() {}
+    fun ouvrirCePart() {}
+    fun enregistrerCle(saisie: String) {}
+    fun essayerCle() {}
+    fun retirerCle() {}
+    fun confirmerOubliCompris() {}
+    fun defaireCompris() {}
     fun reprendreSens(id: String) {}
     fun deverrouiller() {}
     fun reglagesNotifications() {}

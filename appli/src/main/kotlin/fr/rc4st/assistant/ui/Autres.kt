@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.rc4st.assistant.modeles.claude.NOM
 
 @Composable
 fun Reglages(etat: EtatUi, gestes: Gestes) {
@@ -43,6 +44,14 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                 groupe("securite", "Sécurité", if (verrou) "Verrouillé à l'ouverture" else "Sans verrou") {
                     Verrou(etat, gestes)
                 }
+                groupe(
+                    "cerveau", "Cerveau",
+                    when {
+                        etat.cerveau.cle == null -> "Sans IA"
+                        etat.cerveau.refusee -> "Clé refusée"
+                        else -> "Avec $NOM"
+                    },
+                ) { CarteCerveau(etat, gestes) }
                 groupe(
                     "agenda", "Agenda", if (etat.agenda.actif) "Branché" else "Débranché",
                     etat.agendaRefuse || etat.debranchement,
@@ -116,6 +125,20 @@ private fun Verrou(etat: EtatUi, gestes: Gestes) {
             if (etat.verrouPossible) "Empreinte ou code du téléphone. Les rappels sonnent quand même."
             else "Ce téléphone n'a pas de code de verrouillage.",
         )
+        // Sans verrou, les captures sont déjà possibles.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = etat.captures || !actif,
+                enabled = actif,
+                role = Role.Switch,
+            ) { gestes.basculerCaptures() },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Autoriser les captures d'écran", Modifier.weight(1f), style = style(17))
+            Switch(checked = etat.captures || !actif, onCheckedChange = null, enabled = actif)
+        }
+        Discret("La saisie d'une clé, d'un jeton ou d'une phrase secrète reste toujours protégée.")
     }
 }
 

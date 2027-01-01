@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import fr.rc4st.assistant.ecoute.VueEcoute
+import fr.rc4st.assistant.intelligence.ReglageCerveau
 import fr.rc4st.assistant.prise.Avance
 import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.Chose
@@ -62,7 +63,7 @@ class DemoActivity : ComponentActivity() {
             LocalDateTime.of(2027, 1, jour, heure, minute).atZone(zone).toInstant().toEpochMilli()
         val colis = Chose("c2", "Récupérer le colis", a(18, 0))
         val base = EtatUi(
-            maintenant = a(10, 30), zone = zone, pret = true, version = "0.6", faites = List(30) { "f$it" },
+            maintenant = a(10, 30), zone = zone, pret = true, version = "0.7", faites = List(30) { "f$it" },
             flux = Flux(
                 avance = Avance(
                     enRetard = listOf(Chose("c1", "Rendre le livre", a(9, 0, 14))),
@@ -94,6 +95,10 @@ class DemoActivity : ComponentActivity() {
             "parle" -> base.copy(voix = VueVoix(PHRASE, ecrit = false))
             "parle-muet" -> base.copy(voix = VueVoix(PHRASE, ecrit = true, vus = PHRASE.split(' ').size))
             "previent" -> base.copy(previent = true)
+            "question-heure" -> base.copy(
+                panneau = Panneau.Notee("x", "Golf avec Camille", a(9, 0, 16), remarque = "À quelle heure ?", question = true),
+            )
+            "cerveau" -> base.copy(ecran = Ecran.Cerveau, cerveau = ReglageCerveau(cle = "x4Qe", depense = 37_000))
             "dort" -> base.copy(dort = true)
             else -> base
         }

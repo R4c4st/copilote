@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.branchement.CerveauDemo
+import fr.rc4st.assistant.intelligence.Defaire
+import fr.rc4st.assistant.intelligence.ReglageCerveau
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 import fr.rc4st.assistant.executeurs.Appareil
 import fr.rc4st.assistant.executeurs.Issue
@@ -171,6 +173,57 @@ class CapturesTest {
 
     @Test
     fun annulation() = ecran("annulation", plein.copy(ecran = Ecran.LesFlux, bandeau = Bandeau("Fait", "d3")))
+
+    private val avecCle = ReglageCerveau(cle = "x4Qe", depense = 37_000, mediane = 900, pire = 2_300, mesures = 20)
+
+    @Test
+    fun questionHeure() = ecran(
+        "question-heure",
+        plein.copy(
+            panneau = Panneau.Notee(
+                "x", "Golf avec Camille", CerveauDemo.maintenant + 81_000_000L, setOf(Supposition.HEURE_SUPPOSEE),
+                remarque = "À quelle heure ?", question = true,
+            ),
+        ),
+    )
+
+    @Test
+    fun compris() = ecran(
+        "compris",
+        plein.copy(
+            panneau = Panneau.Compris(
+                "C'est noté. Acheter du pain. Rappeler Marc, jeudi 21 à 9 h. Heure supposée.",
+                listOf(Defaire.Oublier("x")),
+            ),
+        ),
+    )
+
+    @Test
+    fun oubli() = ecran(
+        "oubli",
+        plein.copy(panneau = Panneau.Oubli("x", "Acheter des piles", "Tu veux que j'oublie « Acheter des piles » ?")),
+    )
+
+    @Test
+    fun cerveauSansCle() = ecran("cerveau-cle", plein.copy(ecran = Ecran.Cerveau))
+
+    @Test
+    fun cerveauRegle() = ecran("cerveau", plein.copy(ecran = Ecran.Cerveau, cerveau = avecCle, essaiCle = "La clé marche."))
+
+    @Test
+    fun cePart() = ecran(
+        "ce-part",
+        plein.copy(
+            ecran = Ecran.CePart,
+            envoi = """{"model":"claude-haiku-5-5","max_tokens":1000,"messages":[{"role":"user","content":"CONTEXTE : {...}\n\nPHRASE :\nqu'est-ce que j'ai demain ?"}]}""",
+        ),
+    )
+
+    @Test
+    fun reglagesCerveauEtSecurite() = ecran(
+        "reglages-securite",
+        plein.copy(ecran = Ecran.Reglages, version = "0.7", cerveau = avecCle, groupesOuverts = setOf("securite", "cerveau")),
+    )
 
     @Test
     fun erreur() = ecran("erreur", plein.copy(erreur = "Le journal est abîmé ou ne correspond pas à la clé."))

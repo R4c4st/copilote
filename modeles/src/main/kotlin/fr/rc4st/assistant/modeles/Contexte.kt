@@ -1,0 +1,80 @@
+package fr.rc4st.assistant.modeles
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/*
+ * Tout ce qui accompagne la phrase. La liste est fermée : la date et l'heure, les choses en cours,
+ * les rendez-vous de la semaine. Rien d'autre n'a de place ici.
+ */
+
+data class RendezVousVu(val titre: String, val debut: Long, val journee: Boolean = false)
+
+const val CHOSES_MAX = 30
+const val RDV_MAX = 30
+private const val SEMAINE = 7 * 86_400_000L
+private const val TITRE_MAX = 120
+
+/** [choses] : ce que le modèle peut désigner, par un repère court. */
+class Contexte(val texte: String, val choses: Map<String, Element>)
+
+private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private val HEURE = DateTimeFormatter.ofPattern("HH:mm")
+private val JOUR = DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.FRANCE)
+
+private fun titre(s: String) = s.replace(Regex("[\\p{Cc}\\p{Cf}\\s]+"), " ").trim().take(TITRE_MAX)
+
+/** [attente] : la chose dont on vient de demander l'heure. */
+fun contexte(
+    choses: List<Element>,
+    rdv: List<RendezVousVu>,
+    maintenant: Long,
+    zone: ZoneId,
+    attente: String? = null,
+): Contexte {
+    val ici = Instant.ofEpochMilli(maintenant).atZone(zone)
+    fun a(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone)
+    // La chose attendue passe toujours, puis les plus proches ; les sans date à la fin.
+    val gardees = choses.sortedWith(
+        compareBy<Element> { it.id != attente }.thenBy { it.prevue == null }.thenBy { it.prevue },
+    ).take(CHOSES_MAX)
+    val reperes = gardees.mapIndexed { i, c -> "c${i + 1}" to c }.toMap()
+    val donnees = linkedMapOf<String, Any>(
+        "maintenant" to "${JOUR.format(ici)} ${HEURE.format(ici)}",
+        "jours_suivants" to (1L..7L).map { JOUR.format(ici.plusDays(it)) },
+        "choses" to reperes.map { (repere, c) ->
+            linkedMapOf<String, Any>("id" to repere, "titre" to titre(c.titre)).apply {
+                c.prevue?.let { put("date", DATE.format(a(it))); put("heure", HEURE.format(a(it))) }
+            }
+        },
+        "rendez_vous" to rdv.filter { it.debut < maintenant + SEMAINE }.sortedBy { it.debut }.take(RDV_MAX).map { r ->
+            linkedMapOf<String, Any>("titre" to titre(r.titre), "date" to DATE.format(a(r.debut))).apply {
+                if (!r.journee) put("heure", HEURE.format(a(r.debut)))
+            }
+        },
+    )
+    reperes.entries.firstOrNull { it.value.id == attente }?.let { donnees["heure_attendue_pour"] = it.key }
+    return Contexte(Json.ecrire(donnees), reperes)
+}
+
+/** Les échanges des dix dernières minutes, gardés en mémoire seulement. */
+class Memoire(private val duree: Long = 10 * 60_000L, private val max: Int = 8) {
+    private val tours = ArrayDeque<Pair<Long, Echange>>()
+
+    @Synchronized
+    fun retenir(dit: String, reponse: String, at: Long) {
+        tours.addLast(at to Echange(dit, reponse))
+        while (tours.size > max) tours.removeFirst()
+    }
+
+    @Synchronized
+    fun recents(at: Long): List<Echange> {
+        tours.removeAll { at - it.first > duree }
+        return tours.map { it.second }
+    }
+
+    @Synchronized
+    fun vider() = tours.clear()
+}

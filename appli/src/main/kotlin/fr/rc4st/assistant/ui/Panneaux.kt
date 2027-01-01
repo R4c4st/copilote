@@ -58,6 +58,9 @@ fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
         is Panneau.Horloge -> PanneauHorloge(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
         is Panneau.Demande -> DemandeMaison(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
         is Panneau.Maison -> CompteMaison(panneau.compte, gestes, tu(panneau.tue, panneau.dit, etat.voix))
+        is Panneau.Compris -> Compris(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
+        is Panneau.Reponse -> Reponse(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
+        is Panneau.Oubli -> Oubli(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
     }
 }
 
@@ -66,7 +69,14 @@ fun tu(tue: Boolean, dit: String?, voix: VueVoix?) = tue || (dit != null && voix
 
 /** Sur l'accueil, ces cartes se posent sous la constellation au lieu de la couvrir. */
 fun EtatUi.poseEnBas() =
-    ecran == Ecran.Accueil && (panneau is Panneau.UneChose || panneau is Panneau.Notee || panneau is Panneau.Demande)
+    ecran == Ecran.Accueil && (
+        panneau is Panneau.UneChose || panneau is Panneau.Notee || panneau is Panneau.Demande ||
+            panneau is Panneau.Compris || panneau is Panneau.Reponse || panneau is Panneau.Oubli
+        )
+
+/** Elle attend qu'on lui réponde. */
+val Panneau?.attendUneReponse
+    get() = this is Panneau.Notee && question || this is Panneau.Compris && question || this is Panneau.Reponse
 
 @Composable
 fun CarteEnBas(etat: EtatUi, gestes: Gestes, modifier: Modifier = Modifier) {
@@ -166,6 +176,36 @@ private fun Notee(etat: EtatUi, panneau: Panneau.Notee, gestes: Gestes) {
         BoutonTexte("Annuler", action = gestes::annulerNote)
         BoutonTexte("C'est bon", couleur = LocalTeintes.current.accent, action = gestes::fermerPanneau)
     }
+}
+
+@Composable
+private fun Compris(panneau: Panneau.Compris, gestes: Gestes, tu: Boolean) {
+    if (!tu) Text(panneau.message, style = style(19))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        BoutonTexte("Annuler", action = gestes::defaireCompris)
+        BoutonTexte("C'est bon", couleur = LocalTeintes.current.accent, action = gestes::fermerPanneau)
+    }
+}
+
+@Composable
+private fun Reponse(panneau: Panneau.Reponse, gestes: Gestes, tu: Boolean) {
+    if (!tu) Text(panneau.message, style = style(19))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        BoutonTexte("C'est bon", couleur = LocalTeintes.current.accent, action = gestes::fermerPanneau)
+    }
+}
+
+@Composable
+private fun Oubli(panneau: Panneau.Oubli, gestes: Gestes, tu: Boolean) {
+    if (!tu) Text(panneau.message, style = style(19))
+    Discret(panneau.titre)
+    Discret("Rien ne pourra le retrouver.")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Bouton("Garder", Modifier.weight(1f), action = gestes::fermerPanneau)
+        Bouton("Oublier", Modifier.weight(1f), Genre.PLEIN, gestes::confirmerOubliCompris)
+    }
+    // Le reste de la même phrase est déjà fait : il s'annule aussi.
+    if (panneau.defaire.isNotEmpty()) BoutonTexte("Annuler le reste", action = gestes::defaireCompris)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

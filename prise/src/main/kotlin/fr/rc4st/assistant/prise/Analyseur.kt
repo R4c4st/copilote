@@ -35,9 +35,12 @@ data class Analyse(
 fun analyser(phrase: String, maintenant: Long, zone: ZoneId): Analyse {
     val entiere = phrase.trim().replace(Regex("\\s+"), " ")
     val ici = Instant.ofEpochMilli(maintenant).atZone(zone)
-    val amorce = AMORCE.find(minuscules(entiere))
-    val corps = if (amorce != null) entiere.substring(amorce.range.last + 1).trim() else entiere
-    val sansDate = Analyse(titreDe(corps, emptyList(), amorce != null) ?: majuscule(entiere), null)
+    val bas0 = minuscules(entiere)
+    val amorce = AMORCE.find(bas0) ?: ORDRE_DE_NOTER.find(bas0)
+    val apres = if (amorce != null) entiere.substring(amorce.range.last + 1).trim() else entiere
+    // « Note » tout seul reste ce qu'on a dit.
+    val corps = apres.ifEmpty { entiere }
+    val sansDate = Analyse(titreDe(corps, emptyList(), amorce != null) ?: majuscule(corps), null)
 
     val bas = minuscules(corps)
     if (NON_COMPRIS.containsMatchIn(bas)) return sansDate
@@ -73,6 +76,22 @@ private fun motif(corps: String) = Regex("$AVANT(?:$corps)$APRES")
 
 private val AMORCE = Regex(
     "^(?:rappelle[ -]moi|rappelez[ -]moi|fais[ -]moi penser(?: à)?|pense à me rappeler)(?![\\p{L}-])\\s*",
+)
+
+/** « Note que… », « il faut que je pense à… » : l'ordre de noter n'a rien à faire dans le titre. */
+private val ORDRE_DE_NOTER = Regex(
+    "^(?:(?:euh|alors|ok|bon|dis|alma|stp)[ ,]+)*(?:tu (?:peux|veux) )?(?:" +
+        // « Note de frais » et « note de Paul » sont des choses, pas des ordres.
+        "(?:note|notez|noter)(?:[ -]moi)?(?: bien)?(?:(?: ?:| que| qu'| de (?=\\p{L}+(?:er|ir|re)(?!\\p{L})))|(?<!noter)(?! de | d'))|" +
+        "ajoute(?:[ -]moi)?(?: ?:| que)?|" +
+        "mets[ -]moi|" +
+        "mets(?= que | un rendez-vous| un rappel| dans (?:l'agenda|mon agenda|ma liste)| (?!de |du |d'|la |le |les |l'|des |un |une |au |aux |à |en |sur |\\d))|" +
+        "(?:il )?(?:faut|faudrait|faudra) (?:pas oublier (?:de |d')|que je pense (?:à |au |aux )?)|" +
+        "(?:n'|ne )?oublie pas (?:de |d'|que |qu')|" +
+        "(?:pense|penser|pensez) (?:à |au |aux )" +
+        ")(?: (?:dans|à) (?:l'agenda|mon agenda|ma liste))?" +
+        "(?: (?:un )?(?:rendez-vous|rappel)(?: pour| de| :)(?![\\p{L}]))?" +
+        "(?: j'ai(?: un| une|(?= rendez-vous)))?(?:(?<![\\p{L}-])|(?![\\p{L}-]))[ :,]*",
 )
 
 // Répétitions et tournures non comprises : on ne date rien.

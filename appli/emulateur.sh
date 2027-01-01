@@ -19,7 +19,7 @@ demo() { # nom état [attente]
 }
 
 adb shell settings put global window_animation_scale 1
-for e in veille ecoute analyse reponse question carte journee reglages parle parle-muet previent dort; do demo "$e" "$e"; done
+for e in veille ecoute analyse reponse question carte journee reglages parle parle-muet previent dort question-heure cerveau; do demo "$e" "$e"; done
 # Une étoile en train de naître.
 demo note note 7
 demo veille-mouvement veille 20
@@ -86,7 +86,7 @@ for f in sorted(glob.glob(sys.argv[1] + "/*.png")):
     milieu = image.crop((0, h // 5, w, h * 7 // 10)).resize((180, 300))
     allumes = sum(1 for c in milieu.getdata() if max(c) > 40)
     nom = f.rsplit("/", 1)[1]
-    plein = nom.startswith(("journee", "reglages", "petit-journee", "reel-"))
+    plein = nom.startswith(("journee", "reglages", "cerveau", "petit-journee", "reel-"))
     seuil = 30 if nom.startswith("dort") else 40 if plein else 150
     print(("KO image vide" if allumes < seuil else "image"), nom, allumes)
 PY

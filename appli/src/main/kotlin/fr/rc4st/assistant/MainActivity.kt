@@ -65,6 +65,12 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Vrai : pas de capture d'écran. Les saisies secrètes le sont toujours. */
+fun protege(ecran: Ecran, verrou: Boolean, captures: Boolean): Boolean {
+    val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire || ecran == Ecran.Cerveau
+    return secret || verrou && !captures
+}
+
 /** Au-delà de ce temps hors de l'écran, on reverrouille. */
 private const val GRACE = 30_000L
 
@@ -75,6 +81,7 @@ class MainActivity : ComponentActivity(), Gestes {
     private var demandeEnCours = false
 
     private val verrouActif get() = preferences.getBoolean("verrou", true)
+    private val captures get() = preferences.getBoolean("captures", false)
     private val verrouPossible get() = getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     private val dictee = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -207,6 +214,7 @@ class MainActivity : ComponentActivity(), Gestes {
                 verrouille = actif && !appli.ouvert,
                 verrouActif = verrouActif,
                 verrouPossible = verrouPossible,
+                captures = captures,
                 dicteePossible = intentionDictee().resolveActivity(packageManager) != null,
                 // Rien à signaler tant que la permission n'a pas été demandée.
                 notificationsCoupees = preferences.getBoolean("notificationsDemandees", false) &&
@@ -215,11 +223,13 @@ class MainActivity : ComponentActivity(), Gestes {
         }
     }
 
-    /** Pas de capture d'écran quand le verrou est actif, ni pendant la saisie d'une phrase. */
+    /**
+     * Pas de capture d'écran quand le verrou est actif, sauf si on les autorise. Les écrans où l'on saisit
+     * une clé, un jeton ou une phrase secrète restent toujours protégés.
+     */
     private fun securiser() {
         val ecran = modele.etat.ecran
-        val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire
-        if ((verrouActif && verrouPossible) || secret) {
+        if (protege(ecran, verrouActif && verrouPossible, captures)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -257,6 +267,30 @@ class MainActivity : ComponentActivity(), Gestes {
         replanifier()
         modele.synchroniser()
     }
+
+    override fun basculerCaptures() {
+        val basculer = {
+            preferences.edit().putBoolean("captures", !captures).apply()
+            appli.ouvert = true
+            etatDuTelephone()
+        }
+        // Les autoriser demande d'abord de lever le verrou.
+        if (captures) basculer() else authentifier("Autoriser les captures d'écran", basculer)
+    }
+
+    override fun ouvrirCerveau() = modele.ouvrirCerveau()
+
+    override fun ouvrirCePart() = modele.ouvrirCePart()
+
+    override fun enregistrerCle(saisie: String) = modele.enregistrerCle(saisie)
+
+    override fun essayerCle() = modele.essayerCle()
+
+    override fun retirerCle() = modele.retirerCle()
+
+    override fun confirmerOubliCompris() = modele.confirmerOubliCompris()
+
+    override fun defaireCompris() = modele.defaireCompris()
 
     override fun basculerVerrou() {
         val basculer = {
@@ -352,6 +386,8 @@ class MainActivity : ComponentActivity(), Gestes {
                 it.copy(ecran = Ecran.ReglagesMaison(), refusMaison = null)
             ecran is Ecran.ReglagesMaison -> it.copy(ecran = Ecran.Reglages, oubliMaison = false, refusMaison = null)
             ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
+            ecran == Ecran.Cerveau -> it.copy(ecran = Ecran.Reglages, essaiCle = null)
+            ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             ecran == Ecran.Reglages || ecran == Ecran.Maison -> it.copy(ecran = Ecran.LesFlux)
             else -> it.copy(ecran = Ecran.Accueil)

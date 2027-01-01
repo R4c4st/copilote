@@ -110,7 +110,7 @@ fun Accueil(
         val libelle = when {
             etat.ecoute != null -> "Terminer l'écoute"
             etat.voix?.enCours == true || etat.previent -> "Faire taire Alma"
-            etat.panneau != null -> "Fermer"
+            etat.panneau != null && !etat.panneau.attendUneReponse -> "Fermer"
             else -> "Parler à Alma"
         }
         Box(
@@ -123,7 +123,7 @@ fun Accueil(
                         ecoute != null -> if (!ecoute.analyse) gestes.validerEcoute()
                         e.occupe -> {}
                         e.voix?.enCours == true || e.previent -> gestes.taire()
-                        e.panneau != null -> {
+                        e.panneau != null && !e.panneau.attendUneReponse -> {
                             gestes.taire()
                             gestes.fermerPanneau()
                         }

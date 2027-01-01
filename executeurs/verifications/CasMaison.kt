@@ -294,9 +294,15 @@ val CAS_MAISON = listOf(
                 "java\\.nio\\.channels\\.(Socket|ServerSocket|Datagram|Asynchronous)",
         )
         val racine = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").exists() }
-        val fautifs = listOf("appli", "cerveau", "prise", "executeurs").flatMap { module ->
+        val fautifs = listOf("appli", "cerveau", "prise", "observation", "executeurs", "modeles").flatMap { module ->
             File(racine, "$module/src/main").walk().filter { it.extension == "kt" || it.extension == "java" }.toList()
         }.filter { reseau.containsMatchIn(it.readText()) }.map { it.name }
-        fautifs == listOf("ClientMaison.kt")
+        // Le client de l'IA ne connaît qu'un hôte ; le client de la maison, aucun d'écrit d'avance.
+        val ia = fautifs.contains("FournisseurClaude.kt")
+        val hotes = File(racine, "modeles/src/main").walk().filter { it.extension == "kt" }.flatMap { f ->
+            Regex("\"https?://([^/\"$]+)").findAll(f.readText()).map { it.groupValues[1] }
+        }.toSet()
+        ia && hotes == setOf("api.anthropic.com") &&
+            fautifs.sorted() == listOf("ClientMaison.kt", "FournisseurClaude.kt")
     },
 )

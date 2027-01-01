@@ -3,7 +3,8 @@
 Assistant personnel Android, en français : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
 Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
 commande la maison (Home Assistant), et peut lire messages et SMS pour montrer les colis à retirer et les messages
-sans réponse. Le seul réseau est celui de la maison saisie dans les réglages ; rien des messages n'y passe.
+sans réponse. Avec une clé saisie dans les réglages, une IA comprend les phrases ; sans clé, des règles sur le
+téléphone. Le réseau ne va qu'à la maison et à cette IA ; rien des messages n'y passe.
 
 ## L'accueil
 
@@ -34,6 +35,41 @@ Réglages › Voix).
 
 `appli/emulateur.sh` lance la version de mise au point (données inventées) sur un émulateur et en tire des captures.
 
+## Comprendre
+
+Réglages › « Cerveau » : la clé (écran protégé des captures, chiffrée par le Keystore, jamais sauvegardée ni affichée
+en entier), « Essayer », « Retirer », la dépense du mois (plafond de 10 $, bloquant), le temps médian et le plus long
+des 20 dernières demandes, et « Ce qui part » (le dernier envoi, en clair).
+
+- **Tout de suite, sans IA** : réveil, minuteur, ordre sûr pour la maison, et « 14 h » en réponse à « À quelle heure ? ».
+- **Sinon** : `claude-haiku-5-5`, puis `claude-sonnet-5-6` seulement s'il dit douter. 6 s en tout, puis les règles du
+  téléphone, sans perdre la phrase. Pendant l'écoute, après 900 ms de silence, la demande part déjà (deux fois au
+  plus) ; rien n'est exécuté avant la fin.
+- Le modèle propose des actes (`noter`, `rendez_vous`, `rappel`, `modifier`, `fait`, `reporter`, `oublier`,
+  `minuteur`, `reveil`, `maison`, `demander`, `repondre`) ; `Actes.kt` les vérifie, `Executeur.kt` les fait par les
+  chemins de toujours et compose la confirmation à partir de ce qui a été écrit. « Oublier » demande un oui. Un ordre
+  pour la maison est une phrase, relue par la grammaire locale.
+- **Ce qui part** : la phrase, la date et l'heure, les choses ouvertes (30 au plus, titres masqués), les rendez-vous
+  des 7 jours, les échanges des 10 dernières minutes. Jamais les messages, colis, choses notées depuis un message,
+  la maison. Une seule porte : `ConnecteurIntelligence.preparer`.
+
+La consigne : `modeles/src/main/resources/consigne.txt`. Les phrases d'essai et les actes attendus, pour évaluer un
+modèle à part : `modeles/src/test/resources/phrases-essai.json`.
+
+### Ajouter un autre fournisseur
+
+Le reste de l'application ne connaît que `Intelligence` (`modeles/.../Intelligence.kt`). Tout ce qui est propre à
+Claude est dans `modeles/.../claude/FournisseurClaude.kt`. Pour un autre :
+
+1. Un fichier à côté, qui implémente `Fournisseur` (`demander`, `essayer`, `prechauffer`) : il traduit une `Demande`
+   (consigne, échanges, texte, schéma JSON) et ses erreurs en `ErreurFournisseur`.
+2. Dans ce fichier : la forme de sa clé, ses modèles (ids `rapide` et `profond`), ses tarifs et son plafond
+   (`Configuration`).
+3. Dans `ConnecteurIntelligence.kt` et les écrans `ui/Cerveau.kt`, `ui/Autres.kt` : remplacer les imports de
+   `claude` par les siens.
+4. L'ajouter à `ContratTest.kt` (le même contrat que le faux et que Claude) et son hôte à la liste permise
+   (`CasMaison.kt`, `neuf.yml`).
+
 ## Modules
 
 | Module | Rôle |
@@ -41,7 +77,8 @@ Réglages › Voix).
 | `cerveau` | Le moteur, Kotlin pur. Seule source de vérité. Ses vérifications : `gradle :cerveau:verifier` |
 | `prise` | L'interface `Cerveau`, ses types, et la lecture des phrases françaises |
 | `observation` | Colis, messages, personnes, masquage, Kotlin pur. Ses vérifications : `gradle :observation:verifier` |
-| `executeurs` | Ce qui agit (agenda, horloge, maison) et le seul client réseau, Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
+| `executeurs` | Ce qui agit (agenda, horloge, maison) et le client réseau de la maison, Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
+| `modeles` | L'intelligence : routeur, budget, actes, consigne, client de Claude, Kotlin pur. `gradle :modeles:test :modeles:verifier` |
 | `appli` | Les connecteurs : écrans, rappels, agenda, horloge, maison, clé, verrou |
 
 ## Où se branche le cerveau
@@ -126,6 +163,14 @@ Sur GitHub Actions (`.github/workflows/neuf.yml`). Résultat, erreurs et capture
 La variante release est assemblée non signée. Aucun APK n'est publié.
 
 ## Limites
+
+- L'IA n'a été essayée qu'avec un faux transport : ni vraie clé, ni vraie réponse, ni vraie mesure de temps.
+- Une clé rattachée à toute l'organisation demande un en-tête d'espace de travail que l'application n'envoie pas :
+  créer la clé dans un espace de travail.
+- Un rendez-vous sans heure est noté à 9 h en attendant la réponse : le rappel sonne à 9 h sans réponse.
+- La marque « née d'un message » n'est pas dans la sauvegarde : après une restauration sur un autre téléphone, le
+  titre d'une telle chose peut partir (sauf « Répondre à… »).
+- La fin de l'écoute reste six secondes de silence : toucher la constellation va bien plus vite.
 
 - La voix, l'inclinaison et le sommeil n'ont pas été essayés sur un vrai téléphone.
 - Messages et colis n'ont été essayés qu'avec de faux messages inventés : ni vrai téléphone, ni vraie appli de messagerie.

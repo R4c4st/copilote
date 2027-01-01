@@ -42,6 +42,8 @@ fun Racine(
                     Ecran.Accueil -> Accueil(etat, gestes, anime, niveau, mots, scene)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
+                    Ecran.Cerveau -> ReglagesCerveau(etat, gestes)
+                    Ecran.CePart -> CePart(etat, gestes)
                     Ecran.Observation -> ReglagesObservation(etat, gestes)
                     Ecran.Maison -> PanneauMaison(etat, gestes)
                     is Ecran.ReglagesMaison -> ReglagesMaison(etat, e, gestes)

@@ -183,3 +183,50 @@ class AnalyseurTest {
         )
     }
 }
+
+class OrdreDeNoterTest {
+    private val zone = java.time.ZoneId.of("Europe/Paris")
+    private val maintenant = java.time.LocalDateTime.parse("2027-01-15T10:30").atZone(zone).toInstant().toEpochMilli()
+    private fun titre(phrase: String) = analyser(phrase, maintenant, zone).titre
+
+    @Test
+    fun `la formule d'ordre ne reste pas dans le titre`() {
+        val attendus = mapOf(
+            "note que j'ai une partie de golf demain avec Camille" to "Partie de golf avec Camille",
+            "Note que Camille préfère le thé" to "Camille préfère le thé",
+            "note : acheter du pain" to "Acheter du pain",
+            "note acheter du pain" to "Acheter du pain",
+            "note-moi de rappeler Marc" to "Rappeler Marc",
+            "ajoute du lait" to "Du lait",
+            "mets dentiste demain à 14h" to "Dentiste",
+            "mets-moi dentiste demain" to "Dentiste",
+            "ajoute un rendez-vous pour le dentiste demain" to "Le dentiste",
+            "il faut que je pense à réserver le train" to "Réserver le train",
+            "faut que je pense au pain" to "Pain",
+            "n'oublie pas de sortir les poubelles ce soir" to "Sortir les poubelles",
+            "euh note que j'ai rendez-vous chez le coiffeur demain" to "Rendez-vous chez le coiffeur",
+        )
+        for ((phrase, attendu) in attendus) org.junit.Assert.assertEquals(phrase, attendu, titre(phrase))
+    }
+
+    @Test
+    fun `ce qui n'est pas un ordre reste entier`() {
+        for (p in listOf("Note de frais à envoyer", "Mets de l'essence", "Noter les devoirs", "Mets la table", "Note")) {
+            org.junit.Assert.assertEquals(p, titre(p))
+        }
+    }
+
+    @Test
+    fun `une heure seule`() {
+        fun h(s: String) = heureSeule(s)?.toString()
+        org.junit.Assert.assertEquals("14:00", h("14 h"))
+        org.junit.Assert.assertEquals("14:00", h("À 14h."))
+        org.junit.Assert.assertEquals("14:30", h("vers deux heures et demie"))
+        org.junit.Assert.assertEquals("12:00", h("midi"))
+        org.junit.Assert.assertEquals("09:15", h("à 9 h 15"))
+        org.junit.Assert.assertEquals("19:00", h("sept heures du soir"))
+        for (s in listOf("14 h avec Camille", "demain", "non plutôt 15", "2 heures de sport", "40 h")) {
+            org.junit.Assert.assertNull(s, h(s))
+        }
+    }
+}

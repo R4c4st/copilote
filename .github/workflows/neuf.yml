@@ -32,10 +32,10 @@ jobs:
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :observation:verifier :executeurs:verifier :prise:test :appli:testDebugUnitTest \
+            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :appli:testDebugUnitTest \
             :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
 
-      - name: Réseau limité à la maison (INTERNET seule, HTTPS, un seul client)
+      - name: Réseau limité à la maison et à l'IA (INTERNET seule, HTTPS, deux clients)
         id: reseau
         run: |
           set -o pipefail
@@ -64,8 +64,12 @@ jobs:
               echec "le trafic en clair n'est pas interdit dans $apk"
           done
           autres=$(grep -rlE 'java\.net\.|javax\.net\.|okhttp|android\.net\.http|android\.webkit|DownloadManager|java\.nio\.channels\.(Socket|ServerSocket|Datagram|Asynchronous)' \
-            */src/main --include=*.kt --include=*.java | grep -v '^executeurs/src/main/kotlin/ClientMaison.kt$' || true)
-          [ -z "$autres" ] || echec "code réseau hors du client : $autres"
+            */src/main --include=*.kt --include=*.java |
+            grep -vx -e 'executeurs/src/main/kotlin/ClientMaison.kt' \
+              -e 'modeles/src/main/kotlin/fr/rc4st/assistant/modeles/claude/FournisseurClaude.kt' || true)
+          [ -z "$autres" ] || echec "code réseau hors des clients : $autres"
+          hotes=$(grep -rhoE '"https?://[^/"$]+' modeles/src/main | sed 's|.*//||' | sort -u)
+          [ "$hotes" = "api.anthropic.com" ] || echec "hôtes inattendus : $hotes"
           echo "Réseau vérifié" | tee -a journal.log
 
       - name: Accès à la virtualisation

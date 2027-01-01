@@ -9,6 +9,7 @@ import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.branchement.ouvrirCerveau
 import fr.rc4st.assistant.cle.TrousseauAndroid
 import fr.rc4st.assistant.horloge.ConnecteurHorloge
+import fr.rc4st.assistant.intelligence.ConnecteurIntelligence
 import fr.rc4st.assistant.maison.ConnecteurMaison
 import fr.rc4st.assistant.observation.ConnecteurObservation
 import fr.rc4st.assistant.rappels.ServiceRappels
@@ -29,6 +30,12 @@ class Appli : Application() {
     val agenda by lazy { ConnecteurAgenda(this, { cerveau }) }
     val horloge by lazy { ConnecteurHorloge(this, { cerveau }) }
     val maison by lazy { ConnecteurMaison(this, { cerveau }) }
+    val intelligence by lazy {
+        ConnecteurIntelligence(
+            this, { cerveau }, { agenda.rendezVous(it) },
+            { getSharedPreferences("reglages", Context.MODE_PRIVATE).getStringSet("recues", emptySet()).orEmpty() },
+        )
+    }
     val sauvegardes by lazy {
         Sauvegardes(
             filesDir,

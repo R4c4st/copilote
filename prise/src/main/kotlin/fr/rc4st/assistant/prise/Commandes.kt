@@ -20,6 +20,7 @@ private val REVEIL = Regex("^(?:réveille[ -]moi|réveillez[ -]moi|$METS(?:réve
 private val MINUTEUR = Regex("^$METS(?:minuteur|minuterie|timer|compte à rebours)(?![\\p{L}-]) ?(?:de |d'|pour |sur )?(.*)$")
 private val POLITESSE = Regex(",? (?:s'il (?:te|vous) pla[iî]t|stp|svp|merci)$")
 
+private val LETTRES = NOMBRES.keys.sortedByDescending { it.length }.joinToString("|")
 private val N = "\\d{1,3}|" + NOMBRES.keys.sortedByDescending { it.length }.joinToString("|")
 private fun n(s: String) = s.toIntOrNull() ?: NOMBRES.getValue(s)
 
@@ -63,6 +64,35 @@ fun commandeHorloge(phrase: String, maintenant: Long, zone: ZoneId): Commande? {
         return Commande.Reveil(ici.plusSeconds(secondes.toLong()).withSecond(0).withNano(0).toInstant().toEpochMilli())
     }
     return instant(reste, ici)?.let(Commande::Reveil)
+}
+
+private val SEULE = Regex(
+    "^(?:(?:euh|alors|ah|oh|disons|bah)[ ,]+)*(?:(?:à|vers|pour|plutôt) )?(?:(?:à|vers) )?" +
+        "(?:(\\d{1,2}|$LETTRES) ?(?:heures?|h|:) ?(\\d{2})?|(midi|minuit))" +
+        "(?: (et demie?|et quart|moins le quart))?(?: (du matin|du soir|de l'après[- ]midi))?$",
+)
+
+/** « 14 h », « vers deux heures et demie » : la réponse à « À quelle heure ? ». Nul si la phrase dit autre chose. */
+fun heureSeule(phrase: String): LocalTime? {
+    val bas = phrase.lowercase().replace('’', '\'').replace(Regex("\\s+"), " ").trim()
+        .trimEnd('.', '!', ' ').replace(POLITESSE, "")
+    val g = SEULE.find(bas)?.groupValues ?: return null
+    var h = when (g[3]) {
+        "midi" -> 12
+        "minuit" -> 0
+        else -> g[1].toIntOrNull() ?: NOMBRES[g[1]] ?: return null
+    }
+    val mn = g[2].ifEmpty { "0" }.toInt()
+    if (h > 23 || mn > 59) return null
+    // Un rendez-vous « à deux heures » est l'après-midi ; le matin se dit.
+    if (("soir" in g[5] || "midi" in g[5]) && h in 1..11 || g[5].isEmpty() && h in 1..6) h += 12
+    val t = LocalTime.of(h, mn)
+    return when {
+        g[4].startsWith("et demi") -> t.plusMinutes(30)
+        g[4] == "et quart" -> t.plusMinutes(15)
+        g[4].startsWith("moins") -> t.minusMinutes(15)
+        else -> t
+    }
 }
 
 private fun duree(texte: String): Pair<Int, String>? {
