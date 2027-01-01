@@ -22,6 +22,7 @@ import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.sauvegarde.Apercu
 import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
+import fr.rc4st.assistant.voix.VueVoix
 import java.time.ZoneId
 
 sealed interface Ecran {
@@ -82,13 +83,24 @@ sealed interface Panneau {
         val suppositions: Set<Supposition> = emptySet(),
         val dateOuverte: Boolean = false,
         val remarque: String? = null,
+        /** Alma l'a dit à voix haute : la phrase ne s'écrit pas. */
+        val tue: Boolean = false,
     ) : Panneau
 
     /** [phrase] peut être notée ; [choix] : ce que je pourrais faire. */
-    data class Demande(val phrase: String, val message: String, val choix: List<Choix>) : Panneau
+    data class Demande(
+        val phrase: String,
+        val message: String,
+        val choix: List<Choix>,
+        /** La phrase a été dite au micro. */
+        val micro: Boolean = false,
+        /** Ce qu'Alma en dit, et si c'est à voix haute. */
+        val dit: String? = null,
+        val tue: Boolean = false,
+    ) : Panneau
 
     /** Le compte rendu de la maison. */
-    data class Maison(val compte: CompteRendu) : Panneau
+    data class Maison(val compte: CompteRendu, val dit: String? = null, val tue: Boolean = false) : Panneau
 
     /** [explication] : la clé pour « Pourquoi ? ». [ouvrir] : proposer l'Horloge. */
     data class Horloge(
@@ -97,6 +109,8 @@ sealed interface Panneau {
         val minuteur: Boolean,
         val ouvrir: Boolean,
         val explication: String?,
+        val dit: String? = null,
+        val tue: Boolean = false,
     ) : Panneau
 
     data class UneChose(val chose: Chose, val report: Boolean = false, val confirmerOubli: Boolean = false) : Panneau
@@ -111,6 +125,8 @@ data class Bandeau(
     /** Un compte rendu de la maison : à expliquer, ou à défaire. */
     val pourquoi: String? = null,
     val defaire: String? = null,
+    val dit: String? = null,
+    val tue: Boolean = false,
 )
 
 data class EtatUi(
@@ -161,6 +177,15 @@ data class EtatUi(
     val groupesOuverts: Set<String> = emptySet(),
     /** Une demande à la maison est en cours. */
     val occupe: Boolean = false,
+    /** Les choses faites depuis lundi : une étoile chacune. */
+    val faites: List<String> = emptyList(),
+    /** Ce qu'Alma est en train de dire. */
+    val voix: VueVoix? = null,
+    /** Réglage « Alma parle ». */
+    val almaParle: Boolean = true,
+    /** Une chose vient d'arriver à l'heure. */
+    val previent: Boolean = false,
+    val dort: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -242,6 +267,9 @@ interface Gestes {
     fun clore(attente: Attente) {}
     fun noterMessage(attente: Attente) {}
     fun parler() {}
+    fun taire() {}
+    fun geste() {}
+    fun basculerVoix() {}
     fun validerEcoute() {}
     fun annulerEcoute() {}
     fun basculerGroupe(cle: String) {}

@@ -50,6 +50,24 @@ class CerveauReelTest {
     private val heureUne = 3_600_000L
 
     @Test
+    fun `les choses faites depuis une date, la plus ancienne d'abord`() = runBlocking {
+        val c = ouvrir()
+        val ancienne = c.noter("Ancienne", null)
+        c.faire(ancienne)
+        val depuis = heure + 1
+        heure += heureUne
+        val deux = c.noter("Deux", null)
+        val une = c.noter("Une", null)
+        c.noter("Ouverte", null)
+        c.faire(une)
+        heure += heureUne
+        c.faire(deux)
+        assertEquals(listOf(une, deux), c.faites(depuis).map { it.id })
+        assertEquals(3, c.faites(0).size)
+        c.fermer()
+    }
+
+    @Test
     fun `noter, faire, rouvrir et relire`() = runBlocking {
         var c = ouvrir()
         val id = c.noter("Appeler le garage", heure + heureUne)

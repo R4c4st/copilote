@@ -1,308 +1,492 @@
 package fr.rc4st.assistant.rendu
 
-import kotlin.math.atan2
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.hypot
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /*
- * La constellation mêlée de poussière du prototype, sans rien d'Android : ses tirages, sa forme et ses cinq états.
- * L'écran ne connaît que l'état, les étoiles et le niveau sonore.
+ * La constellation du prototype, sans rien d'Android : les neurones bleus, les étoiles d'or et leurs mouvements.
+ * Les longueurs sont celles du prototype, des pixels CSS : des dp ici, multipliés par [Scene.echelle].
  */
 
-/** A houle, O ouverture, L largeur, P impulsions, V allure, Z or, S sens des impulsions, E lumière. */
+/** [ouvert] : déployée · [vite] : dérive · [portee] et [force] : les liens. */
 enum class EtatVisuel(
-    val a: Float, val o: Float, val l: Float, val p: Float, val v: Float, val z: Float, val s: Float, val e: Float,
+    val ouvert: Float,
+    val vite: Float,
+    val suit: Float,
+    val portee: Float,
+    val force: Float,
+    val br: Float,
+    val halo: Float,
+    val lum: Float,
 ) {
-    VEILLE(.045f, 0f, 1f, .18f, .55f, 0f, 1f, 1.3f),
-    ECOUTE(.060f, .34f, 1.35f, .5f, 1f, 0f, -1f, 1.1f),
-    ANALYSE(.085f, -.09f, .62f, 1.3f, 1.9f, 0f, -1f, 1f),
-    REPONSE(.055f, .12f, 1.1f, 1.1f, 1f, .75f, 1f, 1.12f),
-    QUESTION(.045f, .06f, .95f, .45f, .7f, .2f, 1f, 1f),
+    REPOS(1f, 1f, .03f, 28f, .36f, .36f, .10f, 1f),
+    ECOUTE(0f, 2.2f, .12f, 32f, .48f, .48f, .20f, 1f),
+    PENSE(0f, 7f, .09f, 42f, .60f, .48f, .20f, 1f),
+    PARLE(0f, 1.8f, .12f, 34f, .40f, .48f, .20f, 1f),
+    NOTE(0f, 1f, .18f, 28f, .36f, .36f, .20f, 1f),
+    PREVIENT(0f, 1.5f, .14f, 36f, .50f, .48f, .22f, 1f),
+    DORT(1f, .3f, .02f, 20f, .22f, .22f, .05f, .42f),
 }
-
-/** Le dosage : 0 la constellation seule, 1 la poussière seule. Le seul endroit où le régler, état par état s'il faut. */
-fun dose(etat: EtatVisuel): Float = .5f
-
-/** Ce que l'écran demande au visuel : un état, les étoiles (leurs clés, la plus importante d'abord), celle choisie. */
-data class Entree(
-    val etat: EtatVisuel = EtatVisuel.VEILLE,
-    val etoiles: List<String> = emptyList(),
-    val choisie: String? = null,
-)
-
-/** Le même générateur que le prototype, à graine fixe. */
-class Hasard(private var g: Long = 7) {
-    fun suivant(): Double {
-        g = (g * 1664525 + 1013904223) % 4294967296L
-        return g / 4294967296.0
-    }
-
-    fun gauss(): Double = (suivant() + suivant() + suivant() + suivant() - 2) * .9
-
-    fun entre(a: Double, b: Double): Double = a + (b - a) * suivant()
-}
-
-const val NEURONES = 84
-const val GRAINS = 36_000
-
-/** Les huit premiers neurones, plus gros : les étoiles s'y posent. */
-private const val PRINCIPAUX = 8
-
-class Neurone(
-    val x: Double, val y: Double, val u: Double, val ox: Double, val oy: Double,
-    val angle: Double, val r: Double, val s: Double,
-)
-
-class Lien(val a: Int, val b: Int, val courbe: Double)
-
-/** [segments] : six valeurs par lien ou dendrite. [grains] : huit valeurs par grain. */
-class Corps(val neurones: List<Neurone>, val liens: List<Lien>, val segments: FloatArray, val grains: FloatArray)
-
-/** Les mêmes tirages, dans le même ordre, que `ALMA()` du prototype. */
-fun tirerCorps(): Corps {
-    val h = Hasard()
-    class Ebauche(val x: Double, val y: Double, val u: Double, val ox: Double, val oy: Double)
-    val hauteurs = doubleArrayOf(.06, .90, .24, .45, .60, .78, .14, .97)
-    val premiers = listOf(-.62 to .98, .66 to -.78, -.16 to .60, .56 to .22, -.52 to -.12, .14 to -.56, .44 to .92, -.50 to -.92)
-    val k = premiers.mapIndexed { i, (x, y) -> Ebauche(x, y, hauteurs[i], 0.0, 0.0) }.toMutableList()
-    var essai = 0
-    while (k.size < NEURONES && essai < 9000) {
-        essai++
-        val a = h.suivant() * 6.283
-        val l = sqrt(h.suivant())
-        val x = cos(a) * l * .93 + h.gauss() * .05
-        val y = .05 + sin(a) * l * 1.16 + h.gauss() * .05
-        val mini = if (h.suivant() < .3) .075 else .135
-        if (hypot(x - .08, y - .02) < .20 || k.any { hypot(it.x - x, it.y - y) < mini }) continue
-        val u = min(.985, max(.015, (1.25 - y) / 2.45 + h.gauss() * .03))
-        k += Ebauche(x, y, u, h.gauss() * .24, h.gauss() * .07)
-    }
-    while (k.size < NEURONES) {
-        val x = h.entre(-.9, .9)
-        val y = h.entre(-1.0, 1.1)
-        val u = h.suivant()
-        k += Ebauche(x, y, u, h.gauss() * .24, h.gauss() * .07)
-    }
-    val neurones = k.mapIndexed { i, n ->
-        val r = h.suivant()
-        Neurone(n.x, n.y, n.u, n.ox, n.oy, atan2(n.y - .1, n.x), r, if (i < PRINCIPAUX) 1.0 else h.suivant())
-    }
-    val liens = mutableListOf<Lien>()
-    val vus = HashSet<Int>()
-    neurones.forEachIndexed { i, n ->
-        val proches = neurones.mapIndexed { j, q -> hypot(q.x - n.x, q.y - n.y) to j }.sortedBy { it.first }
-        val fin = 2 + if (i < PRINCIPAUX) 6 else 2 + (h.suivant() * 3).toInt()
-        for ((l, j) in proches.subList(1, fin)) {
-            val cle = min(i, j) * 100 + max(i, j)
-            if (cle in vus || l > .62) continue
-            vus += cle
-            liens += Lien(i, j, h.entre(-.26, .26))
-        }
-    }
-    val segments = ArrayList<Float>()
-    fun segment(vararg v: Double) = v.forEach { segments.add(it.toFloat()) }
-    val forces = doubleArrayOf(1.0, .5, .3)
-    for (l in liens) {
-        for (t in 0 until 3) {
-            val courbe = l.courbe + h.entre(-.05, .05)
-            segment(l.a.toDouble(), l.b.toDouble(), courbe, 0.0, h.suivant(), forces[t])
-        }
-    }
-    neurones.indices.forEach { i ->
-        val n = if (i < PRINCIPAUX) 9 else 5 + (h.suivant() * 3).toInt()
-        val depart = h.suivant() * 6
-        for (q in 0 until n) {
-            val a = depart + q.toDouble() / n * 6.283 + h.entre(-.3, .3)
-            val l = (if (i < PRINCIPAUX) .10 else .055) * h.entre(.7, 1.5)
-            segment(i.toDouble(), a, l, 1.0, h.suivant(), 1.0)
-            segment(i.toDouble(), a, l, 2.0, h.suivant(), .75)
-            segment(i.toDouble(), a, l, 3.0, h.suivant(), .75)
-        }
-    }
-    val grains = FloatArray(GRAINS * 8)
-    for (i in 0 until GRAINS) {
-        val l = liens[(h.suivant() * liens.size).toInt()]
-        val o = i * 8
-        grains[o] = h.suivant().toFloat()
-        grains[o + 1] = h.gauss().toFloat()
-        grains[o + 2] = h.gauss().toFloat()
-        grains[o + 3] = h.suivant().toFloat()
-        grains[o + 4] = l.a.toFloat()
-        grains[o + 5] = l.b.toFloat()
-        grains[o + 6] = l.courbe.toFloat()
-        grains[o + 7] = h.suivant().toFloat()
-    }
-    return Corps(neurones, liens, segments.toFloatArray(), grains)
-}
-
-val CORPS: Corps by lazy { tirerCorps() }
-
-/** Un point du cours de poussière au temps [t], ouvert en anneau ou ramassé selon [o]. */
-fun colonne(u: Double, t: Double, o: Double): Pair<Double, Double> {
-    val w = .05 + .2 * sin(u * 9 + 1) * sin(u * 9 + 1)
-    var x = .56 * sin(u * 7.4 + .5 + .25 * sin(t * .2)) * (.7 + .45 * u) + cos(u * 14 + t * .4) * w * .3
-    var y = 1.42 - 2.7 * u
-    val m = min(1.0, max(0.0, o * 2.3))
-    val n = min(1.0, max(0.0, -o * 8))
-    val a = u * 12.566 + t * .2
-    val b = u * 19 + t * .9
-    val q = .85 * sqrt(u)
-    x += (.66 * cos(a) - x) * m
-    y += (.12 + .66 * sin(a) - y) * m
-    x += (q * cos(b) - x) * n
-    y += (.12 + q * sin(b) - y) * n
-    return x to y
-}
-
-/** La place d'un neurone : [dose] 0 constellation, 1 poussière ; [o] l'état. */
-fun place(k: Neurone, t: Double, o: Double, dose: Double): Pair<Double, Double> {
-    val c = colonne(k.u, t, 0.0)
-    val w = dose * .92
-    var x = k.x + .022 * sin(t * .5 + k.r * 40)
-    var y = k.y + .022 * cos(t * .43 + k.r * 70)
-    x += (c.first + k.ox * (1 - dose * .5) - x) * w
-    y += (c.second + k.oy - y) * w
-    val m = min(1.0, max(0.0, o * 2.5))
-    val n = min(1.0, max(0.0, -o * 9))
-    val a = k.angle + t * .10
-    val grand = .60 + .17 * (k.r - .5) * 2 + .02 * sin(t * 1.4 + k.r * 30)
-    val b = k.angle + k.r * 2.4 + t * .55
-    val petit = .12 + .50 * k.r
-    x += (grand * cos(a) - x) * m
-    y += (.12 + grand * sin(a) - y) * m
-    x += (petit * cos(b) - x) * n
-    y += (.12 + petit * sin(b) - y) * n
-    val v = if (dose > .5) (dose - .5) * 2 else 0.0
-    if (v == 0.0) return x to y
-    val p = colonne(k.u, t, o)
-    return (x + (p.first - x) * v) to (y + (p.second - y) * v)
-}
-
-/** Les neurones qui reçoivent les choses, dans cet ordre. */
-private val PLACES = intArrayOf(2, 3, 4, 5, 1, 6)
 
 /**
- * Une image à dessiner. [neurones] : x, y de chacun. [halos] : x, y, taille, force (négative : bleu).
+ * Ce que l'écran demande au visuel. [faites] : les choses faites cette semaine, la plus ancienne d'abord.
+ * [notee] : la chose qui vient d'être notée. [bas] : la hauteur prise par une carte posée en bas, en dp.
  */
-class Image(
-    val t: Float, val h: Float, val a: Float, val o: Float, val l: Float, val p: Float, val z: Float, val s: Float,
-    val e: Float, val dose: Float, val cx: Float, val cy: Float, val focX: Float, val focY: Float, val focZ: Float,
-    val neurones: FloatArray,
-    val halos: FloatArray,
-    /** Place de chaque chose à l'écran : 0..1 depuis le coin haut gauche. */
-    val places: Map<String, Pair<Float, Float>>,
+data class Entree(
+    val etat: EtatVisuel = EtatVisuel.REPOS,
+    val faites: List<String> = emptyList(),
+    val notee: String? = null,
+    val bas: Float = 0f,
 )
 
-/** Le visuel occupe au plus cette part de la hauteur : un écran trapu le rétrécit au lieu de le couper. */
-const val ELANCEMENT = 2.1f
+const val NEURONES = 84
+const val ETOILES_AU_PLUS = 70
+const val CLASSES_DE_LIENS = 8
+private const val LIENS_AU_PLUS = NEURONES * (NEURONES - 1) / 2
+private const val TOUR = 2.39996
+private const val D2 = 2 * PI
+private const val TRACE = 16
 
-class Scene {
-    private var temps = 40f
-    private var cours = 24f
-    private var a = EtatVisuel.VEILLE.a
-    private var o = EtatVisuel.VEILLE.o
-    private var l = EtatVisuel.VEILLE.l
-    private var p = EtatVisuel.VEILLE.p
-    private var v = EtatVisuel.VEILLE.v
-    private var z = EtatVisuel.VEILLE.z
-    private var s = EtatVisuel.VEILLE.s
-    private var e = EtatVisuel.VEILLE.e
-    private var dosee = dose(EtatVisuel.VEILLE)
-    private var cx = 0f
-    private var cy = -.10f
-    private var focX = 0f
-    private var focY = 0f
-    private var focZ = 0f
-    private var voile = 0f
-    private val vie = FloatArray(NEURONES)
-    private val noeud = LinkedHashMap<String, Int>()
+/** Une étoile notée mais pas faite s'éteint après ce temps. */
+private const val PASSAGE = 4.0
+private const val EXTINCTION = 1.5
 
-    /** Une chose garde son neurone tant qu'elle reste affichée. */
-    private fun ranger(cles: List<String>) {
-        val montrees = cles.take(PLACES.size)
-        noeud.keys.retainAll(montrees.toSet())
-        for (cle in montrees) {
-            if (cle !in noeud) noeud[cle] = PLACES.first { it !in noeud.values }
+private fun frac(x: Double) = x - floor(x)
+
+private fun borne(x: Float, a: Float, b: Float) = min(b, max(a, x))
+
+/** Un point de la sphère, puis sa place à l'écran. */
+open class Point {
+    var x = 0f
+    var y = 0f
+    var z = 0f
+    var k = 1f
+    var p = 1f
+}
+
+class Neurone(
+    val u: Float,
+    var a: Double,
+    val r: Float,
+    val t: Float,
+    val ph: Float,
+    val v: Float,
+    val o: Int,
+    /** Les fines ramifications : six valeurs par courbe, depuis le centre du neurone. */
+    val ramifications: FloatArray,
+) : Point() {
+    var rr = r
+    var uu = u
+}
+
+private fun ramifications(i: Int, t: Float): FloatArray {
+    fun h(k: Int) = frac(sin(i * 91.7 + k * 47.3) * 43758.5)
+    val n = if (t > 1.6f) 6 else if (t > 1.1f) 4 else 2
+    val br = ArrayList<Float>()
+    fun courbe(vararg v: Double) = v.forEach { br.add(it.toFloat()) }
+    for (j in 0 until n) {
+        val a = h(1) * D2 + j * D2 / n + (h(j * 7 + 2) - .5) * 1.1
+        val l = (3.5 + h(j * 7 + 3) * 6) * (.7 + t * .25)
+        val c = (h(j * 7 + 4) - .5) * 1.3
+        val mx = cos(a) * l * .55
+        val my = sin(a) * l * .55
+        val ex = cos(a + c * .6) * l
+        val ey = sin(a + c * .6) * l
+        courbe(0.0, 0.0, cos(a - c * .35) * l * .32, sin(a - c * .35) * l * .32, mx, my)
+        courbe(mx, my, (mx + ex) / 2, (my + ey) / 2, ex, ey)
+        if (h(j * 7 + 5) > .4) {
+            val f = a - if (c < 0) -.8 else .8
+            courbe(mx, my, mx + cos(f) * l * .2, my + sin(f) * l * .2, mx + cos(f - c * .5) * l * .42, my + sin(f - c * .5) * l * .42)
         }
     }
+    return br.toFloatArray()
+}
 
-    /** [calme] : rien ne bouge, l'image est tout de suite celle de l'état demandé. */
-    fun avancer(dt: Float, entree: Entree, niveau: Float, largeur: Float, hauteur: Float, calme: Boolean = false): Image {
-        ranger(entree.etoiles)
-        val pas = if (calme) 0f else dt.coerceIn(0f, .1f)
-        val k = if (calme) 1f else 1 - exp(-pas * 3.2f)
-        val but = entree.etat
-        a += (but.a - a) * k
-        o += (but.o - o) * k
-        l += (but.l - l) * k
-        p += (but.p - p) * k
-        v += (but.v - v) * k
-        z += (but.z - z) * k
-        s += (but.s - s) * k
-        e += (but.e - e) * k
-        dosee += (dose(but) - dosee) * (if (calme) 1f else 1 - exp(-pas * 1.7f))
-        temps += pas
-        cours += pas * v
-        voile = if (calme) 1f else min(1f, voile + pas * 1.2f)
+fun tirerNeurones(graine: Int = 7): Array<Neurone> {
+    val hasard = Random(graine)
+    return Array(NEURONES) { i ->
+        val r = (30 + sqrt(frac(i * .7549 + .2)) * 112).toFloat()
+        val u = (frac(i * .5698 + .1) * 2 - 1).toFloat()
+        val t = .6f + hasard.nextFloat() * 1.6f
+        Neurone(
+            u, i * TOUR, r, t, (hasard.nextDouble() * D2).toFloat(), (hasard.nextFloat() - .5f) * .0022f, i % 3,
+            ramifications(i, t),
+        )
+    }
+}
 
-        val voix = if (but == EtatVisuel.ECOUTE && !calme) niveau.coerceIn(0f, 1f) else 0f
-        val ouverture = o + voix * .08f
-        val neurones = FloatArray(NEURONES * 2)
-        CORPS.neurones.forEachIndexed { i, n ->
-            val (x, y) = place(n, cours.toDouble(), ouverture.toDouble(), dosee.toDouble())
-            neurones[i * 2] = x.toFloat()
-            neurones[i * 2 + 1] = y.toFloat()
+/** Une chose faite (ou tout juste notée : [passagere]). Sa [place] fixe son orbite. */
+class Etoile(val cle: String, val place: Int) : Point() {
+    val r = (46 + sqrt(frac(place * .7549 + .55)) * 94).toFloat()
+    val a = place * TOUR + 1.2
+    val u = (frac(place * .5698 + .35) * 1.8 - .9).toFloat()
+    val ph = (frac(sin(place * 12.9 + 4) * 43758.5) * D2).toFloat()
+    val grosse = place % 9 == 4
+
+    /** L'instant de sa naissance, et son âge. */
+    var ne = -99.0
+    var age = 99f
+    var passagere = false
+
+    /** Ce qui reste d'elle : 1, puis 0 quand une étoile passagère s'éteint. */
+    var presence = 1f
+
+    /** Les dernières positions pendant la naissance : des couples, le plus ancien d'abord. */
+    val trace = FloatArray(TRACE * 2)
+    var traces = 0
+
+    fun tracer() {
+        if (traces == TRACE) {
+            trace.copyInto(trace, 0, 2, TRACE * 2)
+            traces--
         }
+        trace[traces * 2] = x
+        trace[traces * 2 + 1] = y
+        traces++
+    }
+}
 
-        val choisi = entree.choisie?.let(noeud::get)
-        focZ += ((if (choisi != null) 1f else 0f) - focZ) * k
-        if (choisi != null) {
-            focX = neurones[choisi * 2]
-            focY = neurones[choisi * 2 + 1]
-        }
-        val haut = when {
-            choisi != null -> .28f - focY
-            but == EtatVisuel.QUESTION -> .3f
-            but != EtatVisuel.VEILLE -> .02f
-            else -> -.10f
-        }
-        cx += ((if (choisi != null) -focX * .8f else 0f) - cx) * k
-        cy += (haut - cy) * k
+/** Le téléphone penché : le zéro suit doucement la façon de le tenir, comme dans le prototype. */
+class Inclinaison {
+    private var zeroX = 0f
+    private var zeroY = 0f
+    private var neuf = true
+    var x = 0f
+        private set
+    var y = 0f
+        private set
 
-        val occupes = noeud.values.toSet()
-        val halos = FloatArray(NEURONES * 4)
-        for (i in 0 until NEURONES) {
-            vie[i] += ((if (i in occupes) 1f else 0f) - vie[i]) * k
-            val b = .5f + .5f * sin(temps * 1.1f + i * 2)
-            val fort = if (choisi == null) 1f else if (i == choisi) 1.25f else .2f
-            val j = i * 4
-            halos[j] = neurones[i * 2]
-            halos[j + 1] = neurones[i * 2 + 1]
-            if (vie[i] > .02f) {
-                halos[j + 2] = 64 + vie[i] * (80 + 12 * b)
-                halos[j + 3] = (.3f + vie[i] * (.55f + .16f * b)) * fort * voile
-            } else {
-                halos[j + 2] = if (i < PRINCIPAUX) 44f else 18 + 24 * CORPS.neurones[i].s.toFloat()
-                halos[j + 3] = -(.30f + .30f * b) * (1 - dosee * .75f) * fort * voile
+    /** La pesanteur dans le repère du téléphone. */
+    fun mesurer(gx: Float, gy: Float, gz: Float) {
+        val n = sqrt(gx * gx + gy * gy + gz * gz)
+        if (n < 1f) return
+        val gamma = Math.toDegrees(kotlin.math.asin(borne(-gx / n, -1f, 1f).toDouble())).toFloat()
+        val beta = Math.toDegrees(kotlin.math.atan2(gy.toDouble(), gz.toDouble())).toFloat()
+        if (neuf || abs(gamma - zeroX) > 60 || abs(beta - zeroY) > 60) {
+            zeroX = gamma
+            zeroY = beta
+            neuf = false
+        }
+        zeroX += (gamma - zeroX) * .008f
+        zeroY += (beta - zeroY) * .008f
+        x = borne((gamma - zeroX) / 22, -1.1f, 1.1f)
+        y = borne((beta - zeroY) / 22, -1.1f, 1.1f)
+    }
+}
+
+class Scene(graine: Int = 7) {
+    val neurones = tirerNeurones(graine)
+
+    /** Rangées par place : les influx courent de l'une à la suivante. */
+    val etoiles = ArrayList<Etoile>()
+
+    var temps = 0.0
+        private set
+    var etat = EtatVisuel.REPOS
+        private set
+    private var depuis = 0.0
+    private var noteJusqua = -9.0
+    var ouverture = 1f
+        private set
+    var niveau = 0f
+        private set
+    private var coup = -9.0
+    var secousse = 0f
+        private set
+    private var vague = -9.0
+
+    /** La vague dorée : sa force et son rayon. */
+    var force = 0f
+        private set
+    var rayon = 0f
+        private set
+    var lumiere = 1f
+        private set
+    var halo = .1f
+        private set
+    var branches = .36f
+        private set
+    private var portee = 28f
+    var liaison = .36f
+        private set
+
+    /** Les étoiles s'effacent quand la constellation est occupée. */
+    var eclat = 1f
+        private set
+    private var inclineX = 0f
+    private var inclineY = 0f
+    private var viseX = 0f
+    private var viseY = 0f
+
+    /** Les liens de l'image, rangés par intensité : six valeurs par courbe. */
+    val liens = Array(CLASSES_DE_LIENS) { FloatArray(LIENS_AU_PLUS * 6) }
+    val nombres = IntArray(CLASSES_DE_LIENS)
+
+    private var largeur = 0f
+    private var hauteur = 0f
+
+    /** L'échelle `S` du prototype. */
+    var echelle = 1f
+        private set
+    private var demiL = 170f
+    private var demiH = 190f
+
+    /** Le centre, depuis le haut, en dp ; [serre] : la place prise par une carte la rapetisse. */
+    var centre = 0f
+        private set
+    var serre = 1f
+        private set
+
+    private var faites: List<String>? = null
+    private var notee: String? = null
+
+    /** Une étoile naît ou s'éteint, ou une vague passe. */
+    val enCours: Boolean
+        get() = temps - vague < 1.3 || temps < noteJusqua || etoiles.any { it.age < 3.4f || it.passagere }
+
+    fun taille(l: Float, h: Float) {
+        largeur = l
+        hauteur = h
+        echelle = borne(min(l / 360, h / 700), .72f, 1.8f)
+        demiL = l / echelle / 2 - 12
+        demiH = min(h / echelle * .265f, demiL * 1.3f)
+        demiL = min(demiL, demiH * 1.25f)
+        if (centre == 0f) centre = h * .445f
+    }
+
+    fun viser(x: Float, y: Float) {
+        viseX = x
+        viseY = y
+    }
+
+    /** Un mot prononcé. */
+    fun impulsion() {
+        niveau = min(1f, niveau + .35f)
+    }
+
+    private fun naitre() {
+        vague = temps + .5
+        noteJusqua = temps + .9
+    }
+
+    private fun ajouter(cle: String): Etoile {
+        var place = 0
+        while (etoiles.any { it.place == place }) place++
+        val e = Etoile(cle, place)
+        etoiles.add(etoiles.indexOfFirst { it.place > place }.let { if (it < 0) etoiles.size else it }, e)
+        return e
+    }
+
+    private fun ranger(entree: Entree, calme: Boolean) {
+        val premiere = faites == null
+        if (entree.faites != faites) {
+            faites = entree.faites
+            val voulues = entree.faites.takeLast(ETOILES_AU_PLUS)
+            val cles = voulues.toHashSet()
+            etoiles.removeAll { !it.passagere && it.cle !in cles }
+            for (cle in voulues) {
+                val connue = etoiles.firstOrNull { it.cle == cle }
+                if (connue != null && !connue.passagere) continue
+                val e = connue ?: ajouter(cle)
+                e.passagere = false
+                e.presence = 1f
+                if (!premiere && !calme) {
+                    e.ne = temps + .25
+                    e.traces = 0
+                    naitre()
+                }
             }
         }
-
-        val large = min(largeur, hauteur / ELANCEMENT)
-        val h = if (large > 0) hauteur / large else ELANCEMENT
-        val bord = (largeur - large) / 2
-        val places = noeud.mapValues { (_, i) ->
-            val x = bord + (neurones[i * 2] + cx + 1) / 2 * large
-            val y = (1 - (neurones[i * 2 + 1] + cy) / h) / 2 * hauteur
-            (if (largeur > 0) x / largeur else .5f) to (if (hauteur > 0) y / hauteur else .5f)
+        val n = entree.notee
+        if (n != null && n != notee && etoiles.none { it.cle == n }) {
+            val e = ajouter(n)
+            e.passagere = true
+            // Image fixe : elle est là, sans vol.
+            e.ne = if (calme) temps - 2 else temps + .25
+            if (!calme) naitre()
         }
-        return Image(
-            cours, h, a, ouverture, l + voix * .35f, p + voix * .9f, z, s, e * voile, dosee, cx, cy, focX, focY, focZ,
-            neurones, halos, places,
-        )
+        notee = n
+    }
+
+    /** La sphère vue avec un peu de relief ; déployée, le disque s'étire jusqu'aux bords. */
+    fun placer(o: Point, u: Float, a: Double, r: Float, lacet: Double, tangage: Float) {
+        val q = sqrt(max(0f, 1 - u * u))
+        val x0 = q * cos(a + lacet).toFloat()
+        val z0 = -q * sin(a + lacet).toFloat()
+        val cp = cos(tangage)
+        val sp = sin(tangage)
+        val y0 = u * cp - z0 * sp
+        val z = (u * sp + z0 * cp) * r / 142
+        val k = 1 + z * .14f
+        var x = x0 * r * .94f * k
+        var y = y0 * r * .94f * k
+        if (ouverture > .001f) {
+            val d = sqrt(x * x + y * y).takeIf { it > 0 } ?: 1f
+            val part = (max(abs(x), abs(y)) / d).takeIf { it > 0 } ?: 1f
+            val f = part.pow(-.65f) / 134
+            x += (borne(x * f, -1f, 1f) * demiL - x) * ouverture
+            y += (borne(y * f, -1f, 1f) * demiH - y) * ouverture
+        }
+        o.x = x
+        o.y = y
+        o.z = z
+        o.k = k
+        o.p = borne(.85f + z * .6f, .3f, 1.25f)
+    }
+
+    /**
+     * Avance de [dt] secondes et place tout. [son] : le niveau du micro.
+     * [calme] : rien ne bouge, l'image est tout de suite celle de l'état demandé.
+     */
+    fun avancer(dt: Float, entree: Entree, son: Float, calme: Boolean = false) {
+        val pas = if (calme) 0f else dt.coerceIn(0f, .1f)
+        temps += pas
+        ranger(entree, calme)
+        if (calme) {
+            noteJusqua = -9.0
+            vague = -9.0
+        }
+        val voulu = entree.etat
+        val actuel = if (temps < noteJusqua && voulu != EtatVisuel.ECOUTE && voulu != EtatVisuel.PREVIENT) {
+            EtatVisuel.NOTE
+        } else voulu
+        if (actuel != etat) {
+            etat = actuel
+            depuis = temps
+        }
+        val e = etat
+        val s = temps - depuis
+        val f = pas * 60
+        fun part(k: Float) = if (calme) 1f else 1 - (1 - k).pow(f)
+        fun vers(a: Float, b: Float, k: Float) = a + (b - a) * part(k)
+        ouverture = vers(ouverture, e.ouvert, .09f)
+        lumiere = vers(lumiere, e.lum, if (e == EtatVisuel.DORT) .02f else .06f)
+        halo = vers(halo, e.halo, .06f)
+        branches = vers(branches, e.br, .06f)
+        portee = vers(portee, e.portee, .07f)
+        liaison = vers(liaison, e.force, .07f)
+        inclineX = vers(inclineX, viseX, .08f)
+        inclineY = vers(inclineY, viseY, .08f)
+
+        val place = hauteur - entree.bas
+        val but = if (entree.bas > 0) max(hauteur * .2f, place / 2 + 40) else hauteur * .445f
+        centre = vers(centre, but, .08f)
+        serre = vers(serre, if (entree.bas > 0) borne(place / (hauteur * .62f), .5f, 1f) else 1f, .08f)
+
+        // La voix : un rythme simulé, relancé par les mots quand la synthèse les signale.
+        val t = temps
+        val rythme = if (e == EtatVisuel.PARLE && !calme) {
+            ((.25 + .75 * abs(sin(t * 8.7) * sin(t * 3.3 + 1))) * if (sin(t * 1.7) > -.8) 1.0 else .1).toFloat()
+        } else 0f
+        niveau = vers(niveau, rythme, .22f)
+        // À chaque mot entendu, elle se contracte.
+        if (e == EtatVisuel.ECOUTE && !calme && t - coup > .45 && son > .45f) coup = t
+        val ms = t * 1000
+        secousse = max(0f, 1 - ((t - coup) / .32).toFloat())
+        // Le battement d'alerte : deux coups, un silence.
+        val b = (s % 1.9).toFloat()
+        val bat = if (e == EtatVisuel.PREVIENT) {
+            exp(-((b - .16f) * 9).pow(2)) + .75f * exp(-((b - .50f) * 9).pow(2))
+        } else 0f
+        if (e == EtatVisuel.PREVIENT && !calme && b < pas * 1.5f) vague = t
+
+        val lacet = ms * .00014 + inclineX * .9
+        val tangage = .22f - inclineY * .7f
+        for (n in neurones) {
+            var u = n.u
+            n.a += n.v * e.vite * f
+            val r = when (e) {
+                EtatVisuel.REPOS -> n.r + sin(ms / 1900 + n.ph).toFloat() * 8
+                EtatVisuel.ECOUTE -> 42 + (n.r - 34) * .36f - secousse * 16
+                EtatVisuel.PARLE ->
+                    n.r * .9f + sin(ms / 1500 + n.ph).toFloat() * 6 +
+                        niveau * 30 * (.55f + .45f * sin(n.ph * 5 + ms / 160).toFloat())
+                EtatVisuel.PENSE -> {
+                    u *= if (n.o == 0) .35f else if (n.o == 1) .6f else .85f
+                    n.a += (if (n.o % 2 != 0) -1 else 1) * 16.7 / (700 + n.o * 420) * f
+                    if (n.o == 0) 44f else if (n.o == 1) 76f else 108f
+                }
+                EtatVisuel.NOTE -> 5 + n.r * .06f
+                EtatVisuel.PREVIENT -> n.r * .60f + bat * 26
+                // Le sommeil : un souffle lent.
+                EtatVisuel.DORT -> n.r * (.90f + .10f * sin(t * .95).toFloat())
+            }
+            n.rr = vers(n.rr, r, if (e == EtatVisuel.PREVIENT) .2f else e.suit)
+            n.uu = vers(n.uu, u, e.suit)
+            placer(n, n.uu, n.a, n.rr, lacet, tangage)
+        }
+
+        val it = etoiles.iterator()
+        while (it.hasNext()) {
+            val etoile = it.next()
+            placer(etoile, etoile.u, etoile.a, etoile.r, lacet, tangage)
+            val age = (temps - etoile.ne).toFloat()
+            etoile.age = age
+            if (etoile.passagere) {
+                etoile.presence = borne(1 - ((age - PASSAGE) / EXTINCTION).toFloat(), 0f, 1f)
+                if (etoile.presence <= 0f) {
+                    it.remove()
+                    continue
+                }
+            }
+            if (age >= 0 && age < 1.7f) {
+                val m = if (age < .55f) 0f else 1 - (1 - (age - .55f) / 1.15f).pow(3)
+                val c = sin(PI.toFloat() * m) * 46
+                val qx = etoile.x
+                val qy = etoile.y
+                etoile.x = qx * m - qy / 150 * c
+                etoile.y = qy * m + qx / 150 * c
+            }
+            if (age >= .35f && age < 1.9f && pas > 0) etoile.tracer()
+        }
+
+        // La vague dorée de l'alerte, et celle d'une chose réglée.
+        val va = (temps - vague).toFloat()
+        rayon = va * if (e == EtatVisuel.PREVIENT) 120 else 150
+        force = if (va >= 0 && va < 1.3f) sin(PI.toFloat() * va / 1.3f) else 0f
+
+        val eteint = when (e) {
+            EtatVisuel.REPOS, EtatVisuel.NOTE -> 1f
+            EtatVisuel.DORT -> .5f
+            else -> .3f
+        }
+        eclat = if (calme) eteint else eclat + (eteint - eclat) * .08f
+        lier()
+    }
+
+    private fun lier() {
+        nombres.fill(0)
+        val mD = portee * (1 + ouverture * .95f)
+        for (i in 0 until NEURONES) {
+            val a = neurones[i]
+            for (j in i + 1 until NEURONES) {
+                val b = neurones[j]
+                val dx = a.x - b.x
+                val dy = a.y - b.y
+                val d = dx * dx + dy * dy
+                if (d >= mD * mD || abs(a.z - b.z) >= .7f) continue
+                val v = (1 - sqrt(d) / mD).pow(.6f) * borne(1 + (a.z + b.z) * .55f, .45f, 1.2f)
+                if (v < .06f) continue
+                val c = ((i * 7 + j * 13) % 9 - 4) * .045f
+                val classe = min(CLASSES_DE_LIENS - 1, (v * CLASSES_DE_LIENS).toInt())
+                val l = liens[classe]
+                val o = nombres[classe]++ * 6
+                l[o] = a.x
+                l[o + 1] = a.y
+                l[o + 2] = (a.x + b.x) / 2 - dy * c
+                l[o + 3] = (a.y + b.y) / 2 + dx * c
+                l[o + 4] = b.x
+                l[o + 5] = b.y
+            }
+        }
     }
 }

@@ -40,6 +40,9 @@ interface Cerveau {
 
     suspend fun flux(maintenant: Long): Flux
 
+    /** Choses faites depuis `depuis`, la plus ancienne d'abord. */
+    suspend fun faites(depuis: Long): List<Chose>
+
     /** La clé est celle d'un constat ou l'identifiant d'une chose. */
     suspend fun pourquoi(cle: String): Pourquoi?
 

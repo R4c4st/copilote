@@ -34,7 +34,8 @@ import fr.rc4st.assistant.ui.But
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.FluxEcran
-import fr.rc4st.assistant.rendu.LocalSansOpenGl
+import fr.rc4st.assistant.ecoute.VueEcoute
+import fr.rc4st.assistant.voix.VueVoix
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
@@ -71,12 +72,13 @@ class CapturesTest {
         rappels = CerveauDemo.rappels,
         pret = true,
         dicteePossible = true,
+        faites = List(24) { "f$it" },
     )
 
     private fun capturer(nom: String, police: Float = 1f, vue: @Composable () -> Unit) {
         regle.setContent {
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, police), LocalSansOpenGl provides true) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, police)) {
                 Theme { vue() }
             }
         }
@@ -95,6 +97,29 @@ class CapturesTest {
 
     @Test
     fun accueilVide() = ecran("accueil-vide", plein.copy(flux = Flux(), rappels = CerveauDemo.soirVide))
+
+    private val phrase = "Trois choses réglées aujourd'hui. Le reste peut attendre lundi."
+
+    @Test
+    fun accueilEcoute() = ecran("accueil-ecoute", plein.copy(ecoute = VueEcoute("Rappeler Camille", 4)))
+
+    @Test
+    fun accueilParle() = ecran("accueil-parle", plein.copy(voix = VueVoix(phrase, ecrit = false)))
+
+    @Test
+    fun accueilParleMuet() = ecran("accueil-parle-muet", plein.copy(voix = VueVoix(phrase, ecrit = true, vus = 10)))
+
+    @Test
+    fun accueilNoteeDite() = ecran(
+        "accueil-notee-dite",
+        plein.copy(panneau = Panneau.Notee("x", "Rappeler Camille", CerveauDemo.maintenant + 30_000_000L, tue = true)),
+    )
+
+    @Test
+    fun accueilPrevient() = ecran("accueil-previent", plein.copy(previent = true))
+
+    @Test
+    fun accueilDort() = ecran("accueil-dort", plein.copy(dort = true))
 
     @Test
     fun flux() = ecran("flux", plein.copy(ecran = Ecran.LesFlux))

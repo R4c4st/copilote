@@ -1,0 +1,178 @@
+package fr.rc4st.assistant.voix
+
+import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.ui.precision
+import fr.rc4st.assistant.ui.quandLisible
+import java.time.ZoneId
+
+/*
+ * La voix d'Alma, sans rien d'Android. Une seule règle : si le son est actif, elle parle et rien ne s'écrit ;
+ * s'il est coupé, elle se tait et ses mots s'affichent un à un.
+ */
+
+/** Ce que le téléphone permet au moment de parler. */
+data class Son(val sonnerie: Boolean, val volume: Int, val lecteurEcran: Boolean)
+
+/** [LECTEUR] : le texte entier, que le lecteur d'écran annonce. */
+enum class Sortie { VOIX, TEXTE, LECTEUR }
+
+fun sortie(almaParle: Boolean, son: Son): Sortie = when {
+    son.lecteurEcran -> Sortie.LECTEUR
+    !almaParle || !son.sonnerie || son.volume == 0 -> Sortie.TEXTE
+    else -> Sortie.VOIX
+}
+
+/** Ce que l'écran montre. [ecrit] : les [vus] premiers mots sont visibles. [enCours] : la constellation parle. */
+data class VueVoix(val texte: String, val ecrit: Boolean, val vus: Int = 0, val enCours: Boolean = true)
+
+interface Suivi {
+    fun commence()
+
+    fun mot()
+
+    fun fini()
+
+    /** Pas de voix française sur le téléphone, ou une panne. */
+    fun echec()
+}
+
+interface Synthese {
+    fun dire(texte: String, suivi: Suivi)
+
+    fun taire()
+}
+
+const val PAR_MOT = 210L
+const val APRES_LE_DERNIER = 3_200L
+private const val AVANT_LE_PREMIER = 60L
+private const val ATTENTE_DU_DEPART = 5_000L
+private const val DUREE_MAX = 60_000L
+
+class Voix(
+    private val synthese: Synthese,
+    /** Fait quelque chose plus tard ; rend de quoi y renoncer. */
+    private val plusTard: (Long, () -> Unit) -> () -> Unit,
+    private val change: (VueVoix?) -> Unit,
+    private val impulsion: () -> Unit = {},
+) {
+    private var tour = 0
+    private var vue: VueVoix? = null
+    private val attentes = mutableListOf<() -> Unit>()
+
+    private fun montrer(v: VueVoix?) {
+        vue = v
+        change(v)
+    }
+
+    private fun attendre(ms: Long, acte: () -> Unit) {
+        val ici = tour
+        attentes += plusTard(ms) { if (ici == tour) acte() }
+    }
+
+    private fun oublier() {
+        tour++
+        attentes.forEach { it() }
+        attentes.clear()
+    }
+
+    /** [repli] : la voix n'a pas pu commencer, le texte prend sa place. */
+    fun dire(texte: String, sortie: Sortie, repli: () -> Unit = {}) {
+        taire()
+        val phrase = texte.replace(Regex("\\s+"), " ").trim()
+        if (phrase.isEmpty()) return
+        when (sortie) {
+            Sortie.VOIX -> parler(phrase, repli)
+            Sortie.TEXTE -> ecrire(phrase)
+            Sortie.LECTEUR -> {
+                val n = phrase.split(' ').size
+                montrer(VueVoix(phrase, ecrit = true, vus = n, enCours = false))
+                attendre(n * PAR_MOT + APRES_LE_DERNIER) { montrer(null) }
+            }
+        }
+    }
+
+    fun taire() {
+        oublier()
+        if (vue == null) return
+        synthese.taire()
+        montrer(null)
+    }
+
+    private fun ecrire(phrase: String) {
+        val n = phrase.split(' ').size
+        montrer(VueVoix(phrase, ecrit = true))
+        for (i in 1..n) {
+            attendre(AVANT_LE_PREMIER + (i - 1) * PAR_MOT) { montrer(vue?.copy(vus = i)) }
+        }
+        attendre(n * PAR_MOT + 300) { montrer(vue?.copy(enCours = false)) }
+        attendre(AVANT_LE_PREMIER + (n - 1) * PAR_MOT + APRES_LE_DERNIER) { montrer(null) }
+    }
+
+    private fun parler(phrase: String, repli: () -> Unit) {
+        montrer(VueVoix(phrase, ecrit = false))
+        val ici = tour
+        var partie = false
+        fun renoncer() {
+            oublier()
+            synthese.taire()
+            repli()
+            ecrire(phrase)
+        }
+        fun finir() {
+            oublier()
+            synthese.taire()
+            montrer(null)
+        }
+        attendre(ATTENTE_DU_DEPART) { if (!partie) renoncer() }
+        attendre(DUREE_MAX) { finir() }
+        synthese.dire(
+            phrase,
+            object : Suivi {
+                override fun commence() {
+                    if (ici == tour) partie = true
+                }
+
+                override fun mot() {
+                    if (ici == tour) impulsion()
+                }
+
+                override fun fini() {
+                    if (ici == tour) finir()
+                }
+
+                override fun echec() {
+                    if (ici != tour) return
+                    if (partie) finir() else renoncer()
+                }
+            },
+        )
+    }
+}
+
+private fun phrase(texte: String) = texte.trim().trimEnd('.', ' ', ',', ';', ':').let { "$it." }
+
+/** « C'est noté. Appeler le garage, demain à 14 h. » */
+fun phraseNotee(
+    titre: String,
+    prevue: Long?,
+    maintenant: Long,
+    zone: ZoneId,
+    suppositions: Set<Supposition> = emptySet(),
+    remarque: String? = null,
+): String {
+    val quand = prevue?.let { ", " + quandLisible(it, maintenant, zone).replaceFirstChar(Char::lowercaseChar) }.orEmpty()
+    return listOfNotNull("C'est noté.", phrase(titre.trim().trimEnd('.') + quand), precision(suppositions), remarque)
+        .joinToString(" ")
+}
+
+/**
+ * Ce qu'elle dit d'une chose qui arrive. [recue] : la chose vient d'un message ; son contenu ne se dit pas.
+ */
+fun phraseArrivee(titre: String, recue: Boolean): String {
+    val reponse = titre.startsWith("Répondre à ") && " : " in titre
+    return when {
+        reponse -> phrase(titre.substringBefore(" : "))
+        recue -> "Une chose notée depuis un message est prévue maintenant."
+        else -> phrase(titre)
+    }
+}

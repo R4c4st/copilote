@@ -15,6 +15,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Color
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -38,7 +39,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
 import fr.rc4st.assistant.ecoute.reconnaissanceDisponible
 import fr.rc4st.assistant.executeurs.RendezVous
@@ -126,6 +129,10 @@ class MainActivity : ComponentActivity(), Gestes {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         onBackPressedDispatcher.addCallback(this, retourArriere)
+        // Les boutons de volume règlent la voix d'Alma.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        // Le sommeil et les choses qui arrivent : seulement au premier plan.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { modele.veiller() } }
         setContent {
             Theme {
                 val etat = modele.etat
@@ -145,7 +152,7 @@ class MainActivity : ComponentActivity(), Gestes {
                         choisirDestination()
                     }
                 }
-                Racine(etat, this, niveau = { modele.niveauVoix })
+                Racine(etat, this, niveau = { modele.niveauVoix }, mots = { modele.mots })
             }
         }
     }
@@ -156,6 +163,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onStart() {
         super.onStart()
+        modele.visible(true)
         if (appli.quitteA != 0L && SystemClock.elapsedRealtime() - appli.quitteA > GRACE) appli.ouvert = false
         etatDuTelephone()
         observerAgenda()
@@ -177,6 +185,7 @@ class MainActivity : ComponentActivity(), Gestes {
         super.onStop()
         // Jamais d'écoute sans l'écran.
         modele.arreterEcoute(garder = true)
+        modele.visible(false)
         observateur?.let(contentResolver::unregisterContentObserver)
         observateur = null
         if (!isChangingConfigurations) appli.quitteA = SystemClock.elapsedRealtime()
@@ -289,6 +298,12 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun validerEcoute() = modele.validerEcoute()
 
+    override fun taire() = modele.taire()
+
+    override fun geste() = modele.geste()
+
+    override fun basculerVoix() = modele.basculerVoix()
+
     override fun annulerEcoute() = modele.arreterEcoute(garder = false)
 
     override fun basculerGroupe(cle: String) = modele.basculerGroupe(cle)
@@ -364,7 +379,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun ouvrirDate() = modele.changer {
         val p = it.panneau as? Panneau.Notee ?: return@changer it
-        it.copy(panneau = p.copy(dateOuverte = !p.dateOuverte))
+        it.copy(panneau = p.copy(dateOuverte = !p.dateOuverte, tue = false))
     }
 
     override fun corrigerDate(choix: ChoixDate) {

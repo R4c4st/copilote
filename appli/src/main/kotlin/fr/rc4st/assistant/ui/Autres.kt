@@ -64,6 +64,16 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                             style = style(15),
                         )
                         Discret("Le micro n'écoute qu'après l'avoir touché, et se ferme dès que l'écran se cache.")
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(value = etat.almaParle, role = Role.Switch) { gestes.basculerVoix() },
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Alma parle", Modifier.weight(1f), style = style(17))
+                            Switch(checked = etat.almaParle, onCheckedChange = null)
+                        }
+                        Discret("Téléphone en vibreur ou silencieux, ou volume des médias à zéro : elle écrit au lieu de parler.")
                     }
                 }
                 if (etat.sensCoupes.isNotEmpty()) {

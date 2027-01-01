@@ -7,14 +7,26 @@ sans réponse. Le seul réseau est celui de la maison saisie dans les réglages 
 
 ## L'accueil
 
-La phrase du moment, la constellation, au plus six étoiles dorées (choses et rendez-vous utiles du jour), puis
-« Écrire », le micro et « Ma journée ». Toucher la constellation, c'est parler. « Ma journée » montre tout ; glisser
-une ligne à droite la marque faite, à gauche la reporte à demain (choses datées seulement, pour pouvoir annuler).
-Réglages et Maison s'ouvrent de là.
+La phrase du moment, la constellation, et deux mots : « écrire » et « ma journée ». Toucher la constellation, c'est
+parler ; la retoucher, c'est fini. Rien ne s'écrit pendant l'écoute. « Ma journée » montre tout ; glisser une ligne à
+droite la marque faite, à gauche la reporte à demain (choses datées seulement, pour pouvoir annuler). Réglages et Maison
+s'ouvrent de là. Sous la phrase, une alerte n'apparaît que s'il y a un souci (notifications, sauvegarde, source muette).
 
-Le visuel (`appli/.../rendu/`) est en OpenGL ES 3.0 : le « Mélange » du prototype (84 neurones, 36 000 grains, graine
-fixe). Le dosage entre constellation et poussière se règle dans la seule fonction `dose()` de `Scene.kt`. Image fixe en
-économie d'énergie ou animations coupées ; dessin simple si OpenGL manque.
+### La constellation
+
+84 neurones bleus et une étoile d'or par chose faite depuis lundi (70 au plus). Une chose faite ou notée fait naître une
+étoile ; seulement notée, elle s'éteint après quelques secondes. États : repos, écoute, réfléchit, parle, c'est noté,
+prévient, dort (2 minutes sans geste, 20 secondes entre 23 h et 6 h 30). `rendu/Scene.kt` est le calcul seul,
+`rendu/Visuel.kt` le dessin, sur un `Canvas`. 60 images par seconde en activité, 30 au repos, 12 en sommeil, boucle et
+capteur arrêtés hors premier plan ; image fixe en économie d'énergie ou animations coupées.
+
+### La voix
+
+Son actif : Alma parle et rien de ce qu'elle dit ne s'écrit. Son coupé (vibreur, silencieux, volume des médias à zéro,
+Réglages › Voix › « Alma parle » décoché, ou pas de voix française sur le téléphone) : ses mots s'affichent un à un.
+Avec un lecteur d'écran, le texte est affiché et elle ne parle pas. Seules les voix installées sur le téléphone servent.
+Elle parle après une chose dite au micro, pour une question ou une réponse à une demande dite au micro, et quand une
+chose arrive à l'heure alors que l'accueil est ouvert. Le contenu d'un message reçu n'est jamais lu.
 
 L'écoute (`appli/.../ecoute/`) n'ouvre le micro qu'après un toucher, le ferme dès que l'écran se cache, et attend
 six secondes de silence. Sans reconnaissance sur l'appareil, le service vocal du téléphone est utilisé (dit dans
@@ -115,6 +127,7 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
 
 ## Limites
 
+- La voix, l'inclinaison et le sommeil n'ont pas été essayés sur un vrai téléphone.
 - Messages et colis n'ont été essayés qu'avec de faux messages inventés : ni vrai téléphone, ni vraie appli de messagerie.
 - Une réponse faite ailleurs (autre appareil, appli qui ne la montre pas dans sa notification) n'est pas vue.
 - Sans les contacts, un même correspondant peut apparaître sous son numéro et sous son nom ; deux homonymes se confondent.

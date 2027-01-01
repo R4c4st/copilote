@@ -13,12 +13,23 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import fr.rc4st.assistant.rendu.Scene
+import fr.rc4st.assistant.voix.VueVoix
 
 @Composable
-fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true, niveau: () -> Float = { 0f }) {
+fun Racine(
+    etat: EtatUi,
+    gestes: Gestes,
+    anime: Boolean = true,
+    niveau: () -> Float = { 0f },
+    mots: () -> Int = { 0 },
+) {
+    // La constellation se souvient de ses étoiles d'un écran à l'autre : une chose faite ailleurs naît au retour.
+    val scene = remember { Scene() }
     Box(Modifier.fillMaxSize()) {
         val restaure = etat.ecran !== etat.ecran.origine()
         when {
@@ -28,7 +39,7 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true, niveau: () -> Fl
             !etat.pret -> Fond()
             else -> {
                 when (val e = etat.ecran) {
-                    Ecran.Accueil -> Accueil(etat, gestes, anime, niveau)
+                    Ecran.Accueil -> Accueil(etat, gestes, anime, niveau, mots, scene)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
                     Ecran.Observation -> ReglagesObservation(etat, gestes)
@@ -50,10 +61,13 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true, niveau: () -> Fl
 }
 
 @Composable
-fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier) {
+fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier, voix: VueVoix? = null) {
     val t = LocalTeintes.current
+    // Ce qu'Alma dit ne s'écrit pas une seconde fois.
+    val message = bandeau.message.takeUnless { tu(bandeau.tue, bandeau.dit, voix) }
     val forme = RoundedCornerShape(24.dp)
     val boutons = bandeau.pourquoi != null || bandeau.defaire != null
+    if (message == null && !boutons && bandeau.annuler == null) return
     if (boutons) {
         // Le message au-dessus, les boutons dessous : rien ne s'écrase en grand texte.
         Column(
@@ -64,7 +78,7 @@ fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier) {
                 .border(1.dp, t.bord, forme)
                 .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            Text(bandeau.message, Modifier.padding(top = 12.dp, end = 12.dp), style = style(15))
+            message?.let { Text(it, Modifier.padding(top = 12.dp, end = 12.dp), style = style(15)) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 bandeau.pourquoi?.let { cle -> BoutonTexte("Pourquoi ?") { gestes.pourquoiAction(cle) } }
                 bandeau.defaire?.let { cle -> BoutonTexte("Annuler", couleur = t.accent) { gestes.defaireMaison(cle) } }
@@ -79,7 +93,7 @@ fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier) {
             .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(bandeau.message, Modifier.weight(1f).padding(vertical = 12.dp), style = style(15))
+        Text(message.orEmpty(), Modifier.weight(1f).padding(vertical = 12.dp), style = style(15))
         bandeau.annuler?.let { id ->
             BoutonTexte("Annuler", couleur = t.accent) { gestes.annuler(id) }
         }

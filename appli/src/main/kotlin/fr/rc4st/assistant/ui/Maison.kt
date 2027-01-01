@@ -410,15 +410,16 @@ private fun Coche(a: Appareil, nom: String, piece: String?, coche: Boolean, gest
 // Les panneaux du bas.
 
 @Composable
-fun DemandeMaison(panneau: Panneau.Demande, gestes: Gestes) {
+fun DemandeMaison(panneau: Panneau.Demande, gestes: Gestes, tu: Boolean = false) {
     // La question en grand, les choix dessous.
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("« ${panneau.phrase} »", style = style(25, FontWeight.Medium), textAlign = TextAlign.Center)
-        Discret(panneau.message, taille = 17)
+        // À voix haute, il ne reste que les choix.
+        if (!panneau.tue) Text("« ${panneau.phrase} »", style = style(25, FontWeight.Medium), textAlign = TextAlign.Center)
+        if (!tu) Discret(panneau.message, taille = 17)
         panneau.choix.forEach { c ->
             Bouton(c.libelle, Modifier.fillMaxWidth()) { gestes.agirMaison(c.geste, panneau.phrase) }
         }
@@ -429,9 +430,11 @@ fun DemandeMaison(panneau: Panneau.Demande, gestes: Gestes) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CompteMaison(compte: CompteRendu, gestes: Gestes) {
-    Discret("Maison")
-    Text(compte.message, style = style(19))
+fun CompteMaison(compte: CompteRendu, gestes: Gestes, tu: Boolean = false) {
+    if (!tu) {
+        Discret("Maison")
+        Text(compte.message, style = style(19))
+    }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         compte.evenement?.let { cle -> BoutonTexte("Pourquoi ?") { gestes.pourquoiAction(cle) } }
         compte.annulable?.let { cle -> BoutonTexte("Annuler") { gestes.defaireMaison(cle) } }

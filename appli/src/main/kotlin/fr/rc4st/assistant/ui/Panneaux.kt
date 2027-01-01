@@ -44,9 +44,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.prise.RAISONS_DE_REPORT
 import fr.rc4st.assistant.prise.Comprise
-import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.prise.commandeHorloge
 import fr.rc4st.assistant.prise.comprendreMaison
+import fr.rc4st.assistant.voix.VueVoix
 
 @Composable
 fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
@@ -55,11 +55,14 @@ fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
         is Panneau.Colis -> PanneauColis(panneau.colis, etat, gestes)
         is Panneau.Notee -> Notee(etat, panneau, gestes)
         is Panneau.UneChose -> UneChose(etat, panneau, gestes)
-        is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
-        is Panneau.Demande -> DemandeMaison(panneau, gestes)
-        is Panneau.Maison -> CompteMaison(panneau.compte, gestes)
+        is Panneau.Horloge -> PanneauHorloge(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
+        is Panneau.Demande -> DemandeMaison(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
+        is Panneau.Maison -> CompteMaison(panneau.compte, gestes, tu(panneau.tue, panneau.dit, etat.voix))
     }
 }
+
+/** La phrase est dite à voix haute, ou déjà écrite mot à mot : la carte ne la répète pas. */
+fun tu(tue: Boolean, dit: String?, voix: VueVoix?) = tue || (dit != null && voix != null && voix.ecrit && voix.texte == dit)
 
 /** Sur l'accueil, ces cartes se posent sous la constellation au lieu de la couvrir. */
 fun EtatUi.poseEnBas() =
@@ -147,18 +150,17 @@ private fun Dates(etat: EtatUi, choix: List<ChoixDate>, action: (ChoixDate) -> U
 
 @Composable
 private fun Notee(etat: EtatUi, panneau: Panneau.Notee, gestes: Gestes) {
-    Discret("Noté")
-    Text(panneau.titre, style = style(21))
-    val date = panneau.prevue?.let { quandLisible(it, etat.maintenant, etat.zone) } ?: "Sans date"
-    Bouton(date, action = gestes::ouvrirDate)
-    val precision = when {
-        Supposition.DEJA_PASSEE in panneau.suppositions -> "C'est déjà passé : rien ne sonnera."
-        Supposition.REPORTEE_AU_LENDEMAIN in panneau.suppositions -> "L'heure était passée : placé demain."
-        Supposition.HEURE_SUPPOSEE in panneau.suppositions -> "Heure supposée."
-        else -> null
+    // Dite à voix haute : il ne reste que les actions.
+    if (panneau.tue && !panneau.dateOuverte) {
+        Bouton("Changer la date", action = gestes::ouvrirDate)
+    } else {
+        Discret("Noté")
+        Text(panneau.titre, style = style(21))
+        val date = panneau.prevue?.let { quandLisible(it, etat.maintenant, etat.zone) } ?: "Sans date"
+        Bouton(date, action = gestes::ouvrirDate)
+        precision(panneau.suppositions)?.let { Discret(it) }
+        panneau.remarque?.let { Discret(it) }
     }
-    precision?.let { Discret(it) }
-    panneau.remarque?.let { Discret(it) }
     if (panneau.dateOuverte) Dates(etat, ChoixDate.entries, gestes::corrigerDate)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         BoutonTexte("Annuler", action = gestes::annulerNote)
@@ -213,9 +215,11 @@ private fun UneChose(etat: EtatUi, panneau: Panneau.UneChose, gestes: Gestes) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PanneauHorloge(panneau: Panneau.Horloge, gestes: Gestes) {
-    Discret(panneau.titre)
-    Text(panneau.detail, style = style(19))
+private fun PanneauHorloge(panneau: Panneau.Horloge, gestes: Gestes, tu: Boolean) {
+    if (!tu) {
+        Discret(panneau.titre)
+        Text(panneau.detail, style = style(19))
+    }
     if (panneau.ouvrir) {
         Bouton("Ouvrir l'Horloge", Modifier.fillMaxWidth()) { gestes.ouvrirHorloge(panneau.minuteur) }
     }

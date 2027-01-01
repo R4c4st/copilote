@@ -1,12 +1,14 @@
 package fr.rc4st.assistant
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -36,6 +38,15 @@ import fr.rc4st.assistant.ui.quandLisible
 import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
+import fr.rc4st.assistant.prise.Rappel
+import fr.rc4st.assistant.ui.debutSemaine
+import fr.rc4st.assistant.ui.delaiSommeil
+import fr.rc4st.assistant.voix.Voix
+import fr.rc4st.assistant.voix.VoixAndroid
+import fr.rc4st.assistant.voix.phraseArrivee
+import fr.rc4st.assistant.voix.phraseNotee
+import fr.rc4st.assistant.voix.son
+import fr.rc4st.assistant.voix.sortie
 import fr.rc4st.assistant.prise.analyser
 import fr.rc4st.assistant.sauvegarde.DocumentAndroid
 import fr.rc4st.assistant.sauvegarde.Paquet
@@ -49,6 +60,7 @@ import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.instantDe
 import fr.rc4st.assistant.ui.origine
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,9 +85,118 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             System.currentTimeMillis(), ZoneId.systemDefault(),
             version = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
             voixSurAppareil = reconnaissanceSurAppareil(application),
+            almaParle = application.getSharedPreferences("reglages", Context.MODE_PRIVATE).getBoolean("parle", true),
         ),
     )
         private set
+
+    // La voix d'Alma
+
+    private val preferences get() = appli.getSharedPreferences("reglages", Context.MODE_PRIVATE)
+    private val synthese = VoixAndroid(application)
+
+    /** Le compte des mots prononcés, à part : il ne concerne que la constellation. */
+    var mots by mutableIntStateOf(0)
+        private set
+    private val voix = Voix(
+        synthese,
+        plusTard = { ms, acte ->
+            val attente = viewModelScope.launch {
+                delay(ms)
+                acte()
+            }
+            val renoncer = { attente.cancel() }
+            renoncer
+        },
+        change = { vue -> etat = etat.copy(voix = vue) },
+        impulsion = { mots++ },
+    )
+    private var visible = false
+    private var alerte: Job? = null
+    private var dernierGeste = SystemClock.elapsedRealtime()
+
+    private val surLAccueil get() = visible && !etat.verrouille && etat.ecran == Ecran.Accueil && etat.ecoute == null
+
+    fun visible(oui: Boolean) {
+        visible = oui
+        if (!oui) taire()
+    }
+
+    fun taire() {
+        alerte?.cancel()
+        if (etat.previent) etat = etat.copy(previent = false)
+        voix.taire()
+    }
+
+    fun geste() {
+        dernierGeste = SystemClock.elapsedRealtime()
+        if (etat.dort) etat = etat.copy(dort = false)
+    }
+
+    fun basculerVoix() {
+        val oui = !etat.almaParle
+        preferences.edit().putBoolean("parle", oui).apply()
+        if (!oui) taire()
+        changer { it.copy(almaParle = oui) }
+    }
+
+    /** La carte ou la barre qui porte la phrase [dit] la tait, ou la reprend. */
+    private fun marquer(dit: String, tue: Boolean) = changer {
+        val panneau = when (val p = it.panneau) {
+            is Panneau.Notee -> p.copy(tue = tue)
+            is Panneau.Demande -> if (p.dit == dit) p.copy(tue = tue) else p
+            is Panneau.Maison -> if (p.dit == dit) p.copy(tue = tue) else p
+            is Panneau.Horloge -> if (p.dit == dit) p.copy(tue = tue) else p
+            else -> p
+        }
+        it.copy(panneau = panneau, bandeau = it.bandeau?.let { b -> if (b.dit == dit) b.copy(tue = tue) else b })
+    }
+
+    private fun dire(texte: String) {
+        if (!surLAccueil || etat.panneau is Panneau.Saisie) return
+        val sortie = sortie(etat.almaParle, son(appli))
+        voix.dire(texte, sortie) { marquer(texte, false) }
+        if (etat.voix?.ecrit == false) marquer(texte, true)
+    }
+
+    /** Une chose arrive à l'heure : elle bat, puis dit le titre. */
+    private fun arrivee(rappels: List<Rappel>) {
+        taire()
+        etat = etat.copy(previent = true, dort = false)
+        alerte = viewModelScope.launch {
+            delay(5_700)
+            etat = etat.copy(previent = false)
+            val recues = preferences.getStringSet("recues", emptySet()).orEmpty()
+            dire(rappels.joinToString(" ") { phraseArrivee(it.titre, it.id in recues) })
+        }
+    }
+
+    /** Tant que l'écran est au premier plan : guette les heures et le sommeil. */
+    suspend fun veiller() {
+        geste()
+        var attendus = emptyList<Rappel>()
+        while (true) {
+            val maintenant = System.currentTimeMillis()
+            val arrives = attendus.filter { it.prevue <= maintenant }
+            attendus = etat.rappels.filter { it.prevue > maintenant }
+            if (arrives.isNotEmpty() && surLAccueil && etat.panneau !is Panneau.Saisie) arrivee(arrives)
+            val calme = surLAccueil && etat.panneau == null && !etat.occupe && !etat.previent &&
+                etat.voix?.enCours != true
+            if (!calme) {
+                dernierGeste = SystemClock.elapsedRealtime()
+                if (etat.dort) etat = etat.copy(dort = false)
+            } else if (!etat.dort &&
+                SystemClock.elapsedRealtime() - dernierGeste >= delaiSommeil(LocalTime.now())
+            ) {
+                etat = etat.copy(dort = true)
+            }
+            delay(500)
+        }
+    }
+
+    override fun onCleared() {
+        synthese.fermer()
+    }
 
     private val sauvegardes get() = appli.sauvegardes
 
@@ -94,6 +215,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun changer(f: (EtatUi) -> EtatUi) {
         etat = f(etat)
+        // Hors de l'accueil, ou au clavier, elle se tait.
+        if (etat.ecran != Ecran.Accueil || etat.verrouille || etat.panneau is Panneau.Saisie) taire()
     }
 
     /** Un geste à la fois, dans l'ordre ; les pannes de lecture mènent à l'écran d'erreur. */
@@ -119,6 +242,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val maintenant = System.currentTimeMillis()
         val flux = cerveau.flux(maintenant)
         val rappels = cerveau.rappelsAVenir(maintenant)
+        val faites = cerveau.faites(debutSemaine(maintenant, ZoneId.systemDefault())).map { it.id }
         val coupes = if (etat.ecran == Ecran.Reglages) cerveau.sensCoupes() else etat.sensCoupes
         val agenda = appli.agenda.etat()
         val rdv = appli.agenda.rendezVous(maintenant)
@@ -132,7 +256,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 vue = vue, observation = reglage, alerteSource = alerte,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
-                flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
+                flux = flux, rappels = rappels, faites = faites, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
             )
         }
@@ -179,11 +303,15 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private var enTrainDAgir = false
     private var lectureMaison: Job? = null
 
-    fun agirMaison(geste: GesteMaison, phrase: String) = surLaMaison { appli.maison.executer(geste, phrase) }
+    fun agirMaison(
+        geste: GesteMaison,
+        phrase: String,
+        auMicro: Boolean = (etat.panneau as? Panneau.Demande)?.micro == true,
+    ) = surLaMaison(auMicro) { appli.maison.executer(geste, phrase) }
 
-    fun defaireMaison(evenement: String) = surLaMaison { appli.maison.annuler(evenement) }
+    fun defaireMaison(evenement: String) = surLaMaison(false) { appli.maison.annuler(evenement) }
 
-    private fun surLaMaison(acte: suspend () -> CompteRendu) {
+    private fun surLaMaison(auMicro: Boolean, acte: suspend () -> CompteRendu) {
         // Un geste à la fois : rien n'est mis en file pour plus tard.
         if (enTrainDAgir) return montrer(Bandeau("J'attends encore la maison : rien d'envoyé."))
         enTrainDAgir = true
@@ -192,11 +320,15 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val compte = acte()
+                val dit = compte.message.replace(Regex("\\s+"), " ").trim().takeIf { auMicro }
                 when {
                     !compte.reussi || '\n' in compte.message ->
-                        changer { it.copy(panneau = Panneau.Maison(compte), bandeau = null) }
-                    else -> montrer(Bandeau(compte.message, pourquoi = compte.evenement, defaire = compte.annulable))
+                        changer { it.copy(panneau = Panneau.Maison(compte, dit), bandeau = null) }
+                    else -> montrer(
+                        Bandeau(compte.message, pourquoi = compte.evenement, defaire = compte.annulable, dit = dit),
+                    )
                 }
+                dit?.let(::dire)
             } catch (e: Exception) {
                 Log.e("maison", e.javaClass.simpleName)
                 montrer(Bandeau("Ça n'a pas marché. Vérifie la maison."))
@@ -330,7 +462,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     // Horloge
 
-    private fun heureOuMinuteur(commande: Commande, texte: String, apres: () -> Unit) {
+    private fun heureOuMinuteur(commande: Commande, texte: String, auMicro: Boolean, apres: () -> Unit) {
         enTrainDeNoter = true
         agir {
             val reponse = appli.horloge.demander(commande, texte)
@@ -355,7 +487,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 )
                 is Demande.Echec -> Panneau.Horloge("Rien de demandé", reponse.message, minuteur, true, reponse.explication)
             }
-            changer { it.copy(panneau = panneau) }
+            val dit = (if (reponse is Demande.Envoyee) reponse.message else panneau.detail).takeIf { auMicro }
+            changer { it.copy(panneau = panneau.copy(dit = dit)) }
+            dit?.let(::dire)
             apresEcriture()
             if (reponse is Demande.Differee) apres()
         }.invokeOnCompletion { enTrainDeNoter = false }
@@ -376,27 +510,30 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun noter(apres: () -> Unit) {
         val saisie = etat.panneau as? Panneau.Saisie ?: return
-        traiter(saisie.texte.trim(), saisie.donnee, apres)
+        traiter(saisie.texte.trim(), saisie.donnee, false, apres)
     }
 
     /** Le même chemin pour ce qui est écrit et ce qui est dit : heure, maison, doute, ou note. */
-    private fun traiter(texte: String, donnee: Boolean, apres: () -> Unit) {
+    private fun traiter(texte: String, donnee: Boolean, auMicro: Boolean, apres: () -> Unit) {
         if (texte.isEmpty() || enTrainDeNoter) return
         val maintenant = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         // Un texte venu d'un message se note : il ne règle ni réveil ni maison.
-        if (donnee) return noterChose(texte, apres = apres)
+        if (donnee) return noterChose(texte, donnee = true, auMicro = false, apres = apres)
         val commande = commandeHorloge(texte, maintenant, zone)
-        if (commande != null) return heureOuMinuteur(commande, texte, apres)
+        if (commande != null) return heureOuMinuteur(commande, texte, auMicro, apres)
         val maison = appli.maison.reglage()
         var remarque: String? = null
         if (maison.branchee) {
             val comprise = comprendreMaison(texte, maison.permis, maintenant, zone)
-            fun demander(message: String, choix: List<Choix> = emptyList()) =
-                changer { it.copy(panneau = Panneau.Demande(texte, message, choix), bandeau = null) }
+            fun demander(message: String, choix: List<Choix> = emptyList()) {
+                val dit = message.takeIf { auMicro }
+                changer { it.copy(panneau = Panneau.Demande(texte, message, choix, auMicro, dit), bandeau = null) }
+                dit?.let(::dire)
+            }
             when (comprise) {
                 null -> {}
-                is Comprise.Faire -> return agirMaison(comprise.geste, texte).also { if (comprise.geste.aUneDuree) apres() }
+                is Comprise.Faire -> return agirMaison(comprise.geste, texte, auMicro).also { if (comprise.geste.aUneDuree) apres() }
                 is Comprise.Douter -> return demander(
                     "Noter, ou faire ?", listOf(comprise.choix.copy(libelle = "Faire : ${comprise.choix.libelle}")),
                 )
@@ -405,10 +542,17 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 Comprise.PlusTard -> remarque = "Agir tout seul plus tard n'existe pas encore : je le garde comme chose à faire."
             }
         }
-        noterChose(texte, remarque, apres)
+        noterChose(texte, remarque, auMicro = auMicro, apres = apres)
     }
 
-    fun noterChose(texte: String, remarque: String? = null, apres: () -> Unit) {
+    /** [donnee] : le texte vient d'un message reçu. */
+    fun noterChose(
+        texte: String,
+        remarque: String? = null,
+        donnee: Boolean = false,
+        auMicro: Boolean = (etat.panneau as? Panneau.Demande)?.micro == true,
+        apres: () -> Unit,
+    ) {
         if (enTrainDeNoter) return
         enTrainDeNoter = true
         var ecrit = false
@@ -418,7 +562,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             val a = analyser(texte, maintenant, ZoneId.systemDefault())
             val id = cerveau.noter(a.titre, a.prevue)
             ecrit = true
+            if (donnee) {
+                val recues = preferences.getStringSet("recues", emptySet()).orEmpty()
+                preferences.edit().putStringSet("recues", recues + id).apply()
+            }
             changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions, remarque = remarque)) }
+            if (auMicro) dire(phraseNotee(a.titre, a.prevue, maintenant, ZoneId.systemDefault(), a.suppositions, remarque))
             apresEcriture()
             if (a.prevue != null) apres()
         }.invokeOnCompletion {
@@ -523,6 +672,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     /** [apres] : une chose datée vient d'être notée. [repli] : le micro n'a pas pu écouter. */
     fun ecouter(apres: () -> Unit, repli: () -> Unit) {
         if (ecoute?.active == true || etat.ecoute != null) return
+        // Le micro n'est jamais ouvert pendant qu'elle parle.
+        taire()
         effacement?.cancel()
         changer { it.copy(panneau = null, bandeau = null) }
         val nouvelle = Ecoute(
@@ -535,7 +686,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 viewModelScope.launch {
                     delay(600)
                     changer { it.copy(ecoute = null) }
-                    traiter(texte.trim(), false, apres)
+                    traiter(texte.trim(), false, true, apres)
                 }
             },
             echec = { souci -> if (souci == Souci.RIEN) montrer(Bandeau("Je n'ai rien entendu.")) else repli() },

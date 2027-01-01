@@ -3,6 +3,7 @@ package fr.rc4st.assistant.ui
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Rappel
+import fr.rc4st.assistant.prise.Supposition
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -55,6 +56,23 @@ fun quandCourt(ms: Long, maintenant: Long, zone: ZoneId): String {
         else -> formateur("d MMM").format(date)
     }
 }
+
+/** Lundi à zéro heure. */
+fun debutSemaine(maintenant: Long, zone: ZoneId): Long =
+    ici(maintenant, zone).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        .atStartOfDay(zone).toInstant().toEpochMilli()
+
+/** Ce que la lecture d'une date a supposé. */
+fun precision(suppositions: Set<Supposition>): String? = when {
+    Supposition.DEJA_PASSEE in suppositions -> "C'est déjà passé : rien ne sonnera."
+    Supposition.REPORTEE_AU_LENDEMAIN in suppositions -> "L'heure était passée : placé demain."
+    Supposition.HEURE_SUPPOSEE in suppositions -> "Heure supposée."
+    else -> null
+}
+
+/** Sans geste, elle s'endort ; la nuit, beaucoup plus vite. */
+fun delaiSommeil(heure: LocalTime): Long =
+    if (heure >= LocalTime.of(23, 0) || heure < LocalTime.of(6, 30)) 20_000L else 120_000L
 
 data class Resume(
     /** Nul quand il n'y a rien à dire : c'est l'écran du silence. */

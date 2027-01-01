@@ -257,6 +257,13 @@ class CerveauReel(
             .map { Rappel(it.id, it.titre, it.prevue!!) }
     }
 
+    override suspend fun faites(depuis: Long): List<Chose> = avec { c ->
+        choses(c.evenements()).values
+            .filter { it.etat == EtatChose.FAITE && it.finie!! >= depuis }
+            .sortedBy { it.finie }
+            .map(::enPrise)
+    }
+
     override suspend fun pourquoi(cle: String): Pourquoi? = avec { c ->
         val z = fuseau()
         val evts = c.evenements()

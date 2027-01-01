@@ -6,6 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import fr.rc4st.assistant.ecoute.VueEcoute
 import fr.rc4st.assistant.prise.Avance
 import fr.rc4st.assistant.prise.Choix
@@ -18,9 +23,13 @@ import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.Theme
+import fr.rc4st.assistant.voix.VueVoix
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+
+private const val PHRASE = "Trois choses réglées aujourd'hui. Le reste peut attendre lundi."
 
 /** Un état figé, choisi par l'extra « etat ». Rien n'est lu ni écrit. */
 class DemoActivity : ComponentActivity() {
@@ -29,7 +38,22 @@ class DemoActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val etat = etat(intent.getStringExtra("etat").orEmpty())
         val niveau = { (.5 + .5 * sin(System.nanoTime() / 1.4e8)).toFloat() }
-        setContent { Theme { Racine(etat, object : Gestes {}, niveau = niveau) } }
+        val nom = intent.getStringExtra("etat")
+        setContent {
+            Theme {
+                // « note » : une chose de plus est faite toutes les trois secondes.
+                var faites by remember { mutableStateOf(etat.faites) }
+                if (nom == "note") {
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(3_000)
+                            faites = faites + "n${faites.size}"
+                        }
+                    }
+                }
+                Racine(etat.copy(faites = faites), object : Gestes {}, niveau = niveau)
+            }
+        }
     }
 
     private fun etat(nom: String): EtatUi {
@@ -38,7 +62,7 @@ class DemoActivity : ComponentActivity() {
             LocalDateTime.of(2027, 1, jour, heure, minute).atZone(zone).toInstant().toEpochMilli()
         val colis = Chose("c2", "Récupérer le colis", a(18, 0))
         val base = EtatUi(
-            maintenant = a(10, 30), zone = zone, pret = true, version = "0.6",
+            maintenant = a(10, 30), zone = zone, pret = true, version = "0.6", faites = List(30) { "f$it" },
             flux = Flux(
                 avance = Avance(
                     enRetard = listOf(Chose("c1", "Rendre le livre", a(9, 0, 14))),
@@ -67,6 +91,10 @@ class DemoActivity : ComponentActivity() {
             "carte" -> base.copy(panneau = Panneau.UneChose(colis))
             "journee" -> base.copy(ecran = Ecran.LesFlux)
             "reglages" -> base.copy(ecran = Ecran.Reglages, groupesOuverts = setOf("voix"))
+            "parle" -> base.copy(voix = VueVoix(PHRASE, ecrit = false))
+            "parle-muet" -> base.copy(voix = VueVoix(PHRASE, ecrit = true, vus = PHRASE.split(' ').size))
+            "previent" -> base.copy(previent = true)
+            "dort" -> base.copy(dort = true)
             else -> base
         }
     }
