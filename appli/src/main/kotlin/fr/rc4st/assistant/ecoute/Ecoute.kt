@@ -7,6 +7,9 @@ package fr.rc4st.assistant.ecoute
 
 const val SILENCE = 6_000L
 
+/** Quand la phrase est déjà comprise, ce silence suffit : au-delà des pauses de quelqu'un qui réfléchit en parlant. */
+const val SILENCE_COMPRIS = 2_500L
+
 /** Un reconnaisseur qui croit entendre sans fin ne retient pas le micro. */
 private const val SILENCE_MAX = 12_000L
 private const val DUREE_MAX = 120_000L
@@ -54,6 +57,8 @@ class Ecoute(
     private val echec: (Souci) -> Unit,
     /** La reconnaissance sur l'appareil ne parle pas français ici. */
     private val sansAppareil: () -> Unit = {},
+    /** Vrai si cette phrase a déjà une réponse prête. */
+    private val comprise: (String) -> Boolean = { false },
 ) {
     private var reco: Reconnaisseur? = null
     private var tour = 0
@@ -180,7 +185,8 @@ class Ecoute(
         val silence = maintenant - dernierMot
         when {
             fin != null -> if (maintenant >= fin) conclure()
-            silence >= SILENCE_MAX || maintenant - debut >= DUREE_MAX || (silence >= SILENCE && !enTrainDeParler) ->
+            silence >= SILENCE_MAX || maintenant - debut >= DUREE_MAX || (silence >= SILENCE && !enTrainDeParler) ||
+                (silence >= SILENCE_COMPRIS && !enTrainDeParler && mots.isNotBlank() && comprise(mots)) ->
                 if (partiel.isBlank()) conclure() else valider()
             aRelancer -> relancer()
         }

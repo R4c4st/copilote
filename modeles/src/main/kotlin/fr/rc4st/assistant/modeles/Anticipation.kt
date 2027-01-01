@@ -47,6 +47,9 @@ class Anticipation<T>(
         return null
     }
 
+    /** La demande en route pour cette phrase, sans y toucher. */
+    fun pour(phrase: String): T? = enCours?.takeIf { memePhrase(it.first, phrase) }?.second
+
     fun annuler() {
         enCours?.let { abandonner(it.second) }
         enCours = null

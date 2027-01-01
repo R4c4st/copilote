@@ -21,6 +21,8 @@ class EcouteTest {
     private var dit: String? = null
     private var souci: Souci? = null
 
+    private var comprise = false
+
     private val ecoute = Ecoute(
         fabrique = { surAppareil ->
             fabriques += surAppareil
@@ -44,6 +46,7 @@ class EcouteTest {
         niveau = {},
         fini = { dit = it },
         echec = { souci = it },
+        comprise = { comprise },
     )
 
     private fun passer(ms: Long) {
@@ -69,6 +72,33 @@ class EcouteTest {
         assertTrue(vue!!.analyse)
         assertFalse(ecoute.active)
         assertEquals(1, ferme)
+    }
+
+    @Test
+    fun unePhraseComprisePasseApresDeuxSecondesEtDemie() {
+        ecoute.commencer()
+        tours.last().resultat("rappeler Paul ce soir")
+        passer(3_000)
+        assertNull(dit)
+        ecoute.annuler()
+
+        comprise = true
+        ecoute.commencer()
+        tours.last().resultat("rappeler Paul ce soir")
+        passer(2_200)
+        assertNull(dit)
+        passer(600)
+        assertEquals("rappeler Paul ce soir", dit)
+    }
+
+    @Test
+    fun comprisOuPasOnNeCoupePasQuelquUnQuiParle() {
+        comprise = true
+        ecoute.commencer()
+        tours.last().partiel("rappeler Paul")
+        tours.last().parle(true)
+        passer(5_000)
+        assertNull(dit)
     }
 
     @Test

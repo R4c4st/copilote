@@ -76,6 +76,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
@@ -95,6 +96,10 @@ private class EnRoute(val reponse: Deferred<Pair<Preparee, Comprehension>>, val 
         annulation.annuler()
         reponse.cancel()
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun comprise() = reponse.isCompleted && !reponse.isCancelled && reponse.getCompletionExceptionOrNull() == null &&
+        (reponse.getCompleted().second as? Comprehension.Actes)?.actes?.isNotEmpty() == true
 }
 
 /** Une durée que l'application tient elle-même peut devoir prévenir. */
@@ -960,12 +965,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         changer { it.copy(panneau = null, bandeau = null) }
         viewModelScope.launch { runCatching { ia.prechauffer() } }
         // Après un court silence, on demande déjà ; rien ne s'exécute avant la fin.
+        fun certain(mots: String) = trier(
+            mots, heureAttendue() != null, permis(), System.currentTimeMillis(), ZoneId.systemDefault(),
+        ) !is Tri.AComprendre
         val avance = Anticipation<EnRoute>(
             partir = { mots ->
-                val certain = trier(
-                    mots, heureAttendue() != null, permis(), System.currentTimeMillis(), ZoneId.systemDefault(),
-                ) !is Tri.AComprendre
-                if (certain || !ia.disponible()) null else demander(mots)
+                if (certain(mots) || !ia.disponible()) null else demander(mots)
             },
             abandonner = { it.abandonner() },
         )
@@ -992,6 +997,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 if (souci == Souci.RIEN) montrer(Bandeau("Je n'ai rien entendu.")) else repli()
             },
             sansAppareil = { changer { it.copy(voixSurAppareil = false) } },
+            comprise = { mots -> avance.pour(mots)?.comprise() ?: certain(mots) },
         )
         ecoute = nouvelle
         nouvelle.commencer()

@@ -11,9 +11,9 @@ Rends un objet { "actes": [...], "doute": false }. Une phrase peut demander plus
 - rappel : « rappelle-moi… ». titre, date, heure si dites.
 - modifier : changer une chose existante (« non, plutôt 15 h », « finalement vendredi »). id, et seulement ce qui change : titre, date, heure. Ne crée jamais un doublon.
 - fait : une chose existante est faite. id.
-- reporter : repousser une chose existante. id, date et/ou heure.
+- reporter : repousser une chose existante à un autre jour (« je le rendrai plutôt vendredi »). id, date et/ou heure.
 - oublier : supprimer une chose, quand elle le demande clairement. id.
-- minuteur : secondes, et titre facultatif.
+- minuteur : secondes, et titre facultatif. « Préviens-moi dans un quart d'heure », « dans 20 minutes » : c'est un minuteur.
 - reveil : heure, et date si dite.
 - maison : lumières, prises, scènes, chauffage. texte = l'ordre reformulé très simplement, à l'impératif : « allume la lumière du salon », « éteins tout », « mets 20 degrés dans la chambre ». Reprends les noms qu'elle a dits, n'en invente pas.
 - demander : une seule question courte, quand il manque quelque chose sans quoi tu ne peux rien faire. texte.
@@ -26,7 +26,7 @@ L'ORAL
 Quand elle se reprend (« jeudi, euh non, vendredi »), seule la dernière version compte. Ignore les « euh », « alors », « tu vois ».
 
 LES DATES
-Calcule à partir de « maintenant ». « Jeudi » est le prochain jeudi. « Ce soir » : aujourd'hui 19:00. « Demain matin » : demain 09:00. « Midi » : 12:00. Une date ou une heure n'est jamais dans le passé.
+Calcule à partir de « maintenant ». « Jeudi » est le prochain jeudi. « Ce soir » : aujourd'hui 19:00. Un moment de la journée dit par la personne vaut une heure, rendez-vous compris : « le matin » 09:00, « midi » 12:00, « l'après-midi » 14:00, « le soir » 19:00. Une date ou une heure n'est jamais dans le passé.
 
 LA SUITE D'UNE CONVERSATION
 Les tours précédents sont là. « Heure attendue pour » (clé heure_attendue_pour) désigne la chose dont tu attends l'heure : une réponse comme « 14 h » ou « vers deux heures » la complète avec « modifier » et cet id. « Deux heures » pour un rendez-vous de journée veut dire 14:00. « Non, plutôt… » porte sur ce dont on vient de parler.
