@@ -1,4 +1,6 @@
-pip install -q pocket-tts soundfile kokoro misaki[fr] --extra-index-url https://download.pytorch.org/whl/cpu > /tmp/pip.txt 2>&1; tail -3 /tmp/pip.txt
+pip install -q torch --index-url https://download.pytorch.org/whl/cpu > /tmp/pip.txt 2>&1; tail -2 /tmp/pip.txt
+pip install -q pocket-tts soundfile numpy pyyaml > /tmp/pip.txt 2>&1; tail -2 /tmp/pip.txt
+pip install -q kokoro > /tmp/pip2.txt 2>&1; tail -2 /tmp/pip2.txt
 sudo apt-get install -yq ffmpeg espeak-ng > /dev/null 2>&1
 python3 - <<'P'
 import inspect,time,traceback,glob,os
@@ -27,5 +29,4 @@ try:
 except Exception as e: print('KO kokoro',str(e)[:300])
 P
 for f in *.wav; do ffmpeg -v error -y -i "$f" -af loudnorm=I=-18 -ar 44100 -b:a 160k "${f%.wav}.mp3"; rm "$f"; done
-curl -sL https://huggingface.co/kyutai/tts-voices/raw/main/README.md | head -80
-curl -sL https://huggingface.co/api/models/kyutai/pocket-tts | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('gated'),d.get('cardData',{}).get('license'))"
+curl -sL 'https://huggingface.co/api/models/kyutai/pocket-tts-without-voice-cloning' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('gated'),d.get('cardData',{}).get('license'),[s['rfilename'] for s in d.get('siblings',[]) if 'fr' in s['rfilename'] or 'estelle' in s['rfilename']])"
