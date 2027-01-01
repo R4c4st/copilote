@@ -1,0 +1,69 @@
+name: neuf
+
+on:
+  push:
+    branches: [neuf]
+
+concurrency:
+  group: neuf
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Vérifications, tests, captures, lint, assemblages
+        id: fabrique
+        run: |
+          set -o pipefail
+          gradle --console=plain --continue \
+            :cerveau:verifier :prise:test :appli:testDebugUnitTest \
+            :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
+
+      - name: Aucune permission réseau
+        id: reseau
+        run: |
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          for apk in appli/build/outputs/apk/*/*.apk; do
+            "$aapt" dump permissions "$apk" | tee -a journal.log
+            ! "$aapt" dump permissions "$apk" | grep -q "android.permission.INTERNET"
+          done
+
+      - name: Journal sur la branche neuf-journal
+        if: always()
+        env:
+          JETON: ${{ github.token }}
+          STATUT: ${{ job.status }}
+        run: |
+          d=$(mktemp -d)
+          echo "$STATUT $GITHUB_SHA" > "$d/status.txt"
+          touch journal.log
+          grep -nE "^e: |^w: |error:|Error:|FAILED|What went wrong|Exception:|^KO |MESURE" -A3 journal.log | head -300 > "$d/erreurs.txt" || true
+          tail -250 journal.log > "$d/fin.txt"
+          grep -h "MESURE" appli/build/test-results/testDebugUnitTest/*.xml > "$d/mesures.txt" 2>/dev/null || true
+          mkdir -p "$d/captures" "$d/tests"
+          cp appli/build/captures/*.png "$d/captures/" 2>/dev/null || true
+          grep -l "<failure" */build/test-results/*/*.xml 2>/dev/null | xargs -r cp -t "$d/tests/" || true
+          cp appli/build/reports/lint-results-debug.txt "$d/lint.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q -b neuf-journal
+          git config user.name actions
+          git config user.email actions@users.noreply.github.com
+          git add -A
+          git commit -qm "journal $GITHUB_SHA"
+          git push -qf "https://x-access-token:$JETON@github.com/$GITHUB_REPOSITORY.git" neuf-journal

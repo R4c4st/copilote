@@ -1,0 +1,310 @@
+package fr.rc4st.assistant
+
+import android.Manifest
+import android.app.Activity
+import android.app.DatePickerDialog
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager.Authenticators
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.SystemClock
+import android.provider.Settings
+import android.speech.RecognizerIntent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.lifecycleScope
+import fr.rc4st.assistant.prise.Chose
+import fr.rc4st.assistant.prise.Jugement
+import fr.rc4st.assistant.ui.ChoixDate
+import fr.rc4st.assistant.ui.Ecran
+import fr.rc4st.assistant.ui.Gestes
+import fr.rc4st.assistant.ui.Panneau
+import fr.rc4st.assistant.ui.Racine
+import fr.rc4st.assistant.ui.Theme
+import fr.rc4st.assistant.ui.instantDe
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Au-delà de ce temps hors de l'écran, on reverrouille. */
+private const val GRACE = 30_000L
+
+class MainActivity : ComponentActivity(), Gestes {
+    private val modele: VueModele by viewModels()
+    private val appli get() = application as Appli
+    private val preferences by lazy { getSharedPreferences("reglages", Context.MODE_PRIVATE) }
+    private var quitteA = 0L
+    private var demandeEnCours = false
+
+    private val verrouActif get() = preferences.getBoolean("verrou", true)
+    private val verrouPossible get() = getSystemService(KeyguardManager::class.java).isDeviceSecure
+
+    private val dictee = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val texte = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (texte != null) modele.changer { it.copy(panneau = Panneau.Saisie(texte)) }
+    }
+
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        etatDuTelephone()
+        // Les notifications peuvent maintenant sortir.
+        modele.rafraichir()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        onBackPressedDispatcher.addCallback(this, retourArriere)
+        setContent {
+            Theme {
+                val etat = modele.etat
+                retourArriere.isEnabled = !etat.verrouille && (etat.panneau != null || etat.ecran != Ecran.Accueil)
+                // L'heure avance même sans geste.
+                LaunchedEffect(etat.verrouille) {
+                    while (!etat.verrouille) {
+                        delay(60_000)
+                        modele.rafraichir()
+                    }
+                }
+                Racine(etat, this)
+            }
+        }
+    }
+
+    private val retourArriere = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = retour()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (SystemClock.elapsedRealtime() - quitteA > GRACE && quitteA != 0L) appli.ouvert = false
+        etatDuTelephone()
+        if (modele.etat.verrouille) deverrouiller()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        etatDuTelephone()
+        if (!modele.etat.verrouille) {
+            modele.rafraichir()
+            replanifier()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) quitteA = SystemClock.elapsedRealtime()
+    }
+
+    private fun replanifier() {
+        lifecycleScope.launch {
+            // Une panne de lecture est déjà montrée par l'écran.
+            runCatching { appli.rappels.replanifier() }
+        }
+    }
+
+    private fun etatDuTelephone() {
+        val actif = verrouActif && verrouPossible
+        if (actif) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        val notifications = getSystemService(NotificationManager::class.java)
+        modele.changer {
+            it.copy(
+                verrouille = actif && !appli.ouvert,
+                verrouActif = verrouActif,
+                verrouPossible = verrouPossible,
+                dicteePossible = intentionDictee().resolveActivity(packageManager) != null,
+                // Rien à signaler tant que la permission n'a pas été demandée.
+                notificationsCoupees = preferences.getBoolean("notificationsDemandees", false) &&
+                    !notifications.areNotificationsEnabled(),
+            )
+        }
+    }
+
+    private fun authentifier(titre: String, reussite: () -> Unit) {
+        if (demandeEnCours) return
+        demandeEnCours = true
+        BiometricPrompt.Builder(this)
+            .setTitle(titre)
+            .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
+            .build()
+            .authenticate(
+                CancellationSignal(),
+                mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        demandeEnCours = false
+                        reussite()
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        demandeEnCours = false
+                    }
+                },
+            )
+    }
+
+    override fun deverrouiller() = authentifier("Déverrouiller") {
+        appli.ouvert = true
+        quitteA = 0L
+        etatDuTelephone()
+        modele.rafraichir()
+        replanifier()
+    }
+
+    override fun basculerVerrou() {
+        val basculer = {
+            preferences.edit().putBoolean("verrou", !verrouActif).apply()
+            appli.ouvert = true
+            etatDuTelephone()
+        }
+        // Retirer le verrou demande d'abord de le lever.
+        if (verrouActif) authentifier("Retirer le verrou", basculer) else basculer()
+    }
+
+    private fun intentionDictee() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+
+    override fun dicter() {
+        runCatching { dictee.launch(intentionDictee()) }
+    }
+
+    /** Au premier rappel seulement. */
+    private fun demanderNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val accordee = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (accordee || preferences.getBoolean("notificationsDemandees", false)) return
+        preferences.edit().putBoolean("notificationsDemandees", true).apply()
+        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun reglagesNotifications() {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+        )
+    }
+
+    private fun choisirInstant(suite: (Long) -> Unit) {
+        val zone = modele.etat.zone
+        val depart = Instant.ofEpochMilli(System.currentTimeMillis()).atZone(zone)
+        DatePickerDialog(this, { _, annee, mois, jour ->
+            TimePickerDialog(this, { _, heure, minute ->
+                val choisi = ZonedDateTime.of(LocalDate.of(annee, mois + 1, jour), LocalTime.of(heure, minute), zone)
+                suite(choisi.toInstant().toEpochMilli())
+            }, 9, 0, true).show()
+        }, depart.year, depart.monthValue - 1, depart.dayOfMonth).apply {
+            datePicker.minDate = System.currentTimeMillis() - 1_000
+        }.show()
+    }
+
+    override fun retour() = modele.changer {
+        val ecran = it.ecran
+        when {
+            it.panneau != null -> it.copy(panneau = null)
+            ecran is Ecran.Explication -> it.copy(ecran = ecran.depuis)
+            else -> it.copy(ecran = Ecran.Accueil)
+        }
+    }
+
+    override fun ouvrirFlux() = modele.changer { it.copy(ecran = Ecran.LesFlux) }
+
+    override fun ouvrirReglages() {
+        modele.changer { it.copy(ecran = Ecran.Reglages) }
+        modele.rafraichir()
+    }
+
+    override fun ecrire() = modele.changer { it.copy(panneau = Panneau.Saisie(), bandeau = null) }
+
+    override fun fermerPanneau() = modele.changer { it.copy(panneau = null) }
+
+    override fun saisir(texte: String) = modele.changer { it.copy(panneau = Panneau.Saisie(texte)) }
+
+    override fun noter() = modele.noter(::demanderNotifications)
+
+    override fun annulerNote() = modele.annulerNote()
+
+    override fun ouvrirDate() = modele.changer {
+        val p = it.panneau as? Panneau.Notee ?: return@changer it
+        it.copy(panneau = p.copy(dateOuverte = !p.dateOuverte))
+    }
+
+    override fun corrigerDate(choix: ChoixDate) {
+        if (choix == ChoixDate.CHOISIR) {
+            choisirInstant { modele.corrigerDate(choix, it); demanderNotifications() }
+        } else {
+            modele.corrigerDate(choix)
+            if (choix != ChoixDate.SANS_DATE) demanderNotifications()
+        }
+    }
+
+    override fun choisir(chose: Chose) = modele.changer { it.copy(panneau = Panneau.UneChose(chose), bandeau = null) }
+
+    override fun fait() = modele.fait()
+
+    override fun abandonner() = modele.abandonner()
+
+    override fun ouvrirReport() = modele.changer {
+        val p = it.panneau as? Panneau.UneChose ?: return@changer it
+        it.copy(panneau = p.copy(report = true))
+    }
+
+    override fun reporter(choix: ChoixDate, raison: String?) {
+        val suite = { instant: Long ->
+            modele.reporter(instant, raison)
+            demanderNotifications()
+        }
+        if (choix == ChoixDate.CHOISIR) {
+            choisirInstant(suite)
+        } else {
+            instantDe(choix, System.currentTimeMillis(), modele.etat.zone)?.let(suite)
+        }
+    }
+
+    override fun demanderOubli(ouvert: Boolean) = modele.changer {
+        val p = it.panneau as? Panneau.UneChose ?: return@changer it
+        it.copy(panneau = p.copy(confirmerOubli = ouvert))
+    }
+
+    override fun oublier() = modele.oublier()
+
+    override fun pourquoiChose() = modele.pourquoiChose()
+
+    override fun pourquoiConstat(cle: String) = modele.pourquoiConstat(cle)
+
+    override fun juger(cle: String, jugement: Jugement) = modele.juger(cle, jugement)
+
+    override fun constatAffiche(cle: String) {
+        modele.constatAffiche(cle)
+    }
+
+    override fun repondre(question: String, choix: String) {
+        modele.repondre(question, choix)
+    }
+
+    override fun annuler(id: String) = modele.annuler(id)
+
+    override fun reprendreSens(id: String) {
+        modele.reprendreSens(id)
+    }
+}

@@ -1,0 +1,58 @@
+package fr.rc4st.assistant.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
+    Box(Modifier.fillMaxSize()) {
+        when {
+            etat.erreur != null -> Erreur(etat.erreur)
+            etat.verrouille -> Verrouille(gestes)
+            !etat.pret -> Fond()
+            else -> {
+                when (val e = etat.ecran) {
+                    Ecran.Accueil -> Accueil(etat, gestes, anime)
+                    Ecran.LesFlux -> FluxEcran(etat, gestes)
+                    Ecran.Reglages -> Reglages(etat, gestes)
+                    is Ecran.Explication -> PourquoiEcran(etat, e, gestes)
+                }
+                etat.panneau?.let { Feuille(etat, it, gestes) }
+                etat.bandeau?.let { Barre(it, gestes, Modifier.align(Alignment.BottomCenter)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier) {
+    val t = LocalTeintes.current
+    val forme = RoundedCornerShape(24.dp)
+    Row(
+        modifier
+            .safeDrawingPadding()
+            .padding(16.dp)
+            .fillMaxWidth()
+            .background(t.carte, forme)
+            .border(1.dp, t.discret, forme)
+            .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(bandeau.message, Modifier.weight(1f).padding(vertical = 12.dp), style = style(15))
+        bandeau.annuler?.let { id ->
+            BoutonTexte("Annuler", couleur = t.accent) { gestes.annuler(id) }
+        }
+    }
+}
