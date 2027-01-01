@@ -1,15 +1,35 @@
 package fr.rc4st.assistant
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.branchement.ouvrirCerveau
-import fr.rc4st.assistant.prise.Cerveau
+import fr.rc4st.assistant.cle.TrousseauAndroid
 import fr.rc4st.assistant.rappels.ServiceRappels
+import fr.rc4st.assistant.sauvegarde.DocumentAndroid
+import fr.rc4st.assistant.sauvegarde.Sauvegardes
+import fr.rc4st.assistant.sauvegarde.planifierSauvegarde
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
-    val cerveau: Cerveau by lazy { ouvrirCerveau(this) }
+    val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
     val rappels by lazy { ServiceRappels(this) { cerveau } }
+    val sauvegardes by lazy {
+        Sauvegardes(
+            filesDir,
+            getSharedPreferences("sauvegarde", Context.MODE_PRIVATE),
+            cerveau,
+            TrousseauAndroid(),
+            { DocumentAndroid(contentResolver, Uri.parse(it)) },
+        )
+    }
 
     /** Avance quand les données changent hors de l'écran. */
     val changements = MutableStateFlow(0)
@@ -19,4 +39,24 @@ class Appli : Application() {
 
     /** Quand l'écran a été quitté ; survit à la recréation de l'activité. */
     var quitteA = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        // Restauration coupée : ses suites n'attendent pas que l'écran soit ouvert.
+        if (File(filesDir, "restaure").exists() || File(filesDir, "restauration").exists()) {
+            CoroutineScope(Dispatchers.Default).launch {
+                runCatching { apresRestauration() }
+                    .onFailure { Log.e("restauration", it.javaClass.simpleName) }
+                changements.value++
+            }
+        }
+    }
+
+    suspend fun apresRestauration() {
+        val faite = sauvegardes.apresRestauration {
+            rappels.toutOublier()
+            rappels.replanifier()
+        }
+        if (faite) planifierSauvegarde(this, false)
+    }
 }

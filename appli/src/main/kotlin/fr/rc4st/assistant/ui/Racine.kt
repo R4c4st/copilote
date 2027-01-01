@@ -18,9 +18,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
     Box(Modifier.fillMaxSize()) {
+        val restaure = etat.ecran !== etat.ecran.origine()
         when {
-            etat.erreur != null -> Erreur(etat.erreur)
+            etat.erreur != null && !restaure -> Erreur(etat.erreur, gestes)
             etat.verrouille -> Verrouille(gestes)
+            restaure -> EcranSauvegarde(etat, gestes)
             !etat.pret -> Fond()
             else -> {
                 when (val e = etat.ecran) {
@@ -28,6 +30,8 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
                     is Ecran.Explication -> PourquoiEcran(etat, e, gestes)
+                    // Traités plus haut.
+                    is Ecran.Phrase, is Ecran.Resume, is Ecran.Refus -> {}
                 }
                 etat.panneau?.let { Feuille(etat, it, gestes) }
                 etat.bandeau?.let { Barre(it, gestes, Modifier.align(Alignment.BottomCenter)) }

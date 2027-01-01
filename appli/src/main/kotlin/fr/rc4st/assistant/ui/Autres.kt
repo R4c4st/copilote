@@ -50,6 +50,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                         else "Ce téléphone n'a pas de code de verrouillage.",
                     )
                 }
+                CarteSauvegarde(etat, gestes)
                 if (etat.sensCoupes.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Titre("Ce que je ne regarde plus")
@@ -63,6 +64,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                         }
                     }
                 }
+                Discret("Version ${etat.version}", Modifier.align(Alignment.CenterHorizontally), taille = 13)
             }
         }
     }
@@ -83,7 +85,7 @@ fun Verrouille(gestes: Gestes) {
 }
 
 @Composable
-fun Erreur(message: String) {
+fun Erreur(message: String, gestes: Gestes) {
     Box(Modifier.fillMaxSize()) {
         Fond()
         Column(
@@ -98,6 +100,7 @@ fun Erreur(message: String) {
                 style = style(17),
                 textAlign = TextAlign.Start,
             )
+            Bouton("Restaurer une sauvegarde", Modifier.fillMaxWidth(), action = gestes::restaurer)
         }
     }
 }

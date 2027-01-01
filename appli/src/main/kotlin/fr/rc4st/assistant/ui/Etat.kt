@@ -7,6 +7,8 @@ import fr.rc4st.assistant.prise.Pourquoi
 import fr.rc4st.assistant.prise.Rappel
 import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.sauvegarde.Apercu
+import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
 import java.time.ZoneId
 
 sealed interface Ecran {
@@ -16,8 +18,25 @@ sealed interface Ecran {
 
     data object Reglages : Ecran
 
+    data class Phrase(val but: But, val depuis: Ecran, val erreur: String? = null, val travaille: Boolean = false) : Ecran
+
+    /** Ce que contient la sauvegarde, avant de remplacer quoi que ce soit. */
+    data class Resume(val apercu: Apercu, val depuis: Ecran, val travaille: Boolean = false) : Ecran
+
+    data class Refus(val message: String, val depuis: Ecran) : Ecran
+
     /** [constat] : on peut le juger. [depuis] : l'écran où revenir. */
     data class Explication(val cle: String, val constat: Boolean, val contenu: Pourquoi?, val depuis: Ecran) : Ecran
+}
+
+enum class But { CONFIGURER, CHANGER, OUVRIR }
+
+/** L'écran d'où l'on est entré dans la sauvegarde ou la restauration. */
+fun Ecran.origine(): Ecran = when (this) {
+    is Ecran.Phrase -> depuis
+    is Ecran.Resume -> depuis
+    is Ecran.Refus -> depuis
+    else -> this
 }
 
 sealed interface Panneau {
@@ -53,6 +72,11 @@ data class EtatUi(
     val notificationsCoupees: Boolean = false,
     val sensCoupes: List<SensCoupe> = emptyList(),
     val bandeau: Bandeau? = null,
+    val sauvegarde: InfoSauvegarde = InfoSauvegarde(),
+    val sauvegardeEnCours: Boolean = false,
+    /** Demande à l'activité d'ouvrir le sélecteur de destination. */
+    val choisirDestination: Boolean = false,
+    val version: String = "",
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -85,4 +109,13 @@ interface Gestes {
     fun reprendreSens(id: String) {}
     fun deverrouiller() {}
     fun reglagesNotifications() {}
+    fun configurerSauvegarde() {}
+    fun changerPhrase() {}
+    fun choisirDestination() {}
+    fun sauvegarder() {}
+    fun ecarterInvitation() {}
+    fun restaurer() {}
+    fun validerPhrase(phrase: String) {}
+    fun confirmerRestauration() {}
+    fun revenirEnArriere() {}
 }

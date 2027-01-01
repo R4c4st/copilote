@@ -65,6 +65,7 @@ fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                 if (etat.notificationsCoupees) {
                     BoutonTexte("Notifications coupées : autoriser", couleur = t.accent, action = gestes::reglagesNotifications)
                 }
+                LigneSauvegarde(etat, gestes)
             }
             Constellation(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp), etat.arc(), anime)
             resume.silence?.let {

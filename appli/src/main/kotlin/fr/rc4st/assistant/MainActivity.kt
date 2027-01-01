@@ -25,6 +25,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.lifecycleScope
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
@@ -35,6 +36,7 @@ import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.Theme
 import fr.rc4st.assistant.ui.instantDe
+import fr.rc4st.assistant.ui.origine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -66,6 +68,14 @@ class MainActivity : ComponentActivity(), Gestes {
         modele.rafraichir()
     }
 
+    private val destination = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { adresse -> if (adresse != null) modele.destinationChoisie(adresse) }
+
+    private val fichier = registerForActivityResult(ActivityResultContracts.OpenDocument()) { adresse ->
+        if (adresse != null) modele.fichierChoisi(adresse)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -79,6 +89,13 @@ class MainActivity : ComponentActivity(), Gestes {
                     while (!etat.verrouille) {
                         delay(60_000)
                         modele.rafraichir()
+                    }
+                }
+                SideEffect { securiser() }
+                LaunchedEffect(etat.choisirDestination) {
+                    if (etat.choisirDestination) {
+                        modele.destinationDemandee()
+                        choisirDestination()
                     }
                 }
                 Racine(etat, this)
@@ -120,11 +137,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     private fun etatDuTelephone() {
         val actif = verrouActif && verrouPossible
-        if (actif) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        securiser()
         val notifications = getSystemService(NotificationManager::class.java)
         modele.changer {
             it.copy(
@@ -136,6 +149,15 @@ class MainActivity : ComponentActivity(), Gestes {
                 notificationsCoupees = preferences.getBoolean("notificationsDemandees", false) &&
                     !notifications.areNotificationsEnabled(),
             )
+        }
+    }
+
+    /** Pas de capture d'écran quand le verrou est actif, ni pendant la saisie d'une phrase. */
+    private fun securiser() {
+        if ((verrouActif && verrouPossible) || modele.etat.ecran is Ecran.Phrase) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
@@ -222,6 +244,7 @@ class MainActivity : ComponentActivity(), Gestes {
         when {
             it.panneau != null -> it.copy(panneau = null)
             ecran is Ecran.Explication -> it.copy(ecran = ecran.depuis)
+            ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             else -> it.copy(ecran = Ecran.Accueil)
         }
     }
@@ -300,4 +323,26 @@ class MainActivity : ComponentActivity(), Gestes {
     override fun annuler(id: String) = modele.annuler(id)
 
     override fun reprendreSens(id: String) = modele.reprendreSens(id)
+
+    override fun configurerSauvegarde() = modele.configurerSauvegarde()
+
+    override fun changerPhrase() = modele.changerPhrase()
+
+    override fun choisirDestination() {
+        runCatching { destination.launch("assistant.sauvegarde") }
+    }
+
+    override fun sauvegarder() = modele.sauvegarder()
+
+    override fun ecarterInvitation() = modele.ecarterInvitation()
+
+    override fun restaurer() {
+        runCatching { fichier.launch(arrayOf("*/*")) }
+    }
+
+    override fun validerPhrase(phrase: String) = modele.validerPhrase(phrase)
+
+    override fun confirmerRestauration() = modele.confirmerRestauration()
+
+    override fun revenirEnArriere() = modele.revenirEnArriere()
 }

@@ -1,6 +1,8 @@
 package fr.rc4st.assistant
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,18 +16,26 @@ import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.prise.analyser
+import fr.rc4st.assistant.sauvegarde.DocumentAndroid
+import fr.rc4st.assistant.sauvegarde.Paquet
+import fr.rc4st.assistant.sauvegarde.SauvegardeRefusee
+import fr.rc4st.assistant.sauvegarde.planifierSauvegarde
 import fr.rc4st.assistant.ui.Bandeau
+import fr.rc4st.assistant.ui.But
 import fr.rc4st.assistant.ui.ChoixDate
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.instantDe
+import fr.rc4st.assistant.ui.origine
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class VueModele(application: Application) : AndroidViewModel(application) {
     private val appli = application as Appli
@@ -34,11 +44,26 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private var effacement: Job? = null
     private var enTrainDeNoter = false
 
-    var etat by mutableStateOf(EtatUi(System.currentTimeMillis(), ZoneId.systemDefault()))
+    var etat by mutableStateOf(
+        EtatUi(
+            System.currentTimeMillis(), ZoneId.systemDefault(),
+            version = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
+        ),
+    )
         private set
 
+    private val sauvegardes get() = appli.sauvegardes
+
+    /** Le fichier à restaurer, le temps de saisir sa phrase. */
+    private var aRestaurer: ByteArray? = null
+
     init {
-        viewModelScope.launch { appli.changements.collect { rafraichir() } }
+        viewModelScope.launch {
+            // Une panne de lecture est montrée par l'écran.
+            runCatching { appli.apresRestauration() }
+            runCatching { planifierSauvegarde(appli, sauvegardes.configuree) }
+            appli.changements.collect { rafraichir() }
+        }
     }
 
     fun changer(f: (EtatUi) -> EtatUi) {
@@ -73,6 +98,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             it.copy(
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
                 flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
+                sauvegarde = sauvegardes.info(),
             )
         }
     }
@@ -209,6 +235,141 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         agir {
             cerveau.reprendreSens(id)
             lire()
+        }
+    }
+
+    // Sauvegarde et restauration, hors de la file des gestes : un fournisseur lent ne bloque rien.
+
+    private fun infoSauvegarde() = changer { it.copy(sauvegarde = sauvegardes.info()) }
+
+    private fun saisirPhrase(but: But) = changer {
+        it.copy(ecran = Ecran.Phrase(but, it.ecran.origine()), panneau = null, bandeau = null)
+    }
+
+    fun configurerSauvegarde() = saisirPhrase(But.CONFIGURER)
+
+    fun changerPhrase() = saisirPhrase(But.CHANGER)
+
+    fun sauvegarder() {
+        if (etat.sauvegardeEnCours) return
+        changer { it.copy(sauvegardeEnCours = true) }
+        viewModelScope.launch {
+            runCatching { sauvegardes.sauvegarder(forcer = true) }
+                .onFailure { montrer(Bandeau("Ça n'a pas marché. Réessaie.")) }
+            changer { it.copy(sauvegardeEnCours = false, sauvegarde = sauvegardes.info()) }
+        }
+    }
+
+    fun ecarterInvitation() {
+        sauvegardes.ecarterInvitation()
+        infoSauvegarde()
+    }
+
+    fun destinationDemandee() = changer { it.copy(choisirDestination = false) }
+
+    fun destinationChoisie(adresse: Uri) {
+        val resolveur = appli.contentResolver
+        val droits = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolveur.takePersistableUriPermission(adresse, droits)
+        } catch (e: SecurityException) {
+            sauvegardes.refuserAcces()
+            changer { it.copy(ecran = Ecran.Reglages, sauvegarde = sauvegardes.info()) }
+            return
+        }
+        viewModelScope.launch {
+            val ancienne = sauvegardes.destination
+            sauvegardes.adopter(adresse.toString())
+            if (ancienne != null && ancienne != adresse.toString()) {
+                runCatching { resolveur.releasePersistableUriPermission(Uri.parse(ancienne), droits) }
+            }
+            planifierSauvegarde(appli, sauvegardes.configuree)
+            infoSauvegarde()
+            sauvegarder()
+        }
+    }
+
+    fun fichierChoisi(adresse: Uri) {
+        val depuis = etat.ecran.origine()
+        viewModelScope.launch {
+            val refus = try {
+                aRestaurer = withContext(Dispatchers.IO) {
+                    DocumentAndroid(appli.contentResolver, adresse).lire().also { Paquet.examiner(it) }
+                }
+                null
+            } catch (e: SauvegardeRefusee) {
+                e.message
+            } catch (e: Exception) {
+                "Je n'arrive pas à lire ce fichier."
+            }
+            changer {
+                val suite = if (refus == null) Ecran.Phrase(But.OUVRIR, depuis) else Ecran.Refus(refus, depuis)
+                it.copy(ecran = suite, panneau = null, bandeau = null)
+            }
+        }
+    }
+
+    fun validerPhrase(phrase: String) {
+        val ecran = etat.ecran as? Ecran.Phrase ?: return
+        if (ecran.travaille) return
+        val enCours = ecran.copy(erreur = null, travaille = true)
+        changer { it.copy(ecran = enCours) }
+        viewModelScope.launch {
+            val suite = try {
+                if (ecran.but == But.OUVRIR) {
+                    val octets = checkNotNull(aRestaurer)
+                    Ecran.Resume(sauvegardes.ouvrirSauvegarde(octets, phrase), ecran.depuis)
+                } else {
+                    sauvegardes.choisirPhrase(phrase)
+                    ecran.depuis
+                }
+            } catch (e: SauvegardeRefusee.PhraseFausse) {
+                ecran.copy(erreur = e.message, travaille = false)
+            } catch (e: SauvegardeRefusee) {
+                Ecran.Refus(e.message.orEmpty(), ecran.depuis)
+            } catch (e: Exception) {
+                ecran.copy(erreur = "Ça n'a pas marché. Réessaie.", travaille = false)
+            }
+            // La personne est partie entre-temps : on n'y revient pas.
+            if (etat.ecran != enCours) return@launch
+            changer { it.copy(ecran = suite) }
+            if (suite == ecran.depuis) {
+                infoSauvegarde()
+                if (ecran.but == But.CONFIGURER) changer { it.copy(choisirDestination = true) } else sauvegarder()
+            }
+        }
+    }
+
+    fun confirmerRestauration() {
+        val ecran = etat.ecran as? Ecran.Resume ?: return
+        if (ecran.travaille) return
+        changer { it.copy(ecran = ecran.copy(travaille = true)) }
+        viewModelScope.launch { remplacer("Restauré. Pense à reconfigurer la sauvegarde.", ecran.depuis) {} }
+    }
+
+    fun revenirEnArriere() {
+        viewModelScope.launch {
+            remplacer("Tu es revenu à tes données d'avant.", etat.ecran) { sauvegardes.ouvrirAvant() }
+        }
+    }
+
+    private suspend fun remplacer(message: String, depuis: Ecran, preparer: suspend () -> Unit) {
+        try {
+            preparer()
+            sauvegardes.restaurer()
+        } catch (e: Exception) {
+            Log.e("restauration", e.javaClass.simpleName)
+            val refus = "La restauration n'a pas abouti. Ferme puis rouvre l'application."
+            changer { it.copy(ecran = Ecran.Refus(refus, depuis)) }
+            return
+        }
+        aRestaurer = null
+        // Si les suites échouent, elles seront refaites à la prochaine ouverture.
+        runCatching { appli.apresRestauration() }
+        changer { it.copy(ecran = Ecran.Accueil, panneau = null, erreur = null, pret = false) }
+        agir {
+            lire()
+            montrer(Bandeau(message))
         }
     }
 }

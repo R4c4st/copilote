@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Le connecteur des rappels : lit le cerveau, tient les alarmes et les notifications. */
-class ServiceRappels(contexte: Context, private val cerveau: () -> Cerveau) {
+class ServiceRappels(private val contexte: Context, private val cerveau: () -> Cerveau) {
     private val notifications = Notifications(contexte)
     private val registre by lazy { RegistreAndroid(contexte) }
     private val planificateur by lazy { Planificateur(AlarmesAndroid(contexte), registre, notifications) }
@@ -43,6 +43,14 @@ class ServiceRappels(contexte: Context, private val cerveau: () -> Cerveau) {
         }
         retirer(id)
         replanifier()
+    }
+
+    /** Les données ont été remplacées : plus aucune alarme ni notification d'avant. */
+    suspend fun toutOublier() = seul {
+        val alarmes = AlarmesAndroid(contexte)
+        registre.lire().values.map { it.alarme }.toSet().forEach(alarmes::annuler)
+        registre.ecrire(emptyMap())
+        notifications.toutRetirer()
     }
 
     fun prevenirPanne() = notifications.panne()

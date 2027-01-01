@@ -101,6 +101,24 @@ class CerveauReel(
 
     suspend fun fermer() = tour.withLock { fermerMaintenant() }
 
+    /** Rien n'écrit dans le journal pendant [travail] : la copie est cohérente. */
+    suspend fun <T> figer(travail: () -> T): T = avec { travail() }
+
+    /** Comme [figer], sans ouvrir le journal. */
+    suspend fun <T> sousVerrou(travail: () -> T): T = withContext(Dispatchers.IO) { tour.withLock { travail() } }
+
+    /** Ferme le moteur pour remplacer ses fichiers ; il rouvrira au prochain appel. */
+    suspend fun <T> horsService(travail: () -> T): T = sousVerrou {
+        fermerMaintenant()
+        travail()
+    }
+
+    /** Choses ouvertes, et total. */
+    suspend fun compter(): Pair<Int, Int> = avec { c ->
+        val toutes = choses(c.evenements()).values
+        toutes.count { it.etat == EtatChose.OUVERTE } to toutes.size
+    }
+
     private suspend fun <T> avec(travail: (Coeur) -> T): T = withContext(Dispatchers.IO) {
         tour.withLock { travail(ouvert()) }
     }

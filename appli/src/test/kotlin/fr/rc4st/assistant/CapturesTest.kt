@@ -11,7 +11,11 @@ import fr.rc4st.assistant.branchement.CerveauDemo
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.sauvegarde.Apercu
+import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
+import fr.rc4st.assistant.sauvegarde.Resultat
 import fr.rc4st.assistant.ui.Bandeau
+import fr.rc4st.assistant.ui.But
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.FluxEcran
@@ -113,7 +117,7 @@ class CapturesTest {
     @Test
     fun reglages() = ecran(
         "reglages",
-        plein.copy(ecran = Ecran.Reglages, sensCoupes = listOf(SensCoupe("rythme", "Ton rythme"))),
+        plein.copy(ecran = Ecran.Reglages, version = "0.2", sensCoupes = listOf(SensCoupe("rythme", "Ton rythme"))),
     )
 
     @Test
@@ -121,4 +125,59 @@ class CapturesTest {
 
     @Test
     fun erreur() = ecran("erreur", plein.copy(erreur = "Le journal est abîmé ou ne correspond pas à la clé."))
+
+    private val reglee = InfoSauvegarde(configuree = true, derniere = CerveauDemo.maintenant - 3_600_000L)
+    private val apercu = Apercu(CerveauDemo.maintenant - 86_400_000L, 7, 31, donneesPresentes = true, abimees = false)
+    private val reglages = plein.copy(ecran = Ecran.Reglages, version = "0.2")
+
+    @Test
+    fun accueilInvitation() = ecran("accueil-invitation", plein.copy(sauvegarde = InfoSauvegarde(invitation = true)))
+
+    @Test
+    fun accueilInvitationGrand() =
+        ecran("accueil-invitation-police13", plein.copy(sauvegarde = InfoSauvegarde(invitation = true)), 1.3f)
+
+    @Test
+    fun accueilAlerte() = ecran("accueil-alerte", plein.copy(sauvegarde = reglee.copy(alerte = true)))
+
+    @Test
+    fun accueilVierge() = ecran(
+        "accueil-vierge",
+        plein.copy(flux = Flux(), rappels = emptyList(), sauvegarde = InfoSauvegarde(vierge = true)),
+    )
+
+    @Test
+    fun reglagesSauvegarde() = ecran("reglages-sauvegarde", reglages.copy(sauvegarde = reglee))
+
+    @Test
+    fun reglagesProbleme() = ecran(
+        "reglages-probleme-police13",
+        reglages.copy(sauvegarde = reglee.copy(resultat = Resultat.DISPARUE, retourPossible = true)),
+        1.3f,
+    )
+
+    @Test
+    fun phraseNouvelle() = ecran("phrase-nouvelle", plein.copy(ecran = Ecran.Phrase(But.CONFIGURER, Ecran.Reglages)))
+
+    @Test
+    fun phraseNouvelleGrand() =
+        ecran("phrase-nouvelle-police13", plein.copy(ecran = Ecran.Phrase(But.CONFIGURER, Ecran.Reglages)), 1.3f)
+
+    @Test
+    fun phraseFausse() = ecran(
+        "phrase-fausse",
+        plein.copy(ecran = Ecran.Phrase(But.OUVRIR, Ecran.Accueil, "Phrase incorrecte.")),
+    )
+
+    @Test
+    fun resume() = ecran("resume", plein.copy(ecran = Ecran.Resume(apercu, Ecran.Reglages)))
+
+    @Test
+    fun resumeGrand() = ecran("resume-police13", plein.copy(ecran = Ecran.Resume(apercu, Ecran.Reglages)), 1.3f)
+
+    @Test
+    fun refus() = ecran(
+        "refus",
+        plein.copy(ecran = Ecran.Refus("Ce fichier est incomplet : il a été coupé.", Ecran.Reglages)),
+    )
 }

@@ -99,6 +99,8 @@ class Notifications(private val contexte: Context) : Afficheur {
         }
     }
 
+    fun toutRetirer() = gestionnaire.cancelAll()
+
     fun retirer(id: String) {
         gestionnaire.cancel(id, RAPPEL)
         // Un résumé sans rappel n'a plus de raison d'être.
