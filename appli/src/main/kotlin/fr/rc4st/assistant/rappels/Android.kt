@@ -81,12 +81,14 @@ class Notifications(private val contexte: Context) : Afficheur {
         preparerCanal()
         val groupe = if (rappels.size > 1) "groupe-${rappels.first().prevue}" else null
         for (r in rappels) {
-            val n = base()
-                .setContentTitle(r.titre)
-                .setContentText(heureLisible(r.prevue, ZoneId.systemDefault()))
-                .addAction(action("Fait", ACTION_FAIT, r))
-                .addAction(action("+1 h", ACTION_UNE_HEURE, r))
-                .addAction(action("Demain", ACTION_DEMAIN, r))
+            val n = base().setContentTitle(r.titre)
+            // Un colis se règle dans l'application : il n'est pas une chose.
+            if (!r.id.startsWith("colis:")) {
+                n.setContentText(heureLisible(r.prevue, ZoneId.systemDefault()))
+                    .addAction(action("Fait", ACTION_FAIT, r))
+                    .addAction(action("+1 h", ACTION_UNE_HEURE, r))
+                    .addAction(action("Demain", ACTION_DEMAIN, r))
+            }
             if (groupe != null) n.setGroup(groupe).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
             gestionnaire.notify(r.id, RAPPEL, n.build())
         }

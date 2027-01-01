@@ -6,6 +6,9 @@ import android.app.DatePickerDialog
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.PersistableBundle
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -36,6 +39,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.lifecycleScope
 import fr.rc4st.assistant.agenda.PERMISSIONS_AGENDA
 import fr.rc4st.assistant.executeurs.RendezVous
+import fr.rc4st.assistant.observation.Attente
+import fr.rc4st.assistant.observation.ColisVu
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.Jugement
@@ -85,6 +90,10 @@ class MainActivity : ComponentActivity(), Gestes {
         } else {
             modele.agendaRefuse()
         }
+    }
+
+    private val permissionsSources = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        modele.rafraichir()
     }
 
     private var observateur: ContentObserver? = null
@@ -289,6 +298,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran is Ecran.ReglagesMaison && ecran.formulaire && it.maison.branchee ->
                 it.copy(ecran = Ecran.ReglagesMaison(), refusMaison = null)
             ecran is Ecran.ReglagesMaison -> it.copy(ecran = Ecran.Reglages, oubliMaison = false, refusMaison = null)
+            ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             else -> it.copy(ecran = Ecran.Accueil)
         }
@@ -305,7 +315,9 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun fermerPanneau() = modele.changer { it.copy(panneau = null) }
 
-    override fun saisir(texte: String) = modele.changer { it.copy(panneau = Panneau.Saisie(texte)) }
+    override fun saisir(texte: String) = modele.changer {
+        it.copy(panneau = Panneau.Saisie(texte, (it.panneau as? Panneau.Saisie)?.donnee == true))
+    }
 
     override fun noter() = modele.noter(::demanderNotifications)
 
@@ -454,4 +466,54 @@ class MainActivity : ComponentActivity(), Gestes {
     override fun noterQuandMeme(phrase: String) = modele.noterChose(phrase, apres = ::demanderNotifications)
 
     override fun defaireMaison(evenement: String) = modele.defaireMaison(evenement)
+
+    override fun ouvrirObservation() = modele.ouvrirObservation()
+
+    override fun activerNotifications(oui: Boolean) = modele.activerNotifications(oui)
+
+    override fun cocherAppli(paquet: String, oui: Boolean) = modele.cocherAppli(paquet, oui)
+
+    override fun accesNotifications() {
+        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+    }
+
+    override fun activerSms(oui: Boolean) {
+        modele.activerSms(oui)
+        if (oui && !appli.observation.accesSms) demanderSms()
+    }
+
+    override fun demanderSms() =
+        permissionsSources.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
+
+    override fun demanderContacts() = permissionsSources.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+
+    override fun conserver(jours: Int) = modele.conserver(jours)
+
+    override fun importante(personne: String, oui: Boolean) = modele.importante(personne, oui)
+
+    override fun oublierPersonne(personne: String) = modele.oublierPersonne(personne)
+
+    override fun demanderOubliMessages(ouvert: Boolean) = modele.changer { it.copy(oubliMessages = ouvert) }
+
+    override fun toutOublierMessages() = modele.toutOublierMessages()
+
+    override fun ouvrirColis(colis: ColisVu) = modele.changer { it.copy(panneau = Panneau.Colis(colis), bandeau = null) }
+
+    override fun copierCode(code: String) {
+        val copie = ClipData.newPlainText("Code", code)
+        // Android ne l'affiche pas en clair dans son aperçu.
+        copie.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(copie)
+    }
+
+    override fun colisClos(id: String) = modele.colisClos(id)
+
+    override fun ouvrirMessage(attente: Attente) = appli.observation.ouvrir(this, attente)
+
+    override fun clore(attente: Attente) = modele.clore(attente)
+
+    override fun noterMessage(attente: Attente) = modele.changer {
+        val texte = "Répondre à ${attente.nom}" + attente.extrait?.let { e -> " : $e" }.orEmpty()
+        it.copy(panneau = Panneau.Saisie(texte, donnee = true), bandeau = null)
+    }
 }

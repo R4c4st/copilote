@@ -12,8 +12,8 @@ android {
         applicationId = "fr.rc4st.assistant"
         minSdk = 31
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
     buildTypes {
         // Non signée ici : la signature se fait ailleurs.
@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":prise"))
     implementation(project(":cerveau"))
     implementation(project(":executeurs"))
+    implementation(project(":observation"))
 
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)
@@ -57,4 +58,4 @@ dependencies {
 }
 
 // La fabrication signée lance les tests de l'application : les vérifications des exécuteurs passent avec.
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":executeurs:verifier") }
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":executeurs:verifier", ":observation:verifier") }

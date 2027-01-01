@@ -2,6 +2,7 @@ package fr.rc4st.assistant.rappels
 
 import android.content.Context
 import fr.rc4st.assistant.prise.Cerveau
+import fr.rc4st.assistant.prise.Rappel
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -9,7 +10,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Le connecteur des rappels : lit le cerveau, tient les alarmes et les notifications. */
-class ServiceRappels(private val contexte: Context, private val cerveau: () -> Cerveau) {
+class ServiceRappels(
+    private val contexte: Context,
+    private val cerveau: () -> Cerveau,
+    /** D'autres rappels que ceux des choses (les colis). */
+    private val autres: suspend (Long) -> List<Rappel> = { emptyList() },
+) {
     private val notifications = Notifications(contexte)
     private val registre by lazy { RegistreAndroid(contexte) }
     private val planificateur by lazy { Planificateur(AlarmesAndroid(contexte), registre, notifications) }
@@ -21,13 +27,15 @@ class ServiceRappels(private val contexte: Context, private val cerveau: () -> C
 
     suspend fun replanifier() = seul {
         val maintenant = System.currentTimeMillis()
-        planificateur.replanifier(maintenant, cerveau().rappelsAVenir(maintenant - FENETRE_DES_MANQUES))
+        planificateur.replanifier(maintenant, aVenir(maintenant - FENETRE_DES_MANQUES))
     }
 
     suspend fun sonner(alarme: Long) = seul {
         val depuis = minOf(alarme, System.currentTimeMillis() - FENETRE_DES_MANQUES)
-        planificateur.sonner(alarme, cerveau().rappelsAVenir(depuis))
+        planificateur.sonner(alarme, aVenir(depuis))
     }
+
+    private suspend fun aVenir(depuis: Long) = cerveau().rappelsAVenir(depuis) + autres(depuis)
 
     suspend fun agir(action: String, id: String) {
         val maintenant = System.currentTimeMillis()

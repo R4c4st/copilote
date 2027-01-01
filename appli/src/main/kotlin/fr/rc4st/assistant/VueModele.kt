@@ -17,6 +17,8 @@ import fr.rc4st.assistant.horloge.Demande
 import fr.rc4st.assistant.maison.Branchement
 import fr.rc4st.assistant.maison.CompteRendu
 import fr.rc4st.assistant.maison.VueMaison
+import fr.rc4st.assistant.observation.Attente
+import fr.rc4st.assistant.observation.ConnecteurObservation
 import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.Comprise
 import fr.rc4st.assistant.prise.GesteMaison
@@ -113,8 +115,14 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val coupes = if (etat.ecran == Ecran.Reglages) cerveau.sensCoupes() else etat.sensCoupes
         val agenda = appli.agenda.etat()
         val rdv = appli.agenda.rendezVous(maintenant)
+        val observation = appli.observation
+        if (observation.entretenir()) appli.rappels.replanifier()
+        val vue = observation.vue()
+        val reglage = observation.reglage()
+        val alerte = observation.alerte(reglage)
         changer {
             it.copy(
+                vue = vue, observation = reglage, alerteSource = alerte,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
                 flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
@@ -363,6 +371,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         if (texte.isEmpty() || enTrainDeNoter) return
         val maintenant = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
+        // Un texte venu d'un message se note : il ne règle ni réveil ni maison.
+        if ((etat.panneau as? Panneau.Saisie)?.donnee == true) return noterChose(texte, apres = apres)
         val commande = commandeHorloge(texte, maintenant, zone)
         if (commande != null) return heureOuMinuteur(commande, texte, apres)
         val maison = appli.maison.reglage()
@@ -499,6 +509,52 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             lire()
         }
     }
+
+    // Messages et colis
+
+    fun ouvrirObservation() {
+        appli.observation.alerteDite()
+        changer { it.copy(ecran = Ecran.Observation, panneau = null, oubliMessages = false, alerteSource = null) }
+        rafraichir()
+    }
+
+    private fun observer(acte: suspend ConnecteurObservation.() -> Unit) {
+        agir {
+            appli.observation.acte()
+            lire()
+            appli.rappels.replanifier()
+        }
+    }
+
+    fun activerNotifications(oui: Boolean) = observer { activerNotifications(oui) }
+
+    fun cocherAppli(paquet: String, oui: Boolean) = observer { cocher(paquet, oui) }
+
+    fun activerSms(oui: Boolean) = observer { activerSms(oui) }
+
+    fun conserver(jours: Int) = observer { conserver(jours) }
+
+    fun importante(personne: String, oui: Boolean) = observer { importante(personne, oui) }
+
+    fun oublierPersonne(personne: String) = observer { oublierPersonne(personne) }
+
+    fun toutOublierMessages() {
+        changer { it.copy(oubliMessages = false) }
+        agir {
+            appli.observation.toutOublier()
+            lire()
+            appli.rappels.replanifier()
+            montrer(Bandeau("Messages et colis oubliés."))
+        }
+    }
+
+    fun colisClos(id: String) {
+        changer { it.copy(panneau = null) }
+        appli.rappels.retirer(id)
+        observer { cloreColis(id) }
+    }
+
+    fun clore(attente: Attente) = observer { clore(attente) }
 
     // Sauvegarde et restauration, hors de la file des gestes : un fournisseur lent ne bloque rien.
 

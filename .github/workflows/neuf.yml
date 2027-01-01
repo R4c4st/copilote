@@ -32,7 +32,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :executeurs:verifier :prise:test :appli:testDebugUnitTest \
+            :cerveau:verifier :observation:verifier :executeurs:verifier :prise:test :appli:testDebugUnitTest \
             :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
 
       - name: Réseau limité à la maison (INTERNET seule, HTTPS, un seul client)
@@ -45,7 +45,10 @@ jobs:
           android.permission.INTERNET
           android.permission.POST_NOTIFICATIONS
           android.permission.READ_CALENDAR
+          android.permission.READ_CONTACTS
+          android.permission.READ_SMS
           android.permission.RECEIVE_BOOT_COMPLETED
+          android.permission.RECEIVE_SMS
           android.permission.SCHEDULE_EXACT_ALARM
           android.permission.USE_BIOMETRIC
           android.permission.USE_EXACT_ALARM

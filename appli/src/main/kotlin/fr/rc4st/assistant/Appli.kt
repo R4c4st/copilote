@@ -10,6 +10,7 @@ import fr.rc4st.assistant.branchement.ouvrirCerveau
 import fr.rc4st.assistant.cle.TrousseauAndroid
 import fr.rc4st.assistant.horloge.ConnecteurHorloge
 import fr.rc4st.assistant.maison.ConnecteurMaison
+import fr.rc4st.assistant.observation.ConnecteurObservation
 import fr.rc4st.assistant.rappels.ServiceRappels
 import fr.rc4st.assistant.sauvegarde.DocumentAndroid
 import fr.rc4st.assistant.sauvegarde.Sauvegardes
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
 class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
     val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
-    val rappels by lazy { ServiceRappels(this) { cerveau } }
+    val rappels by lazy { ServiceRappels(this, { cerveau }) { observation.rappels(it) } }
+    val observation by lazy { ConnecteurObservation(this, { cerveau }) }
     val agenda by lazy { ConnecteurAgenda(this, { cerveau }) }
     val horloge by lazy { ConnecteurHorloge(this, { cerveau }) }
     val maison by lazy { ConnecteurMaison(this, { cerveau }) }

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.rc4st.assistant.observation.Vue
 import java.time.Instant
 
 private const val DEBUT_JOURNEE = 6 * 60f
@@ -67,6 +68,9 @@ fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     BoutonTexte("Notifications coupées : autoriser", couleur = t.accent, action = gestes::reglagesNotifications)
                 }
                 LigneSauvegarde(etat, gestes)
+                etat.alerteSource?.let {
+                    BoutonTexte("$it Voir", couleur = t.accent, marge = 0.dp, action = gestes::ouvrirObservation)
+                }
             }
             Constellation(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp), etat.arc(), anime)
             resume.silence?.let {
@@ -77,7 +81,7 @@ fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     textAlign = TextAlign.Center,
                 )
             }
-            resume.pilule?.let { Pilule(it, gestes::ouvrirFlux) }
+            (resume.pilule ?: pilule(etat.vue))?.let { Pilule(it, gestes::ouvrirFlux) }
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -88,6 +92,14 @@ fun Accueil(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
             }
         }
     }
+}
+
+/** Quand seuls des colis ou des messages attendent. */
+private fun pilule(vue: Vue) = when {
+    vue.colis.size == 1 -> "1 colis à retirer"
+    vue.colis.isNotEmpty() -> "${vue.colis.size} colis à retirer"
+    vue.attentes.isNotEmpty() -> "Sans réponse"
+    else -> null
 }
 
 @Composable

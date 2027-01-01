@@ -31,6 +31,7 @@ fun Racine(etat: EtatUi, gestes: Gestes, anime: Boolean = true) {
                     Ecran.Accueil -> Accueil(etat, gestes, anime)
                     Ecran.LesFlux -> FluxEcran(etat, gestes)
                     Ecran.Reglages -> Reglages(etat, gestes)
+                    Ecran.Observation -> ReglagesObservation(etat, gestes)
                     Ecran.Maison -> PanneauMaison(etat, gestes)
                     is Ecran.ReglagesMaison -> ReglagesMaison(etat, e, gestes)
                     is Ecran.Explication -> PourquoiEcran(etat, e, gestes)

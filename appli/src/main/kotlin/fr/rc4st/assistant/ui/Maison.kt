@@ -25,6 +25,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -150,16 +151,24 @@ fun PanneauMaison(etat: EtatUi, gestes: Gestes) {
 @Composable
 private fun Thermostat(a: Appareil, nom: String, lecture: Int, gestes: Gestes) {
     var voulue by remember(a.id, a.consigne, lecture) { mutableStateOf(a.consigne) }
+    val enAttente = remember(a.id) { arrayOfNulls<Double>(1) }
+    fun envoyer(v: Double) {
+        enAttente[0] = null
+        gestes.agirMaison(GesteMaison.Regler(listOf(a.id), v, null), "Panneau Maison : $nom à ${degres(v)}")
+    }
+    // Quitter le panneau juste après − ou + : le réglage part quand même.
+    DisposableEffect(a.id) { onDispose { enAttente[0]?.let(::envoyer) } }
     // Plusieurs touches de suite ne font qu'une demande.
     LaunchedEffect(voulue) {
         val v = voulue
         if (v != null && v != a.consigne) {
             delay(900)
-            gestes.agirMaison(GesteMaison.Regler(listOf(a.id), v, null), "Panneau Maison : $nom à ${degres(v)}")
+            envoyer(v)
         }
     }
     fun changer(pas: Double) {
         voulue = ((voulue ?: 19.0) + pas).coerceIn(BORNES)
+        enAttente[0] = voulue?.takeIf { it != a.consigne }
     }
     Carte {
         Titre(nom)

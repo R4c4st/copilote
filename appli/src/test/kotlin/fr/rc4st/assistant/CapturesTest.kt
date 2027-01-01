@@ -39,6 +39,14 @@ import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.ReglagesMaison
 import fr.rc4st.assistant.ui.Theme
+import fr.rc4st.assistant.observation.AppliVue
+import fr.rc4st.assistant.observation.Attente
+import fr.rc4st.assistant.observation.ColisVu
+import fr.rc4st.assistant.observation.Personne
+import fr.rc4st.assistant.observation.ReglageObservation
+import fr.rc4st.assistant.observation.Vue
+import fr.rc4st.assistant.ui.ReglagesObservation
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -427,6 +435,76 @@ class CapturesTest {
                 Ecran.LesFlux,
             ),
         ),
+    )
+
+    private val colis = ColisVu(
+        "colis:x", "mondial_relay", null, "482913", LocalDate.of(2027, 1, 18), "Tabac des Lilas", 0,
+    )
+    private val messages = Vue(
+        colis = listOf(colis, ColisVu("colis:y", "chronopost", "vinted", "7K2Q", null, null, 0)),
+        attentes = listOf(
+            Attente(
+                "zoe exemple", "Zoé Exemple", "com.whatsapp", "WhatsApp", CerveauDemo.maintenant - 3_600_000,
+                "Tu viens samedi ? On fait des crêpes chez nous vers midi, dis-moi si tu peux apporter du cidre.",
+            ),
+            Attente("+33639980001", "06 39 98 00 01", "sms", "sms", CerveauDemo.maintenant - 90_000_000, null),
+        ),
+        personnes = listOf(
+            Personne("zoe exemple", "Zoé Exemple", "WhatsApp", true),
+            Personne("max essai", "Max Essai", "sms", false),
+        ),
+    )
+    private val reglageSources = ReglageObservation(
+        notifications = true, accesNotifications = true,
+        applis = listOf(
+            AppliVue("com.whatsapp", "WhatsApp", true, true),
+            AppliVue("sms", "Messages", false, true),
+            AppliVue("x", "Météo", false, false),
+        ),
+        sms = true, accesSms = false, restreintPossible = true,
+    )
+    private val avecMessages = plein.copy(vue = messages, observation = reglageSources)
+
+    @Test
+    fun fluxColis() = ecran("flux-colis", avecMessages.copy(ecran = Ecran.LesFlux, flux = Flux()))
+
+    @Test
+    fun fluxSansReponse() = capturer("flux-sans-reponse") {
+        FluxEcran(avecMessages.copy(flux = Flux()), rien, messagesOuverts = true)
+    }
+
+    @Test
+    fun fluxSansReponseGrand() = capturer("flux-sans-reponse-police13", 1.3f) {
+        FluxEcran(avecMessages.copy(flux = Flux()), rien, messagesOuverts = true)
+    }
+
+    @Test
+    fun panneauColis() = ecran(
+        "panneau-colis", avecMessages.copy(ecran = Ecran.LesFlux, panneau = Panneau.Colis(colis)),
+    )
+
+    @Test
+    fun panneauColisGrand() = ecran(
+        "panneau-colis-police13", avecMessages.copy(ecran = Ecran.LesFlux, panneau = Panneau.Colis(colis)), 1.3f,
+    )
+
+    @Test
+    fun noterUnMessage() = ecran(
+        "noter-message",
+        avecMessages.copy(ecran = Ecran.LesFlux, panneau = Panneau.Saisie("Répondre à Zoé Exemple : éteins tout", true)),
+    )
+
+    @Test
+    fun sources() = ecran("sources", avecMessages.copy(ecran = Ecran.Observation))
+
+    @Test
+    fun sourcesOuvertes() = capturer("sources-ouvertes-police13", 1.3f) {
+        ReglagesObservation(avecMessages, rien, ouvertes = true)
+    }
+
+    @Test
+    fun accueilAlerte() = ecran(
+        "accueil-alerte-police13", avecMessages.copy(flux = Flux(), alerteSource = "Je n'ai plus accès aux SMS."), 1.3f,
     )
 }
 

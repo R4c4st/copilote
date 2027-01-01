@@ -76,6 +76,7 @@ fun Feuille(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
         ) {
             when (panneau) {
                 is Panneau.Saisie -> Saisie(etat, panneau, gestes)
+                is Panneau.Colis -> PanneauColis(panneau.colis, etat, gestes)
                 is Panneau.Notee -> Notee(etat, panneau, gestes)
                 is Panneau.UneChose -> UneChose(etat, panneau, gestes)
                 is Panneau.Horloge -> PanneauHorloge(panneau, gestes)
@@ -107,7 +108,7 @@ private fun Saisie(etat: EtatUi, panneau: Panneau.Saisie, gestes: Gestes) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (etat.dicteePossible) Bouton("Dicter", Modifier.weight(1f), action = gestes::dicter)
         // Ce que le bouton fera se lit dessus.
-        val agira = etat.maison.branchee && commandeHorloge(panneau.texte, etat.maintenant, etat.zone) == null &&
+        val agira = !panneau.donnee && etat.maison.branchee && commandeHorloge(panneau.texte, etat.maintenant, etat.zone) == null &&
             comprendreMaison(panneau.texte, etat.maison.permis, etat.maintenant, etat.zone) is Comprise.Faire
         Bouton(if (agira) "Faire" else "Noter", Modifier.weight(1f), Genre.PLEIN, gestes::noter)
     }

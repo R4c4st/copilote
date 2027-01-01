@@ -42,7 +42,7 @@ import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Question
 
 @Composable
-fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false) {
+fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false, messagesOuverts: Boolean = false) {
     val flux = etat.flux
     Box(Modifier.fillMaxSize()) {
         Fond(reseau = true)
@@ -57,9 +57,12 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false) {
             ) {
                 if (flux.aTrancher.isNotEmpty()) ATrancher(flux.aTrancher + flux.autresATrancher, gestes)
                 val rdv = duJour(etat.rdv, etat.maintenant, etat.zone)
-                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || rdv.isNotEmpty()) {
+                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || rdv.isNotEmpty() ||
+                    etat.vue.colis.isNotEmpty()
+                ) {
                     CeQuiAvance(etat, gestes, plusTardOuvert)
                 }
+                if (etat.vue.attentes.isNotEmpty()) SansReponse(etat, gestes, messagesOuverts)
                 flux.remarque?.let { constat ->
                     var vu by remember(constat.cle) { mutableStateOf(false) }
                     if (vu) LaunchedEffect(constat.cle) { gestes.constatAffiche(constat.cle) }
@@ -87,7 +90,8 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false) {
                     }
                 }
                 if (flux.aTrancher.isEmpty() && flux.avance.vide && flux.reste.isEmpty() &&
-                    flux.plusTard.isEmpty() && flux.remarque == null && rdv.isEmpty()
+                    flux.plusTard.isEmpty() && flux.remarque == null && rdv.isEmpty() && etat.vue.colis.isEmpty() &&
+                    etat.vue.attentes.isEmpty()
                 ) {
                     Discret("Rien pour l'instant.", taille = 17)
                 }
@@ -134,6 +138,10 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
     var plusTard by rememberSaveable { mutableStateOf(plusTardOuvert) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Titre("Ce qui avance")
+        if (etat.vue.colis.isNotEmpty()) {
+            Groupe("Colis à retirer")
+            etat.vue.colis.forEach { LigneColis(it, etat, gestes) }
+        }
         val prochaine = avance.aujourdhui.firstOrNull { !it.faite }?.id
         if (avance.enRetard.isNotEmpty()) {
             Groupe("En retard")

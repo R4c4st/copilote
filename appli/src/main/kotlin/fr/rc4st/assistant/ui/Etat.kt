@@ -6,6 +6,10 @@ import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.maison.CompteRendu
 import fr.rc4st.assistant.maison.ReglageMaison
 import fr.rc4st.assistant.maison.VueMaison
+import fr.rc4st.assistant.observation.Attente
+import fr.rc4st.assistant.observation.ColisVu
+import fr.rc4st.assistant.observation.ReglageObservation
+import fr.rc4st.assistant.observation.Vue
 import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.Chose
@@ -25,6 +29,9 @@ sealed interface Ecran {
     data object LesFlux : Ecran
 
     data object Reglages : Ecran
+
+    /** Les sources des messages et des colis. */
+    data object Observation : Ecran
 
     /** Le panneau de la maison. */
     data object Maison : Ecran
@@ -62,7 +69,10 @@ fun Ecran.origine(): Ecran = when (this) {
 }
 
 sealed interface Panneau {
-    data class Saisie(val texte: String = "") : Panneau
+    /** [donnee] : le texte vient d'un message reçu. Il se note, il ne commande rien. */
+    data class Saisie(val texte: String = "", val donnee: Boolean = false) : Panneau
+
+    data class Colis(val colis: ColisVu) : Panneau
 
     data class Notee(
         val id: String,
@@ -134,6 +144,13 @@ data class EtatUi(
     val refusMaison: String? = null,
     /** On demande de confirmer « Oublier cette maison ». */
     val oubliMaison: Boolean = false,
+    /** Ce que le journal sait des colis et des messages. */
+    val vue: Vue = Vue(),
+    val observation: ReglageObservation = ReglageObservation(),
+    /** Une source devenue muette ou inaccessible, à dire une fois. */
+    val alerteSource: String? = null,
+    /** On demande de confirmer « Tout oublier des messages ». */
+    val oubliMessages: Boolean = false,
 )
 
 /** Tout ce que l'écran sait demander. */
@@ -196,4 +213,22 @@ interface Gestes {
     fun agirMaison(geste: GesteMaison, libelle: String) {}
     fun noterQuandMeme(phrase: String) {}
     fun defaireMaison(evenement: String) {}
+    fun ouvrirObservation() {}
+    fun activerNotifications(oui: Boolean) {}
+    fun cocherAppli(paquet: String, oui: Boolean) {}
+    fun accesNotifications() {}
+    fun activerSms(oui: Boolean) {}
+    fun demanderSms() {}
+    fun demanderContacts() {}
+    fun conserver(jours: Int) {}
+    fun importante(personne: String, oui: Boolean) {}
+    fun oublierPersonne(personne: String) {}
+    fun demanderOubliMessages(ouvert: Boolean) {}
+    fun toutOublierMessages() {}
+    fun ouvrirColis(colis: ColisVu) {}
+    fun copierCode(code: String) {}
+    fun colisClos(id: String) {}
+    fun ouvrirMessage(attente: Attente) {}
+    fun clore(attente: Attente) {}
+    fun noterMessage(attente: Attente) {}
 }

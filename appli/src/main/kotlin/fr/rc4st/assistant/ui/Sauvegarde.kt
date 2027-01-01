@@ -80,6 +80,7 @@ fun CarteSauvegarde(etat: EtatUi, gestes: Gestes) {
                 else "Un fichier chiffré, où tu veux, Google Drive compris.",
             )
         }
+        Discret("Elle contient aussi les messages et colis gardés, chiffrés.", taille = 13)
         probleme(s.resultat)?.let { Text(it, style = style(15)) }
         if (s.configuree) {
             Bouton(

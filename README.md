@@ -2,7 +2,8 @@
 
 Assistant personnel Android, en français : noter, être rappelé, voir trois flux et demander « Pourquoi ? ».
 Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
-et commande la maison (Home Assistant). Le seul réseau est celui de la maison saisie dans les réglages.
+commande la maison (Home Assistant), et peut lire messages et SMS pour montrer les colis à retirer et les messages
+sans réponse. Le seul réseau est celui de la maison saisie dans les réglages ; rien des messages n'y passe.
 
 ## Modules
 
@@ -10,6 +11,7 @@ et commande la maison (Home Assistant). Le seul réseau est celui de la maison s
 | --- | --- |
 | `cerveau` | Le moteur, Kotlin pur. Seule source de vérité. Ses vérifications : `gradle :cerveau:verifier` |
 | `prise` | L'interface `Cerveau`, ses types, et la lecture des phrases françaises |
+| `observation` | Colis, messages, personnes, masquage, Kotlin pur. Ses vérifications : `gradle :observation:verifier` |
 | `executeurs` | Ce qui agit (agenda, horloge, maison) et le seul client réseau, Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
 | `appli` | Les connecteurs : écrans, rappels, agenda, horloge, maison, clé, verrou |
 
@@ -29,6 +31,25 @@ Débranché par défaut (Réglages › « Mon agenda »), par CalendarProvider :
 - Entrée déplacée ou supprimée à la main : une question, jamais d'écrasement ni de recréation.
 - Les rendez-vous des agendas choisis sont lus à la volée et ne vont pas dans le journal.
 - Passe après chaque changement, quand l'agenda bouge écran visible, et une fois par jour. Après une restauration, l'agenda est débranché.
+
+## Messages et colis
+
+Réglages › « Messages et colis ». Trois sources, coupées par défaut : les notifications des seules applis cochées,
+les SMS (reçus et envoyés, à partir de l'activation), les contacts (facultatif, pour les noms).
+
+- Tout est recalculé depuis le journal : rien n'est perdu au redémarrage.
+- Un texte reçu est une donnée : il ne crée ni chose, ni règle, ni action. « Noter » préremplit une saisie qui se note
+  telle quelle, sans commander réveil ni maison.
+- Texte gardé pour les seules personnes cochées ; des autres, le nom une fois. Extraits de 280 caractères au plus ;
+  codes à usage unique, mots de passe, IBAN, cartes et liens masqués avant écriture.
+- Texte effacé du journal après 7 jours (14 ou 30 au choix) ; qui et quand gardés 90 jours ; colis retirés 30 jours.
+  « Oublier cette personne », « Tout oublier des messages ».
+- Colis : reconnus sur le téléphone, un seul même si plusieurs messages en parlent ; rappel la veille de la date
+  limite à 10 h. Un lien suspect n'est jamais un colis.
+- Aucune notification pour un message. La sauvegarde contient ce qui est gardé, chiffré.
+
+Installée hors Play Store, l'application peut se voir refuser ces accès (« paramètre restreint ») :
+Infos de l'appli › menu ⋮ › Autoriser les paramètres restreints.
 
 ## Maison
 
@@ -76,6 +97,16 @@ Sur GitHub Actions (`.github/workflows/neuf.yml`). Résultat, erreurs et capture
 La variante release est assemblée non signée. Aucun APK n'est publié.
 
 ## Limites
+
+- Messages et colis n'ont été essayés qu'avec de faux messages inventés : ni vrai téléphone, ni vraie appli de messagerie.
+- Une réponse faite ailleurs (autre appareil, appli qui ne la montre pas dans sa notification) n'est pas vue.
+- Sans les contacts, un même correspondant peut apparaître sous son numéro et sous son nom ; deux homonymes se confondent.
+- Les SMS envoyés sont vus à la prochaine notification de l'appli de SMS, au prochain SMS ou à l'ouverture.
+- Un contact inconnu de l'application qui parle d'un colis par messagerie peut être pris pour un colis.
+- Android 15 masque certaines notifications sensibles. Les RCS ne sont vus que par leur notification.
+- L'effacement d'un texte laisse une trace vide par message : le journal grossit avec l'usage.
+- L'expiration se fait à l'arrivée d'un écran ouvert (au plus une fois par heure) ou au changement de durée.
+- Supprimer un message dans son appli ne le retire pas ici avant son expiration.
 
 - La maison n'a été essayée qu'avec une fausse : ni vrai Home Assistant, ni vrai thermostat, ni vrai téléphone.
 - Les pièces ne sont lues que si le jeton est celui d'un administrateur.
