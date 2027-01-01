@@ -63,7 +63,7 @@ if [ -n "$xy" ]; then
   sleep 2
   capturer reel-micro
 else
-  echec "la constellation n'est pas annoncée sur l'accueil"
+  echec "le visage n'est pas annoncé sur l'accueil"
 fi
 adb shell am start -S -W -n "$p/.MainActivity" >/dev/null
 sleep 3
@@ -82,7 +82,7 @@ for f in sorted(glob.glob(sys.argv[1] + "/*.png")):
         print("KO capture illisible :", f)
         continue
     w, h = image.size
-    # Le milieu de l'écran, là où vit la constellation.
+    # Le milieu de l'écran, là où vit le visage.
     milieu = image.crop((0, h // 5, w, h * 7 // 10)).resize((180, 300))
     allumes = sum(1 for c in milieu.getdata() if max(c) > 40)
     nom = f.rsplit("/", 1)[1]

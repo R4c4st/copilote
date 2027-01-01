@@ -78,8 +78,14 @@ fun VoixEstelleReglages(v: VueEstelle, gestes: Gestes) {
         v.essai?.let { Text(it, style = style(15)) }
         v.premierSon?.let { Discret("Premier son en $it ms", taille = 13) }
         Discret(Modele.ATTRIBUTION, taille = 13)
+        Discret(ICONES_ATTRIBUTION, taille = 13)
     }
 }
+
+/** Les textes complets des licences sont dans l'application (assets/licences-icones.txt). */
+const val ICONES_ATTRIBUTION = "Icônes : Lucide (licence ISC, © 2026 Lucide Icons and Contributors ; " +
+    "une partie vient de Feather, licence MIT, © 2013-present Cole Bemis) et Phosphor (licence MIT, " +
+    "© 2023 Phosphor Icons), converties en points."
 
 @Composable
 private fun Choix(libelle: String, choisi: Boolean, choisir: () -> Unit) {

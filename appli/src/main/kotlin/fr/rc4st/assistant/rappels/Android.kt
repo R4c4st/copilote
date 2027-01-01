@@ -114,12 +114,12 @@ class Notifications(private val contexte: Context) : Afficheur {
 
     private fun base(): Notification.Builder {
         val publique = Notification.Builder(contexte, CANAL)
-            .setSmallIcon(R.drawable.etoiles)
+            .setSmallIcon(R.drawable.visage)
             .setContentTitle("Rappel")
             .build()
         val ouvrir = PendingIntent.getActivity(contexte, 0, Intent(contexte, MainActivity::class.java), IMMUABLE)
         return Notification.Builder(contexte, CANAL)
-            .setSmallIcon(R.drawable.etoiles)
+            .setSmallIcon(R.drawable.visage)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publique)
@@ -131,7 +131,7 @@ class Notifications(private val contexte: Context) : Afficheur {
         val intention = Intent(contexte, RecepteurAction::class.java)
             .setData(Uri.Builder().scheme("assistant").authority(nom).appendPath(r.id).build())
         return Notification.Action.Builder(
-            Icon.createWithResource(contexte, R.drawable.etoiles),
+            Icon.createWithResource(contexte, R.drawable.visage),
             libelle,
             PendingIntent.getBroadcast(contexte, 0, intention, IMMUABLE),
         ).build()

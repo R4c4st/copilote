@@ -34,6 +34,9 @@ import fr.rc4st.assistant.prise.Pourquoi
 import fr.rc4st.assistant.prise.Preuve
 import fr.rc4st.assistant.prise.SensCoupe
 import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.rendu.Bibliotheque
+import fr.rc4st.assistant.rendu.Humeur
+import fr.rc4st.assistant.rendu.Reaction
 import fr.rc4st.assistant.sauvegarde.Apercu
 import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
 import fr.rc4st.assistant.sauvegarde.Resultat
@@ -84,7 +87,6 @@ class CapturesTest {
         rappels = CerveauDemo.rappels,
         pret = true,
         dicteePossible = true,
-        faites = List(24) { "f$it" },
     )
 
     private fun capturer(nom: String, police: Float = 1f, vue: @Composable () -> Unit) {
@@ -132,6 +134,14 @@ class CapturesTest {
 
     @Test
     fun accueilDort() = ecran("accueil-dort", plein.copy(dort = true))
+
+    @Test
+    fun accueilIcone() = ecran(
+        "accueil-icone",
+        plein.copy(reaction = Reaction(1, Humeur.NOTE, bibliotheque().dessin("Golf"))),
+    )
+
+    private fun bibliotheque() = Bibliotheque(java.io.File("src/main/assets/icones.bin").readBytes())
 
     @Test
     fun flux() = ecran("flux", plein.copy(ecran = Ecran.LesFlux))

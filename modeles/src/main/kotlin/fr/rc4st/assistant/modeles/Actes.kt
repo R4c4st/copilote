@@ -15,6 +15,8 @@ data class Acte(
     val id: String = "",
     val texte: String = "",
     val secondes: Int = 0,
+    /** Facultatif : 1 à 3 mots anglais pour choisir une icône sur le téléphone. Jamais exécuté. */
+    val icone: String = "",
 )
 
 val TYPES = listOf(
@@ -41,6 +43,7 @@ val SCHEMA_ACTES: String = run {
                             "id" to texte,
                             "texte" to texte,
                             "secondes" to mapOf("type" to "integer"),
+                            "icone" to texte,
                         ),
                         "required" to listOf("type"),
                         "additionalProperties" to false,
@@ -65,6 +68,8 @@ internal fun lire(texte: String): Lu? = try {
         Acte(
             t("type"), t("titre"), t("date"), t("heure"), t("id"), t("texte"),
             (m["secondes"] as? Double)?.takeIf { it in 0.0..1e7 }?.toInt() ?: 0,
+            // Absent ou étrange : pas d'icône, et la compréhension n'en souffre pas.
+            (m["icone"] as? String).orEmpty().trim().take(40),
         )
     }
     Lu(actes, racine["doute"] == true)

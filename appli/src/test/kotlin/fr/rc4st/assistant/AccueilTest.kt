@@ -18,7 +18,7 @@ import fr.rc4st.assistant.branchement.CerveauDemo
 import fr.rc4st.assistant.ecoute.VueEcoute
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Flux
-import fr.rc4st.assistant.rendu.EtatVisuel
+import fr.rc4st.assistant.rendu.Humeur
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Gestes
@@ -26,9 +26,8 @@ import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.Teintes
 import fr.rc4st.assistant.ui.Theme
-import fr.rc4st.assistant.ui.debutSemaine
 import fr.rc4st.assistant.ui.delaiSommeil
-import fr.rc4st.assistant.ui.etatVisuel
+import fr.rc4st.assistant.ui.humeur
 import fr.rc4st.assistant.voix.VueVoix
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -110,12 +109,12 @@ class AccueilTest {
     // L'accueil
 
     @Test
-    fun laConstellationEtLesDeuxMots() {
+    fun leVisageEtLesDeuxMots() {
         montrer(etat(listOf(chose(1, "Pharmacie"))))
         regle.onNodeWithContentDescription("Parler à Alma").performClick()
         regle.onNodeWithText("écrire").performClick()
         regle.onNodeWithText("ma journée").performClick()
-        // Aucune inscription autour de la constellation.
+        // Aucune inscription autour du visage.
         regle.onAllNodesWithText("Pharmacie", substring = true, useUnmergedTree = true).assertCountEquals(0)
         assertEquals(listOf("parler", "ecrire", "flux"), faits)
     }
@@ -177,17 +176,18 @@ class AccueilTest {
     }
 
     @Test
-    fun chaqueMomentASonVisuel() {
+    fun chaqueMomentASonHumeur() {
         val e = etat(emptyList())
-        assertEquals(EtatVisuel.REPOS, etatVisuel(e))
-        assertEquals(EtatVisuel.ECOUTE, etatVisuel(e.copy(ecoute = VueEcoute())))
-        assertEquals(EtatVisuel.PENSE, etatVisuel(e.copy(ecoute = VueEcoute(analyse = true))))
-        assertEquals(EtatVisuel.PENSE, etatVisuel(e.copy(occupe = true)))
-        assertEquals(EtatVisuel.PARLE, etatVisuel(e.copy(voix = VueVoix("a", ecrit = false))))
-        assertEquals(EtatVisuel.REPOS, etatVisuel(e.copy(voix = VueVoix("a", ecrit = true, enCours = false))))
-        assertEquals(EtatVisuel.PREVIENT, etatVisuel(e.copy(previent = true)))
-        assertEquals(EtatVisuel.DORT, etatVisuel(e.copy(dort = true)))
-        assertEquals(EtatVisuel.ECOUTE, etatVisuel(e.copy(dort = true, ecoute = VueEcoute())))
+        assertEquals(Humeur.REPOS, humeur(e))
+        assertEquals(Humeur.ECOUTE, humeur(e.copy(ecoute = VueEcoute())))
+        assertEquals(Humeur.PENSE, humeur(e.copy(ecoute = VueEcoute(analyse = true))))
+        assertEquals(Humeur.PENSE, humeur(e.copy(occupe = true)))
+        assertEquals(Humeur.PARLE, humeur(e.copy(voix = VueVoix("a", ecrit = false))))
+        assertEquals(Humeur.REPOS, humeur(e.copy(voix = VueVoix("a", ecrit = true, enCours = false))))
+        assertEquals(Humeur.CURIEUSE, humeur(e.copy(panneau = notee.copy(question = true))))
+        assertEquals(Humeur.REPOS, humeur(e.copy(panneau = Panneau.Reponse("Tu as golf demain."))))
+        assertEquals(Humeur.DORT, humeur(e.copy(dort = true)))
+        assertEquals(Humeur.ECOUTE, humeur(e.copy(dort = true, ecoute = VueEcoute())))
     }
 
     @Test
@@ -197,13 +197,6 @@ class AccueilTest {
         assertEquals(20_000L, delaiSommeil(LocalTime.of(23, 0)))
         assertEquals(20_000L, delaiSommeil(LocalTime.of(6, 29)))
         assertEquals(120_000L, delaiSommeil(LocalTime.of(6, 30)))
-    }
-
-    @Test
-    fun laSemaineCommenceLundi() {
-        val lundi = LocalDateTime.of(2027, 1, 11, 0, 0).atZone(CerveauDemo.zone).toInstant().toEpochMilli()
-        assertEquals(lundi, debutSemaine(midi, CerveauDemo.zone))
-        assertEquals(lundi, debutSemaine(lundi, CerveauDemo.zone))
     }
 
     @Test
@@ -251,7 +244,7 @@ class AccueilTest {
     @Test
     fun contrasteSuffisant() {
         val t = Teintes()
-        for (fond in listOf(Color(0xFF02040D), Color(0xFF050A24), t.creux, t.carte)) {
+        for (fond in listOf(Color.Black, t.creux, t.carte)) {
             for (texte in listOf(t.texte, t.discret, t.accent, t.ambre)) assertTrue(contraste(texte, fond) >= 4.5f)
         }
     }

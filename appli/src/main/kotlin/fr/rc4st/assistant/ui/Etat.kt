@@ -21,6 +21,7 @@ import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.prise.Pourquoi
 import fr.rc4st.assistant.prise.Rappel
 import fr.rc4st.assistant.prise.SensCoupe
+import fr.rc4st.assistant.rendu.Reaction
 import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.sauvegarde.Apercu
 import fr.rc4st.assistant.sauvegarde.InfoSauvegarde
@@ -94,7 +95,7 @@ sealed interface Panneau {
         val remarque: String? = null,
         /** Alma l'a dit à voix haute : la phrase ne s'écrit pas. */
         val tue: Boolean = false,
-        /** Elle attend une réponse : toucher la constellation rouvre le micro. */
+        /** Elle attend une réponse : toucher le visage rouvre le micro. */
         val question: Boolean = false,
     ) : Panneau
 
@@ -208,8 +209,8 @@ data class EtatUi(
     val groupesOuverts: Set<String> = emptySet(),
     /** Une demande à la maison est en cours. */
     val occupe: Boolean = false,
-    /** Les choses faites depuis lundi : une étoile chacune. */
-    val faites: List<String> = emptyList(),
+    /** Ce qui vient d'arriver : son visage le montre, une fois. */
+    val reaction: Reaction? = null,
     /** Ce qu'Alma est en train de dire. */
     val voix: VueVoix? = null,
     /** Réglage « Alma parle ». */

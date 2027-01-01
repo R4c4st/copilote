@@ -67,7 +67,7 @@ fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
 /** La phrase est dite à voix haute, ou déjà écrite mot à mot : la carte ne la répète pas. */
 fun tu(tue: Boolean, dit: String?, voix: VueVoix?) = tue || (dit != null && voix != null && voix.ecrit && voix.texte == dit)
 
-/** Sur l'accueil, ces cartes se posent sous la constellation au lieu de la couvrir. */
+/** Sur l'accueil, ces cartes se posent sous le visage au lieu de le couvrir. */
 fun EtatUi.poseEnBas() =
     ecran == Ecran.Accueil && (
         panneau is Panneau.UneChose || panneau is Panneau.Notee || panneau is Panneau.Demande ||
@@ -77,6 +77,17 @@ fun EtatUi.poseEnBas() =
 /** Elle attend qu'on lui réponde. */
 val Panneau?.attendUneReponse
     get() = this is Panneau.Notee && question || this is Panneau.Compris && question || this is Panneau.Reponse
+
+/** Une question est posée : elle a l'air curieuse. */
+val Panneau?.pose
+    get() = when (this) {
+        is Panneau.Notee -> question
+        is Panneau.Compris -> question
+        is Panneau.Oubli -> true
+        is Panneau.Demande -> message.endsWith("?")
+        is Panneau.Reponse -> message.endsWith("?")
+        else -> false
+    }
 
 @Composable
 fun CarteEnBas(etat: EtatUi, gestes: Gestes, modifier: Modifier = Modifier) {

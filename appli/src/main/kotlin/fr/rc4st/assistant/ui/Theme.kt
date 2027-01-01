@@ -5,22 +5,20 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-/** Bleu nuit, verre sombre, blanc doux, or pour ce qui attend, cyan pour l'action. */
+/** Noir pur, blanc, gris ; l'ambre pour l'accent, comme les points d'Alma. */
 class Teintes {
-    val texte = Color(0xFFF3F5FB)
-    val discret = Color(0xFFA9B1C6)
-    val accent = Color(0xFF8BE9F7)
-    val ambre = Color(0xFFFFD08A)
-    val carte = Color(0xFF12162A)
-    val bord = Color(0x33BEC8FF)
-    val creux = Color(0xFF080E28)
-    val fils = Color(0xFF7F9CF0)
-    val clair = Color(0xFFEEF2FF)
-    val surClair = Color(0xFF0B0D16)
-    val degrade = Brush.verticalGradient(0f to Color(0xFF010104), .5f to Color(0xFF040718), 1f to creux)
+    val texte = Color(0xFFF4F4F2)
+    val discret = Color(0xFFA3A3A0)
+    val accent = Color(0xFFF5B041)
+    val ambre = accent
+    val carte = Color(0xFF111111)
+    val bord = Color(0x3DFFFFFF)
+    val creux = Color.Black
+    val fils = discret
+    val clair = texte
+    val surClair = Color.Black
 }
 
 val LocalTeintes = staticCompositionLocalOf { Teintes() }

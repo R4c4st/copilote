@@ -2,6 +2,7 @@ package fr.rc4st.assistant.demo
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -18,6 +19,9 @@ import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.GesteMaison
+import fr.rc4st.assistant.rendu.Bibliotheque
+import fr.rc4st.assistant.rendu.Humeur
+import fr.rc4st.assistant.rendu.Reaction
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Gestes
@@ -44,17 +48,19 @@ class DemoActivity : ComponentActivity() {
         val nom = intent.getStringExtra("etat")
         setContent {
             Theme {
-                // « note » : une chose de plus est faite toutes les trois secondes.
-                var faites by remember { mutableStateOf(etat.faites) }
+                // « note » : une chose est notée toutes les trois secondes.
+                var reaction by remember { mutableStateOf<Reaction?>(null) }
                 if (nom == "note") {
                     LaunchedEffect(Unit) {
+                        val golf = Bibliotheque(assets.open("icones.bin").use { it.readBytes() }).dessin("Golf")
+                        var n = 0
                         while (true) {
                             delay(3_000)
-                            faites = faites + "n${faites.size}"
+                            reaction = Reaction(++n, Humeur.NOTE, golf, SystemClock.elapsedRealtime())
                         }
                     }
                 }
-                Racine(etat.copy(faites = faites), object : Gestes {}, niveau = niveau)
+                Racine(etat.copy(reaction = reaction), object : Gestes {}, niveau = niveau)
             }
         }
     }
@@ -65,7 +71,7 @@ class DemoActivity : ComponentActivity() {
             LocalDateTime.of(2027, 1, jour, heure, minute).atZone(zone).toInstant().toEpochMilli()
         val colis = Chose("c2", "Récupérer le colis", a(18, 0))
         val base = EtatUi(
-            maintenant = a(10, 30), zone = zone, pret = true, version = "0.7", faites = List(30) { "f$it" },
+            maintenant = a(10, 30), zone = zone, pret = true, version = "0.8",
             flux = Flux(
                 avance = Avance(
                     enRetard = listOf(Chose("c1", "Rendre le livre", a(9, 0, 14))),

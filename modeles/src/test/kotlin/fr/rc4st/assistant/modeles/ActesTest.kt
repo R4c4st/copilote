@@ -63,6 +63,15 @@ class ActesTest {
     }
 
     @Test
+    fun `une icone absente ou bizarre n'empêche jamais de comprendre`() {
+        fun icone(champ: String) = lire("""{"actes":[{"type":"noter","titre":"Pain"$champ}],"doute":false}""")!!.actes.single().icone
+        assertEquals("", icone(""))
+        assertEquals("bread", icone(""","icone":" bread """"))
+        for (bizarre in listOf("null", "12", "true", "[\"a\"]", "{}")) assertEquals("", icone(""","icone":$bizarre"""))
+        assertEquals(40, icone(""","icone":"${"a".repeat(500)}"""").length)
+    }
+
+    @Test
     fun `les textes sont bornés et nettoyés`() {
         val c = un(Acte("noter", "a\u202Eb\n" + "z".repeat(500))) as Action.Creer
         assertEquals(120, c.titre.length)

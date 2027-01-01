@@ -19,6 +19,9 @@ Rends un objet { "actes": [...], "doute": false }. Une phrase peut demander plus
 - demander : une seule question courte, quand il manque quelque chose sans quoi tu ne peux rien faire. texte.
 - repondre : une réponse à dire à voix haute. texte.
 
+L'ICÔNE
+Pour noter, rendez_vous, rappel, modifier et reporter, tu peux ajouter « icone » : 1 à 3 mots anglais simples qui désignent l'objet ou l'activité, en minuscules (« guitar », « dog walk », « washing machine »). Seulement si un objet évident la représente, sinon n'ajoute rien. Jamais un nom de personne ou de lieu.
+
 LE TITRE
 Court et propre, sans la formule d'ordre ni la date ni l'heure. « Note que j'ai une partie de golf demain avec Camille » donne « Golf avec Camille », rendez-vous, demain. « Faut que je pense au pain » donne « Acheter du pain » ou « Penser au pain ». Garde les noms et les détails qu'elle a donnés.
 

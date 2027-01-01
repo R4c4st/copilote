@@ -2,15 +2,20 @@ package fr.rc4st.assistant.voix
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.view.accessibility.AccessibilityManager
 import java.util.Locale
+import kotlin.math.sqrt
+
+private const val TRANCHE = 33L
 
 fun son(contexte: Context): Son {
     val audio = contexte.getSystemService(AudioManager::class.java)
@@ -40,9 +45,24 @@ class VoixAndroid(private val contexte: Context) : Synthese {
     private var suivi: Suivi? = null
     private var numero = 0
 
+    /** Le volume du son fabriqué, par tranches de 33 ms, lu au rythme de la lecture. */
+    private val volumes = ArrayList<Float>()
+    private var departLecture = 0L
+    private val suivre = object : Runnable {
+        override fun run() {
+            val s = suivi ?: return
+            val ms = SystemClock.elapsedRealtime() - departLecture
+            // Un moteur qui ne livre pas son son : la bouche garde un rythme simulé.
+            s.niveau(if (volumes.isEmpty()) -1f else volumes.getOrElse((ms / TRANCHE).toInt()) { 0f })
+            principal.postDelayed(this, TRANCHE)
+        }
+    }
+
     override fun dire(texte: String, suivi: Suivi) {
         this.suivi = suivi
         numero++
+        volumes.clear()
+        principal.removeCallbacks(suivre)
         when {
             pret -> prononcer(texte)
             moteur != null -> attente = texte
@@ -56,6 +76,7 @@ class VoixAndroid(private val contexte: Context) : Synthese {
     override fun taire() {
         suivi = null
         attente = null
+        principal.removeCallbacks(suivre)
         runCatching { moteur?.stop() }
         audio.abandonAudioFocusRequest(priorite)
     }
@@ -86,7 +107,40 @@ class VoixAndroid(private val contexte: Context) : Synthese {
                 principal.post { if (id == "$numero") suivi?.let(acte) }
             }
 
-            override fun onStart(utteranceId: String?) = pour(utteranceId) { it.commence() }
+            override fun onStart(utteranceId: String?) = pour(utteranceId) {
+                it.commence()
+                departLecture = SystemClock.elapsedRealtime()
+                suivre.run()
+            }
+
+            private var frequence = 0
+            private var format = 0
+            private var somme = 0.0
+            private var pris = 0
+
+            override fun onBeginSynthesis(utteranceId: String?, sampleRateInHz: Int, audioFormat: Int, channelCount: Int) {
+                frequence = sampleRateInHz * channelCount
+                format = audioFormat
+                somme = 0.0
+                pris = 0
+            }
+
+            override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
+                if (audio == null || format != AudioFormat.ENCODING_PCM_16BIT || frequence <= 0) return
+                val tranche = (frequence * TRANCHE / 1000).toInt()
+                val nouveaux = ArrayList<Float>()
+                for (i in 0 until audio.size / 2) {
+                    val v = ((audio[2 * i].toInt() and 0xFF) or (audio[2 * i + 1].toInt() shl 8)) / 32768.0
+                    somme += v * v
+                    if (++pris == tranche) {
+                        // La même échelle que la voix Estelle.
+                        nouveaux.add((sqrt(somme / pris) * 3).toFloat().coerceIn(0f, 1f))
+                        somme = 0.0
+                        pris = 0
+                    }
+                }
+                principal.post { if (utteranceId == "$numero") volumes.addAll(nouveaux) }
+            }
 
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) =
                 pour(utteranceId) { it.mot() }

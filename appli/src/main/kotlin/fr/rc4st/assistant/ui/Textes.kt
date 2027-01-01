@@ -57,11 +57,6 @@ fun quandCourt(ms: Long, maintenant: Long, zone: ZoneId): String {
     }
 }
 
-/** Lundi à zéro heure. */
-fun debutSemaine(maintenant: Long, zone: ZoneId): Long =
-    ici(maintenant, zone).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        .atStartOfDay(zone).toInstant().toEpochMilli()
-
 /** Ce que la lecture d'une date a supposé. */
 fun precision(suppositions: Set<Supposition>): String? = when {
     Supposition.DEJA_PASSEE in suppositions -> "C'est déjà passé : rien ne sonnera."

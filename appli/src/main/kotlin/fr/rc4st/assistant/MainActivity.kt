@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity(), Gestes {
                     }
                 }
                 Racine(
-                    etat, this, niveau = { modele.niveauVoix }, mots = { modele.mots },
+                    etat, this, niveau = { modele.niveauVoix },
                     parole = { modele.niveauParole },
                 )
             }

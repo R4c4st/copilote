@@ -193,4 +193,4 @@ fun Point(plein: Color?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Fond(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(LocalTeintes.current.degrade))
+fun Fond(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(LocalTeintes.current.creux))

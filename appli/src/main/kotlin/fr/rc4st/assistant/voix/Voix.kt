@@ -1,9 +1,13 @@
 package fr.rc4st.assistant.voix
 
 import fr.rc4st.assistant.prise.Supposition
+import fr.rc4st.assistant.rendu.COLONNES
+import fr.rc4st.assistant.rendu.MOT
+import fr.rc4st.assistant.rendu.mettre
 import fr.rc4st.assistant.ui.precision
 import fr.rc4st.assistant.ui.quandLisible
 import java.time.ZoneId
+import kotlin.math.max
 
 /*
  * La voix d'Alma, sans rien d'Android. Une seule règle : si le son est actif, elle parle et rien ne s'écrit ;
@@ -22,7 +26,7 @@ fun sortie(almaParle: Boolean, son: Son): Sortie = when {
     else -> Sortie.VOIX
 }
 
-/** Ce que l'écran montre. [ecrit] : les [vus] premiers mots sont visibles. [enCours] : la constellation parle. */
+/** Ce que l'écran montre. [ecrit] : les [vus] premiers mots sont visibles. [enCours] : elle parle. */
 data class VueVoix(val texte: String, val ecrit: Boolean, val vus: Int = 0, val enCours: Boolean = true)
 
 interface Suivi {
@@ -47,6 +51,10 @@ interface Synthese {
 
 const val PAR_MOT = 210L
 const val APRES_LE_DERNIER = 3_200L
+/** Écrits en points, trois lignes à la fois : le temps que toutes les pages passent. */
+private fun affichage(phrase: String, mots: Int) =
+    max(mots * PAR_MOT + APRES_LE_DERNIER, mettre(phrase, COLONNES).duree * (MOT * 1000).toLong() + 1_000)
+
 private const val AVANT_LE_PREMIER = 60L
 private const val ATTENTE_DU_DEPART = 5_000L
 private const val DUREE_MAX = 60_000L
@@ -92,7 +100,7 @@ class Voix(
             Sortie.LECTEUR -> {
                 val n = phrase.split(' ').size
                 montrer(VueVoix(phrase, ecrit = true, vus = n, enCours = false))
-                attendre(n * PAR_MOT + APRES_LE_DERNIER) { montrer(null) }
+                attendre(affichage(phrase, n)) { montrer(null) }
             }
         }
     }
@@ -110,14 +118,17 @@ class Voix(
         for (i in 1..n) {
             attendre(AVANT_LE_PREMIER + (i - 1) * PAR_MOT) { montrer(vue?.copy(vus = i)) }
         }
-        attendre(n * PAR_MOT + 300) { montrer(vue?.copy(enCours = false)) }
-        attendre(AVANT_LE_PREMIER + (n - 1) * PAR_MOT + APRES_LE_DERNIER) { montrer(null) }
+        // Sa bouche bouge le temps que les mots paraissent en points.
+        attendre(n * (MOT * 1000).toLong() + 300) { montrer(vue?.copy(enCours = false)) }
+        attendre(affichage(phrase, n) + AVANT_LE_PREMIER - PAR_MOT) { montrer(null) }
     }
 
     private fun parler(phrase: String, repli: () -> Unit) {
         montrer(VueVoix(phrase, ecrit = false))
         val ici = tour
         var partie = false
+        // La bouche reste close tant qu'aucun son n'est sorti.
+        niveau(0f)
         fun renoncer() {
             oublier()
             synthese.taire()

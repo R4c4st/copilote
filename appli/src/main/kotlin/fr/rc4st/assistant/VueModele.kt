@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -53,7 +52,6 @@ import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.prise.Rappel
-import fr.rc4st.assistant.ui.debutSemaine
 import fr.rc4st.assistant.ui.delaiSommeil
 import fr.rc4st.assistant.voix.Voix
 import fr.rc4st.assistant.voix.VoixAndroid
@@ -62,6 +60,12 @@ import fr.rc4st.assistant.voix.phraseNotee
 import fr.rc4st.assistant.voix.son
 import fr.rc4st.assistant.voix.sortie
 import fr.rc4st.assistant.prise.analyser
+import fr.rc4st.assistant.rendu.Bibliotheque
+import fr.rc4st.assistant.rendu.ChoixIcone
+import fr.rc4st.assistant.rendu.Dessin
+import fr.rc4st.assistant.rendu.Humeur
+import fr.rc4st.assistant.rendu.Reaction
+import fr.rc4st.assistant.rendu.net
 import fr.rc4st.assistant.sauvegarde.DocumentAndroid
 import fr.rc4st.assistant.sauvegarde.Paquet
 import fr.rc4st.assistant.sauvegarde.SauvegardeRefusee
@@ -99,6 +103,9 @@ private const val PHRASE_D_ESSAI = "Bonjour, je suis Alma. Voici comment je parl
 private const val ATTENTE_HEURE = 10 * 60_000L
 
 /** Une demande à l'intelligence en route, peut-être avant la fin de l'écoute. */
+/** Les actes dont la chose peut avoir une icône. */
+private val AVEC_ICONE = setOf("noter", "rendez_vous", "rappel", "modifier", "reporter")
+
 private class EnRoute(val reponse: Deferred<Pair<Preparee, Comprehension>>, val annulation: Annulation) {
     fun abandonner() {
         annulation.annuler()
@@ -156,7 +163,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         appli.estelle, telephone, { estelleChoisie }, ::plusTard, SystemClock::elapsedRealtime,
     )
 
-    /** Le niveau réel de la parole, pour la constellation ; négatif quand il n'est pas connu. */
+    /** Le niveau réel de la parole, pour la bouche ; négatif quand il n'est pas connu. */
     var niveauParole = -1f
         private set
 
@@ -164,16 +171,50 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private var essai = false
     private var liberation: Job? = null
 
-    /** Le compte des mots prononcés, à part : il ne concerne que la constellation. */
-    var mots by mutableIntStateOf(0)
-        private set
     private val voix = Voix(
         synthese,
         plusTard = ::plusTard,
         change = { vue -> etat = etat.copy(voix = vue) },
-        impulsion = { mots++ },
         niveau = { niveauParole = it },
     )
+    // Ce qu'elle montre quand quelque chose arrive
+
+    /** La bibliothèque d'icônes, lue au premier besoin. */
+    private val icones by lazy {
+        try {
+            val associations = appli.getSharedPreferences("icones", Context.MODE_PRIVATE)
+            ChoixIcone(
+                Bibliotheque(appli.assets.open("icones.bin").use { it.readBytes() }),
+                { associations.getString(it, null) },
+                { cle, nom ->
+                    val e = associations.edit()
+                    // Une borne simple : au-delà, on recommence.
+                    if (associations.all.size >= 500) e.clear()
+                    e.putString(cle, nom).apply()
+                },
+            )
+        } catch (e: Exception) {
+            Log.e("icones", e.javaClass.simpleName)
+            null
+        }
+    }
+    private var reactions = 0
+
+    /** Une icône manquante ne bloque jamais rien. */
+    private fun dessin(titre: String, propose: String? = null, recue: Boolean = false): Dessin? = try {
+        icones?.dessin(titre, propose, recue)
+    } catch (e: Exception) {
+        Log.e("icones", e.javaClass.simpleName)
+        null
+    }
+
+    private fun reagir(humeur: Humeur = Humeur.NOTE, dessin: Dessin? = null) {
+        etat = etat.copy(reaction = Reaction(++reactions, humeur, dessin, SystemClock.elapsedRealtime()))
+    }
+
+    /** Une chose changée ou rappelée : son icône, sauf si elle vient d'un message reçu. */
+    private fun reagirPour(id: String?, titre: String) = reagir(dessin = dessin(titre, recue = id in recues))
+
     private var visible = false
     private var alerte: Job? = null
     private var dernierGeste = SystemClock.elapsedRealtime()
@@ -307,8 +348,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private fun arrivee(rappels: List<Rappel>) {
         taire()
         etat = etat.copy(previent = true, dort = false)
+        rappels.firstOrNull()?.let { reagirPour(it.id, it.titre) }
         alerte = viewModelScope.launch {
-            delay(5_700)
+            // Le temps de l'icône et du sourire, puis elle dit le titre.
+            delay(3_300)
             etat = etat.copy(previent = false)
             val recues = preferences.getStringSet("recues", emptySet()).orEmpty()
             dire(rappels.joinToString(" ") { phraseArrivee(it.titre, it.id in recues) })
@@ -390,6 +433,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                     changer { it.copy(erreur = e.message) }
                 } catch (e: Exception) {
                     Log.e("ecran", e.javaClass.simpleName)
+                    reagir(Humeur.DESOLEE)
                     montrer(Bandeau("Ça n'a pas marché. Réessaie."))
                 }
             }
@@ -399,7 +443,6 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val maintenant = System.currentTimeMillis()
         val flux = cerveau.flux(maintenant)
         val rappels = cerveau.rappelsAVenir(maintenant)
-        val faites = cerveau.faites(debutSemaine(maintenant, ZoneId.systemDefault())).map { it.id }
         val coupes = if (etat.ecran == Ecran.Reglages) cerveau.sensCoupes() else etat.sensCoupes
         val agenda = appli.agenda.etat()
         val rdv = appli.agenda.rendezVous(maintenant)
@@ -414,7 +457,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 cerveau = ia.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
-                flux = flux, rappels = rappels, faites = faites, sensCoupes = coupes, pret = true, erreur = null,
+                flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
             )
         }
@@ -479,6 +522,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             try {
                 val compte = acte()
                 val dit = compte.message.replace(Regex("\\s+"), " ").trim().takeIf { auMicro }
+                reagir(if (compte.reussi) Humeur.NOTE else Humeur.DESOLEE)
                 when {
                     !compte.reussi || '\n' in compte.message ->
                         changer { it.copy(panneau = Panneau.Maison(compte, dit), bandeau = null) }
@@ -489,6 +533,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 dit?.let(::dire)
             } catch (e: Exception) {
                 Log.e("maison", e.javaClass.simpleName)
+                reagir(Humeur.DESOLEE)
                 montrer(Bandeau("Ça n'a pas marché. Vérifie la maison."))
             } finally {
                 enTrainDAgir = false
@@ -647,6 +692,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             }
             val dit = (if (reponse is Demande.Envoyee) reponse.message else panneau.detail).takeIf { auMicro }
             changer { it.copy(panneau = panneau.copy(dit = dit)) }
+            if (reponse is Demande.Envoyee || reponse is Demande.Differee) {
+                reagir(dessin = dessin(if (minuteur) "minuteur" else "réveil"))
+            } else {
+                reagir(Humeur.DESOLEE)
+            }
             dit?.let(::dire)
             apresEcriture()
             if (reponse is Demande.Differee) apres()
@@ -707,6 +757,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private fun demanderMaison(phrase: String, message: String, choix: List<Choix>, auMicro: Boolean) {
         val dit = message.takeIf { auMicro }
         changer { it.copy(panneau = Panneau.Demande(phrase, message, choix, auMicro, dit), bandeau = null) }
+        if (!message.endsWith("?")) reagir(Humeur.DESOLEE)
         dit?.let(::dire)
     }
 
@@ -757,6 +808,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var panne: Panne? = null
             var actions = emptyList<Action>()
+            var icone: String? = null
             try {
                 val recu = withTimeoutOrNull(DELAI_TOTAL) { route.reponse.await() }
                 if (recu == null) {
@@ -767,6 +819,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                     when (reponse) {
                         is Comprehension.Rate -> panne = reponse.panne
                         is Comprehension.Actes -> {
+                            icone = reponse.actes.firstOrNull { it.type in AVEC_ICONE }?.icone
                             actions = valider(reponse.actes, p.choses, System.currentTimeMillis(), ZoneId.systemDefault())
                             if (actions.isEmpty()) panne = Panne.ILLISIBLE
                         }
@@ -787,7 +840,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 // La phrase n'est jamais perdue : les règles du téléphone prennent le relais.
                 rate != null -> regles(texte, auMicro, apres, maison, ia.avis(rate))
                 seuleMaison != null -> maisonDite(seuleMaison.phrase, auMicro, apres)
-                else -> executer(actions, texte, auMicro, apres)
+                else -> executer(actions, texte, auMicro, apres, icone)
             }
         }
     }
@@ -843,11 +896,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         }.invokeOnCompletion { enTrainDeNoter = false }
     }
 
-    private fun executer(actions: List<Action>, texte: String, auMicro: Boolean, apres: () -> Unit) {
+    private fun executer(actions: List<Action>, texte: String, auMicro: Boolean, apres: () -> Unit, icone: String?) {
         enTrainDeNoter = true
         var fait = false
         agir {
-            appliquer(actions, texte, auMicro, apres)
+            appliquer(actions, texte, auMicro, apres, icone)
             fait = true
         }.invokeOnCompletion {
             enTrainDeNoter = false
@@ -856,13 +909,48 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun appliquer(actions: List<Action>, texte: String, auMicro: Boolean, apres: () -> Unit) {
+    /** Ce qu'elle en montre : l'icône de la chose notée ou changée, sinon une émotion. */
+    private fun montrerActes(actions: List<Action>, texte: String, icone: String?, maisonRatee: Boolean) {
+        val chose = actions.firstNotNullOfOrNull {
+            when (it) {
+                is Action.Creer -> null to it.titre
+                is Action.Modifier -> it.chose.id to it.titre
+                is Action.Reporter -> it.chose.id to it.chose.titre
+                else -> null
+            }
+        }
+        val horloge = actions.firstOrNull { it is Action.Minuteur || it is Action.Reveil }
+        when {
+            maisonRatee -> reagir(Humeur.DESOLEE)
+            // Trois choses ou plus d'une seule phrase : le seul cas où elle s'étonne.
+            actions.count { it is Action.Creer } >= 3 -> reagir(Humeur.SURPRISE)
+            chose != null -> reagir(dessin = dessin(chose.second, icone, chose.first in recues))
+            actions.any { it is Action.Fait } -> reagir(Humeur.CONTENTE)
+            horloge != null -> reagir(dessin = dessin(if (horloge is Action.Minuteur) "minuteur" else "réveil"))
+            actions.any { it is Action.Maison } -> reagir()
+            // Un merci : le seul clin d'œil.
+            actions.all { it is Action.Repondre } && net(texte).startsWith("merci") -> reagir(Humeur.COMPLICE)
+        }
+    }
+
+    private suspend fun appliquer(
+        actions: List<Action>,
+        texte: String,
+        auMicro: Boolean,
+        apres: () -> Unit,
+        icone: String? = null,
+    ) {
         val maintenant = System.currentTimeMillis()
         val bilan = executeur.executer(actions, texte, maintenant, ZoneId.systemDefault())
+        var maisonRatee = false
         val dites = bilan.maison.map { phrase ->
             val geste = (comprisePourLaMaison(phrase) as? Comprise.Faire)?.geste
-            if (geste == null) "Pour la maison, je n'ai pas compris « $phrase »."
-            else appli.maison.executer(geste, phrase).message
+            if (geste == null) {
+                maisonRatee = true
+                "Pour la maison, je n'ai pas compris « $phrase »."
+            } else {
+                appli.maison.executer(geste, phrase).also { if (!it.reussi) maisonRatee = true }.message
+            }
         }
         val message = (listOf(bilan.message) + dites).filter { it.isNotBlank() }.joinToString(" ")
         if (message.isEmpty()) return
@@ -883,6 +971,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             else -> Panneau.Reponse(message)
         }
         changer { it.copy(panneau = panneau, bandeau = null) }
+        montrerActes(actions, texte, icone, maisonRatee)
         if (auMicro) dire(message)
         apresEcriture()
         if (bilan.datee) apres()
@@ -967,6 +1056,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             if (donnee) marquerRecue(id)
             changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions, remarque = remarque)) }
             val dit = phraseNotee(a.titre, a.prevue, maintenant, ZoneId.systemDefault(), a.suppositions, remarque)
+            reagir(dessin = dessin(a.titre, recue = donnee))
             if (!donnee) ia.retenir(texte, dit)
             if (auMicro) dire(dit)
             apresEcriture()
@@ -1005,6 +1095,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             }
         } else if (instant != null) {
             changer { it.copy(panneau = p.copy(prevue = instant, suppositions = emptySet(), dateOuverte = false)) }
+            reagirPour(p.id, p.titre)
             agir {
                 cerveau.planifier(p.id, instant)
                 appli.rappels.retirer(p.id)
@@ -1015,24 +1106,26 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     private fun chose(): Chose? = (etat.panneau as? Panneau.UneChose)?.chose
 
-    private fun surLaChose(message: String?, acte: suspend (String) -> Unit) {
+    private fun surLaChose(message: String?, apres: (Chose) -> Unit = {}, acte: suspend (String) -> Unit) {
         val c = chose() ?: return
         changer { it.copy(panneau = null) }
         agir {
             acte(c.id)
+            apres(c)
             appli.rappels.retirer(c.id)
             apresEcriture()
             if (message != null) montrer(Bandeau(message, annuler = c.id))
         }
     }
 
-    fun fait() = surLaChose("Fait") { cerveau.faire(it) }
+    fun fait() = surLaChose("Fait", { reagir(Humeur.CONTENTE) }) { cerveau.faire(it) }
 
     fun abandonner() = surLaChose("Abandonné") { cerveau.abandonner(it) }
 
     fun oublier() = surLaChose(null) { cerveau.oublier(it) }
 
-    fun reporter(instant: Long, raison: String?) = surLaChose(null) { cerveau.reporter(it, instant, raison) }
+    fun reporter(instant: Long, raison: String?) =
+        surLaChose(null, { reagirPour(it.id, it.titre) }) { cerveau.reporter(it, instant, raison) }
 
     fun annuler(id: String) {
         val avant = etat.bandeau?.retablir
@@ -1054,6 +1147,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             if (fait) cerveau.faire(chose.id) else cerveau.reporter(chose.id, vers, null)
             appli.rappels.retirer(chose.id)
             apresEcriture()
+            if (fait) reagir(Humeur.CONTENTE) else reagirPour(chose.id, chose.titre)
             montrer(
                 if (fait) Bandeau("Fait", annuler = chose.id)
                 else Bandeau("Reporté à demain", annuler = chose.id, retablir = avant),
@@ -1113,7 +1207,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             },
             echec = { souci ->
                 avance.annuler()
-                if (souci == Souci.RIEN) montrer(Bandeau("Je n'ai rien entendu.")) else repli()
+                if (souci == Souci.RIEN) {
+                    reagir(Humeur.DESOLEE)
+                    montrer(Bandeau("Je n'ai rien entendu."))
+                } else {
+                    repli()
+                }
             },
             sansAppareil = { changer { it.copy(voixSurAppareil = false) } },
             comprise = { mots -> avance.pour(mots)?.comprise() ?: certain(mots) },
@@ -1223,9 +1322,13 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         changer { it.copy(panneau = null) }
         appli.rappels.retirer(id)
         observer { cloreColis(id) }
+        reagir(Humeur.CONTENTE)
     }
 
-    fun clore(attente: Attente) = observer { clore(attente) }
+    fun clore(attente: Attente) {
+        observer { clore(attente) }
+        reagir(Humeur.CONTENTE)
+    }
 
     // Sauvegarde et restauration, hors de la file des gestes : un fournisseur lent ne bloque rien.
 

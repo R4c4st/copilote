@@ -95,7 +95,7 @@ class ObservationTest {
     private fun sbn(n: Notification, paquet: String = WA, id: Int = 1) =
         StatusBarNotification(paquet, paquet, id, null, 10_000, 1, 0, n, Process.myUserHandle(), heure)
 
-    private fun base() = Notification.Builder(contexte, "c").setSmallIcon(R.drawable.etoiles)
+    private fun base() = Notification.Builder(contexte, "c").setSmallIcon(R.drawable.visage)
 
     private fun conversation(vararg messages: Pair<String?, String>, groupe: Boolean = false, titre: String = "Zoé Exemple"): Notification {
         val moi = Person.Builder().setName("Moi").build()

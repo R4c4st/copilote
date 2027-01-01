@@ -359,7 +359,7 @@ fun prevenirChauffage(contexte: Context, message: String) {
         contexte, 0, Intent(contexte, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
     )
     val n = Notification.Builder(contexte, CANAL)
-        .setSmallIcon(R.drawable.etoiles)
+        .setSmallIcon(R.drawable.visage)
         .setContentTitle("Chauffage")
         .setContentText(message)
         .setStyle(Notification.BigTextStyle().bigText(message))

@@ -9,18 +9,30 @@ Hugging Face (un téléchargement, aucun texte envoyé) ; rien des messages n'y 
 
 ## L'accueil
 
-La phrase du moment, la constellation, et deux mots : « écrire » et « ma journée ». Toucher la constellation, c'est
-parler ; la retoucher, c'est fini. Rien ne s'écrit pendant l'écoute. « Ma journée » montre tout ; glisser une ligne à
-droite la marque faite, à gauche la reporte à demain (choses datées seulement, pour pouvoir annuler). Réglages et Maison
+La phrase du moment, le visage, et deux mots : « écrire » et « ma journée ». Toucher le visage, c'est parler ; le
+retoucher, c'est fini. Rien ne s'écrit pendant l'écoute. « Ma journée » montre tout ; glisser une ligne à droite la
+marque faite, à gauche la reporte à demain (choses datées seulement, pour pouvoir annuler). Réglages et Maison
 s'ouvrent de là. Sous la phrase, une alerte n'apparaît que s'il y a un souci (notifications, sauvegarde, source muette).
 
-### La constellation
+### Le visage
 
-84 neurones bleus et une étoile d'or par chose faite depuis lundi (70 au plus). Une chose faite ou notée fait naître une
-étoile ; seulement notée, elle s'éteint après quelques secondes. États : repos, écoute, réfléchit, parle, c'est noté,
-prévient, dort (2 minutes sans geste, 20 secondes entre 23 h et 6 h 30). `rendu/Scene.kt` est le calcul seul,
-`rendu/Visuel.kt` le dessin, sur un `Canvas`. 60 images par seconde en activité, 30 au repos, 12 en sommeil, boucle et
-capteur arrêtés hors premier plan ; image fixe en économie d'énergie ou animations coupées.
+Des points de lumière sur une grille de 39 colonnes : le visage, une icône 1,8 seconde quand une chose est notée,
+changée ou rappelée (jamais pour un message reçu), et les mots quand le son est coupé. Blanc, gris, ambre pour les
+icônes et le mot en cours, sur noir. Humeurs : repos, écoute, réfléchit, parle, c'est noté (un sourire et un
+hochement), contente, curieuse, surprise (trois choses ou plus d'une phrase), complice (« merci »), désolée, dort
+(2 minutes sans geste, 20 secondes entre 23 h et 6 h 30). `rendu/Visage.kt`, `Scene.kt`, `Grille.kt` et `Icones.kt`
+sont le calcul seul (testable sans Android), `rendu/Visuel.kt` le dessin, sur un `Canvas`. 60 images par seconde en
+activité, 30 au repos, 12 en sommeil, boucle arrêtée hors premier plan ; en économie d'énergie ou animations coupées,
+le visage change de position sans bouger.
+
+### Les icônes
+
+`assets/icones.bin` : 2 242 icônes dans l'application, hors ligne (tout Lucide, sept Phosphor, un golf dessiné), dont
+183 avec des mots français (`outils/icones/films.json`). Choix : les mots français du titre ; sinon le champ `icone`
+que l'IA joint à la réponse qu'elle fait déjà (un à trois mots anglais, rien de plus n'est envoyé), retenu pour la
+fois suivante sous une empreinte du titre ; sinon pas d'icône, un sourire. Licences affichées dans Réglages › Voix.
+Pour refaire le fichier : `python3 -I outils/icones/convertir.py chemin/vers/node_modules` (lucide-static,
+@phosphor-icons/core, sharp n'est pas requis).
 
 ### La voix
 
@@ -182,9 +194,9 @@ dans la version livrée, x86_64 en plus pour les essais sur émulateur.
 - Un rendez-vous sans heure est noté à 9 h en attendant la réponse : le rappel sonne à 9 h sans réponse.
 - La marque « née d'un message » n'est pas dans la sauvegarde : après une restauration sur un autre téléphone, le
   titre d'une telle chose peut partir (sauf « Répondre à… »).
-- La fin de l'écoute reste six secondes de silence : toucher la constellation va bien plus vite.
+- La fin de l'écoute reste six secondes de silence : toucher le visage va bien plus vite.
 
-- La voix, l'inclinaison et le sommeil n'ont pas été essayés sur un vrai téléphone : ni la vitesse d'Estelle, ni sa
+- La voix, le visage et le sommeil n'ont pas été essayés sur un vrai téléphone : ni la vitesse d'Estelle, ni sa
   mémoire, ni son téléchargement écran éteint.
 - Messages et colis n'ont été essayés qu'avec de faux messages inventés : ni vrai téléphone, ni vraie appli de messagerie.
 - Une réponse faite ailleurs (autre appareil, appli qui ne la montre pas dans sa notification) n'est pas vue.

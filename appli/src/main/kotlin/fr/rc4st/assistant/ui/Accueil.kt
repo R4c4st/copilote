@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,39 +32,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.rendu.Entree
-import fr.rc4st.assistant.rendu.EtatVisuel
+import fr.rc4st.assistant.rendu.Humeur
 import fr.rc4st.assistant.rendu.Scene
 import fr.rc4st.assistant.rendu.Visuel
 import fr.rc4st.assistant.voix.VueVoix
 
-/** Ce que le visuel doit montrer pour cet état de l'écran. La naissance d'une étoile est l'affaire de la scène. */
-fun etatVisuel(etat: EtatUi): EtatVisuel {
+/** L'humeur qui va avec cet état de l'écran. Ce qui vient d'arriver passe par [EtatUi.reaction]. */
+fun humeur(etat: EtatUi): Humeur {
     val ecoute = etat.ecoute
     return when {
-        ecoute != null -> if (ecoute.analyse) EtatVisuel.PENSE else EtatVisuel.ECOUTE
-        etat.previent -> EtatVisuel.PREVIENT
-        etat.voix?.enCours == true -> EtatVisuel.PARLE
-        etat.occupe -> EtatVisuel.PENSE
-        etat.dort -> EtatVisuel.DORT
-        else -> EtatVisuel.REPOS
+        ecoute != null -> if (ecoute.analyse) Humeur.PENSE else Humeur.ECOUTE
+        etat.voix?.enCours == true -> Humeur.PARLE
+        etat.occupe -> Humeur.PENSE
+        etat.panneau.pose -> Humeur.CURIEUSE
+        etat.dort && !etat.previent -> Humeur.DORT
+        else -> Humeur.REPOS
     }
 }
 
-/** Le fond du prototype. */
-val Ciel = Brush.verticalGradient(0f to Color(0xFF02040D), .55f to Color(0xFF030717), 1f to Color(0xFF050A24))
+/** Au-delà, ce qui est arrivé n'est plus montré. */
+private const val REACTION_FRAICHE = 30_000L
 
 @Composable
 fun Accueil(
@@ -71,19 +70,16 @@ fun Accueil(
     gestes: Gestes,
     anime: Boolean = true,
     niveau: () -> Float = { 0f },
-    mots: () -> Int = { 0 },
     parole: () -> Float = { -1f },
     scene: Scene = remember { Scene() },
 ) {
     var dernierGeste by remember { mutableLongStateOf(0L) }
     var basPris by remember { mutableIntStateOf(0) }
     val actuel by rememberUpdatedState(etat)
-    val densite = LocalDensity.current.density
-
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Ciel)
+            .background(Color.Black)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -98,17 +94,19 @@ fun Accueil(
         val carte = etat.poseEnBas()
         Visuel(
             Entree(
-                etatVisuel(etat), etat.faites, (etat.panneau as? Panneau.Notee)?.id,
-                if (carte) basPris / densite else 0f,
+                humeur(etat),
+                etat.reaction?.takeIf { SystemClock.elapsedRealtime() - it.instant < REACTION_FRAICHE },
+                // Avec le son, aucun texte : ses mots ne s'écrivent que son coupé.
+                etat.voix?.takeIf { it.ecrit && etat.ecoute == null }?.texte,
+                basPris.toFloat(),
             ),
             scene,
             anime = anime,
             niveau = niveau,
-            mots = mots,
             parole = parole,
             dernierGeste = { dernierGeste },
         )
-        // Toucher la constellation, c'est parler ; le reste dépend de ce qu'elle fait.
+        // Toucher le visage, c'est parler ; le reste dépend de ce qu'elle fait.
         val libelle = when {
             etat.ecoute != null -> "Terminer l'écoute"
             etat.voix?.enCours == true || etat.previent -> "Faire taire Alma"
@@ -137,19 +135,19 @@ fun Accueil(
                 }
                 .semantics { contentDescription = libelle },
         )
-        if (etat.ecoute == null && etat.panneau == null) EnHaut(etat, gestes, Modifier.align(Alignment.TopCenter))
+        if (etat.ecoute == null && etat.panneau == null && etat.voix == null) {
+            EnHaut(etat, gestes, Modifier.align(Alignment.TopCenter))
+        }
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .onSizeChanged { basPris = it.height }
+                // Le bas se détache des points.
+                .background(Brush.verticalGradient(0f to Color.Transparent, .34f to Color.Black))
                 .then(
-                    if (carte) {
-                        Modifier
-                            .background(Brush.verticalGradient(0f to Color.Transparent, .25f to Color(0xC0030717), 1f to Color(0xFF050A24)))
-                            // Entre les boutons, un toucher raté n'ouvre pas le micro.
-                            .pointerInput(Unit) { detectTapGestures {} }
-                    } else Modifier,
+                    // Entre les boutons d'une carte, un toucher raté n'ouvre pas le micro.
+                    if (carte) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier,
                 )
                 .navigationBarsPadding()
                 .padding(horizontal = 22.dp)
@@ -201,21 +199,14 @@ private fun EnHaut(etat: EtatUi, gestes: Gestes, modifier: Modifier) {
     }
 }
 
-/** Son coupé : ses mots un à un, sans que la phrase bouge. */
+/** Son coupé : les mots sont écrits en points ; le lecteur d'écran, lui, reçoit la phrase entière. */
 @Composable
 private fun Paroles(voix: VueVoix) {
-    val couleur = LocalTeintes.current.texte
-    val phrase = buildAnnotatedString {
-        voix.texte.split(' ').forEachIndexed { i, mot ->
-            if (i > 0) append(' ')
-            withStyle(SpanStyle(color = if (i < voix.vus) couleur else Color.Transparent)) { append(mot) }
-        }
-    }
-    Text(
-        phrase,
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        style = style(21),
-        textAlign = TextAlign.Center,
+    Box(
+        Modifier.size(1.dp).semantics {
+            text = AnnotatedString(voix.texte)
+            liveRegion = LiveRegionMode.Polite
+        },
     )
 }
 
