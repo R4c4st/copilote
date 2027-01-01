@@ -1,0 +1,21 @@
+name: Extraits de voix
+on:
+  push:
+    branches: [neuf-voix]
+    paths: ['voix.py']
+permissions:
+  contents: write
+jobs:
+  extraits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q supertonic soundfile > pip.txt 2>&1
+          python voix.py > resultat.txt 2>&1 || true
+          sudo apt-get install -yq ffmpeg > /dev/null 2>&1 || true
+          for f in *.wav; do ffmpeg -v error -y -i "$f" -b:a 128k "${f%.wav}.mp3"; done || true
+          pip show supertonic | head -3 >> resultat.txt; du -sh ~/.cache/supertonic* >> resultat.txt 2>&1 || true
+          git config user.name actions; git config user.email actions@users.noreply.github.com
+          git add *.mp3 resultat.txt; git commit -qm "extraits"; git push -q
