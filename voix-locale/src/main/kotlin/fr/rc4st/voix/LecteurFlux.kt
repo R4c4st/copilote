@@ -161,5 +161,5 @@ class LecteurFlux(private val suivi: SuiviLecture) {
     }
 }
 
-/** La parole reste sous 0,25 de valeur efficace : c'est le haut de l'échelle. */
-internal fun niveauDe(moyenneDesCarres: Double): Float = (kotlin.math.sqrt(moyenneDesCarres) * 4).toFloat().coerceIn(0f, 1f)
+/** Le haut de l'échelle est à un tiers de valeur efficace, ce que la parole atteint rarement. */
+internal fun niveauDe(moyenneDesCarres: Double): Float = (kotlin.math.sqrt(moyenneDesCarres) * 3).toFloat().coerceIn(0f, 1f)

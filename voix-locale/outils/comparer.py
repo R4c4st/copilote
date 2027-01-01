@@ -2,7 +2,7 @@
 Écrit le rapport (Markdown) et les MP3 : comparer.py <dossier_wav> <phrases> <dossier_sortie>"""
 import re, subprocess, sys, unicodedata
 from pathlib import Path
-import numpy, scipy.io.wavfile
+import numpy, scipy.io.wavfile, scipy.signal
 from faster_whisper import WhisperModel
 
 son, phrases, sortie = Path(sys.argv[1]), [p for p in open(sys.argv[2], encoding="utf-8").read().splitlines() if p], Path(sys.argv[3])
@@ -43,7 +43,9 @@ for serie in ("reference", "moteur-int8", "moteur-f32"):
     for n, phrase in enumerate(phrases, 1):
         wav = son / f"{serie}-{n}.wav"
         _, x = lire(wav)
-        segments, _ = oreille.transcribe(str(wav), language="fr", beam_size=5)
+        # Le tableau et non le chemin : le décodeur de faster-whisper casse avec les PyAV récents.
+        a16 = scipy.signal.resample_poly(x, 2, 3).astype(numpy.float32)
+        segments, _ = oreille.transcribe(a16, language="fr", beam_size=5)
         texte = " ".join(s.text.strip() for s in segments)
         faux = erreurs(mots(phrase), mots(texte))
         t = totaux.setdefault(serie, [0, 0, 0.0])
