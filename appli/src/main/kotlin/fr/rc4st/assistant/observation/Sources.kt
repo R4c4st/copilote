@@ -120,7 +120,7 @@ class RecepteurSms : BroadcastReceiver() {
             try {
                 // L'appli de SMS range le message juste après l'annonce.
                 delay(2_000)
-                if (appli.observation.lireSms()) appli.suites()
+                if (appli.observation.entretenir()) appli.suites()
             } catch (e: Exception) {
                 Log.e("messages", e.javaClass.simpleName)
             } finally {
@@ -165,7 +165,7 @@ class TelephoneAndroid(private val contexte: Context) : Telephone {
                 val numero = c.getString(1) ?: continue
                 lus += SmsBrut(
                     id, numero, c.getString(2).orEmpty(), type == Telephony.Sms.MESSAGE_TYPE_SENT, c.getLong(4),
-                    noms.getOrPut(numero) { nomDe(numero) },
+                    noms.getOrPut(numero) { runCatching { nomDe(numero) }.getOrNull() },
                 )
             }
         }
@@ -182,9 +182,11 @@ class TelephoneAndroid(private val contexte: Context) : Telephone {
 
     override fun contact(nom: String): Boolean {
         if (!contacts) return false
-        return contexte.contentResolver.query(
-            ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID),
-            "${ContactsContract.Contacts.DISPLAY_NAME} = ?", arrayOf(nom), null,
-        )?.use { it.moveToFirst() } == true
+        return runCatching {
+            contexte.contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID),
+                "${ContactsContract.Contacts.DISPLAY_NAME} = ?", arrayOf(nom), null,
+            )?.use { it.moveToFirst() } == true
+        }.getOrDefault(false)
     }
 }

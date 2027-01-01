@@ -73,9 +73,11 @@ class ConnecteurObservation(
 
     private fun appliSms() = Telephony.Sms.getDefaultSmsPackage(contexte) ?: "sms"
 
-    private fun nomAppli(paquet: String): String {
+    private val noms = ConcurrentHashMap<String, String>()
+
+    private fun nomAppli(paquet: String): String = noms.getOrPut(paquet) {
         val paquets = contexte.packageManager
-        return runCatching { paquets.getApplicationLabel(paquets.getApplicationInfo(paquet, 0)).toString() }
+        runCatching { paquets.getApplicationLabel(paquets.getApplicationInfo(paquet, 0)).toString() }
             .getOrDefault(paquet)
     }
 
@@ -108,14 +110,18 @@ class ConnecteurObservation(
         }
         // Un SMS envoyé ne s'annonce pas : la notification de l'appli est l'occasion de relire.
         if (retenues.any { it.packageName == appliSms }) neuf = lireSms() || neuf
-        return neuf
+        // L'effacement n'attend pas que l'application soit ouverte.
+        return purgerSiDu() || neuf
     }
 
     suspend fun lireSms(depuisLeDebut: Boolean = false): Boolean = tourSms.withLock {
         if (!sms || !accesSms) return@withLock false
         val curseur = if (depuisLeDebut) 0 else preferences.getLong("sms.curseur", 0)
-        val depuis = preferences.getLong("sms.depuis", horloge())
-        val (lus, suite) = withContext(Dispatchers.IO) { telephone.sms(curseur, depuis) }
+        // Rien d'avant l'activation, ni d'avant la durée de conservation.
+        val depuis = maxOf(preferences.getLong("sms.depuis", horloge()), horloge() - jours * 24 * HEURE)
+        // Un téléphone qui refuse la lecture ne doit pas emporter le reste de l'écran.
+        val (lus, suite) = withContext(Dispatchers.IO) { runCatching { telephone.sms(curseur, depuis) }.getOrNull() }
+            ?: return@withLock false
         if (lus.isEmpty()) {
             preferences.edit().putLong("sms.curseur", maxOf(suite, 0)).apply()
             return@withLock false
@@ -133,13 +139,17 @@ class ConnecteurObservation(
 
     /** Lit ce qui attend et efface ce qui a expiré. Vrai si des rappels peuvent avoir changé. */
     suspend fun entretenir(): Boolean {
-        var change = lireSms()
+        val lu = lireSms()
+        return purgerSiDu() || lu
+    }
+
+    /** Au plus une fois par heure. */
+    suspend fun purgerSiDu(): Boolean {
         val maintenant = horloge()
-        if (maintenant - purgeA >= HEURE) {
-            change = carnet { purger(jours, maintenant) } || change
-            purgeA = maintenant
-        }
-        return change
+        if (maintenant - purgeA < HEURE) return false
+        val fait = carnet { purger(jours, maintenant) }
+        purgeA = maintenant
+        return fait
     }
 
     // Ce qu'on montre
@@ -153,10 +163,11 @@ class ConnecteurObservation(
             Rappel(colis.id, "Un colis à retirer avant le $limite", quand)
         }
 
-    fun reglage(): ReglageObservation {
+    /** [avecApplis] : la liste des applis est longue à lire, seul son écran la demande. */
+    fun reglage(avecApplis: Boolean = true): ReglageObservation {
         val paquets = contexte.packageManager
         val appliSms = appliSms()
-        val applis = if (!notifs) emptyList() else {
+        val applis = if (!notifs || !avecApplis) emptyList() else {
             val lanceur = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val installees = paquets.queryIntentActivities(lanceur, 0).map { it.activityInfo.packageName }.toSet()
             val proposees = setOf("com.whatsapp", "com.snapchat.android", appliSms).intersect(installees)
@@ -199,7 +210,7 @@ class ConnecteurObservation(
     }
 
     fun alerteDite() {
-        if (alerte(reglage()) == null) return
+        if (alerte(reglage(avecApplis = false)) == null) return
         preferences.edit().putBoolean("notifications.dit", true).putBoolean("sms.dit", true).apply()
     }
 

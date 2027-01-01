@@ -211,6 +211,27 @@ class ObservationTest {
     }
 
     @Test
+    fun `un telephone qui refuse la lecture ne casse rien`() = runBlocking {
+        val refus = object : Telephone {
+            override fun sms(curseur: Long, depuis: Long): Pair<List<SmsBrut>, Long> = throw SecurityException()
+            override fun contact(nom: String) = false
+        }
+        val c = ConnecteurObservation(contexte, ::cerveau, refus) { heure }
+        c.activerSms(true)
+        assertFalse(c.entretenir())
+        assertTrue(c.vue().personnes.isEmpty())
+    }
+
+    @Test
+    fun `le texte expire s'efface aussi a l'arrivee d'une notification`() = runBlocking {
+        prete().notifications(listOf(sbn(conversation("Zoé Exemple" to "sous le paillasson"))))
+        heure += 8 * 86_400_000L
+        val c = redemarrer()
+        c.notifications(listOf(sbn(conversation("Max Essai" to "bonjour"))))
+        assertNull(c.vue().attentes.single().extrait)
+    }
+
+    @Test
     fun `source muette ou acces perdu, dit une fois`() = runBlocking {
         val c = connecteur()
         c.activerSms(true)

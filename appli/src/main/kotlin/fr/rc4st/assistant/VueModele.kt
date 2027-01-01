@@ -118,7 +118,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val observation = appli.observation
         if (observation.entretenir()) appli.rappels.replanifier()
         val vue = observation.vue()
-        val reglage = observation.reglage()
+        val reglage = observation.reglage(avecApplis = etat.ecran == Ecran.Observation)
         val alerte = observation.alerte(reglage)
         changer {
             it.copy(

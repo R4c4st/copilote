@@ -105,7 +105,8 @@ La variante release est assemblée non signée. Aucun APK n'est publié.
 - Un contact inconnu de l'application qui parle d'un colis par messagerie peut être pris pour un colis.
 - Android 15 masque certaines notifications sensibles. Les RCS ne sont vus que par leur notification.
 - L'effacement d'un texte laisse une trace vide par message : le journal grossit avec l'usage.
-- L'expiration se fait à l'arrivée d'un écran ouvert (au plus une fois par heure) ou au changement de durée.
+- L'expiration se fait à la prochaine notification lue, au prochain SMS ou à l'ouverture (au plus une fois par heure).
+- Un texte effacé peut rester dans la dernière sauvegarde jusqu'à la suivante, et dans la copie « d'avant » une restauration.
 - Supprimer un message dans son appli ne le retire pas ici avant son expiration.
 
 - La maison n'a été essayée qu'avec une fausse : ni vrai Home Assistant, ni vrai thermostat, ni vrai téléphone.

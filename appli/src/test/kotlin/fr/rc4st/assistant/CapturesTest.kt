@@ -506,5 +506,10 @@ class CapturesTest {
     fun accueilSourceMuette() = ecran(
         "accueil-source-police13", avecMessages.copy(flux = Flux(), alerteSource = "Je n'ai plus accès aux SMS."), 1.3f,
     )
-}
 
+    @Test
+    @Config(qualifiers = "fr-rFR-w390dp-h2200dp-xhdpi")
+    fun sourcesEntieres() = capturer("sources-entieres-police13", 1.3f) {
+        ReglagesObservation(avecMessages.copy(oubliMessages = true), rien, ouvertes = true)
+    }
+}
