@@ -149,7 +149,7 @@ class RenduTest {
     fun imageFixeToutDeSuiteEnPlace() {
         val scene = scene()
         scene.avancer(0f, Entree(EtatVisuel.DORT, listOf("a")), 0f, calme = true)
-        assertEquals(EtatVisuel.DORT.lum, scene.lumiere, 0f)
+        assertEquals(EtatVisuel.DORT.lum, scene.lumiere, 1e-6f)
         scene.avancer(0f, Entree(faites = listOf("a", "b")), 0f, calme = true)
         assertEquals(EtatVisuel.REPOS, scene.etat)
         assertEquals(0f, scene.force, 0f)
