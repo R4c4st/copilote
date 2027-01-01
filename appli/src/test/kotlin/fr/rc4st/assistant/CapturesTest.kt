@@ -34,6 +34,7 @@ import fr.rc4st.assistant.ui.But
 import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.FluxEcran
+import fr.rc4st.assistant.rendu.LocalSansOpenGl
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
@@ -75,7 +76,7 @@ class CapturesTest {
     private fun capturer(nom: String, police: Float = 1f, vue: @Composable () -> Unit) {
         regle.setContent {
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, police)) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, police), LocalSansOpenGl provides true) {
                 Theme { vue() }
             }
         }

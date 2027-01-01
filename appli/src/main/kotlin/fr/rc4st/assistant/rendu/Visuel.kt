@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -129,6 +130,9 @@ private fun economie(): Boolean {
     return active
 }
 
+/** Vrai là où une surface OpenGL ne peut pas être dessinée (captures sous Robolectric). */
+val LocalSansOpenGl = staticCompositionLocalOf { false }
+
 /**
  * Le visuel de fond. Il ne connaît que [entree] et le niveau sonore, et rend la place de chaque étoile.
  * Purement décoratif : aucun texte ni aucune cible n'en dépend.
@@ -147,7 +151,7 @@ fun Visuel(
     val vue = LocalView.current
     // Sans accélération (tests, certains écrans), ou après un échec : dessin simple.
     var repli by remember { mutableStateOf(false) }
-    val gl = vue.isHardwareAccelerated && !repli
+    val gl = vue.isHardwareAccelerated && !repli && !LocalSansOpenGl.current
     val scene = remember { Scene() }
     var fixe by remember { mutableStateOf<Image?>(null) }
     val hote = remember { arrayOfNulls<Hote>(1) }
