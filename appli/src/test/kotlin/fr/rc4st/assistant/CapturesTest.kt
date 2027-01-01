@@ -96,7 +96,7 @@ class CapturesTest {
         "carte-notee",
         plein.copy(
             panneau = Panneau.Notee(
-                "x", "Appeler le garage", CerveauDemo.maintenant + 86_400_000L, setOf(Supposition.HEURE_SUPPOSEE), true,
+                "x", "Appeler le garage", CerveauDemo.maintenant + 81_000_000L, setOf(Supposition.HEURE_SUPPOSEE), true,
             ),
         ),
     )

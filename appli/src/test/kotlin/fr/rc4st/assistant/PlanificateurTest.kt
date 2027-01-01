@@ -96,6 +96,17 @@ class PlanificateurTest {
     }
 
     @Test
+    fun `manqué en groupe ne resonne pas`() {
+        val rappels = listOf(r("a", 10), r("b", 14))
+        plan.replanifier(t, rappels)
+        actives.clear()
+        plan.replanifier(t + 11 * minute, rappels)
+        plan.replanifier(t + 12 * minute, rappels)
+        assertEquals(listOf(listOf("a", "b")), montres)
+        assertTrue(actives.isEmpty())
+    }
+
+    @Test
     fun `une chose passée jamais programmée ne sonne pas`() {
         plan.replanifier(t, listOf(r("a", -10)))
         assertTrue(montres.isEmpty())

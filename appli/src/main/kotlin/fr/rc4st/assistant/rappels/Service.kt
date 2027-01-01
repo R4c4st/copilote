@@ -35,7 +35,8 @@ class ServiceRappels(contexte: Context, private val cerveau: () -> Cerveau) {
             ACTION_FAIT -> cerveau().faire(id)
             ACTION_UNE_HEURE -> cerveau().reporter(id, maintenant + 3_600_000L, null)
             ACTION_DEMAIN -> {
-                val prevue = seul { registre.lire()[id]?.quand } ?: maintenant
+                val prevue = cerveau().rappelsAVenir(maintenant - FENETRE_DES_MANQUES)
+                    .firstOrNull { it.id == id }?.prevue ?: maintenant
                 cerveau().reporter(id, demainMemeHeure(prevue, maintenant, ZoneId.systemDefault()), null)
             }
             else -> return

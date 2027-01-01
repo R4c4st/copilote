@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity(), Gestes {
     private val modele: VueModele by viewModels()
     private val appli get() = application as Appli
     private val preferences by lazy { getSharedPreferences("reglages", Context.MODE_PRIVATE) }
-    private var quitteA = 0L
     private var demandeEnCours = false
 
     private val verrouActif get() = preferences.getBoolean("verrou", true)
@@ -93,7 +92,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onStart() {
         super.onStart()
-        if (SystemClock.elapsedRealtime() - quitteA > GRACE && quitteA != 0L) appli.ouvert = false
+        if (appli.quitteA != 0L && SystemClock.elapsedRealtime() - appli.quitteA > GRACE) appli.ouvert = false
         etatDuTelephone()
         if (modele.etat.verrouille) deverrouiller()
     }
@@ -109,7 +108,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) quitteA = SystemClock.elapsedRealtime()
+        if (!isChangingConfigurations) appli.quitteA = SystemClock.elapsedRealtime()
     }
 
     private fun replanifier() {
@@ -165,7 +164,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun deverrouiller() = authentifier("Déverrouiller") {
         appli.ouvert = true
-        quitteA = 0L
+        appli.quitteA = 0L
         etatDuTelephone()
         modele.rafraichir()
         replanifier()
@@ -294,17 +293,11 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun juger(cle: String, jugement: Jugement) = modele.juger(cle, jugement)
 
-    override fun constatAffiche(cle: String) {
-        modele.constatAffiche(cle)
-    }
+    override fun constatAffiche(cle: String) = modele.constatAffiche(cle)
 
-    override fun repondre(question: String, choix: String) {
-        modele.repondre(question, choix)
-    }
+    override fun repondre(question: String, choix: String) = modele.repondre(question, choix)
 
     override fun annuler(id: String) = modele.annuler(id)
 
-    override fun reprendreSens(id: String) {
-        modele.reprendreSens(id)
-    }
+    override fun reprendreSens(id: String) = modele.reprendreSens(id)
 }

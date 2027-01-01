@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -83,6 +84,7 @@ fun BoutonTexte(
     libelle: String,
     modifier: Modifier = Modifier,
     couleur: Color = LocalTeintes.current.discret,
+    marge: Dp = 8.dp,
     action: () -> Unit,
 ) {
     Box(
@@ -90,7 +92,7 @@ fun BoutonTexte(
             .heightIn(min = 48.dp)
             .clip(Pilule)
             .clickable(role = Role.Button, onClick = action)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = marge),
         contentAlignment = Alignment.Center,
     ) {
         Text(libelle, style = style(15, FontWeight.Normal, couleur))

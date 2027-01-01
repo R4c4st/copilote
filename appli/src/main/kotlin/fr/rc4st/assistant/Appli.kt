@@ -16,4 +16,7 @@ class Appli : Application() {
 
     /** Vrai tant que le verrou a été levé. */
     var ouvert = false
+
+    /** Quand l'écran a été quitté ; survit à la recréation de l'activité. */
+    var quitteA = 0L
 }

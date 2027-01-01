@@ -44,6 +44,8 @@ class Planificateur(
         val idsManques = manques.map { it.id }.toSet()
 
         val apres = mutableMapOf<String, Inscription>()
+        // Montré avec son groupe avant son heure : on s'en souvient pour ne pas resonner.
+        for (r in manques) if (r.prevue > maintenant) apres[r.id] = avant.getValue(r.id).copy(montre = true)
         val aPoser = mutableListOf<Rappel>()
         for (r in rappels) {
             if (r.prevue <= maintenant || r.id in idsManques) continue

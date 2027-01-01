@@ -32,6 +32,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private val cerveau: Cerveau get() = appli.cerveau
     private val tour = Mutex()
     private var effacement: Job? = null
+    private var enTrainDeNoter = false
 
     var etat by mutableStateOf(EtatUi(System.currentTimeMillis(), ZoneId.systemDefault()))
         private set
@@ -45,7 +46,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     }
 
     /** Un geste à la fois, dans l'ordre ; les pannes de lecture mènent à l'écran d'erreur. */
-    private fun agir(travail: suspend () -> Unit) {
+    private fun agir(travail: suspend () -> Unit): Job =
         viewModelScope.launch {
             tour.withLock {
                 try {
@@ -62,7 +63,6 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-    }
 
     private suspend fun lire() {
         val maintenant = System.currentTimeMillis()
@@ -77,7 +77,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun rafraichir() = agir { lire() }
+    fun rafraichir() {
+        agir { lire() }
+    }
 
     /** Après une écriture : relire, puis remettre les alarmes d'accord. */
     private suspend fun apresEcriture() {
@@ -96,8 +98,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun noter(apres: () -> Unit) {
         val texte = (etat.panneau as? Panneau.Saisie)?.texte?.trim().orEmpty()
-        if (texte.isEmpty()) return
-        changer { it.copy(panneau = null) }
+        if (texte.isEmpty() || enTrainDeNoter) return
+        enTrainDeNoter = true
+        // La saisie reste là tant que ce n'est pas écrit : un échec ne perd pas la phrase.
         agir {
             val maintenant = System.currentTimeMillis()
             val a = analyser(texte, maintenant, ZoneId.systemDefault())
@@ -105,7 +108,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             changer { it.copy(panneau = Panneau.Notee(id, a.titre, a.prevue, a.suppositions)) }
             apresEcriture()
             if (a.prevue != null) apres()
-        }
+        }.invokeOnCompletion { enTrainDeNoter = false }
     }
 
     fun annulerNote() {
@@ -182,22 +185,30 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         expliquer(cle, constat = true)
     }
 
-    fun constatAffiche(cle: String) = agir { cerveau.noterMontre(cle) }
-
-    fun juger(cle: String, jugement: Jugement) = agir {
-        val message = cerveau.juger(cle, jugement)
-        changer { it.copy(ecran = Ecran.LesFlux) }
-        lire()
-        if (message != null) montrer(Bandeau(message))
+    fun constatAffiche(cle: String) {
+        agir { cerveau.noterMontre(cle) }
     }
 
-    fun repondre(question: String, choix: String) = agir {
-        cerveau.repondre(question, choix)
-        lire()
+    fun juger(cle: String, jugement: Jugement) {
+        agir {
+            val message = cerveau.juger(cle, jugement)
+            changer { it.copy(ecran = Ecran.LesFlux) }
+            lire()
+            if (message != null) montrer(Bandeau(message))
+        }
     }
 
-    fun reprendreSens(id: String) = agir {
-        cerveau.reprendreSens(id)
-        lire()
+    fun repondre(question: String, choix: String) {
+        agir {
+            cerveau.repondre(question, choix)
+            lire()
+        }
+    }
+
+    fun reprendreSens(id: String) {
+        agir {
+            cerveau.reprendreSens(id)
+            lire()
+        }
     }
 }

@@ -55,6 +55,8 @@ jobs:
           touch journal.log
           grep -nE "^e: |^w: |error:|Error:|FAILED|What went wrong|Exception:|^KO |MESURE" -A3 journal.log | head -300 > "$d/erreurs.txt" || true
           tail -250 journal.log > "$d/fin.txt"
+          grep -E "^[0-9]+ sur [0-9]+$" journal.log > "$d/verifications.txt" || true
+          grep -h "<testsuite " */build/test-results/*/*.xml 2>/dev/null | sed 's/ hostname=.*//' > "$d/bilan.txt" || true
           grep -h "MESURE" appli/build/test-results/testDebugUnitTest/*.xml > "$d/mesures.txt" 2>/dev/null || true
           mkdir -p "$d/captures" "$d/tests"
           cp appli/build/captures/*.png "$d/captures/" 2>/dev/null || true

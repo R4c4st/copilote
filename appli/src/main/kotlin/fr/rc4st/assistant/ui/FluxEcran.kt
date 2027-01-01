@@ -115,7 +115,7 @@ private fun ATrancher(questions: List<Question>, gestes: Gestes) {
         val reste = questions.size - 1
         if (reste > 0 && !tout) {
             val texte = if (reste == 1) "Encore une question après celle-ci" else "Encore $reste questions"
-            BoutonTexte(texte) { tout = true }
+            BoutonTexte(texte, marge = 0.dp) { tout = true }
         }
     }
 }
@@ -146,7 +146,8 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
                 Groupe("Et aussi")
                 reste.forEach { Ligne(it, etat, gestes) }
             } else {
-                BoutonTexte(if (reste.size == 1) "Voir encore 1 chose" else "Voir les ${reste.size} autres") { tout = true }
+                val libelle = if (reste.size == 1) "Voir encore 1 chose" else "Voir les ${reste.size} autres"
+                BoutonTexte(libelle, marge = 0.dp) { tout = true }
             }
         }
         val apres = etat.flux.plusTard
