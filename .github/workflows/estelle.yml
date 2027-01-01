@@ -75,7 +75,7 @@ jobs:
           VOIX_PHRASES: ${{ github.workspace }}/voix-locale/outils/phrases.txt
         run: |
           set -o pipefail
-          banc() { gradle --console=plain -q -p voix-locale/outils/banc test "$@" 2>&1 | tee -a journal.log; }
+          banc() { gradle --console=plain -p voix-locale/outils/banc test "$@" 2>&1 | tee -a journal.log; }
           banc
           VOIX_INT8=0 banc --tests '*EssaiReelTest'
           dot=$PWD/voix-locale/natif/target-dotprod/release
@@ -85,6 +85,7 @@ jobs:
       - name: Comparaison (transcription, écart, timbre)
         run: |
           set -o pipefail
+          sudo apt-get update -q >/dev/null
           sudo apt-get install -y -q ffmpeg >/dev/null
           python voix-locale/outils/comparer.py /tmp/son voix-locale/outils/phrases.txt /tmp/rapport 2>&1 | tee -a journal.log
       - uses: actions/upload-artifact@v4
