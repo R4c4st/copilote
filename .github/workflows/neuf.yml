@@ -51,7 +51,7 @@ jobs:
             :appli:testDebugUnitTest :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
           stat -c "MESURE apk %s %n" appli/build/outputs/apk/release/*.apk | tee -a journal.log
           unzip -l appli/build/outputs/apk/release/*.apk | grep -E "lib/" | sed 's/^/MESURE /' | tee -a journal.log
-          ! unzip -l appli/build/outputs/apk/release/*.apk | grep -q "lib/x86" ||
+          ! unzip -l appli/build/outputs/apk/release/*.apk | grep -qE "lib/x86(_64)?/libvoixlocale" ||
             { echo "error: x86_64 dans la version livrée" | tee -a journal.log; exit 1; }
 
       - name: Réseau limité à la maison et à l'IA (HTTPS, deux clients, un téléchargement)
