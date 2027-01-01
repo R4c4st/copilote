@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 const val DUREE_ENTREE = 30 * 60_000L
+const val DUREE_DEPART = 15 * 60_000L
 const val SUIVRE = "Oui"
 const val REMETTRE = "Non, remets"
 const val ABANDONNER = "Abandonner"
@@ -37,6 +38,11 @@ data class Trace(
     val vise: Long? = null,
     /** Effacement en cours : une entrée absente est alors de notre fait. */
     val efface: Boolean = false,
+    /**
+     * La chose est déjà dans l'agenda par un événement reçu : [entree] et [debut] le désignent, [vise] est l'heure
+     * de la chose. Cet événement n'est pas à nous : on ne le modifie ni ne l'efface jamais.
+     */
+    val rattachee: Boolean = false,
 )
 
 interface RegistreAgenda {
@@ -56,7 +62,8 @@ data class Passe(val ecritures: Int = 0, val cerveau: Boolean = false)
 /**
  * Les choses datées recopiées dans un agenda, par comparaison : ce qui reste à faire se recalcule à chaque passe.
  * On ne touche qu'aux entrées portant notre marque, ou reconnues par ce qu'on a gardé en les créant.
- * Dans le doute, on ne crée rien et on ne touche à rien.
+ * Dans le doute, on ne crée rien et on ne touche à rien. Un événement reçu qui dit la même chose à la même heure
+ * l'emporte sur notre entrée : la chose lui est rattachée. [lus] : les agendas où le chercher, en plus de la cible.
  */
 class Agenda(
     private val coeur: Coeur,
@@ -64,6 +71,7 @@ class Agenda(
     private val registre: RegistreAgenda,
     private val interrupteur: Interrupteur,
     private val zone: ZoneId,
+    private val lus: Set<String> = emptySet(),
 ) {
     private var ecritures = 0
     private var cerveau = false
@@ -88,7 +96,14 @@ class Agenda(
         val existants = presents.map { it.id }.toSet()
 
         for (id in voulues.keys + traces.keys + marquees.keys) {
-            val t = traces[id]
+            var t = traces[id]
+            if (t?.rattachee == true) {
+                val prevue = voulues[id]?.prevue
+                if (prevue != null && minute(prevue) == t.vise) continue
+                // Faite, oubliée ou changée d'heure : on oublie le lien, sans toucher à l'événement reçu.
+                registre.ecrire(id, null)
+                t = null
+            }
             val copies = marquees[id].orEmpty()
             val e = copies.firstOrNull { it.id == t?.entree } ?: copies.firstOrNull { it.agenda == cible }
                 ?: copies.firstOrNull() ?: t?.let { retrouver(id, it) }
@@ -119,12 +134,14 @@ class Agenda(
             Trace(entree, agenda, synchro, debut, empreinte(chose.titre), tour)
 
         fun creer(tour: Int) {
+            recuPareil(chose.titre, voulu, cible)?.let { return rattacher(ordre, at, chose, it, tour) }
             val pareille = service.debutantA(voulu)
                 .any { it.agenda == cible && it.chose == null && empreinte(it.titre) == empreinte(chose.titre) }
             if (pareille) return
             // Noté avant d'écrire : sans identifiant, la création est à vérifier ou à refaire.
             registre.ecrire(id, trace("", cible, null, voulu, tour))
-            val neuve = service.creer(cible, chose.titre, voulu, voulu + DUREE_ENTREE, id)
+            val duree = if (estUnDepart(chose.titre)) DUREE_DEPART else DUREE_ENTREE
+            val neuve = service.creer(cible, chose.titre, voulu, voulu + duree, id)
             ecritures++
             registre.ecrire(id, trace(neuve, cible, null, voulu, tour))
             compteRendu(ordre, at, id, "Ajoutée à ton agenda")
@@ -175,6 +192,17 @@ class Agenda(
             return
         }
 
+        // L'événement est arrivé après notre note : la nôtre part, si personne ne l'a retouchée.
+        if (intacte && e.debut == voulu && t.vise == null && empreinte(e.titre) == t.titre) {
+            val recu = recuPareil(chose.titre, voulu, cible)
+            if (recu != null) {
+                registre.ecrire(id, t.copy(efface = true))
+                effacer(e.id)
+                rattacher(ordre, at, chose, recu, t.tour + 1)
+                return
+            }
+        }
+
         fun deplacer() {
             // La durée choisie à la main et le titre restent.
             val duree = if (e.journee) DUREE_ENTREE else maxOf(0, e.fin - e.debut)
@@ -209,6 +237,27 @@ class Agenda(
             }
         }
         if (t != registre.lire()[id]) registre.ecrire(id, t)
+    }
+
+    /** Un événement qu'on n'a pas créé, à moins de [PROCHE] et sur le même sujet. */
+    private fun recuPareil(titre: String, voulu: Long, cible: String): Entree? {
+        val proches = service.entre(voulu - PROCHE + 1, voulu + PROCHE - 1)
+            .filter { (it.agenda == cible || it.agenda in lus) && memeSujet(titre, it.titre) }
+        if (proches.isEmpty()) return null
+        val notres = service.marquees().map { it.id }.toSet() +
+            registre.lire().values.filter { !it.rattachee }.map { it.entree }
+        return proches.firstOrNull { it.id !in notres }
+    }
+
+    private fun rattacher(ordre: Ordre, at: Long, chose: Chose, recu: Entree, tour: Int) {
+        registre.ecrire(
+            chose.id,
+            Trace(
+                recu.id, recu.agenda, null, recu.debut, empreinte(chose.titre), tour,
+                vise = minute(chose.prevue!!), rattachee = true,
+            ),
+        )
+        compteRendu(ordre, at, chose.id, "Déjà dans ton agenda : rien d'ajouté")
     }
 
     /** Sans la marque : par son identifiant, puis par son identité serveur. Un identifiant seul ne suffit pas. */
@@ -283,7 +332,7 @@ class Agenda(
         val connues = choses(journal(at)).keys
         val traces = registre.lire()
         val marquees = service.marquees().filter { it.chose in connues || it.chose in traces }
-        val retrouvees = traces.mapNotNull { (chose, t) -> retrouver(chose, t) }
+        val retrouvees = traces.filterValues { !it.rattachee }.mapNotNull { (chose, t) -> retrouver(chose, t) }
         (marquees + retrouvees).filter { !it.recurrente }.map { it.id }.toSet().forEach(::effacer)
         traces.keys.forEach { registre.ecrire(it, null) }
         fermerQuestions(emptySet(), at)

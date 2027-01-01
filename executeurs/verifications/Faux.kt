@@ -31,6 +31,8 @@ class FauxAgenda : ServiceAgenda {
     override fun parSynchro(synchro: String): Entree? { lecture(); return entrees.values.firstOrNull { it.synchro == synchro } }
     override fun debutantA(debut: Long): List<Entree> { lecture(); return entrees.values.filter { it.debut == debut } }
 
+    override fun entre(de: Long, a: Long): List<Entree> { lecture(); return entrees.values.filter { !it.journee && it.debut in de..a } }
+
     override fun creer(agenda: String, titre: String, debut: Long, fin: Long, chose: String) = ecriture {
         val id = "g${++n}"
         entrees[id] = Entree(id, agenda, titre, debut, fin, chose)

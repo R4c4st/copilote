@@ -82,6 +82,10 @@ class AgendaAndroid(
 
     override fun debutantA(debut: Long) = entrees("${Events.DTSTART}=?", debut.toString())
 
+    override fun entre(de: Long, a: Long): List<Entree> = occurrences(de, a) { true }
+        .filter { !it.first.journee && !it.first.annulee && !it.first.refusee && it.first.debut in de..a }
+        .map { (o, agenda) -> Entree(o.entree, agenda, o.titre, o.debut, o.fin) }
+
     private fun horaire(debut: Long, fin: Long) = ContentValues().apply {
         put(Events.DTSTART, debut)
         put(Events.DTEND, fin)
@@ -111,7 +115,10 @@ class AgendaAndroid(
     }
 
     /** Les occurrences des agendas [choisis] entre deux instants, récurrences comprises. */
-    fun occurrences(de: Long, a: Long, choisis: Set<String>): List<Occurrence> {
+    fun occurrences(de: Long, a: Long, choisis: Set<String>): List<Occurrence> =
+        occurrences(de, a) { it in choisis }.map { it.first }
+
+    private fun occurrences(de: Long, a: Long, choisi: (String) -> Boolean): List<Pair<Occurrence, String>> {
         val adresse = Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, de)
             ContentUris.appendId(it, a)
@@ -121,7 +128,7 @@ class AgendaAndroid(
             Instances.SELF_ATTENDEE_STATUS, Instances.STATUS, Instances.CALENDAR_ID,
         )
         return lignes(adresse, colonnes, null, null) { c ->
-            if (c.getString(7) !in choisis) {
+            if (!choisi(c.getString(7))) {
                 null
             } else {
                 Occurrence(
@@ -129,7 +136,7 @@ class AgendaAndroid(
                     c.getLong(2), c.getLong(3), c.getInt(4) == 1,
                     refusee = c.getInt(5) == Attendees.ATTENDEE_STATUS_DECLINED,
                     annulee = !c.isNull(6) && c.getInt(6) == Events.STATUS_CANCELED,
-                )
+                ) to c.getString(7)
             }
         }.filterNotNull()
     }

@@ -286,6 +286,64 @@ val CAS = listOf(
         val r = rendezVous(o, emptySet(), emptySet(), at, PARIS)
         r.map { it.titre } == listOf("Aujourd'hui", "Cours", "Cours") && r[0].debut == quand("2027-01-04", "00:00")
     },
+    Cas("doublon : l'événement reçu est déjà là, rien n'est écrit et il n'est jamais touché") {
+        fa.aLui("ics", "RESERVATION GOLF DE PONT-VERT 18 TROUS", MARDI + 5 * MIN)
+        val recu = fa.entrees.getValue("ics")
+        noter("c1", "Partie de golf avec Camille", MARDI); synchro(); demarrer(); synchro()
+        val rattachee = fa.entrees.values.single() == recu && fa.ecritures == 0 && registre.traces.getValue("c1").rattachee
+        finir("c1"); synchro(); retirerTout()
+        rattachee && fa.entrees["ics"] == recu && registre.traces.isEmpty()
+    },
+    Cas("doublon : l'événement reçu arrive après, notre entrée part, la sienne reste") {
+        noter("c1", "Golf avec Camille", MARDI); synchro()
+        val avant = fa.entrees.size == 1
+        fa.aLui("ics", "Golf de Pont-Vert : départ 15 h 00", MARDI)
+        val recu = fa.entrees.getValue("ics")
+        synchro(); synchro()
+        avant && fa.entrees.values.single() == recu && registre.traces.getValue("c1").rattachee && questions().isEmpty()
+    },
+    Cas("doublon : notre entrée retouchée à la main reste") {
+        noter("c1", "Golf avec Camille", MARDI); synchro()
+        fa.aLaMain(fa.entrees.keys.single(), titre = "Golf, prendre les balles")
+        fa.aLui("ics", "Golf de Pont-Vert", MARDI)
+        synchro(); fa.entrees.size == 2
+    },
+    Cas("doublon : autre sujet à la même heure, ou même sujet à 20 minutes, les deux sont écrits") {
+        fa.aLui("ics", "Dentiste", MARDI)
+        fa.aLui("ics2", "Golf de Pont-Vert", JEUDI + 20 * MIN)
+        noter("c1", "Appeler le garage", MARDI); noter("c2", "Golf avec Camille", JEUDI); synchro()
+        fa.entrees.values.count { it.chose != null } == 2
+    },
+    Cas("doublon : le départ a sa propre entrée de 15 minutes, même tout près du rendez-vous") {
+        fa.aLui("ics", "Golf de Pont-Vert", MARDI)
+        noter("c1", "Départ golf Pont-Vert", MARDI - 15 * MIN); synchro()
+        val d = fa.entrees.values.single { it.chose == "c1" }
+        d.debut == MARDI - 15 * MIN && d.fin - d.debut == 15 * MIN
+    },
+    Cas("doublon : la chose change d'heure, le lien tombe et notre entrée est écrite") {
+        fa.aLui("ics", "Golf de Pont-Vert", MARDI)
+        val recu = fa.entrees.getValue("ics")
+        noter("c1", "Golf avec Camille", MARDI); synchro()
+        reporter("c1", JEUDI); synchro()
+        fa.entrees["ics"] == recu && fa.entrees.values.single { it.chose == "c1" }.debut == JEUDI
+    },
+    Cas("doublon : la phrase du golf, même si l'IA rend deux actes") {
+        fa.aLui("ics", "Golf de Pont-Vert - Parcours 18 trous", quand("2027-01-05", "11:30"))
+        noter("c1", "Partie de golf avec Camille", quand("2027-01-05", "11:30"))
+        noter("c2", "Départ golf Pont-Vert", quand("2027-01-05", "10:00"))
+        synchro()
+        fa.entrees.values.map { it.titre to it.debut }.sortedBy { it.second } == listOf(
+            "Départ golf Pont-Vert" to quand("2027-01-05", "10:00"),
+            "Golf de Pont-Vert - Parcours 18 trous" to quand("2027-01-05", "11:30"),
+        )
+    },
+    Cas("lecture : un événement rattaché n'est pas montré en plus de la chose, ses autres fois si") {
+        val o = listOf(
+            Occurrence("1", "Golf de Pont-Vert", MARDI, MARDI + H, false),
+            Occurrence("1", "Golf de Pont-Vert", MARDI + 24 * H, MARDI + 25 * H, false),
+        )
+        rendezVous(o, emptySet(), emptySet(), at, PARIS, rattaches = setOf("1" to MARDI)).single().debut == MARDI + 24 * H
+    },
     Cas("lecture : la journée entière tient à l'ouest du méridien") {
         val zone = java.time.ZoneId.of("America/Montreal")
         val d = java.time.LocalDate.of(2027, 1, 4)

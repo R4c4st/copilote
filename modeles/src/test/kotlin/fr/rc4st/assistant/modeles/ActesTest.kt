@@ -72,6 +72,15 @@ class ActesTest {
     }
 
     @Test
+    fun `la phrase du golf donne un seul rappel de départ`() {
+        val reponse = """{"actes":[{"type":"rappel","titre":"Départ golf Pont-Vert","date":"2027-01-16","heure":"10:00"}],"doute":false}"""
+        assertEquals(
+            listOf(Action.Creer("rappel", "Départ golf Pont-Vert", ms("2027-01-16T10:00"), true)),
+            valider(lire(reponse)!!.actes, choses, MAINTENANT, PARIS),
+        )
+    }
+
+    @Test
     fun `les textes sont bornés et nettoyés`() {
         val c = un(Acte("noter", "a\u202Eb\n" + "z".repeat(500))) as Action.Creer
         assertEquals(120, c.titre.length)

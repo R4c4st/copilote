@@ -55,6 +55,14 @@ Réglages › Voix).
 
 `appli/emulateur.sh` lance la version de mise au point (données inventées) sur un émulateur et en tire des captures.
 
+## Une seule entrée dans l'agenda
+
+Un événement qu'Alma n'a pas créé (reçu par mail, ajouté à la main), à moins de 20 minutes et partageant un mot qui
+compte avec une chose, la représente : rien n'est ajouté. S'il arrive après, l'entrée d'Alma est retirée à la
+synchronisation suivante, sauf si elle a été retouchée. L'événement reçu n'est jamais modifié ni effacé. Un titre
+« Départ … » garde sa propre entrée, de 15 minutes. Limites : un titre reçu sans aucun mot commun n'est pas reconnu, et
+sans agenda où écrire (« Nulle part ») la chose et le rendez-vous sont montrés tous les deux.
+
 ## Comprendre
 
 Réglages › « Cerveau » : la clé (écran protégé des captures, chiffrée par le Keystore, jamais sauvegardée ni affichée

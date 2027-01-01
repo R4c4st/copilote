@@ -69,6 +69,39 @@
      "heure": "10:00"
     }
    ]
+  },
+  "golf": {
+   "maintenant": "vendredi 2027-01-15 10:30",
+   "choses": [],
+   "rendez_vous": [
+    {
+     "titre": "Golf de Pont-Vert - réservation 18 trous",
+     "date": "2027-01-16",
+     "heure": "11:30"
+    }
+   ]
+  },
+  "illisible": {
+   "maintenant": "vendredi 2027-01-15 10:30",
+   "choses": [],
+   "rendez_vous": [
+    {
+     "titre": "RES-48213 TEE1 18T",
+     "date": "2027-01-16",
+     "heure": "11:30"
+    }
+   ]
+  },
+  "dentiste": {
+   "maintenant": "vendredi 2027-01-15 10:30",
+   "choses": [],
+   "rendez_vous": [
+    {
+     "titre": "Cabinet dentaire - contrôle",
+     "date": "2027-01-19",
+     "heure": "11:00"
+    }
+   ]
   }
  },
  "phrases": [
@@ -666,6 +699,158 @@
     }
    ],
    "contexte": "piege"
+  },
+  {
+   "phrase": "note que j'ai une partie de golf demain à 11 h 30 avec Camille et que je vais partir vers 10 h pour être là-haut à 10 h 30",
+   "actes": [
+    {
+     "type": "rappel",
+     "titre": "Départ golf Pont-Vert",
+     "date": "2027-01-16",
+     "heure": "10:00"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "j'ai golf demain à 11 h 30 avec Camille",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "n'oublie pas ma partie de golf de demain matin à onze heures et demie",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "note que j'ai golf demain à 11 h 30",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "illisible"
+  },
+  {
+   "phrase": "demain à 11 h 30 j'appelle la banque",
+   "actes": [
+    {
+     "type": "rappel",
+     "date": "2027-01-16",
+     "heure": "11:30"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "demain je pars à 10 h au golf",
+   "actes": [
+    {
+     "type": "rappel",
+     "titre": "Départ golf Pont-Vert",
+     "date": "2027-01-16",
+     "heure": "10:00"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "je partirai vers 10 h demain pour être au golf à 10 h 30 et m'échauffer",
+   "actes": [
+    {
+     "type": "rappel",
+     "titre": "Départ golf Pont-Vert",
+     "date": "2027-01-16",
+     "heure": "10:00"
+    }
+   ],
+   "contexte": "golf"
+  },
+  {
+   "phrase": "demain je pars à 8 h pour être à la gare à 8 h 30",
+   "actes": [
+    {
+     "type": "rappel",
+     "titre": "Départ gare",
+     "date": "2027-01-16",
+     "heure": "08:00"
+    }
+   ],
+   "contexte": "vide"
+  },
+  {
+   "phrase": "demain faut acheter du pain et appeler le garage",
+   "actes": [
+    {
+     "type": "noter",
+     "date": "2027-01-16"
+    },
+    {
+     "type": "noter",
+     "date": "2027-01-16"
+    }
+   ],
+   "contexte": "vide"
+  },
+  {
+   "phrase": "pense à acheter du lait, rendre le colis et arroser les plantes",
+   "actes": [
+    {
+     "type": "noter"
+    },
+    {
+     "type": "noter"
+    },
+    {
+     "type": "noter"
+    }
+   ],
+   "contexte": "vide"
+  },
+  {
+   "phrase": "j'ai le dentiste mardi à 11 h",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "dentiste"
+  },
+  {
+   "phrase": "demain j'ai une partie de golf à 11 h 30 avec Noé",
+   "actes": [
+    {
+     "type": "rendez_vous",
+     "titre": "Golf avec Noé",
+     "date": "2027-01-16",
+     "heure": "11:30"
+    }
+   ],
+   "contexte": "vide"
+  },
+  {
+   "phrase": "demain je vais au golf, je pars à 10 h 15 et il faut que je prenne des balles avant",
+   "actes": [
+    {
+     "type": "rappel",
+     "titre": "Départ golf Pont-Vert",
+     "date": "2027-01-16",
+     "heure": "10:15"
+    },
+    {
+     "type": "noter",
+     "date": "2027-01-16"
+    }
+   ],
+   "contexte": "golf"
   }
  ]
 }

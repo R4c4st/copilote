@@ -61,10 +61,11 @@ data class EtatAgenda(
 /** Ce qu'on a créé dans l'agenda : des identifiants, des heures et une empreinte, hors du journal. */
 class RegistrePreferences(private val preferences: SharedPreferences) : RegistreAgenda {
     override fun lire(): Map<String, Trace> = preferences.all.mapNotNull { (chose, valeur) ->
-        val p = (valeur as? String)?.split('\t')?.takeIf { it.size == 9 } ?: return@mapNotNull null
+        // Neuf champs : les traces d'avant le rattachement.
+        val p = (valeur as? String)?.split('\t')?.takeIf { it.size in 9..10 } ?: return@mapNotNull null
         chose to Trace(
             p[0], p[1], p[2].ifEmpty { null }, p[3].toLong(), p[4], p[5].toInt(), p[6] == "1",
-            p[7].toLongOrNull(), p[8] == "1",
+            p[7].toLongOrNull(), p[8] == "1", p.getOrNull(9) == "1",
         )
     }.toMap()
 
@@ -76,7 +77,7 @@ class RegistrePreferences(private val preferences: SharedPreferences) : Registre
             val t = trace
             val champs = listOf(
                 t.entree, t.agenda, t.synchro.orEmpty(), t.debut, t.titre, t.tour, if (t.supprimee) 1 else 0,
-                t.vise ?: "", if (t.efface) 1 else 0,
+                t.vise ?: "", if (t.efface) 1 else 0, if (t.rattachee) 1 else 0,
             )
             e.putString(chose, champs.joinToString("\t"))
         }
@@ -172,7 +173,7 @@ class ConnecteurAgenda(
         return fait
     }
 
-    private fun agenda(c: Coeur) = Agenda(c, service, registre, Interrupteur { actif }, fuseau())
+    private fun agenda(c: Coeur) = Agenda(c, service, registre, Interrupteur { actif }, fuseau(), lus)
 
     /** Remet l'agenda d'accord. Vrai si une chose ou une question a changé. Sans effet s'il est répété. */
     suspend fun synchroniser(): Boolean = seul {
@@ -201,7 +202,9 @@ class ConnecteurAgenda(
     suspend fun rendezVous(maintenant: Long): List<RendezVous> = seul {
         if (!actif || !autorise || lus.isEmpty()) return@seul emptyList()
         sinon(emptyList()) {
-            val traces = registre.lire()
+            val (rattachees, traces) = registre.lire().let { tout ->
+                tout.values.filter { it.rattachee } to tout.filterValues { !it.rattachee }
+            }
             val notres = traces.values.map { it.entree }.toSet() +
                 service.marquees().filter { it.chose in traces }.map { it.id }
             rendezVous(
@@ -211,6 +214,7 @@ class ConnecteurAgenda(
                 traces.values.map { it.titre to it.debut }.toSet(),
                 maintenant,
                 fuseau(),
+                rattaches = rattachees.map { it.entree to it.debut }.toSet(),
             )
         }
     }

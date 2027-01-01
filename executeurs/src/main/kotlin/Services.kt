@@ -29,6 +29,8 @@ interface ServiceAgenda {
     fun lire(id: String): Entree?
     fun parSynchro(synchro: String): Entree?
     fun debutantA(debut: Long): List<Entree>
+    /** Ce qui commence entre [de] et [a], répétitions comprises, journées entières et annulés exclus. */
+    fun entre(de: Long, a: Long): List<Entree>
     /** Sans aucun rappel. */
     fun creer(agenda: String, titre: String, debut: Long, fin: Long, chose: String): String
     fun deplacer(id: String, debut: Long, fin: Long)

@@ -299,6 +299,38 @@ class AgendaAndroidTest {
         assertTrue(c.rendezVous(heure).isEmpty())
     }
 
+    private fun recu(titre: String): String {
+        val id = faux.entree(perso, titre, visite)
+        faux.occurrence(id, perso, titre, visite, visite + 3_600_000)
+        return id
+    }
+
+    @Test
+    fun `déjà reçu par mail, rien n'est écrit, et il n'est montré qu'une fois, par la chose`() = runBlocking {
+        val autre = recu("Golf de Pont-Vert - réservation")
+        cerveau.noter("Golf avec Camille", visite)
+        val c = connecteur()
+        c.brancher(perso, setOf(perso))
+        c.synchroniser()
+        assertEquals(listOf("$autre|Golf de Pont-Vert - réservation|$visite"), lignes())
+        assertTrue(c.rendezVous(heure).isEmpty())
+        assertTrue(c.debrancher(true))
+        assertEquals(1, lignes().size)
+    }
+
+    @Test
+    fun `reçu après la note, notre entrée est retirée à la passe suivante`() = runBlocking {
+        cerveau.noter("Golf avec Camille", visite)
+        val c = connecteur()
+        c.brancher(perso, setOf(perso))
+        c.synchroniser()
+        val autre = recu("Golf de Pont-Vert")
+        c.synchroniser()
+        c.synchroniser()
+        assertEquals(listOf("$autre|Golf de Pont-Vert|$visite"), lignes())
+        assertTrue(questions().isEmpty())
+    }
+
     private fun horlogePresente() {
         val composant = ComponentName("horloge.factice", "horloge.factice.Ecran")
         val paquets = shadowOf(contexte.packageManager)
