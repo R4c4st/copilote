@@ -86,7 +86,8 @@ class MoteurVoix private constructor(private var poignee: Long) : AutoCloseable 
         /**
          * Charge le modèle téléchargé dans [dossier] (voir [Modele]).
          *
-         * @param int8 poids du réseau de texte en entiers 8 bits : moins de mémoire.
+         * @param int8 poids du réseau de texte en entiers 8 bits : environ 150 Mo de mémoire en
+         * moins, mais le son n'est plus celui de la référence à l'échantillon près.
          * @param fils fils de calcul ; fixé par le premier chargement du processus.
          */
         fun charger(
@@ -101,7 +102,7 @@ class MoteurVoix private constructor(private var poignee: Long) : AutoCloseable 
             return MoteurVoix(Natif.charger(poids, jetons, voix, int8, fils, temperature))
         }
 
-        const val INT8_PAR_DEFAUT = true
+        const val INT8_PAR_DEFAUT = false
     }
 }
 
