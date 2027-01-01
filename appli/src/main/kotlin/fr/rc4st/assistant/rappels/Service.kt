@@ -45,5 +45,7 @@ class ServiceRappels(contexte: Context, private val cerveau: () -> Cerveau) {
         replanifier()
     }
 
+    fun prevenirPanne() = notifications.panne()
+
     fun retirer(id: String) = notifications.retirer(id)
 }

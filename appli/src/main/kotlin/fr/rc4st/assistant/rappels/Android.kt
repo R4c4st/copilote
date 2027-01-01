@@ -63,12 +63,22 @@ class RegistreAndroid(contexte: Context) : Registre {
 class Notifications(private val contexte: Context) : Afficheur {
     private val gestionnaire = contexte.getSystemService(NotificationManager::class.java)
 
+    private fun preparerCanal() = gestionnaire.createNotificationChannel(
+        NotificationChannel(CANAL, "Rappels", NotificationManager.IMPORTANCE_HIGH).apply {
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        },
+    )
+
+    fun panne() {
+        preparerCanal()
+        val n = base()
+            .setContentTitle("Un rappel est prévu maintenant")
+            .setContentText("Je n'arrive pas à lire lequel. Ouvre l'application.")
+        gestionnaire.notify(PANNE, n.build())
+    }
+
     override fun montrer(rappels: List<Rappel>) {
-        gestionnaire.createNotificationChannel(
-            NotificationChannel(CANAL, "Rappels", NotificationManager.IMPORTANCE_HIGH).apply {
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-            },
-        )
+        preparerCanal()
         val groupe = if (rappels.size > 1) "groupe-${rappels.first().prevue}" else null
         for (r in rappels) {
             val n = base()
@@ -126,5 +136,6 @@ class Notifications(private val contexte: Context) : Afficheur {
     private companion object {
         const val RAPPEL = 1
         const val RESUME = 2
+        const val PANNE = 3
     }
 }

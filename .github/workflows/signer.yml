@@ -1,0 +1,94 @@
+name: Version à installer
+
+# Se lance quand version-a-signer.txt change sur `neuf`. La signature et la mise à disposition
+# attendent l'approbation du propriétaire (environnement protégé).
+on:
+  push:
+    branches: [neuf]
+    paths: ['version-a-signer.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signer
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Vérifications, tests, assemblage
+        run: gradle --console=plain :cerveau:verifier :prise:test :appli:testDebugUnitTest :appli:lintDebug :appli:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: non-signee
+          path: appli/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  signer:
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: non-signee
+          path: paquet
+
+      - name: Signature (clé propre à cette appli, créée une seule fois)
+        env:
+          SECRET: ${{ secrets.NESTOR_SIGNATURE }}
+        run: |
+          set -euo pipefail
+          [ -n "$SECRET" ] || { echo "::error::secret de signature absent"; exit 1; }
+          umask 077
+          K="$RUNNER_TEMP/cle.p12"
+          if [ ! -f signature/cle.p12.enc ]; then
+            keytool -genkeypair -storetype PKCS12 -keystore "$K" -alias assistant -keyalg RSA -keysize 4096 \
+              -validity 18250 -dname "CN=Assistant" -storepass:env SECRET -keypass:env SECRET
+            mkdir -p signature
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$K" -out signature/cle.p12.enc -pass env:SECRET
+            # La clé doit être à l'abri avant qu'une version signée avec elle existe.
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in signature/cle.p12.enc -pass env:SECRET | cmp - "$K"
+            git config user.name actions
+            git config user.email actions@users.noreply.github.com
+            git add signature/cle.p12.enc
+            git commit -qm "Clé de signature, chiffrée"
+            git pull -q --rebase origin neuf
+            git push -q origin HEAD:neuf
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in signature/cle.p12.enc -out "$K" -pass env:SECRET
+          fi
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/zipalign" -p -f 4 paquet/*.apk assistant-aligne.apk
+          "$B/apksigner" sign --ks "$K" --ks-key-alias assistant --ks-pass env:SECRET --out assistant.apk assistant-aligne.apk
+          "$B/apksigner" verify --print-certs assistant.apk
+          rm -f "$K"
+
+      - name: Mise à disposition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view neuf >/dev/null 2>&1 || gh release create neuf --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Assistant, version d'essai" --notes "Télécharge assistant.apk et installe-le."
+          gh release upload neuf assistant.apk --clobber

@@ -20,7 +20,7 @@ le temps est toujours un paramètre.
 | `Flux.kt` | Les trois flux de l'écran : à trancher, avance, remarque |
 | `Coeur.kt` | Seul point d'entrée qui écrit ; sûr pour des appels simultanés |
 
-Vérifier : `./outils/verifier.sh` (compile, puis lance les vérifications ; code de sortie 1 au moindre échec).
+Vérifier : `gradle :cerveau:verifier` (code de sortie 1 au moindre échec).
 
 ## À savoir
 
@@ -48,7 +48,7 @@ Vérifier : `./outils/verifier.sh` (compile, puis lance les vérifications ; cod
 ## Ce que valent les constats
 
 Mesuré sur des personnes simulées : trois mois, environ 3 à 4 choses datées par jour, des jours « avec » et « sans »,
-lecture chaque matin à partir du quinzième jour (300 personnes par cas ; `test/VerifSim.kt` refait, à 40 personnes,
+lecture chaque matin à partir du quinzième jour (300 personnes par cas ; `verifications/VerifSim.kt` refait, à 40 personnes,
 les faux constats et l'effet du matin).
 
 | | rythme | évitement | aisance |

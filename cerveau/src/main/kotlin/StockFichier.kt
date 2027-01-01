@@ -19,7 +19,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-private val MAGIE = "NSTR".toByteArray()
+private val MAGIE = "CERV".toByteArray()
 private const val VERSION: Byte = 1
 private const val IV = 12
 private const val TAG = 16

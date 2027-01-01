@@ -28,7 +28,15 @@ private fun BroadcastReceiver.enFond(contexte: Context, travail: suspend Appli.(
 class RecepteurAlarme : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarme = intent.data?.lastPathSegment?.toLongOrNull() ?: return
-        enFond(context) { rappels.sonner(alarme) }
+        enFond(context) {
+            try {
+                rappels.sonner(alarme)
+            } catch (e: Exception) {
+                // Un rappel dû ne se tait jamais, même si les données sont illisibles.
+                rappels.prevenirPanne()
+                throw e
+            }
+        }
     }
 }
 
