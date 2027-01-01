@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
     val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
-    val rappels by lazy { ServiceRappels(this, { cerveau }) { observation.rappels(it) } }
+    val rappels by lazy { ServiceRappels(this, { observation.rappels(it) }) { cerveau } }
     val observation by lazy { ConnecteurObservation(this, { cerveau }) }
     val agenda by lazy { ConnecteurAgenda(this, { cerveau }) }
     val horloge by lazy { ConnecteurHorloge(this, { cerveau }) }

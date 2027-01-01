@@ -12,9 +12,9 @@ import kotlinx.coroutines.withContext
 /** Le connecteur des rappels : lit le cerveau, tient les alarmes et les notifications. */
 class ServiceRappels(
     private val contexte: Context,
-    private val cerveau: () -> Cerveau,
     /** D'autres rappels que ceux des choses (les colis). */
     private val autres: suspend (Long) -> List<Rappel> = { emptyList() },
+    private val cerveau: () -> Cerveau,
 ) {
     private val notifications = Notifications(contexte)
     private val registre by lazy { RegistreAndroid(contexte) }

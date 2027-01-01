@@ -503,8 +503,8 @@ class CapturesTest {
     }
 
     @Test
-    fun accueilAlerte() = ecran(
-        "accueil-alerte-police13", avecMessages.copy(flux = Flux(), alerteSource = "Je n'ai plus accès aux SMS."), 1.3f,
+    fun accueilSourceMuette() = ecran(
+        "accueil-source-police13", avecMessages.copy(flux = Flux(), alerteSource = "Je n'ai plus accès aux SMS."), 1.3f,
     )
 }
 

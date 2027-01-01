@@ -97,6 +97,7 @@ class EcouteurNotifications : NotificationListenerService() {
             private set
 
         /** Un seul à la fois, dans l'ordre d'arrivée. */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         private val file = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     }
 }
