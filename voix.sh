@@ -1,11 +1,31 @@
-set -x
-git clone -q --depth 1 https://github.com/gradium-ai/xn-ptts /tmp/xn 2>&1 | tail -2
-cat /tmp/xn/README.md | head -260
-ls /tmp/xn /tmp/xn/*/ | head -80; head -20 /tmp/xn/LICENSE*
-for r in phonon-40m-fr phonon-40m-multilingual; do curl -sL https://huggingface.co/api/models/gradium/$r | python3 -c "
-import sys,json
-d=json.load(sys.stdin); print(d.get('id'),d.get('sha'),d.get('gated'),d.get('cardData')); print([s['rfilename'] for s in d.get('siblings',[])])"; curl -sL https://huggingface.co/gradium/$r/raw/main/README.md | head -150; done
-pip download -q --no-deps pocket-tts -d /tmp/p; python3 - <<'P'
-import zipfile,glob
-z=zipfile.ZipFile(glob.glob('/tmp/p/*.whl')[0]); print([n for n in z.namelist() if 'config' in n or 'yaml' in n][:60])
+pip install -q pocket-tts soundfile kokoro misaki[fr] --extra-index-url https://download.pytorch.org/whl/cpu > /tmp/pip.txt 2>&1; tail -3 /tmp/pip.txt
+sudo apt-get install -yq ffmpeg espeak-ng > /dev/null 2>&1
+python3 - <<'P'
+import inspect,time,traceback,glob,os
+import numpy as np, soundfile as sf, yaml, pocket_tts
+from pocket_tts import TTSModel
+d=os.path.dirname(pocket_tts.__file__)
+for n in('french','french_24l'): print(n,open(f'{d}/config/{n}.yaml').read()[:900])
+print(inspect.signature(TTSModel.load_model))
+P="Bonsoir, c'est Alma. C'est noté : golf avec Camille, demain à quatorze heures. Tu veux que je te prévienne avant de partir ?"
+def essai(m,voix,nom):
+    try:
+        s=m.get_state_for_audio_prompt(voix); t=time.time(); w=m.generate_audio(s,P).numpy(); t=time.time()-t
+        sf.write(nom+'.wav',w,m.sample_rate); print('OK',nom,round(len(w)/m.sample_rate,1),'s en',round(t,1))
+    except Exception as e: print('KO',nom,type(e).__name__,str(e)[:300])
+H='hf://kyutai/tts-voices/'
+for lg in('french_24l','french'):
+    try: m=TTSModel.load_model(language=lg)
+    except Exception as e: print('KO modele',lg,str(e)[:300]); traceback.print_exc(); continue
+    essai(m,'estelle',f'estelle-{lg}')
+    if lg=='french_24l':
+        for v in('cosette','fantine','eponine','azelma','anna','vera','alba'): essai(m,v,f'{v}-{lg}')
+        essai(m,H+'unmute-prod-website/developpeuse-3.wav','dev-'+lg)
+try:
+    from kokoro import KPipeline
+    p=KPipeline(lang_code='f'); a=np.concatenate([np.asarray(x[2]) for x in p(P,voice='ff_siwis')]); sf.write('siwis-kokoro.wav',a,24000); print('OK siwis')
+except Exception as e: print('KO kokoro',str(e)[:300])
 P
+for f in *.wav; do ffmpeg -v error -y -i "$f" -af loudnorm=I=-18 -ar 44100 -b:a 160k "${f%.wav}.mp3"; rm "$f"; done
+curl -sL https://huggingface.co/kyutai/tts-voices/raw/main/README.md | head -80
+curl -sL https://huggingface.co/api/models/kyutai/pocket-tts | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('gated'),d.get('cardData',{}).get('license'))"
