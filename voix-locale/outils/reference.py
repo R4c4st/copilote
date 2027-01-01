@@ -2,7 +2,7 @@
 import sys, time, resource, os
 import numpy, scipy.io.wavfile, torch
 from pocket_tts import TTSModel
-from pocket_tts.utils.config import CONFIGS_DIR
+torch.backends.mkldnn.enabled = False  # oneDNN plante sur arm64
 
 phrases = open(sys.argv[1], encoding="utf-8").read().split("\n")
 phrases = [p for p in phrases if p]
