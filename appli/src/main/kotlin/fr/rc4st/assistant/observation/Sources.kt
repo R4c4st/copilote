@@ -45,10 +45,14 @@ fun lireNotification(sbn: StatusBarNotification, canal: String, connu: (String) 
         return listOf(NotificationBrute(paquet, canal, qui, texte, at, horodate = false, connu = connu(qui)))
     }
     val groupe = x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
-    val conversation = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: titre
     val moi = x.personne(Notification.EXTRA_MESSAGING_PERSON)
+    fun auteurDe(m: Bundle) = m.personne("sender_person") ?: m.getCharSequence("sender")?.toString()
+    // À deux, la personne d'en face : l'auteur d'un message reçu. Android peut mettre notre propre nom en titre.
+    val conversation = messages.mapNotNull(::auteurDe).lastOrNull { !groupe && it != moi }
+        ?: x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+        ?: titre?.takeIf { it != moi }
     return messages.mapNotNull { m ->
-        val auteur = m.personne("sender_person") ?: m.getCharSequence("sender")?.toString()
+        val auteur = auteurDe(m)
         // Sans auteur : c'est l'utilisateur qui a écrit.
         val envoye = auteur == null || auteur == moi
         val qui = (if (envoye) conversation else auteur) ?: return@mapNotNull null

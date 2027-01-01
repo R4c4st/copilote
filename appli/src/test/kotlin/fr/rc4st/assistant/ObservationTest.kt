@@ -147,8 +147,15 @@ class ObservationTest {
         assertFalse(c.notifications(listOf(n)))
         assertEquals("tu viens ?", c.vue().attentes.single().extrait)
         heure += 60_000
-        c.notifications(listOf(sbn(conversation(null to "oui"))))
+        // Après une réponse, la notification garde le message reçu et ajoute le nôtre.
+        c.notifications(listOf(sbn(conversation("Zoé Exemple" to "tu viens ?", null to "oui"))))
         assertTrue(c.vue().attentes.isEmpty())
+    }
+
+    @Test
+    fun `une reponse seule ne cree personne a notre nom`() {
+        val seule = lireNotification(sbn(conversation(null to "oui")), "WhatsApp")
+        assertTrue(seule.none { it.qui == "Moi" })
     }
 
     @Test
