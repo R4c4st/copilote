@@ -3,5 +3,12 @@
     <application>
         <!-- Seulement dans la version de mise au point : des écrans à données inventées, pour l'émulateur. -->
         <activity android:name=".demo.DemoActivity" android:exported="true" />
+        <!-- Un widget inventé, pour essayer la lecture sans écran. -->
+        <receiver android:name=".demo.WidgetEssai" android:exported="false" android:label="Marées d'essai">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_essai" />
+        </receiver>
     </application>
 </manifest>

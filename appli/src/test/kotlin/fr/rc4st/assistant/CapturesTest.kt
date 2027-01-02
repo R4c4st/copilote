@@ -14,6 +14,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import fr.rc4st.assistant.agenda.EtatAgenda
+import fr.rc4st.assistant.carnet.DE_NESTOR
+import fr.rc4st.assistant.carnet.Note
+import fr.rc4st.assistant.connecteurs.Derniere
+import fr.rc4st.assistant.consultation.LigneConnecteur
+import fr.rc4st.assistant.ui.AjoutAppli
+import fr.rc4st.assistant.ui.Proposee
+import fr.rc4st.assistant.ui.VueImport
 import fr.rc4st.assistant.branchement.CerveauDemo
 import fr.rc4st.assistant.intelligence.Defaire
 import fr.rc4st.assistant.intelligence.ReglageCerveau
@@ -142,6 +149,56 @@ class CapturesTest {
     )
 
     private fun bibliotheque() = Bibliotheque(java.io.File("src/main/assets/icones.bin").readBytes())
+
+    @Test
+    fun accueilReponseAvecIcone() = ecran(
+        "accueil-reponse-icone",
+        plein.copy(
+            voix = VueVoix("Ta partie de golf est à 11 h 30.", ecrit = false),
+            reaction = Reaction(1, Humeur.PARLE, bibliotheque().dessin("Golf")),
+        ),
+    )
+
+    private val connecteurs = listOf(
+        LigneConnecteur("meteo", "Météo", "Le nom d'un lieu et un jour, vers open-meteo.com.", true, Derniere(CerveauDemo.maintenant, true, "")),
+        LigneConnecteur("chercher", "Recherche sur internet", "La question seule, vers Claude.", true),
+        LigneConnecteur("appli_1", "Marées", "Ce que son widget affiche.", false, widget = true),
+    )
+
+    @Test
+    fun reglagesConnecteurs() = ecran("connecteurs", plein.copy(ecran = Ecran.Connecteurs, connecteurs = connecteurs))
+
+    @Test
+    fun ajoutDUneAppli() = ecran(
+        "connecteurs-ajout",
+        plein.copy(ecran = Ecran.Connecteurs, ajout = AjoutAppli(1, "Marées", "Pont-Vert\nPleine mer 14 h 12")),
+    )
+
+    @Test
+    fun carnet() = ecran(
+        "carnet",
+        plein.copy(
+            ecran = Ecran.Carnet,
+            notes = listOf(
+                Note("1", "Camille est ma sœur, elle habite Ville-Neuve.", CerveauDemo.maintenant),
+                Note("2", "Je joue au golf le mardi à Pont-Vert.", CerveauDemo.maintenant, DE_NESTOR),
+            ),
+        ),
+    )
+
+    @Test
+    fun relectureDeLImport() = ecran(
+        "import-relecture",
+        plein.copy(
+            ecran = Ecran.Import,
+            import = VueImport(
+                propositions = listOf(
+                    Proposee("personnes", "Noé, mon voisin, garde le chat quand je pars."),
+                    Proposee("projets", "Repeindre le portail.", "2027-03-02", gardee = false),
+                ),
+            ),
+        ),
+    )
 
     @Test
     fun flux() = ecran("flux", plein.copy(ecran = Ecran.LesFlux))

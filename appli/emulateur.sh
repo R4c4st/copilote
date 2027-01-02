@@ -19,7 +19,15 @@ demo() { # nom état [attente]
 }
 
 adb shell settings put global window_animation_scale 1
-for e in veille ecoute analyse reponse question carte journee reglages parle parle-muet previent dort question-heure cerveau; do demo "$e" "$e"; done
+for e in veille ecoute analyse reponse question carte journee reglages parle parle-muet previent dort question-heure cerveau connecteurs carnet; do demo "$e" "$e"; done
+
+# Lire un widget sans l'afficher : le texte doit revenir, et Alma ne doit pas se lire elle-même.
+adb shell appwidget grantbind --package "$p" --user 0
+adb shell am start -S -W -n "$p/.demo.DemoActivity" --es etat widget >/dev/null
+sleep 15
+lu=$(adb logcat -d -s essai | grep "widget lie=" | tail -1)
+echo "MESURE $lu" | tee -a journal.log
+echo "$lu" | grep -q "lie=true lu=\[.*Pleine mer.*\] refuse=true" || echec "lecture du widget : $lu"
 # Une étoile en train de naître.
 demo note note 7
 demo veille-mouvement veille 20

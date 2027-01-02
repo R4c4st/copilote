@@ -36,7 +36,8 @@ private class VueMuette(contexte: Context) : AppWidgetHostView(contexte) {
     override fun getErrorView(): View = View(context)
 }
 
-class Widgets(contexte: Context) {
+/** [elleMeme] : Alma ne se lit pas ; seul l'essai sur émulateur, dont le widget est le sien, la laisse passer. */
+class Widgets(contexte: Context, private val elleMeme: String = contexte.packageName) {
     private val contexte = contexte.applicationContext
     private val gestionnaire: AppWidgetManager? = this.contexte.getSystemService(AppWidgetManager::class.java)
     private val fil = Handler(Looper.getMainLooper())
@@ -51,7 +52,7 @@ class Widgets(contexte: Context) {
     private fun reservees(): Set<String> {
         val courrier = contexte.packageManager
             .resolveActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)?.activityInfo?.packageName
-        return setOfNotNull(contexte.packageName, Telephony.Sms.getDefaultSmsPackage(contexte), courrier)
+        return setOfNotNull(elleMeme, Telephony.Sms.getDefaultSmsPackage(contexte), courrier)
     }
 
     private fun appli(paquet: String) = runCatching {
