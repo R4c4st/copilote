@@ -17,6 +17,8 @@ private const val RESUME = "msg.resume"
 private const val CLOS = "msg.clos"
 private const val VUE = "personne.vue"
 private const val IMPORTANTE = "personne.importante"
+private const val ATTENTE = "msg.attente"
+private const val PROPOSEE = "personne.proposee"
 private const val COLIS = "colis.maj"
 private const val COLIS_CLOS = "colis.clos"
 private const val OUBLIEE = "obs.oubli"
@@ -52,10 +54,14 @@ data class Attente(
 
 data class Personne(val cle: String, val nom: String, val canal: String, val importante: Boolean)
 
+/** Un proche, pas encore suivi, qui a écrit : à proposer une fois. */
+data class Nouveau(val personne: String, val nom: String, val at: Long)
+
 data class Vue(
     val colis: List<ColisVu> = emptyList(),
     val attentes: List<Attente> = emptyList(),
     val personnes: List<Personne> = emptyList(),
+    val nouveaux: List<Nouveau> = emptyList(),
 )
 
 private fun Evenement.c(cle: String) = contenu?.get(cle)
@@ -76,6 +82,7 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
     private var oublis = 0
     private val smsRecus = ArrayList<Evenement>()
     private val messagesColis = HashSet<String>()
+    private val proposees = HashSet<String>()
 
     init {
         relire()
@@ -90,6 +97,7 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
         oublis = 0
         smsRecus.clear()
         messagesColis.clear()
+        proposees.clear()
         fusion.vider()
         for (e in coeur.extraire(SENSIBILITES, Long.MAX_VALUE)) {
             if (e.type.startsWith("msg.") || e.type.startsWith("personne.") ||
@@ -106,6 +114,7 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
         when (e.type) {
             IMPORTANTE -> if (e.c("oui") == "oui") importantes.add(e.c("p")!!) else importantes.remove(e.c("p"))
             VUE -> vues.add(e.c("p")!!)
+            PROPOSEE -> proposees.add(e.c("p")!!)
             OUBLIEE, TOUT_OUBLIE -> {
                 oublis++
                 // Sans « p » : tout.
@@ -196,7 +205,7 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
             )
         }
         // Le texte et les dates ne sont gardés que pour les personnes cochées.
-        if (p !in importantes) return neuf
+        if (p !in importantes) return attendre(m, p, nom, texte, maintenant) || neuf
         if (jour(m.at) < jour(maintenant) - JOURS_FAITS) return neuf
         if (m.envoye) {
             return ecrire(
@@ -216,6 +225,50 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
             mapOf("p" to p, "nom" to nom, "app" to m.app, "canal" to m.canal, "texte" to extrait.ifEmpty { null }),
             listOf(TOUT, qui(p), "j:${jour(m.at)}"),
         ) || neuf
+    }
+
+    /**
+     * Le premier message d'un proche pas encore suivi : gardé un jour, le temps de proposer de le suivre.
+     * Jamais un groupe ni un numéro sans nom.
+     */
+    private fun attendre(m: Message, p: String, nom: String, texte: String, maintenant: Long): Boolean {
+        if (m.envoye || !m.connu || p in proposees || normaliserNumero(m.qui) != null) return false
+        if (maintenant - m.at >= JOUR) return false
+        ecrire(
+            "geste", null, PROPOSEE, m.at, maintenant, mapOf("p" to p), listOf(TOUT, qui(p)),
+        )
+        return ecrire(
+            "attente", m.ref, ATTENTE, m.at, maintenant,
+            mapOf(
+                "p" to p, "nom" to nom, "app" to m.app, "canal" to m.canal,
+                "texte" to couper(masquer(texte), EXTRAIT_MAX).ifEmpty { null }, "source" to m.source, "ref" to m.ref,
+            ),
+            listOf(TOUT, qui(p), attente(p)),
+        )
+    }
+
+    private fun attente(p: String) = "att:" + sceau("personne", p)
+
+    /** Oui : la personne est suivie et son message paraît. Non : le texte part, et on ne demande plus. */
+    fun repondreNouveau(personne: String, oui: Boolean, maintenant: Long) {
+        val gardes = evts.filter { it.type == ATTENTE && it.c("p") == personne }
+        if (oui) {
+            importante(personne, true, maintenant)
+            for (e in gardes) {
+                ecrire(
+                    e.c("source")!!, e.c("ref"), RECU, e.survenu, maintenant,
+                    mapOf(
+                        "p" to personne, "nom" to e.c("nom"), "app" to e.c("app"), "canal" to e.c("canal"),
+                        "texte" to e.c("texte"),
+                    ),
+                    listOf(TOUT, qui(personne), "j:${jour(e.survenu)}"),
+                )
+            }
+        }
+        if (gardes.isNotEmpty()) {
+            effacer(attente(personne), maintenant)
+            relire()
+        }
     }
 
     private fun memeTexte(a: String, b: String): Boolean {
@@ -303,7 +356,9 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
             val p = it.c("p")!!
             Personne(p, it.c("nom")!!, it.c("canal")!!, p in importantes)
         }.distinctBy { it.cle }.sortedWith(compareBy<Personne> { !it.importante }.thenBy { simplifier(it.nom) })
-        return Vue(colisOuverts(maintenant), attentes, personnes)
+        val nouveaux = evts.filter { it.type == ATTENTE && maintenant - it.survenu < JOUR && it.c("p") !in importantes }
+            .map { Nouveau(it.c("p")!!, it.c("nom")!!, it.survenu) }.sortedByDescending { it.at }
+        return Vue(colisOuverts(maintenant), attentes, personnes, nouveaux)
     }
 
     fun importante(personne: String, oui: Boolean, maintenant: Long) {
@@ -365,7 +420,9 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
         val muets = evts.filter { it.type == COLIS }.groupBy { it.c("id")!! }
             .filterValues { l -> l.all { maintenant - it.survenu >= JOURS_SANS_NOUVELLE * JOUR } }.keys
         val colis = (clos + muets).toSet()
-        if (vieux.isEmpty() && faits.isEmpty() && colis.isEmpty()) return false
+        // Proposé et resté sans réponse un jour : le texte part.
+        val attentes = evts.filter { it.type == ATTENTE && maintenant - it.survenu >= JOUR }.map { attente(it.c("p")!!) }.toSet()
+        if (vieux.isEmpty() && faits.isEmpty() && colis.isEmpty() && attentes.isEmpty()) return false
 
         // Le dernier « qui, quand » de chaque conversation, avant d'effacer le texte.
         evts.filter { e -> e.type == RECU && e.entites.any { it in vieux } }
@@ -380,7 +437,7 @@ class Carnet(private val coeur: Coeur, private val zone: ZoneId) {
                     )
                 }
             }
-        (vieux + faits + colis).filter(::presente).forEach { marque ->
+        (vieux + faits + colis + attentes).filter(::presente).forEach { marque ->
             effacer(marque, maintenant)
         }
         relire()

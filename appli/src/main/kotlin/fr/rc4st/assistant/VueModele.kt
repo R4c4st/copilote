@@ -1,5 +1,6 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.carnet.Relecture
 import fr.rc4st.assistant.intelligence.demandeAOuvrir
 import fr.rc4st.assistant.modeles.PAS_REGARDE
 import fr.rc4st.assistant.modeles.Page
@@ -579,9 +580,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val vue = observation.vue()
         val reglage = observation.reglage(avecApplis = etat.ecran == Ecran.Observation)
         val alerte = observation.alerte(reglage)
+        val nombreNotes = if (etat.ecran == Ecran.Reglages) appli.notes.toutes().size else etat.nombreNotes
         changer {
             it.copy(
-                vue = vue, observation = reglage, alerteSource = alerte,
+                vue = vue, observation = reglage, alerteSource = alerte, nombreNotes = nombreNotes,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 cerveau = ia.reglage(),
                 maintenant = maintenant, zone = ZoneId.systemDefault(),
@@ -1373,6 +1375,17 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         changer { it.copy(ecran = Ecran.Connecteurs, panneau = null, proposes = null, ajout = null, refusAjout = null) }
     }
 
+    fun repondreNouveau(personne: String, oui: Boolean) = agir {
+        appli.observation.repondreNouveau(personne, oui)
+        apresEcriture()
+    }
+
+    fun lireAgendaNouveau(oui: Boolean) = agir {
+        appli.agenda.adopter(etat.agenda.nouveaux.map { it.id }.toSet(), oui)
+        lire()
+        appli.rappels.replanifier()
+    }
+
     fun essayerRecherche() {
         if (etat.essaiRecherche == EN_RECHERCHE) return
         changer { it.copy(essaiRecherche = EN_RECHERCHE) }
@@ -1435,12 +1448,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         agir {
             geste()
             val notes = appli.notes.toutes()
-            changer { it.copy(notes = notes, oubliCarnet = false) }
+            changer { it.copy(notes = notes, nombreNotes = notes.size, oubliCarnet = false) }
         }
     }
 
     fun ouvrirCarnet() {
-        changer { it.copy(ecran = Ecran.Carnet, panneau = null, oubliCarnet = false) }
+        changer { it.copy(ecran = Ecran.Carnet, panneau = null, oubliCarnet = false, bilanImport = appli.importNestor.bilan) }
         carnet()
     }
 
@@ -1452,7 +1465,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun demanderOubliCarnet(ouvert: Boolean) = changer { it.copy(oubliCarnet = ouvert) }
 
-    fun effacerCarnet() = carnet { appli.notes.toutEffacer() }
+    fun effacerCarnet() = carnet {
+        appli.notes.toutEffacer()
+        changer { it.copy(bilanImport = null) }
+    }
 
     // La mémoire de Nestor, en lecture seule
 
@@ -1462,9 +1478,65 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     private fun importer(change: (VueImport) -> VueImport) = changer { it.copy(import = change(it.import)) }
 
+    /** La relecture s'écrit à chaque geste : un retour ou un arrêt de l'appli ne la perd pas. */
+    private fun garderBrouillon() {
+        val i = etat.import
+        runCatching { appli.brouillonImport.ecrire(Relecture(aImporter.toList(), i.propositions, i.texte)) }
+            .onFailure { e ->
+                Log.e("import", e.javaClass.simpleName)
+                importer { it.copy(message = "Je n'arrive pas à mettre le brouillon à l'abri.") }
+            }
+    }
+
     fun ouvrirImport() {
+        // Un envoi en cours garde ce qu'il a.
+        if (etat.import.travaille) return changer { it.copy(ecran = Ecran.Import) }
+        val garde = appli.brouillonImport.lire()
         aImporter.clear()
-        changer { it.copy(ecran = Ecran.Import, import = VueImport()) }
+        aImporter += garde?.lignes.orEmpty()
+        val propositions = garde?.propositions.orEmpty()
+        val cout = if (aImporter.isEmpty()) 0L else ia.coutImport(demandesImport(aImporter.toList(), LocalDate.now().toString()))
+        changer {
+            it.copy(
+                ecran = Ecran.Import,
+                import = VueImport(
+                    lignes = aImporter.size, cout = cout, propositions = propositions,
+                    reprise = propositions.isNotEmpty(), texte = garde?.texte.orEmpty(),
+                ),
+            )
+        }
+    }
+
+    fun continuerImport() = importer { it.copy(reprise = false) }
+
+    fun recommencerImport() {
+        aImporter.clear()
+        appli.brouillonImport.effacer()
+        importer { VueImport() }
+    }
+
+    fun saisirImport(texte: String) {
+        importer { it.copy(texte = texte) }
+        garderBrouillon()
+    }
+
+    /** [groupe] nul : tout. */
+    fun cocherImport(groupe: String?, oui: Boolean) {
+        importer { i ->
+            i.copy(propositions = i.propositions.map { if (groupe == null || it.groupe == groupe) it.copy(gardee = oui) else it })
+        }
+        garderBrouillon()
+    }
+
+    fun finirImportPlusTard() {
+        importer { it.copy(quitter = false) }
+        changer { it.copy(ecran = Ecran.Carnet) }
+        ouvrirCarnet()
+    }
+
+    fun abandonnerImport() {
+        recommencerImport()
+        ouvrirCarnet()
     }
 
     /** Les secrets restent, comme ce qui est déjà dans l'agenda ou les choses d'Alma. */
@@ -1482,6 +1554,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 message = if (neuves.isEmpty()) "Rien à reprendre là-dedans." else "${neuves.size} lignes ajoutées.",
             )
         }
+        garderBrouillon()
     }
 
     private fun source(lire: suspend () -> List<String>?, refus: String) {
@@ -1539,7 +1612,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun fichierTexte(adresse: Uri) = source({ lireFichier(adresse).lines() }, "Je n'arrive pas à lire ce fichier.")
 
-    fun ajouterTexte(texte: String) = source({ texte.lines() }, "")
+    fun ajouterTexte(texte: String) {
+        importer { it.copy(texte = "") }
+        source({ texte.lines() }, "")
+    }
 
     fun condenser() {
         if (etat.import.travaille || aImporter.isEmpty()) return
@@ -1553,53 +1629,65 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                         .sortedBy { n -> GROUPES.indexOf(n.groupe) }.map { n -> Proposee(n.groupe, n.texte, n.date) },
                 )
             }
+            garderBrouillon()
             changer { it.copy(cerveau = ia.reglage()) }
         }
     }
 
-    fun retoucher(rang: Int, proposee: Proposee?) = importer {
-        val liste = it.propositions.toMutableList()
-        if (rang in liste.indices) {
-            if (proposee == null) liste.removeAt(rang) else liste[rang] = proposee
+    fun retoucher(rang: Int, proposee: Proposee?) {
+        importer {
+            val liste = it.propositions.toMutableList()
+            if (rang in liste.indices) {
+                if (proposee == null) liste.removeAt(rang) else liste[rang] = proposee
+            }
+            it.copy(propositions = liste)
         }
-        it.copy(propositions = liste)
+        garderBrouillon()
     }
-
-    private val datees get() = appli.getSharedPreferences("nestor", Context.MODE_PRIVATE)
 
     /** Rien n'entre avant ce geste. Ce qui porte une date à venir devient un rappel ordinaire. */
     fun garderImport() {
-        val gardees = etat.import.propositions.filter { it.gardee && it.texte.isNotBlank() }
-        if (etat.import.travaille || gardees.isEmpty()) return
-        importer { it.copy(travaille = true) }
+        val propositions = etat.import.propositions
+        if (etat.import.travaille || propositions.none { it.gardee && it.texte.isNotBlank() }) return
+        importer { it.copy(travaille = true, quitter = false, message = null) }
         agir {
-            val crees = mutableListOf<String>()
-            var refusees = 0
-            for (p in gardees) {
-                val jour = runCatching { LocalDate.parse(p.date) }.getOrNull()?.takeIf { !it.isBefore(LocalDate.now()) }
-                if (jour != null) {
-                    val quand = jour.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    crees += appli.cerveau.noter(p.texte.trim(), quand)
-                } else if (!appli.notes.retenir(masquer(p.texte.trim()), DE_NESTOR)) {
-                    refusees++
+            try {
+                val bilan = appli.importNestor.garder(propositions)
+                if (bilan.restent.isEmpty()) {
+                    aImporter.clear()
+                    appli.brouillonImport.effacer()
+                    changer { it.copy(ecran = Ecran.Carnet, import = VueImport(), bilanImport = bilan.phrase) }
+                } else {
+                    importer {
+                        it.copy(
+                            propositions = bilan.restent,
+                            message = "${bilan.phrase} ${bilan.restent.size} n'ont pas pu être écrites : réessaie.",
+                        )
+                    }
+                    garderBrouillon()
                 }
+                apresEcriture()
+                val notes = appli.notes.toutes()
+                changer { it.copy(notes = notes, nombreNotes = notes.size) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("import", e.javaClass.simpleName)
+                importer { it.copy(message = "Je n'ai pas pu les garder (${e.javaClass.simpleName}). Rien n'est perdu.") }
+            } finally {
+                importer { it.copy(travaille = false) }
             }
-            datees.edit().putStringSet("choses", datees.getStringSet("choses", emptySet()).orEmpty() + crees).apply()
-            aImporter.clear()
-            apresEcriture()
-            val notes = appli.notes.toutes()
-            changer { it.copy(ecran = Ecran.Carnet, notes = notes, import = VueImport()) }
-            if (refusees > 0) changer { it.copy(bandeau = Bandeau("$refusees notes laissées : carnet plein ou déjà là.")) }
         }
     }
 
     fun retirerNestor() = carnet {
         appli.notes.toutEffacer(DE_NESTOR)
-        for (id in datees.getStringSet("choses", emptySet()).orEmpty()) {
+        for (id in appli.importNestor.datees) {
             runCatching { appli.cerveau.oublier(id) }
             appli.rappels.retirer(id)
         }
-        datees.edit().clear().apply()
+        appli.importNestor.oublier()
+        changer { it.copy(bilanImport = null) }
         apresEcriture()
     }
 

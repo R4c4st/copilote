@@ -82,6 +82,22 @@ class ObservationTest {
         )
     }
 
+    @Test
+    fun `le résumé dit ce qui est branché, et un proche qui écrit est proposé`() = runBlocking {
+        val c = connecteur()
+        assertEquals("Rien n'est branché", c.reglage(avecApplis = false).resume)
+        c.activerSms(true)
+        assertEquals("SMS · rien reçu encore", c.reglage(avecApplis = false).resume)
+        heure += 1_000
+        telephone.messages += SmsBrut(1, "06 39 98 00 01", "tu viens samedi ?", false, heure, "Zoé Exemple")
+        c.lireSms()
+        assertTrue(c.reglage(avecApplis = false).resume.startsWith("SMS · dernier reçu à 12 h 00"))
+        val nouveau = c.vue().nouveaux.single()
+        c.repondreNouveau(nouveau.personne, true)
+        assertEquals("tu viens samedi ?", c.vue().attentes.single().extrait)
+        assertTrue(c.vue().nouveaux.isEmpty())
+    }
+
     private fun prete(): ConnecteurObservation {
         val c = connecteur()
         c.activerNotifications(true)

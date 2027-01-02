@@ -53,12 +53,15 @@ class AgendaAndroid(
 
     override fun agendas(): List<AgendaDuTelephone> = lignes(
         Calendars.CONTENT_URI,
-        arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.CALENDAR_ACCESS_LEVEL),
+        arrayOf(
+            Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.CALENDAR_ACCESS_LEVEL,
+            Calendars.ACCOUNT_TYPE,
+        ),
         null, null,
     ) {
         AgendaDuTelephone(
             it.getString(0), it.getString(1).orEmpty(), it.getString(2).orEmpty(),
-            it.getInt(3) >= Calendars.CAL_ACCESS_CONTRIBUTOR,
+            it.getInt(3) >= Calendars.CAL_ACCESS_CONTRIBUTOR, it.getString(4).orEmpty(),
         )
     }
 
@@ -117,6 +120,10 @@ class AgendaAndroid(
     /** Les occurrences des agendas [choisis] entre deux instants, récurrences comprises. */
     fun occurrences(de: Long, a: Long, choisis: Set<String>): List<Occurrence> =
         occurrences(de, a) { it in choisis }.map { it.first }
+
+    /** Le nombre de rendez-vous à venir de chaque agenda. */
+    fun occurrencesParAgenda(de: Long, a: Long, choisis: Set<String>): Map<String, Int> =
+        occurrences(de, a) { it in choisis }.groupingBy { it.second }.eachCount()
 
     private fun occurrences(de: Long, a: Long, choisi: (String) -> Boolean): List<Pair<Occurrence, String>> {
         val adresse = Instances.CONTENT_URI.buildUpon().also {

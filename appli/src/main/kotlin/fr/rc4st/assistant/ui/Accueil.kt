@@ -157,6 +157,13 @@ fun Accueil(
         ) {
             val ecoute = etat.ecoute
             etat.voix?.takeIf { it.ecrit && ecoute == null }?.let { Paroles(it) }
+            etat.vue.nouveaux.firstOrNull()?.takeIf { ecoute == null && !carte && !etat.occupe }?.let { n ->
+                Text("${n.nom} t'a écrit. Je garde un œil sur ses messages ?", style = style(16), textAlign = TextAlign.Center)
+                Row {
+                    BoutonTexte("Non", couleur = LocalTeintes.current.discret) { gestes.repondreNouveau(n.personne, false) }
+                    BoutonTexte("Oui", couleur = LocalTeintes.current.accent) { gestes.repondreNouveau(n.personne, true) }
+                }
+            }
             etat.page?.takeIf { ecoute == null && !etat.occupe }?.let {
                 BoutonTexte("Voir sur ${it.site}", couleur = LocalTeintes.current.accent, action = gestes::montrerPage)
             }
@@ -197,6 +204,9 @@ private fun EnHaut(etat: EtatUi, gestes: Gestes, modifier: Modifier) {
             BoutonTexte("Notifications coupées : autoriser", couleur = t.accent, marge = 0.dp, action = gestes::reglagesNotifications)
         }
         LigneSauvegarde(etat, gestes)
+        if (etat.agenda.nouveaux.isNotEmpty()) {
+            BoutonTexte("Un nouvel agenda est là. Voir", couleur = t.accent, marge = 0.dp, action = gestes::ouvrirReglages)
+        }
         etat.alerteSource?.let {
             BoutonTexte("$it Voir", couleur = t.accent, marge = 0.dp, action = gestes::ouvrirObservation)
         }

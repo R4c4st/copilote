@@ -54,7 +54,10 @@ import fr.rc4st.assistant.prise.Chose
 import fr.rc4st.assistant.prise.GesteMaison
 import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.ui.ChoixDate
+import fr.rc4st.assistant.agenda.OUTLOOK
+import fr.rc4st.assistant.agenda.cheminsRendezVous
 import fr.rc4st.assistant.ui.Ecran
+import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.Racine
@@ -73,6 +76,16 @@ fun protege(ecran: Ecran, verrou: Boolean, captures: Boolean, saisieCle: Boolean
     val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire ||
         ecran == Ecran.Cerveau && saisieCle
     return secret || verrou && !captures && ecran != Ecran.Connecteurs && ecran != Ecran.Carnet
+}
+
+/** Le retour depuis l'import : avec des notes relues, il demande quoi en faire. */
+fun retourImport(etat: EtatUi): EtatUi {
+    val i = etat.import
+    return when {
+        i.quitter -> etat.copy(import = i.copy(quitter = false))
+        i.propositions.isNotEmpty() && !i.reprise && !i.travaille -> etat.copy(import = i.copy(quitter = true))
+        else -> etat.copy(ecran = Ecran.Carnet)
+    }
 }
 
 /** Au-delà de ce temps hors de l'écran, on reverrouille. */
@@ -296,6 +309,26 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun essayerRecherche() = modele.essayerRecherche()
 
+    override fun continuerImport() = modele.continuerImport()
+
+    override fun recommencerImport() = modele.recommencerImport()
+
+    override fun cocherImport(groupe: String?, oui: Boolean) = modele.cocherImport(groupe, oui)
+
+    override fun saisirImport(texte: String) = modele.saisirImport(texte)
+
+    override fun finirImportPlusTard() = modele.finirImportPlusTard()
+
+    override fun abandonnerImport() = modele.abandonnerImport()
+
+    override fun repondreNouveau(personne: String, oui: Boolean) = modele.repondreNouveau(personne, oui)
+
+    override fun lireAgendaNouveau(oui: Boolean) = modele.lireAgendaNouveau(oui)
+
+    override fun ouvrirOutlook() {
+        packageManager.getLaunchIntentForPackage(OUTLOOK)?.let { runCatching { startActivity(it) } }
+    }
+
     override fun interrompre() = modele.interrompre()
 
     override fun confirmerRetenues() = modele.confirmerRetenues(::demanderNotifications)
@@ -511,7 +544,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
             ecran == Ecran.Nouveautes -> it.copy(ecran = Ecran.Accueil)
             ecran == Ecran.Connecteurs || ecran == Ecran.Carnet -> it.copy(ecran = Ecran.Reglages)
-            ecran == Ecran.Import -> it.copy(ecran = Ecran.Carnet, import = VueImport())
+            ecran == Ecran.Import -> retourImport(it)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             ecran == Ecran.Reglages || ecran == Ecran.Maison -> it.copy(ecran = Ecran.LesFlux)
             else -> it.copy(ecran = Ecran.Accueil)
@@ -637,14 +670,14 @@ class MainActivity : ComponentActivity(), Gestes {
         )
     }
 
+    /** L'appli qui sait montrer ce rendez-vous ; sinon la journée ; sinon son détail ici. Jamais rien de muet. */
     override fun ouvrirRendezVous(rdv: RendezVous) {
-        val adresse = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, rdv.entree.toLong())
-        runCatching {
-            startActivity(
-                Intent(Intent.ACTION_VIEW).setData(adresse)
-                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, rdv.debut)
-                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, rdv.fin),
-            )
+        lifecycleScope.launch {
+            val type = appli.agenda.typeDuCompte(rdv.entree)
+            val ouvert = cheminsRendezVous(rdv, type).any { intention ->
+                intention.resolveActivity(packageManager) != null && runCatching { startActivity(intention) }.isSuccess
+            }
+            if (!ouvert) modele.changer { it.copy(panneau = Panneau.Rdv(rdv)) }
         }
     }
 

@@ -1,5 +1,10 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.executeurs.RendezVous
+import fr.rc4st.assistant.agenda.cheminsRendezVous
+import fr.rc4st.assistant.agenda.OUTLOOK
+import fr.rc4st.assistant.agenda.AGENDA_SAMSUNG
+import fr.rc4st.assistant.agenda.AGENDA_GOOGLE
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -71,6 +76,32 @@ class AgendaAndroidTest {
     }
 
     private suspend fun questions() = cerveau.flux(heure).aTrancher
+
+    @Test
+    fun `tous les agendas sont listés, et un nouveau est proposé une fois`() = runBlocking {
+        val c = connecteur()
+        c.brancher(perso, setOf(perso))
+        assertTrue(c.etat().nouveaux.isEmpty())
+        val travail = faux.agenda("Travail", type = "com.google")
+        val etat = c.etat()
+        assertEquals(listOf("Perso", "Travail"), etat.tous.map { it.nom }.sorted())
+        assertEquals(listOf(travail), etat.nouveaux.map { it.id })
+        c.adopter(setOf(travail), true)
+        assertTrue(travail in c.etat().lus && c.etat().nouveaux.isEmpty())
+    }
+
+    @Test
+    fun `un rendez-vous ne s'ouvre dans Outlook que s'il est d'un compte Outlook`() {
+        val rdv = RendezVous("12", "Réunion", visite, visite + 3_600_000, false)
+        val google = cheminsRendezVous(rdv, "com.google").map { it.`package` }
+        assertFalse(OUTLOOK in google)
+        assertEquals(AGENDA_GOOGLE, google.first())
+        assertEquals(AGENDA_SAMSUNG, cheminsRendezVous(rdv, "").first().`package`)
+        val outlook = cheminsRendezVous(rdv, "com.microsoft.office.outlook.USER_ACCOUNT")
+        assertTrue(outlook.all { it.`package` == OUTLOOK })
+        // Le dernier chemin montre la journée.
+        assertEquals("content://com.android.calendar/time/$visite", outlook.last().data.toString())
+    }
 
     @Test
     fun `une entrée de 30 minutes, marquée, sans aucun rappel`() = runBlocking {

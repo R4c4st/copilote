@@ -58,7 +58,7 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                         BoutonTexte("Régler les connecteurs", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirConnecteurs)
                     }
                 }
-                groupe("carnet", "Ce qu'Alma retient", "Ses notes") {
+                groupe("carnet", "Ce qu'Alma retient", etat.nombreNotes?.let(::nombreDeNotes) ?: "Ses notes") {
                     Carte {
                         Discret("Ce qu'elle note d'elle-même pour plus tard. Tu peux tout lire, corriger et effacer.")
                         BoutonTexte("Ouvrir le carnet", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirCarnet)
@@ -66,12 +66,12 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                 }
                 groupe(
                     "agenda", "Agenda", if (etat.agenda.actif) "Branché" else "Débranché",
-                    etat.agendaRefuse || etat.debranchement,
+                    etat.agendaRefuse || etat.debranchement || etat.agenda.nouveaux.isNotEmpty(),
                 ) { CarteAgenda(etat, gestes) }
                 groupe("maison", "Maison", if (etat.maison.branchee) "Branchée" else "Pas branchée") {
                     CarteMaison(etat, gestes)
                 }
-                groupe("messages", "Messages et colis", null) { CarteObservation(etat, gestes) }
+                groupe("messages", "Messages et colis", etat.observation.resume) { CarteObservation(etat, gestes) }
                 val s = etat.sauvegarde
                 groupe(
                     "sauvegarde", "Sauvegarde", if (s.configuree) "Configurée" else "Pas configurée",

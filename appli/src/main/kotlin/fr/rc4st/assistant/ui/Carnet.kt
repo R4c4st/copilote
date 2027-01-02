@@ -14,9 +14,17 @@ import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.carnet.DE_NESTOR
 import fr.rc4st.assistant.carnet.Note
 
+fun nombreDeNotes(n: Int) = when (n) {
+    0 -> "Aucune note"
+    1 -> "1 note"
+    else -> "$n notes"
+}
+
 @Composable
 fun EcranCarnet(etat: EtatUi, gestes: Gestes) {
     Page("Réglages", "Ce qu'Alma retient", gestes) {
+        etat.bilanImport?.let { Carte { Text(it, style = style(16)) } }
+        if (etat.notes.isNotEmpty()) Discret(nombreDeNotes(etat.notes.size))
         Bouton("Faire venir la mémoire de Nestor", Modifier.fillMaxWidth(), action = gestes::ouvrirImport)
         if (etat.notes.any { it.origine == DE_NESTOR }) {
             BoutonTexte("Retirer ce qui vient de Nestor", marge = 0.dp, action = gestes::retirerNestor)
@@ -44,6 +52,7 @@ private fun UneNote(note: Note, gestes: Gestes) {
         val saisie = texte
         if (saisie == null) {
             Text(note.texte, style = style(15))
+            if (note.origine == DE_NESTOR) Discret("vient de Nestor", taille = 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoutonTexte("Corriger", marge = 0.dp) { texte = note.texte }
                 BoutonTexte("Effacer") { gestes.effacerNote(note.id) }

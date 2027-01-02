@@ -56,6 +56,8 @@ import fr.rc4st.assistant.modeles.claude.configurationClaude
 import fr.rc4st.assistant.modeles.claude.fournisseursClaude
 import fr.rc4st.assistant.modeles.claude.lireCle
 import fr.rc4st.assistant.modeles.contexte
+import fr.rc4st.assistant.modeles.sansTelephone
+import fr.rc4st.assistant.modeles.titreCourt
 import fr.rc4st.assistant.observation.masquer
 import fr.rc4st.assistant.prise.Cerveau
 import java.time.Instant
@@ -110,6 +112,8 @@ class ConnecteurIntelligence(
     private val fuseau: () -> ZoneId = ZoneId::systemDefault,
     private val consultations: Consultations? = null,
     private val notes: Notes? = null,
+    /** Les messages sont-ils lus par le téléphone ? Un mot dans le contexte, jamais un nom ni un contenu. */
+    private val messages: (() -> Boolean)? = null,
 ) {
     private val preferences = contexte.getSharedPreferences("cerveau", Context.MODE_PRIVATE)
     val memoire = Memoire(debutDuJour = {
@@ -273,7 +277,7 @@ class ConnecteurIntelligence(
         val titresCaches = cachees.map { it.titre.lowercase() }.toSet()
         val rdv = rendezVous(maintenant)
             .filter { !it.titre.startsWith("Répondre à ") && it.titre.lowercase() !in titresCaches }
-            .map { RendezVousVu(masquer(it.titre), it.debut, it.journee, if (accorde) masquer(it.lieu) else "") }
+            .map { RendezVousVu(masquer(titreCourt(it.titre)), it.debut, it.journee, if (accorde) masquer(sansTelephone(it.lieu)) else "") }
         val c: Contexte = contexte(
             montrees.map { it.copy(titre = masquer(it.titre)) }, rdv, maintenant, fuseau(), attente,
             if (accorde) consultations?.ville.orEmpty() else "",
@@ -293,7 +297,15 @@ class ConnecteurIntelligence(
         )
     }
 
-    private fun moyens(): String {
+    private fun moyens(): String = listOf(connecteursAbsents(), etatMessages()).filter { it.isNotEmpty() }.joinToString("\n")
+
+    private fun etatMessages(): String = when (messages?.invoke()) {
+        null -> ""
+        true -> "Messages : branchés."
+        false -> "Messages : pas branchés (Réglages › Messages et colis)."
+    }
+
+    private fun connecteursAbsents(): String {
         if (!accorde) {
             return "Aucun connecteur : elle n'a pas encore donné son accord. Il se donne dans Réglages › Cerveau, « D'accord »."
         }

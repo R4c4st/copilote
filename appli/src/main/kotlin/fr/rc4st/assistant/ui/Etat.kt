@@ -171,6 +171,9 @@ sealed interface Panneau {
         val tue: Boolean = false,
     ) : Panneau
 
+    /** Le détail complet d'un rendez-vous qu'aucune appli ne sait montrer. */
+    data class Rdv(val rdv: RendezVous) : Panneau
+
     data class UneChose(val chose: Chose, val report: Boolean = false, val confirmerOubli: Boolean = false) : Panneau
 }
 
@@ -257,6 +260,10 @@ data class EtatUi(
     val captures: Boolean = false,
     val estelle: VueEstelle = VueEstelle(),
     val connecteurs: List<LigneConnecteur> = emptyList(),
+    /** Ce que le dernier import a fait entrer. */
+    val bilanImport: String? = null,
+    /** Nul tant qu'on ne l'a pas compté. */
+    val nombreNotes: Int? = null,
     /** Ce qu'a donné « Essayer » la recherche. */
     val essaiRecherche: String? = null,
     /** Le lieu habituel, quand la personne le donne. */
@@ -276,6 +283,12 @@ data class Proposee(val groupe: String, val texte: String, val date: String = ""
 
 /** L'import, des sources à la relecture. Les textes lus ne sont pas dans l'état de l'écran. */
 data class VueImport(
+    /** Un brouillon retrouvé : continuer ou recommencer. */
+    val reprise: Boolean = false,
+    /** Le retour demande quoi faire. */
+    val quitter: Boolean = false,
+    /** Le texte en train d'être tapé. */
+    val texte: String = "",
     /** Le nombre de lignes rassemblées. */
     val lignes: Int = 0,
     /** Ce que l'envoi peut coûter au plus, en micro-dollars. */
@@ -325,6 +338,15 @@ interface Gestes {
     fun ouvrirConnecteurs() {}
     fun basculerConnecteur(nom: String) {}
     fun essayerRecherche() {}
+    fun continuerImport() {}
+    fun recommencerImport() {}
+    fun cocherImport(groupe: String?, oui: Boolean) {}
+    fun saisirImport(texte: String) {}
+    fun finirImportPlusTard() {}
+    fun abandonnerImport() {}
+    fun repondreNouveau(personne: String, oui: Boolean) {}
+    fun lireAgendaNouveau(oui: Boolean) {}
+    fun ouvrirOutlook() {}
     fun changerVille(ville: String) {}
     fun proposerApplis() {}
     fun choisirWidget(propose: WidgetPropose) {}

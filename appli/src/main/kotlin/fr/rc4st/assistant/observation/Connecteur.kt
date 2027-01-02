@@ -40,6 +40,8 @@ data class ReglageObservation(
     val jours: Int = 7,
     /** Installée hors boutique : Android peut bloquer les accès (« paramètre restreint »). */
     val restreintPossible: Boolean = false,
+    /** L'état en une ligne, montré sous le titre replié. */
+    val resume: String = "Rien n'est branché",
 )
 
 /** Les réglages des sources restent ici ; tout le reste est dans le journal. */
@@ -180,7 +182,37 @@ class ConnecteurObservation(
             notifications = notifs, accesNotifications = accesNotifications, applis = applis,
             sms = sms, accesSms = accesSms, contacts = accorde(Manifest.permission.READ_CONTACTS),
             jours = jours, restreintPossible = restreintPossible(),
+            resume = resume(),
         )
+    }
+
+    /** Une source allumée et l'accès Android donné. */
+    fun branches() = notifs && accesNotifications && cochees.isNotEmpty() || sms && accesSms
+
+    private fun resume(): String {
+        if (!notifs && !sms) return "Rien n'est branché"
+        if (notifs && !accesNotifications || sms && !accesSms) return "Accès Android à donner"
+        val applis = if (notifs) cochees.map(::nomAppli).sorted() else emptyList()
+        val sources = (applis.take(3) + listOfNotNull("SMS".takeIf { sms })).distinct()
+        if (sources.isEmpty()) return "Aucune appli choisie"
+        val dernier = listOf("notifications", "sms").maxOf { preferences.getLong("$it.vu", 0) }
+        if (dernier == 0L) return "${sources.joinToString()} · rien reçu encore"
+        val zone = ZoneId.systemDefault()
+        val quand = Instant.ofEpochMilli(dernier).atZone(zone)
+        val moment = if (quand.toLocalDate() == Instant.ofEpochMilli(horloge()).atZone(zone).toLocalDate()) {
+            "à ${quand.hour} h ${"%02d".format(quand.minute)}"
+        } else {
+            "le " + DateTimeFormatter.ofPattern("d MMMM", Locale.FRANCE).format(quand)
+        }
+        return "${sources.joinToString()} · dernier reçu $moment"
+    }
+
+    suspend fun repondreNouveau(personne: String, oui: Boolean) {
+        carnet { repondreNouveau(personne, oui, horloge()) }
+        if (oui) {
+            lireSms(depuisLeDebut = true)
+            EcouteurNotifications.instance?.relire()
+        }
     }
 
     private fun restreintPossible(): Boolean {

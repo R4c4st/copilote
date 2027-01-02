@@ -22,7 +22,7 @@ class FauxCalendrier : ContentProvider() {
         base = SQLiteDatabase.create(null)
         base.execSQL(
             "CREATE TABLE calendars(_id INTEGER PRIMARY KEY AUTOINCREMENT, calendar_displayName TEXT, " +
-                "account_name TEXT, calendar_access_level INTEGER)",
+                "account_name TEXT, calendar_access_level INTEGER, account_type TEXT)",
         )
         base.execSQL(
             "CREATE TABLE events(_id INTEGER PRIMARY KEY AUTOINCREMENT, calendar_id INTEGER, title TEXT, dtstart INTEGER, " +
@@ -73,12 +73,13 @@ class FauxCalendrier : ContentProvider() {
 
     override fun getType(uri: Uri): String? = null
 
-    fun agenda(nom: String, niveau: Int = 700): String = base.insert(
+    fun agenda(nom: String, niveau: Int = 700, type: String? = null): String = base.insert(
         "calendars", null,
         ContentValues().apply {
             put("calendar_displayName", nom)
             put("account_name", "camille@exemple.test")
             put("calendar_access_level", niveau)
+            put("account_type", type)
         },
     ).toString()
 

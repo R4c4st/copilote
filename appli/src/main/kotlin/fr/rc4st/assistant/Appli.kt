@@ -10,6 +10,8 @@ import android.util.Log
 import fr.rc4st.assistant.agenda.ConnecteurAgenda
 import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.branchement.ouvrirCerveau
+import fr.rc4st.assistant.carnet.BrouillonImport
+import fr.rc4st.assistant.carnet.ImportNestor
 import fr.rc4st.assistant.carnet.Notes
 import fr.rc4st.assistant.cle.TrousseauAndroid
 import fr.rc4st.assistant.consultation.Consultations
@@ -45,10 +47,18 @@ class Appli : Application() {
             { getSharedPreferences("reglages", Context.MODE_PRIVATE).getStringSet("recues", emptySet()).orEmpty() },
             consultations = consultations,
             notes = notes,
+            messages = { observation.branches() },
         )
     }
     val consultations by lazy { Consultations(this) }
     val notes by lazy { Notes({ cerveau }) }
+    val importNestor by lazy {
+        ImportNestor(
+            notes, { titre, quand -> cerveau.noter(titre, quand) },
+            getSharedPreferences("nestor", Context.MODE_PRIVATE),
+        )
+    }
+    val brouillonImport by lazy { BrouillonImport(File(filesDir, "import.brouillon"), TrousseauAndroid("brouillon")) }
     val sauvegardes by lazy {
         Sauvegardes(
             filesDir,

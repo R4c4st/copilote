@@ -6,7 +6,11 @@ enum class Genre { INTROUVABLE, REFUS, PANNE }
 /** Sans message libre : un adaptateur ne peut rien y glisser de privé. */
 class Panne(val genre: Genre) : RuntimeException(genre.name)
 
-data class AgendaDuTelephone(val id: String, val nom: String, val compte: String, val modifiable: Boolean)
+data class AgendaDuTelephone(
+    val id: String, val nom: String, val compte: String, val modifiable: Boolean,
+    /** Le type du compte : l'appli qui le tient. */
+    val type: String = "",
+)
 
 /** [chose] : notre marque sur l'entrée, si elle y est encore. [synchro] : son identité côté serveur, si connue. */
 data class Entree(

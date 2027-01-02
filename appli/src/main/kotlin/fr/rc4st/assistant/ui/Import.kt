@@ -1,5 +1,14 @@
 package fr.rc4st.assistant.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +30,15 @@ import fr.rc4st.assistant.modeles.claude.EDITEUR
 @Composable
 fun EcranImport(etat: EtatUi, gestes: Gestes) {
     val i = etat.import
+    if (i.propositions.isNotEmpty() && !i.reprise) return Relire(i, gestes)
     Page("Ce qu'Alma retient", "Faire venir la mémoire de Nestor", gestes) {
         i.message?.let { Text(it, style = style(15)) }
         if (i.travaille) Discret("Un instant…")
-        if (i.propositions.isNotEmpty()) {
-            Relecture(i, gestes)
+        if (i.reprise) {
+            val n = i.propositions.size
+            Text("Tu en étais là : ${notes(n)} triées.", style = style(17))
+            Bouton("Continuer", Modifier.fillMaxWidth(), Genre.PLEIN, gestes::continuerImport)
+            Bouton("Tout recommencer", Modifier.fillMaxWidth(), action = gestes::recommencerImport)
             return@Page
         }
         Discret("En lecture seule : rien de Nestor n'est modifié. Rien n'entre au carnet avant ta relecture.")
@@ -55,13 +68,9 @@ fun EcranImport(etat: EtatUi, gestes: Gestes) {
             Bouton("Choisir le fichier", Modifier.fillMaxWidth(), action = gestes::choisirSauvegardeNestor)
         }
         Carte {
-            var texte by remember { mutableStateOf("") }
             Text("Ajouter un texte", style = style(17))
-            Champ(texte, "Texte à ajouter", une = false) { texte = it }
-            Bouton("Ajouter", Modifier.fillMaxWidth()) {
-                gestes.ajouterTexte(texte)
-                texte = ""
-            }
+            Champ(i.texte, "Texte à ajouter", une = false, change = gestes::saisirImport)
+            Bouton("Ajouter", Modifier.fillMaxWidth()) { gestes.ajouterTexte(i.texte) }
             BoutonTexte("Choisir un fichier .txt", marge = 0.dp, action = gestes::choisirTexte)
         }
         if (i.lignes > 0) {
@@ -75,23 +84,60 @@ fun EcranImport(etat: EtatUi, gestes: Gestes) {
     }
 }
 
+private fun notes(n: Int) = if (n == 1) "1 note" else "$n notes"
+
+/** La relecture : une liste paresseuse, et « Garder » toujours sous le pouce. */
 @Composable
-private fun Relecture(i: VueImport, gestes: Gestes) {
-    Discret("Relis : décoche, corrige ou retire. Rien n'est encore entré.")
-    var groupe = ""
-    i.propositions.forEachIndexed { rang, p ->
-        if (p.groupe != groupe) {
-            groupe = p.groupe
-            Titre(groupe.replaceFirstChar(Char::uppercaseChar))
-        }
-        Carte {
-            Champ(p.texte, "Note ${rang + 1}", une = false) { gestes.retoucher(rang, p.copy(texte = it)) }
-            if (p.date.isNotEmpty()) Discret("Datée du ${p.date} : elle deviendra un rappel.", taille = 13)
-            BoutonTexte(if (p.gardee) "✓ À garder" else "Écartée", marge = 0.dp) {
-                gestes.retoucher(rang, p.copy(gardee = !p.gardee))
+private fun Relire(i: VueImport, gestes: Gestes) {
+    val gardees = i.propositions.count { it.gardee && it.texte.isNotBlank() }
+    Box(Modifier.fillMaxSize()) {
+        Fond()
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Box(Modifier.padding(start = 20.dp, top = 8.dp)) { LienRetour("Ce qu'Alma retient", gestes::retour) }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        i.message?.let { Text(it, style = style(15)) }
+                        Discret("Relis : décoche, corrige ou retire. Rien n'est encore entré.")
+                        BoutonTexte("Tout garder", couleur = LocalTeintes.current.accent, marge = 0.dp) {
+                            gestes.cocherImport(null, true)
+                        }
+                    }
+                }
+                itemsIndexed(i.propositions) { rang, p ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (rang == 0 || i.propositions[rang - 1].groupe != p.groupe) {
+                            Titre(p.groupe.replaceFirstChar(Char::uppercaseChar))
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                BoutonTexte("Tout cocher", marge = 0.dp) { gestes.cocherImport(p.groupe, true) }
+                                BoutonTexte("Tout écarter", marge = 0.dp) { gestes.cocherImport(p.groupe, false) }
+                            }
+                        }
+                        Carte {
+                            Champ(p.texte, "Note ${rang + 1}", une = false) { gestes.retoucher(rang, p.copy(texte = it)) }
+                            if (p.date.isNotEmpty()) Discret("Datée du ${p.date} : elle deviendra un rappel.", taille = 13)
+                            BoutonTexte(if (p.gardee) "✓ À garder" else "Écartée", marge = 0.dp) {
+                                gestes.retoucher(rang, p.copy(gardee = !p.gardee))
+                            }
+                            BoutonTexte("Retirer", marge = 0.dp) { gestes.retoucher(rang, null) }
+                        }
+                    }
+                }
             }
-            BoutonTexte("Retirer", marge = 0.dp) { gestes.retoucher(rang, null) }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (i.travaille) Discret("Un instant…")
+                if (i.quitter) {
+                    Text("Que faire de cette relecture ?", style = style(16))
+                    Bouton("Garder maintenant", Modifier.fillMaxWidth(), Genre.PLEIN, gestes::garderImport)
+                    Bouton("Finir plus tard", Modifier.fillMaxWidth(), action = gestes::finirImportPlusTard)
+                    Bouton("Abandonner", Modifier.fillMaxWidth(), action = gestes::abandonnerImport)
+                } else {
+                    Bouton("Garder ${notes(gardees)}", Modifier.fillMaxWidth(), Genre.PLEIN, gestes::garderImport)
+                }
+            }
         }
     }
-    Bouton("Garder", Modifier.fillMaxWidth(), Genre.PLEIN, gestes::garderImport)
 }

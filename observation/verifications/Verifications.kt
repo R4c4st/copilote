@@ -72,10 +72,40 @@ private val ZOE = clePersonne("Zoé Exemple")
 private fun banc(vararg importantes: String) = Banc().also { b -> b.avec { importantes.forEach { importante(it, true, T - J) } } }
 
 private fun messages() {
-    verifie("une personne non cochée : son nom seul, aucun texte") {
+    verifie("hors des contacts ou dans un groupe : aucun texte, aucune proposition") {
+        val b = banc()
+        b.avec { sms(inconnu("le mot de passe du jardin"), SMS, T) }
+        b.avec { notification(notif("le mot de passe de la cave", groupe = true), T) }
+        b.vue().nouveaux.isEmpty() && "jardin" !in b.texte() && "cave" !in b.texte()
+    }
+    verifie("un proche pas coché : proposé une fois, son premier texte gardé un jour puis effacé") {
         val b = banc()
         b.avec { sms(sms("le mot de passe du jardin"), SMS, T) }
-        b.vue().let { it.personnes.size == 1 && it.attentes.isEmpty() } && "jardin" !in b.texte()
+        b.avec { sms(sms("et celui de la cave", at = T + M), SMS, T + M) }
+        val avant = b.vue().let { it.nouveaux.single().nom == "Zoé Exemple" && it.attentes.isEmpty() }
+        val garde = "jardin" in b.texte() && "cave" !in b.texte()
+        b.avec { purger(30, T + J + H) }
+        b.redemarrer()
+        b.avec { sms(sms("encore le garage", at = T + J + 2 * H), SMS, T + J + 2 * H) }
+        avant && garde && b.vue().nouveaux.isEmpty() && "jardin" !in b.texte() && "garage" !in b.texte()
+    }
+    verifie("oui : la personne est suivie et son message paraît, une seule fois") {
+        val b = banc()
+        val s = sms("tu viens samedi ?")
+        b.avec { sms(s, SMS, T) }
+        b.avec { repondreNouveau(vue(T).nouveaux.single().personne, true, T + M) }
+        b.redemarrer()
+        b.avec { sms(s, SMS, T + 2 * M) }
+        b.vue().let { it.nouveaux.isEmpty() && it.attentes.single().extrait == "tu viens samedi ?" } &&
+            b.evenements().count { it.type == "msg.recu" } == 1
+    }
+    verifie("non : le texte part et on ne redemande pas") {
+        val b = banc()
+        b.avec { sms(sms("le mot de passe du jardin"), SMS, T) }
+        b.avec { repondreNouveau(vue(T).nouveaux.single().personne, false, T + M) }
+        b.redemarrer()
+        b.avec { sms(sms("tu es là ?", at = T + H), SMS, T + H) }
+        b.vue().let { it.nouveaux.isEmpty() && it.attentes.isEmpty() } && "jardin" !in b.texte()
     }
     verifie("une personne cochée attend, même après redémarrage") {
         val b = banc(ZOE)

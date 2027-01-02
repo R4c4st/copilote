@@ -56,7 +56,17 @@ data class EtatAgenda(
     val lectureSeule: Boolean = false,
     /** Des entrées créées par l'application sont encore suivies. */
     val entrees: Boolean = false,
+    /** Tous les agendas que le téléphone partage. */
+    val tous: List<AgendaVu> = emptyList(),
+    /** Apparus depuis le choix : à proposer. */
+    val nouveaux: List<AgendaDuTelephone> = emptyList(),
+    /** L'appli Outlook est là, mais aucun de ses agendas. */
+    val outlookCache: Boolean = false,
 )
+
+data class AgendaVu(val nom: String, val compte: String, val aVenir: Int, val lu: Boolean)
+
+private const val A_VENIR = 60 * JOUR
 
 /** Ce qu'on a créé dans l'agenda : des identifiants, des heures et une empreinte, hors du journal. */
 class RegistrePreferences(private val preferences: SharedPreferences) : RegistreAgenda {
@@ -122,10 +132,40 @@ class ConnecteurAgenda(
 
     suspend fun etat(): EtatAgenda = seul {
         val presents = if (actif && autorise) sinon(emptyList()) { service.agendas() } else emptyList()
+        // Au premier passage après la mise à jour, ce qui est là est tenu pour connu.
+        val connus = reglages.getStringSet("connus", null)
+            ?: presents.map { it.id }.toSet().also { if (it.isNotEmpty()) reglages.edit().putStringSet("connus", it).commit() }
+        val comptes = if (presents.isEmpty()) emptyMap() else sinon(emptyMap()) {
+            val maintenant = horloge()
+            service.occurrencesParAgenda(maintenant, maintenant + A_VENIR, presents.map { it.id }.toSet())
+        }
         EtatAgenda(
             actif, autorise, presents.firstOrNull { it.id == cible && it.modifiable }, lus,
             lectureSeule, registre.lire().isNotEmpty(),
+            presents.map { AgendaVu(it.nom, it.compte, comptes[it.id] ?: 0, it.id in lus) },
+            presents.filter { it.id !in connus && it.id !in lus },
+            actif && autorise && presents.none { compteOutlook(it.type) } && installee(OUTLOOK),
         )
+    }
+
+    private fun installee(paquet: String) = contexte.packageManager.getLaunchIntentForPackage(paquet) != null
+
+    /** La réponse à « Un nouvel agenda est là : je le lis aussi ? » */
+    suspend fun adopter(ids: Set<String>, oui: Boolean) {
+        seul {
+            val e = reglages.edit().putStringSet("connus", reglages.getStringSet("connus", emptySet()).orEmpty() + ids)
+            if (oui) e.putStringSet("lus", lus + ids)
+            e.commit()
+        }
+    }
+
+    /** Le type de compte de l'agenda d'un rendez-vous ; vide si on ne le sait pas. */
+    suspend fun typeDuCompte(entree: String): String = seul {
+        if (!autorise) return@seul ""
+        runCatching {
+            val agenda = service.lire(entree)?.agenda
+            service.agendas().firstOrNull { it.id == agenda }?.type.orEmpty()
+        }.getOrDefault("")
     }
 
     private inline fun <T> sinon(repli: T, geste: () -> T): T = try {
@@ -137,7 +177,9 @@ class ConnecteurAgenda(
 
     suspend fun brancher(cible: String, lus: Set<String>) {
         seul {
+            val presents = sinon(emptyList()) { service.agendas() }.map { it.id }.toSet()
             val e = reglages.edit().putStringSet("lus", lus).putBoolean("nullePart", cible == NULLE_PART)
+                .putStringSet("connus", presents)
             if (cible == NULLE_PART) {
                 e.remove("cible")
                 if (!actif) e.remove("depuis")

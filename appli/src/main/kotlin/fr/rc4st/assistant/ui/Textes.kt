@@ -1,5 +1,6 @@
 package fr.rc4st.assistant.ui
 
+import fr.rc4st.assistant.modeles.titreCourt
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.prise.Flux
 import fr.rc4st.assistant.prise.Rappel
@@ -27,7 +28,7 @@ fun heureLisible(ms: Long, zone: ZoneId): String {
     return if (t.minute == 0) "${t.hour} h" else "%d h %02d".format(t.hour, t.minute)
 }
 
-private fun jourLisible(ms: Long, maintenant: Long, zone: ZoneId): String {
+fun jourLisible(ms: Long, maintenant: Long, zone: ZoneId): String {
     val date = ici(ms, zone)
     val n = ecart(ms, maintenant, zone)
     return when {
@@ -106,7 +107,7 @@ fun resumer(
     val prochain = (
         avance.aujourdhui.filter { !it.faite && it.prevue != null && it.prevue!! >= maintenant }
             .map { it.prevue!! to it.titre } +
-            duJour.filter { !it.journee && it.debut >= maintenant }.map { it.debut to it.titre }
+            duJour.filter { !it.journee && it.debut >= maintenant }.map { it.debut to titreCourt(it.titre) }
         ).minByOrNull { it.first }
     val journee = duJour.firstOrNull { it.journee }
     val ouvert = avance.sansDate.isNotEmpty() || questions > 0
@@ -123,7 +124,7 @@ fun resumer(
         )
         ouvert || journee != null -> Resume(
             titre = "Rien ne presse\naujourd'hui.",
-            sousTitre = journee?.let { "Toute la journée : ${it.titre}." },
+            sousTitre = journee?.let { "Toute la journée : ${titreCourt(it.titre)}." },
             pilule = pilule,
         )
         else -> {

@@ -1,5 +1,6 @@
 package fr.rc4st.assistant.ui
 
+import fr.rc4st.assistant.modeles.titreCourt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -84,7 +85,7 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false, mes
                 }
                 if (flux.aTrancher.isNotEmpty()) ATrancher(flux.aTrancher + flux.autresATrancher, gestes)
                 val rdv = duJour(etat.rdv, etat.maintenant, etat.zone)
-                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || rdv.isNotEmpty() ||
+                if (!flux.avance.vide || flux.reste.isNotEmpty() || flux.plusTard.isNotEmpty() || etat.rdv.isNotEmpty() ||
                     etat.vue.colis.isNotEmpty()
                 ) {
                     CeQuiAvance(etat, gestes, plusTardOuvert)
@@ -117,7 +118,7 @@ fun FluxEcran(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean = false, mes
                     }
                 }
                 if (flux.aTrancher.isEmpty() && flux.avance.vide && flux.reste.isEmpty() &&
-                    flux.plusTard.isEmpty() && flux.remarque == null && rdv.isEmpty() && etat.vue.colis.isEmpty() &&
+                    flux.plusTard.isEmpty() && flux.remarque == null && etat.rdv.isEmpty() && etat.vue.colis.isEmpty() &&
                     etat.vue.attentes.isEmpty()
                 ) {
                     Discret("Rien pour l'instant.", taille = 17)
@@ -202,7 +203,11 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
                 BoutonTexte(libelle, marge = 0.dp) { tout = true }
             }
         }
-        val apres = etat.flux.plusTard
+        // Les jours suivants : choses et rendez-vous de l'agenda, jour par jour.
+        val apres: List<Pair<Long, Any>> = etat.flux.plusTard.map { (it.prevue ?: Long.MAX_VALUE) to it } +
+            (etat.rdv - duJour(etat.rdv, etat.maintenant, etat.zone).toSet())
+                .filter { it.debut < etat.maintenant + SEPT_JOURS }
+                .map { it.debut to it }
         if (apres.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { plusTard = !plusTard },
@@ -212,10 +217,25 @@ private fun CeQuiAvance(etat: EtatUi, gestes: Gestes, plusTardOuvert: Boolean) {
                 Discret("Plus tard · ${apres.size}")
                 Chevron(if (plusTard) Sens.HAUT else Sens.BAS)
             }
-            if (plusTard) apres.forEach { Ligne(it, etat, gestes) }
+            if (plusTard) {
+                var jour = ""
+                apres.sortedBy { it.first }.forEach { (quand, ligne) ->
+                    val nom = if (quand == Long.MAX_VALUE) "" else jourLisible(quand, etat.maintenant, etat.zone)
+                    if (nom != jour) {
+                        jour = nom
+                        Groupe(nom.replaceFirstChar(Char::uppercaseChar))
+                    }
+                    when (ligne) {
+                        is Chose -> Ligne(ligne, etat, gestes)
+                        is RendezVous -> LigneRendezVous(ligne, etat, gestes, jourDit = true)
+                    }
+                }
+            }
         }
     }
 }
+
+private const val SEPT_JOURS = 7 * 86_400_000L
 
 @Composable
 private fun Groupe(nom: String) = Discret(nom, Modifier.padding(top = 8.dp), taille = 13)
@@ -298,10 +318,11 @@ private fun Glisse(chose: Chose, gestes: Gestes, contenu: @Composable () -> Unit
 
 /** Un rendez-vous de l'agenda : un trait, pas un point, et rien à cocher. */
 @Composable
-private fun LigneRendezVous(rdv: RendezVous, etat: EtatUi, gestes: Gestes) {
+private fun LigneRendezVous(rdv: RendezVous, etat: EtatUi, gestes: Gestes, jourDit: Boolean = false) {
     val t = LocalTeintes.current
     val quand = when {
         rdv.journee -> "journée"
+        jourDit -> heureLisible(rdv.debut, etat.zone)
         else -> quandCourt(rdv.debut, etat.maintenant, etat.zone)
     }
     Row(
@@ -316,7 +337,7 @@ private fun LigneRendezVous(rdv: RendezVous, etat: EtatUi, gestes: Gestes) {
             Box(Modifier.width(3.dp).height(14.dp).background(t.accent, RoundedCornerShape(2.dp)))
         }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(rdv.titre, style = style(16))
+            Text(titreCourt(rdv.titre), style = style(16))
             Discret("Agenda", taille = 13)
         }
         Discret(quand)

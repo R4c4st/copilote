@@ -55,6 +55,12 @@ fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
         is Panneau.Colis -> PanneauColis(panneau.colis, etat, gestes)
         is Panneau.Notee -> Notee(etat, panneau, gestes)
         is Panneau.UneChose -> UneChose(etat, panneau, gestes)
+        is Panneau.Rdv -> {
+            Text(panneau.rdv.titre, style = style(17))
+            if (panneau.rdv.lieu.isNotBlank()) Discret(panneau.rdv.lieu)
+            Discret(jourLisible(panneau.rdv.debut, etat.maintenant, etat.zone) +
+                if (panneau.rdv.journee) ", la journée" else ", " + heureLisible(panneau.rdv.debut, etat.zone))
+        }
         is Panneau.Horloge -> PanneauHorloge(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
         is Panneau.Demande -> DemandeMaison(panneau, gestes, tu(panneau.tue, panneau.dit, etat.voix))
         is Panneau.Maison -> CompteMaison(panneau.compte, gestes, tu(panneau.tue, panneau.dit, etat.voix))

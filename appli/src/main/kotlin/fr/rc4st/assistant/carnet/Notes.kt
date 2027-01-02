@@ -38,6 +38,28 @@ class Notes(private val cerveau: () -> CerveauReel, private val horloge: () -> L
         return true
     }
 
+    /** Plusieurs notes d'un coup, le carnet lu une fois. Vrai : entrée ; faux : déjà là ou plein ; nul : ratée. */
+    suspend fun retenirTout(textes: List<String>, origine: String): List<Boolean?> {
+        val notes = toutes()
+        val connues = notes.map { it.texte }.toHashSet()
+        var nombre = notes.size
+        var taille = notes.sumOf { it.texte.length }
+        return cerveau().avecCoeur { c ->
+            textes.map { texte ->
+                if (nombre >= NOTES_MAX || taille + texte.length > CARNET_MAX || texte in connues) {
+                    false
+                } else {
+                    runCatching { c.recevoir(brouillon(texte, origine)) }.getOrNull()?.let {
+                        connues += texte
+                        nombre++
+                        taille += texte.length
+                        true
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun corriger(id: String, texte: String): Boolean {
         val avant = toutes().firstOrNull { it.id == id } ?: return false
         if (toutes().sumOf { it.texte.length } - avant.texte.length + texte.length > CARNET_MAX) return false

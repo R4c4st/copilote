@@ -73,6 +73,36 @@ fun CarteAgenda(etat: EtatUi, gestes: Gestes) {
             }
             else -> Discret("Débranché. Tes choses datées y apparaîtraient, et tes rendez-vous ici.")
         }
+        NouveauxAgendas(etat, gestes)
+        if (agenda.actif && agenda.autorise && agenda.tous.isNotEmpty()) {
+            Discret("Les agendas que ton téléphone partage :", taille = 13)
+            agenda.tous.forEach { a ->
+                Column {
+                    Text(a.nom, style = style(15))
+                    val combien = if (a.aVenir == 1) "1 rendez-vous à venir" else "${a.aVenir} rendez-vous à venir"
+                    Discret("${a.compte} · $combien · ${if (a.lu) "lu" else "pas lu"}", taille = 13)
+                }
+            }
+        }
+        if (agenda.outlookCache) {
+            Text(
+                "Outlook garde son agenda pour lui. Dans Outlook : Paramètres › ton compte › Synchroniser les calendriers.",
+                style = style(15),
+            )
+            Bouton("Ouvrir Outlook", Modifier.fillMaxWidth(), action = gestes::ouvrirOutlook)
+        }
+    }
+}
+
+@Composable
+private fun NouveauxAgendas(etat: EtatUi, gestes: Gestes) {
+    val nouveaux = etat.agenda.nouveaux
+    if (nouveaux.isEmpty()) return
+    val noms = nouveaux.joinToString { "« ${it.nom} »" }
+    Text("Un nouvel agenda est là : $noms. Je le lis aussi ?", style = style(15))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Bouton("Non", Modifier.weight(1f)) { gestes.lireAgendaNouveau(false) }
+        Bouton("Oui", Modifier.weight(1f), Genre.PLEIN) { gestes.lireAgendaNouveau(true) }
     }
 }
 
