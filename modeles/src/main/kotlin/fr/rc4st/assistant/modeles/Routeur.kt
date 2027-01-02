@@ -108,10 +108,12 @@ class Routeur(
      * Une recherche sur internet, comptée dans le budget du rôle, réservée avant de partir. La question seule
      * part. [Echec] si elle n'a rien donné.
      */
-    fun chercher(question: String, at: Long, delaiMs: Long, annulation: Annulation = Annulation()): Resultat {
+    fun chercher(
+        question: String, at: Long, delaiMs: Long, annulation: Annulation = Annulation(), approfondie: Boolean = false,
+    ): Resultat {
         val id = autorises(Role.RAPIDE).firstOrNull() ?: return Echec(Motif.AUCUN_AUTORISE)
         val tarif = config.accords.getValue(id).tarif
-        val reservation = budget.reserver(Role.RAPIDE, coutMaximalRecherche(tarif), at) ?: return Echec(Motif.PLAFOND)
+        val reservation = budget.reserver(Role.RAPIDE, coutMaximalRecherche(tarif) * if (approfondie) 2 else 1, at) ?: return Echec(Motif.PLAFOND)
         // Son propre coupe-circuit : une recherche en panne ne coupe pas la compréhension.
         val voie = "$id/recherche"
         if (!circuit.admet(voie, at)) {
@@ -123,7 +125,9 @@ class Routeur(
         val debut = chrono()
         var reponse: Reponse? = null
         var issue = try {
-            reponse = parId.getValue(id).chercher(question, jour, delaiMs, annulation)
+            val f = parId.getValue(id)
+            reponse = if (approfondie) f.approfondir(question, jour, delaiMs, annulation)
+            else f.chercher(question, jour, delaiMs, annulation)
             Issue.REUSSIE
         } catch (e: ErreurFournisseur) {
             issue(e)

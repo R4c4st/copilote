@@ -76,6 +76,10 @@ interface Fournisseur {
 
     /** Cherche sur internet. La question seule part : ni contexte ni échanges. */
     fun chercher(question: String, jour: String, delaiMs: Long, annulation: Annulation): Reponse = throw ErreurFournisseur.Panne()
+
+    /** La même, en allant plus loin : plus de sites, plus de temps. */
+    fun approfondir(question: String, jour: String, delaiMs: Long, annulation: Annulation): Reponse =
+        chercher(question, jour, delaiMs, annulation)
 }
 
 /** À utiliser par les vrais adaptateurs pour que la clé ne s'affiche jamais. */

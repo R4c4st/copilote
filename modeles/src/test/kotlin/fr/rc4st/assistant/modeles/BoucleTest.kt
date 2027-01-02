@@ -212,7 +212,7 @@ class BoucleTest {
         val (outil, lecteur) = (premier["tools"] as List<*>).map { it as Map<*, *> }
         assertEquals("web_fetch_20250910", lecteur["type"])
         assertEquals(3.0, lecteur["max_uses"])
-        assertEquals(12_000.0, lecteur["max_content_tokens"])
+        assertEquals(30_000.0, lecteur["max_content_tokens"])
         assertEquals("web_search_20250305", outil["type"])
         assertEquals(2.0, outil["max_uses"])
         assertEquals(2, (b.corps[1]["messages"] as List<*>).size)
@@ -249,5 +249,81 @@ class BoucleTest {
         val lu = Json.lire(c.texte) as Map<*, *>
         assertEquals("Ville-Neuve", lu["lieu_habituel"])
         assertEquals(LIEU_MAX, (((lu["rendez_vous"] as List<*>)[0] as Map<*, *>)["lieu"] as String).length)
+    }
+}
+
+class InachevTest {
+    private fun actes(c: Comprehension) = c as Comprehension.Actes
+    private fun dire(texte: String) = """{"type":"repondre","texte":"$texte"}"""
+
+    @Test
+    fun `une promesse sans recherche est retirée et rien ne part`() {
+        val b = Atelier(mutableListOf(fin(dire("Je n'ai rien, je reviens."))))
+        val r = actes(b.demander())
+        assertEquals("Je n'ai rien.", r.actes.single().texte)
+        assertEquals(null, r.inachevee)
+    }
+
+    @Test
+    fun `une recherche coupée, ou une promesse après elle, se signale`() {
+        val coupee = Atelier(mutableListOf(consulte("chercher"), fin(DIRE))) { Retour("Recherche inachevée. Début.") }
+        assertEquals("phrase", actes(coupee.demander()).inachevee)
+        val promise = Atelier(mutableListOf(consulte("chercher"), fin(dire("Je cherche encore un peu."))))
+        val r = actes(promise.demander())
+        assertEquals("phrase", r.inachevee)
+        assertEquals(PAS_REUSSI, r.actes.single().texte)
+        val entiere = Atelier(mutableListOf(consulte("chercher"), fin(DIRE)))
+        assertEquals(null, actes(entiere.demander()).inachevee)
+    }
+
+    @Test
+    fun `un résultat réduit à un lien compte comme inachevé`() {
+        val montrer = """{"type":"montrer","id":"p1"}"""
+        for (actes in listOf(montrer, "$montrer,${dire("Voici la page à voir.")}", dire("Je n'ai pas trouvé les horaires."))) {
+            val b = Atelier(mutableListOf(consulte("chercher"), fin(actes)))
+            assertEquals(actes, "phrase", actes(b.demander()).inachevee)
+        }
+        val court = Atelier(mutableListOf(consulte("chercher"), fin("$montrer,${dire("Le train est à l'heure.")}")))
+        assertEquals(null, actes(court.demander()).inachevee)
+    }
+
+    /** Trois pages comme le service les rend : refusée, d'un autre jour, puis la bonne, longue. */
+    @Test
+    fun `la recherche approfondie ouvre des pages longues, ne promet rien et rend ce qu'elle a trouvé`() {
+        fun lue(adresse: String, texte: String) = mapOf(
+            "type" to "web_fetch_tool_result",
+            "content" to mapOf(
+                "type" to "web_fetch_result", "url" to adresse,
+                "content" to mapOf("type" to "document", "source" to mapOf("type" to "text", "data" to texte)),
+            ),
+        )
+        val refusee = mapOf(
+            "type" to "web_fetch_tool_result",
+            "content" to mapOf("type" to "web_fetch_tool_result_error", "error_code" to "url_not_accessible"),
+        )
+        val bonne = "https://programme.exemple/semaine"
+        val corps = Json.ecrire(
+            mapOf(
+                "stop_reason" to "end_turn",
+                "content" to listOf(
+                    refusee, lue("https://film.exemple/hier", "Séances du 14 : 18 h."),
+                    lue(bonne, "Film. ".repeat(15_000) + "Samedi 16 : 14 h, 20 h."),
+                    mapOf("type" to "text", "text" to "Samedi : 14 h et 20 h. $bonne"),
+                ),
+                "usage" to usage(2),
+            ),
+        )
+        val b = Atelier(mutableListOf(corps))
+        val r = b.routeur.chercher("séances samedi", b.heure, DELAI_SUITE, approfondie = true) as Proposition
+        assertEquals("Samedi : 14 h et 20 h. $bonne", r.texte)
+        assertEquals(bonne, r.pages.first().adresse)
+        assertEquals(2, r.pages.size)
+        val envoi = b.corps.single()
+        val lecture = (envoi["tools"] as List<*>).map { it as Map<*, *> }.single { it["name"] == "web_fetch" }
+        assertEquals(30_000.0, lecture["max_content_tokens"])
+        assertEquals(6.0, lecture["max_uses"])
+        val consigne = envoi["system"] as String
+        assertTrue("autre jour" in consigne)
+        assertTrue("troisième" in consigne)
     }
 }

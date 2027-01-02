@@ -37,6 +37,8 @@ sealed interface Comprehension {
         val complete: Boolean = true,
         /** Un connecteur a été consulté : sa réponse porte une information. */
         val consulte: Boolean = false,
+        /** La recherche demandée n'a pas abouti : ce qu'elle cherchait, pour la continuer. */
+        val inachevee: String? = null,
     ) : Comprehension
     data class Rate(val panne: Panne) : Comprehension
 }
@@ -45,6 +47,9 @@ sealed interface Comprehension {
 open class Suivi {
     /** Elle consulte : le temps accordé s'allonge. [supplement] : le temps propre d'un connecteur lent. */
     open fun consulte(supplement: Long = 0) {}
+
+    /** Une recherche sur internet part : ce qu'elle cherche. */
+    open fun recherche(question: String) {}
 
     /** Avant une consultation payante : attend que la phrase soit finale. Faux : elle ne le sera jamais. */
     open fun attendreLaFin(): Boolean = true
@@ -81,6 +86,12 @@ private val AVOUE = Regex(
     "(?i)(pas|rien) (pu|réussi|trouvé|arrivée?|accès|activée?|permis)|n'arrive pas|impossible|plafond|n'est pas activée",
 )
 
+/** « Voici la page », « regarde sur le site ». */
+private val RENVOI = Regex("(?i)\\b(voici|voilà|voir|vois|regarde|consulte|ouvre)\\b.{0,40}\\b(page|lien|site)\\b")
+
+/** Ce que rend une recherche qui n'est pas allée au bout. */
+private val INACHEVEE = Regex("^Recherche inachevée|Délai dépassé|Pas de réponse à temps")
+
 /** En dessous, on ne demande pas un second avis. */
 private const val RESTE_UTILE = 1_500L
 
@@ -110,7 +121,8 @@ class IntelligenceRoutee(
             val recu = StringBuilder()
             return routeur.demander(Role.RAPIDE, d, at, { morceau ->
                 recu.append(morceau)
-                if (!dite) premierePhrase(recu.toString())?.let { (phrase, icone) ->
+                // Une promesse ne se dit jamais d'avance.
+                if (!dite) premierePhrase(recu.toString())?.takeUnless { promet(it.first) }?.let { (phrase, icone) ->
                     dite = true
                     suivi.dit(phrase, icone)
                 }
@@ -122,6 +134,8 @@ class IntelligenceRoutee(
         var pris = 0L
         var manque = false
         var obtenu = false
+        var cherchee: String? = null
+        var courte = false
         while (rapide is Proposition && rapide.appels.isNotEmpty() && demande.outils.isNotEmpty() && !demande.sansAppel) {
             consulte = true
             val appels = rapide.appels
@@ -140,6 +154,12 @@ class IntelligenceRoutee(
                 // Son temps épuisé, il ne repart pas.
                 if (sien > 0) (sien - pris).takeIf { it >= 1_000 } ?: EPUISE else pourLire
             }
+            for (a in appels) {
+                if (outils[a.outil]?.payant != true) continue
+                val question = (a.parametres.values.firstOrNull() as? String)?.takeIf { it.isNotBlank() } ?: requete.phrase
+                cherchee = question
+                suivi.recherche(question)
+            }
             val avant = horloge()
             val retours = lire(appels, delais, annulation)
             if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
@@ -152,6 +172,7 @@ class IntelligenceRoutee(
             for ((a, r) in appels.zip(retours)) {
                 if (outils[a.outil]?.payant != true) continue
                 if (r.erreur) manque = true else obtenu = true
+                if (INACHEVEE.containsMatchIn(r.texte)) courte = true
             }
             libre = libre || appels.zip(retours).any { (a, r) -> !r.erreur && outils[a.outil]?.libre != false }
             val reste = DELAI_CONSULTATION - (horloge() - debut)
@@ -173,13 +194,13 @@ class IntelligenceRoutee(
         }
         // Une question n'est pas devenue une chose à noter parce que la réponse a manqué.
         if (lu == null && consulte) {
-            return Comprehension.Actes(listOf(Acte("repondre", texte = PAS_REUSSI)), libre, consulte = true)
+            return Comprehension.Actes(listOf(Acte("repondre", texte = PAS_REUSSI)), libre, consulte = true, inachevee = cherchee)
         }
         if (lu == null) return Comprehension.Rate(Panne.ILLISIBLE)
         val reste = DELAI_TOTAL - (horloge() - debut)
         if (consulte || dite || !lu.doute || reste < RESTE_UTILE) {
             val actes = if (manque && !obtenu) avouer(lu.actes) else lu.actes
-            return Comprehension.Actes(actes, libre, lu.complete, consulte)
+            return conclure(actes, libre, lu.complete, consulte, cherchee, courte)
         }
         val profond = routeur.demander(
             Role.PROFOND,
@@ -189,7 +210,28 @@ class IntelligenceRoutee(
         if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
         val mieux = (profond as? Proposition)?.takeIf { it.etat == Etat.COMPLETE && it.appels.isEmpty() }?.let { lire(it.texte) }
         // Le second avis manque : le premier vaut mieux que rien.
-        return Comprehension.Actes((mieux ?: lu).actes, libre, (mieux ?: lu).complete)
+        return conclure((mieux ?: lu).actes, libre, (mieux ?: lu).complete, false, null, false)
+    }
+
+    /** Rien ne continue après la réponse : les promesses s'en vont, et la recherche courte se signale. */
+    private fun conclure(
+        actes: List<Acte>, libre: Boolean, complete: Boolean, consulte: Boolean, cherchee: String?, courte: Boolean,
+    ): Comprehension.Actes {
+        var promis = false
+        val nets = actes.map { a ->
+            if (a.type != "repondre" && a.type != "demander" || !promet(a.texte)) return@map a
+            promis = true
+            a.copy(texte = sansPromesse(a.texte).ifBlank { PAS_REUSSI })
+        }
+        return Comprehension.Actes(nets, libre, complete, consulte, cherchee?.takeIf { courte || promis || sansReponse(nets) })
+    }
+
+    /** Après une recherche, une page seule, un renvoi vers elle ou un « pas trouvé » ne répondent pas. */
+    private fun sansReponse(actes: List<Acte>): Boolean {
+        val dits = actes.filter { it.type == "repondre" || it.type == "demander" }.joinToString(" ") { it.texte }
+        if (dits.isBlank()) return actes.any { it.type == "montrer" }
+        if (AVOUE.containsMatchIn(dits)) return true
+        return actes.any { it.type == "montrer" } && RENVOI.containsMatchIn(dits) && dits.none(Char::isDigit)
     }
 
     private fun avouer(actes: List<Acte>): List<Acte> {

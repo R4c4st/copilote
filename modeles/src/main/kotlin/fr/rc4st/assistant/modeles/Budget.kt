@@ -22,7 +22,7 @@ internal fun coutMaximal(t: Tarif, d: Demande): Long {
  * Ce qu'une recherche peut lire : les résultats et jusqu'à trois pages de 12 000 jetons, relus à chaque
  * étape. Un majorant large.
  */
-private const val LECTURE_RECHERCHE = 200_000L
+private const val LECTURE_RECHERCHE = 350_000L
 private const val SORTIE_RECHERCHE = 4_500L
 const val RECHERCHES_MAX = 4L
 
