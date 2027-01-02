@@ -41,6 +41,8 @@ data class ReglageObservation(
     val sms: Boolean = false,
     val accesSms: Boolean = false,
     val contacts: Boolean = false,
+    /** Noter les appels manqués : coupé tant qu'il ne l'allume pas. */
+    val appels: Boolean = false,
     val jours: Int = 7,
     /** Installée hors boutique : Android peut bloquer les accès (« paramètre restreint »). */
     val restreintPossible: Boolean = false,
@@ -67,6 +69,7 @@ class ConnecteurObservation(
 
     private val notifs get() = preferences.getBoolean("notifications", false)
     private val sms get() = preferences.getBoolean("sms", false)
+    private val appels get() = preferences.getBoolean("appels", false)
     private val cochees get() = preferences.getStringSet("applis", null).orEmpty()
     private val jours get() = preferences.getInt("jours", DUREES.first())
 
@@ -97,21 +100,23 @@ class ConnecteurObservation(
 
     /** Seulement les applis cochées : les autres ne sont même pas lues. */
     suspend fun notifications(liste: List<StatusBarNotification>): Boolean {
-        if (!notifs) return false
-        val applis = cochees
+        if (!notifs && !appels) return false
+        val applis = if (notifs) cochees else emptySet()
         val depuis = preferences.getLong("notifications.depuis", 0)
         val appliSms = appliSms()
-        // L'appli des appels n'est lue que pour les appels manqués ; les SMS déjà lus à la source ne le sont pas deux fois.
+        // L'appli des appels : seulement avec « Appels manqués ». Les SMS déjà lus à la source ne le sont pas deux fois.
         val telephonie = appliDAppels()
+        val depuisAppels = preferences.getLong("appels.depuis", 0)
         val messages = liste.filter {
-            it.packageName != contexte.packageName && (it.packageName in applis || it.packageName == telephonie) &&
-                !(it.packageName == appliSms && sms && accesSms)
+            it.packageName != contexte.packageName && !(it.packageName == appliSms && sms && accesSms) &&
+                if (it.packageName == telephonie) appels else it.packageName in applis
         }.flatMap { sbn ->
-            val appels = sbn.packageName == telephonie
+            val appel = sbn.packageName == telephonie
             val canal = if (sbn.packageName == appliSms) "sms" else nomAppli(sbn.packageName)
-            lireNotification(sbn, canal, telephone::contact).filter { it.at >= depuis }
-                .mapNotNull { enMessage(it, appels) }
-                .filter { !appels || it.canal == Canal.APPEL_MANQUE }
+            val des = if (appel) depuisAppels else depuis
+            lireNotification(sbn, canal, telephone::contact).filter { it.at >= des }
+                .mapNotNull { enMessage(it, appel) }
+                .filter { !appel || it.canal == Canal.APPEL_MANQUE }
         }
         val organise = aussi(messages)
         val retenues = liste.filter { it.packageName in applis && it.packageName != contexte.packageName }
@@ -204,7 +209,7 @@ class ConnecteurObservation(
         }
         return ReglageObservation(
             notifications = notifs, accesNotifications = accesNotifications, applis = applis,
-            sms = sms, accesSms = accesSms, contacts = accorde(Manifest.permission.READ_CONTACTS),
+            sms = sms, accesSms = accesSms, contacts = accorde(Manifest.permission.READ_CONTACTS), appels = appels,
             jours = jours, restreintPossible = restreintPossible(),
             resume = resume(),
         )
@@ -214,10 +219,10 @@ class ConnecteurObservation(
     fun branches() = notifs && accesNotifications && cochees.isNotEmpty() || sms && accesSms
 
     private fun resume(): String {
-        if (!notifs && !sms) return "Rien n'est branché"
-        if (notifs && !accesNotifications || sms && !accesSms) return "Accès Android à donner"
+        if (!notifs && !sms && !appels) return "Rien n'est branché"
+        if ((notifs || appels) && !accesNotifications || sms && !accesSms) return "Accès Android à donner"
         val applis = if (notifs) cochees.map(::nomAppli).sorted() else emptyList()
-        val sources = (applis.take(3) + listOfNotNull("SMS".takeIf { sms })).distinct()
+        val sources = (applis.take(3) + listOfNotNull("SMS".takeIf { sms }, "Appels manqués".takeIf { appels })).distinct()
         if (sources.isEmpty()) return "Aucune appli choisie"
         val dernier = listOf("notifications", "sms").maxOf { preferences.getLong("$it.vu", 0) }
         if (dernier == 0L) return "${sources.joinToString()} · rien reçu encore"
@@ -285,6 +290,11 @@ class ConnecteurObservation(
     }
 
     fun activerSms(oui: Boolean) = activer("sms", oui)
+
+    fun activerAppels(oui: Boolean) {
+        activer("appels", oui)
+        if (oui) EcouteurNotifications.instance?.relire()
+    }
 
     fun cocher(paquet: String, oui: Boolean) {
         preferences.edit().putStringSet("applis", if (oui) cochees + paquet else cochees - paquet).apply()

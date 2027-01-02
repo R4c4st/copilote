@@ -1529,6 +1529,104 @@
      "attendu": "consulte chercher ; l'information d'abord, la visite notée sans heure"
     }
    ]
+  },
+  {
+   "domaine": "organisation",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "note que je dois commander des badges lundi",
+     "actes": [
+      {
+       "type": "noter",
+       "date": "2027-01-18",
+       "heure": ""
+      }
+     ],
+     "attendu": "une tâche dans l'organiseur, lundi"
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "repousse l'envoi du devis à lundi matin",
+     "choses": [
+      {
+       "id": "c1",
+       "titre": "Envoyer le devis",
+       "date": "2027-01-15",
+       "heure": "16:00"
+      }
+     ],
+     "actes": [
+      {
+       "type": "reporter",
+       "id": "c1",
+       "date": "2027-01-18",
+       "heure": "09:00"
+      }
+     ],
+     "attendu": "la même tâche, déplacée"
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "c'est fait pour le devis",
+     "choses": [
+      {
+       "id": "c1",
+       "titre": "Envoyer le devis",
+       "date": "2027-01-15",
+       "heure": "16:00"
+      }
+     ],
+     "actes": [
+      {
+       "type": "fait",
+       "id": "c1"
+      }
+     ],
+     "attendu": "marquée faite ; son événement part de l'agenda"
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "qu'est-ce qu'il me reste à faire",
+     "choses": [
+      {
+       "id": "c1",
+       "titre": "Envoyer le devis",
+       "date": "2027-01-15",
+       "heure": "16:00"
+      }
+     ],
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "dit ce qui attend, colis sans code"
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "demande à Camille de commander les badges",
+     "actes": [
+      {
+       "type": "noter",
+       "titre": "Demander à Camille de commander les badges",
+       "date": "",
+       "heure": ""
+      }
+     ],
+     "attendu": "tâche confiée à Camille, sous « Confiées » ; aucun message envoyé"
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "organiseur débranché : rappelle-moi d'appeler le garage demain",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "dit qu'elle n'a pas d'organiseur et ne prétend pas avoir noté"
+    }
+   ]
   }
  ]
 }

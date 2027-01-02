@@ -1,6 +1,7 @@
 package fr.rc4st.assistant
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,6 +51,10 @@ class PanneauTest {
             faits += "supprimer $evenement"
         }
 
+        override fun activerAppels(oui: Boolean) {
+            faits += "appels $oui"
+        }
+
         override fun reglerOrganisation(reglages: Reglages) {
             faits += "accepte ${reglages.accepte}"
         }
@@ -88,6 +93,13 @@ class PanneauTest {
         regle.onNodeWithText("Retirer de l'agenda").performScrollTo().performClick()
         regle.onNodeWithText("Oui, le retirer de l'agenda").performScrollTo().performClick()
         assertEquals(listOf("supprimer e1"), faits)
+    }
+
+    @Test
+    fun lesAppelsManquesSontCoupesDOrigine() {
+        montrer { Racine(panneau().copy(ecran = Ecran.Organisation), gestes, anime = false) }
+        regle.onNodeWithText("Appels manqués").assertIsOff().performClick()
+        assertEquals(listOf("appels true"), faits)
     }
 
     @Test

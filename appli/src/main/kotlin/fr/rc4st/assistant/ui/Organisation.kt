@@ -54,6 +54,12 @@ fun ReglagesOrganisation(etat: EtatUi, gestes: Gestes) {
                         else "Débranché : je n'ai plus d'organiseur. Rien n'est effacé.",
                     )
                     if (r.branche) {
+                        Interrupteur("Appels manqués", etat.observation.appels) { gestes.activerAppels(it) }
+                        if (!etat.observation.appels) {
+                            Discret("Coupé : l'appli Téléphone n'est pas lue.")
+                        } else if (!etat.observation.accesNotifications) {
+                            Bouton("Donner l'accès aux notifications", action = gestes::accesNotifications)
+                        }
                         Interrupteur("Mettre dans l'agenda tout ce qui a une heure", r.toutAgenda) {
                             gestes.reglerOrganisation(r.copy(toutAgenda = it))
                         }

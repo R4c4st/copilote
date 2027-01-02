@@ -35,6 +35,11 @@ import kotlinx.coroutines.runBlocking
 class SansOrganiseur : Exception("Pas d'organiseur")
 
 private const val COPIE = "organisation.copie"
+
+/** « Demande à Camille de… » : une tâche confiée. Un nom propre seulement, pas « à la mairie ». */
+private val CONFIEE = Regex(
+    "^(?i:(?:il faut )?(?:demander|demandez|demande|dire|dis) à )(\\p{Lu}[\\p{L}-]+(?: \\p{Lu}[\\p{L}-]+)?) (?:de |d'|d’)(.+)$",
+)
 private val TOUT = Sensibilite.entries.toSet()
 
 // ---- La reprise et la copie dans le journal ----
@@ -90,10 +95,13 @@ class CerveauOrganise(
 
     override suspend fun noter(titre: String, prevue: Long?): String {
         if (!organisation.branchee()) throw SansOrganiseur()
+        val confiee = CONFIEE.find(titre)
+        val quoi = confiee?.groupValues?.get(2)?.replaceFirstChar { it.titlecase(Locale.FRANCE) } ?: titre
         val t = Tache(
-            UUID.randomUUID().toString(), titre,
-            if (Regex("^(r?appeler|t[ée]l[ée]phoner)\\b", RegexOption.IGNORE_CASE).containsMatchIn(titre)) Categorie.APPEL else Categorie.TACHE,
-            jour = prevue?.let(::jour), heure = prevue?.let(::heure),
+            UUID.randomUUID().toString(), quoi,
+            if (Regex("^(r?appeler|t[ée]l[ée]phoner)\\b", RegexOption.IGNORE_CASE).containsMatchIn(quoi)) Categorie.APPEL else Categorie.TACHE,
+            espace = if (confiee != null) Espace.PRO else Espace.PERSO,
+            jour = prevue?.let(::jour), heure = prevue?.let(::heure), pour = confiee?.groupValues?.get(1),
         )
         return organisation.ecrire(Geste.Ajouter(t, fusion = false)).ref!!
     }

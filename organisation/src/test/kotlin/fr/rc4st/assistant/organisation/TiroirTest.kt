@@ -8,6 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TiroirTest {
+    @Test
+    fun `quatre chiffres dits en lettres sont masqués`() {
+        assertEquals("le portail c'est [code]", nettoyerAvantEnvoi("le portail c'est quatre cinq deux un"))
+        assertEquals("[code] voilà", nettoyerAvantEnvoi("Quatre, cinq, deux, un voilà"))
+        assertEquals("on est deux ou trois, à neuf heures", nettoyerAvantEnvoi("on est deux ou trois, à neuf heures"))
+    }
+
     private val zone = ZoneId.of("Europe/Paris")
     private val jour = LocalDate.of(2027, 3, 10)
     private fun a(h: Int, j: LocalDate = jour) = j.atTime(h, 0).atZone(zone).toInstant().toEpochMilli()

@@ -323,6 +323,7 @@ data class AjoutAppli(val widget: Int, val titre: String, val texte: String)
 
 /** Tout ce que l'écran sait demander. */
 interface Gestes {
+    fun activerAppels(oui: Boolean) {}
     fun ouvrirTiroir(oui: Boolean) {}
     fun filtrer(filtre: Filtre) {}
     fun organiser(geste: Geste, message: String) {}

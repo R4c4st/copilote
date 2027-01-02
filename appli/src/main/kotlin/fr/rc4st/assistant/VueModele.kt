@@ -2133,6 +2133,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun cocherAppli(paquet: String, oui: Boolean) = observer { cocher(paquet, oui) }
 
+    fun activerAppels(oui: Boolean) = observer { activerAppels(oui) }
+
     fun activerSms(oui: Boolean) = observer { activerSms(oui) }
 
     fun conserver(jours: Int) = observer { conserver(jours) }

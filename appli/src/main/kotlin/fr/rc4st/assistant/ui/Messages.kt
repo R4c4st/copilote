@@ -222,6 +222,11 @@ fun ReglagesObservation(etat: EtatUi, gestes: Gestes, ouvertes: Boolean = false)
                     if (r.sms && !r.accesSms) SansAcces(etat, gestes, "Autoriser les SMS", gestes::demanderSms)
                 }
                 Carte {
+                    Interrupteur("Appels manqués", r.appels, gestes::activerAppels)
+                    Discret("Je lis les notifications de l'appli Téléphone, pour eux seuls, et je les note à rappeler.")
+                    if (r.appels && !r.accesNotifications) SansAcces(etat, gestes, "Donner l'accès", gestes::accesNotifications)
+                }
+                Carte {
                     Titre("Contacts")
                     Discret("Facultatif. Je lis les noms pour savoir qui écrit.")
                     if (r.contacts) Discret("Autorisé.")

@@ -37,6 +37,9 @@ private val CONTEXTE_CODE = Regex(
 private val CODE = Regex(
     """(?<![a-z0-9])(?:[a-z]-)?(?:[#*]?\d{2}(?:[ .\-]\d{2}){1,3}|\d{3}[ \-]\d{3}|[#*]?\d{3,10}[#*]?|(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{4,10})(?![a-z0-9])""",
 )
+/** « quatre cinq deux un » : quatre chiffres et plus dits à la suite. */
+private const val UN_CHIFFRE = "(?:zero|un|deux|trois|quatre|cinq|six|sept|huit|neuf|(?<!\\d)\\d(?!\\d))"
+private val EN_LETTRES = Regex("""(?<![a-z0-9])$UN_CHIFFRE(?:[ ,.;\-]{1,3}$UN_CHIFFRE){3,}(?![a-z0-9])""")
 private val PAS_UN_CODE = Regex("""\d{1,2}h\d{0,2}|\d+(er|e|eme|euros?|km|min|h|m2)""")
 
 /* Ce qui peut garder ses chiffres : dates, heures, montants. Tout le reste de quatre chiffres et plus part masqué. */
@@ -109,7 +112,7 @@ fun nettoyerAvantEnvoi(texte: String, codes: Collection<String> = emptyList()): 
         val trouves = CODE.findAll(plat(s)).filter { !PAS_UN_CODE.matches(it.value) }.map { it.range }.toList()
         s = trouves.asReversed().fold(s) { acc, r -> acc.replaceRange(r, "[code]") }
     }
-    return masquerSuites(s)
+    return masquerSuites(masquer(s, EN_LETTRES, "[code]"))
 }
 
 private fun cle(vararg parts: String) = MessageDigest.getInstance("SHA-256")

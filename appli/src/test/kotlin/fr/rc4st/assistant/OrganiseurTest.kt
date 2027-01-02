@@ -11,6 +11,7 @@ import fr.rc4st.assistant.modeles.Proposition
 import fr.rc4st.assistant.organisation.Canal
 import fr.rc4st.assistant.organisation.CerveauOrganise
 import fr.rc4st.assistant.organisation.Coffret
+import fr.rc4st.assistant.organisation.Question
 import fr.rc4st.assistant.organisation.ConnecteurOrganisation
 import fr.rc4st.assistant.organisation.Message
 import fr.rc4st.assistant.organisation.OUTIL_ORGANISATION
@@ -154,5 +155,19 @@ class OrganiseurTest {
         assertFalse(r.texte, "482913" in r.texte)
         val n = consulter(organisation, Appel("2", OUTIL_ORGANISATION, mapOf("sujet" to "nouveautes")))
         assertFalse(n.texte, "482913" in n.texte)
+    }
+
+    @Test
+    fun `demander à quelqu'un de faire confie la tâche`() = runBlocking {
+        val id = alma.noter("Demande à Camille de commander les badges", null)
+        val mairie = alma.noter("Demander à la mairie de répondre", null)
+        val taches = organisation.dossier().etat.taches
+        assertEquals("Commander les badges", taches.getValue(id).titre)
+        assertEquals("Camille", taches.getValue(id).pour)
+        assertEquals(null, taches.getValue(mairie).pour)
+        assertEquals(
+            listOf("Commander les badges"),
+            organisation.lire(Question.Confiees()).liste.map { it.titre },
+        )
     }
 }

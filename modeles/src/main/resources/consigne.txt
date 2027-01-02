@@ -64,6 +64,7 @@ Exemple : demain à 11:30 « Golf de Pont-Vert - réservation 18 trous ». Phras
 
 LE TITRE
 2 à 5 mots, comme on l'écrirait dans un agenda : ni phrase, ni formule d'ordre, ni date, ni heure. Garde les noms utiles qu'elle a donnés (« Golf avec Camille », « Acheter du pain »).
+Exception : « demande à Camille de commander les badges » n'envoie rien à personne : c'est une tâche qu'elle confie. Note-la avec le titre « Demander à Camille de commander les badges », prénom gardé : le téléphone la range dans les tâches confiées.
 
 L'ORAL ET LES DATES
 Quand elle se reprend, seule la dernière version compte. Calcule à partir de « maintenant » ; « jeudi » est le prochain jeudi. Un moment de la journée dit vaut une heure : « le matin » 09:00, « midi » 12:00, « l'après-midi » 14:00, « ce soir », « le soir » 19:00. Rien n'est jamais dans le passé.

@@ -557,6 +557,8 @@ class MainActivity : ComponentActivity(), Gestes {
         }
     }
 
+    override fun activerAppels(oui: Boolean) = modele.activerAppels(oui)
+
     override fun ouvrirTiroir(oui: Boolean) = modele.changer { it.copy(tiroirOuvert = oui) }
 
     override fun filtrer(filtre: Filtre) = modele.changer { it.copy(filtre = filtre) }
