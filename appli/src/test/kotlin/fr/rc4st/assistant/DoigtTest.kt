@@ -60,7 +60,7 @@ class DoigtTest {
     val regle = createComposeRule()
 
     private val faits = mutableListOf<String>()
-    private var etat by mutableStateOf(EtatUi())
+    private var etat by mutableStateOf(panneau())
 
     private val gestes = object : Gestes {
         override fun ouvrirTiroir(oui: Boolean) {
