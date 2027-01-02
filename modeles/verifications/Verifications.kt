@@ -256,8 +256,8 @@ private fun masque() {
         m.session().masquer("Loïcia et Baccarats") == "Loïcia et Baccarats"
     }
     verifie("masque : téléphones, mails, IBAN, liens, codes") {
-        val texte = "06 12 34 56 78, +33 6 12 34 56 78, +44 20 7946 0958, loic@oci.fr, " +
-            "FR76 3000 6000 0112 3456 7890 189, https://oci.fr/a?b=1, www.exemple.com, code 48151, à 14.30 ou 3,5"
+        val texte = "06 12 34 56 78, +33 6 12 34 56 78, +44 20 7946 0958, camille@exemple.fr, " +
+            "FR76 3000 6000 0112 3456 7890 189, https://exemple.fr/a?b=1, www.exemple.com, code 48151, à 14.30 ou 3,5"
         val s = m.session(texte)
         val r = s.masquer(texte)
         r == "Téléphone 1, Téléphone 2, Téléphone 3, Mail 1, IBAN 1, Lien 1, Lien 2, code Code 1, à 14.30 ou 3,5" &&
@@ -301,9 +301,9 @@ private fun parole() {
         return texte.chunked(pas).flatMap { f.ajouter(it) } + f.terminer()
     }
     verifie("phrases : heures, M., décimales, etc., adresses web") {
-        val texte = "Rdv à 14.30 avec M. Martin. Il faut 3,5 m, des câbles, etc. pour www.oci.fr/a.b?x=1 ! Ça va ? Oui… reste"
+        val texte = "Rdv à 14.30 avec M. Martin. Il faut 3,5 m, des câbles, etc. pour www.exemple.fr/a.b?x=1 ! Ça va ? Oui… reste"
         val attendu = listOf(
-            "Rdv à 14.30 avec M. Martin.", "Il faut 3,5 m, des câbles, etc. pour www.oci.fr/a.b?x=1 !", "Ça va ?", "Oui…", "reste",
+            "Rdv à 14.30 avec M. Martin.", "Il faut 3,5 m, des câbles, etc. pour www.exemple.fr/a.b?x=1 !", "Ça va ?", "Oui…", "reste",
         )
         listOf(1, 3, 1000).all { decouper(texte, it) == attendu }
     }
