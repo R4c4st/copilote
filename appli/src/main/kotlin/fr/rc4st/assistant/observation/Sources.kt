@@ -59,6 +59,7 @@ fun lireNotification(sbn: StatusBarNotification, canal: String, connu: (String) 
         NotificationBrute(
             paquet, canal, qui, m.getCharSequence("text")?.toString().orEmpty(), m.getLong("time"),
             envoye, groupe, connu = !envoye && connu(qui),
+            fil = if (groupe) x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() else "",
         )
     }
 }

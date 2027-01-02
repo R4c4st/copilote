@@ -11,6 +11,8 @@ data class NotificationBrute(
     val paquet: String, val canal: String, val qui: String, val texte: String, val at: Long,
     val envoye: Boolean = false, val groupe: Boolean = false, val horodate: Boolean = true,
     val connu: Boolean = false,
+    /** Le nom du groupe, quand c'en est un. */
+    val fil: String = "",
 )
 
 /** [connu] : le numéro est dans les contacts. [nom] vaut alors le nom du contact. */

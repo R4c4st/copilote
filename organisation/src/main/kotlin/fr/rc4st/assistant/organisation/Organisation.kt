@@ -478,7 +478,10 @@ class Organisation(
                 val ouverte = repondreA(conversation)
                 val attend = a.attend && !a.repondu
                 if (!attend) {
-                    ouverte?.let { terminer(it, at) }
+                    // Répondu : c'est fait. Rien n'attendait : la supposition du téléphone s'efface sans compter.
+                    ouverte?.let {
+                        if (a.repondu || !it.recue) terminer(it, at) else poser(it.copy(faiteLe = at, abandonnee = true))
+                    }
                 } else if (ouverte == null) {
                     if (a.confiance >= 0.65) {
                         poser(
