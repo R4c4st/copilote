@@ -447,7 +447,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val sortie = sortie(etat.almaParle, son(appli))
         reste = null
         relancer = question
-        voix.dire(texte, sortie, { marquer(texte, false) }, ::premierSon, ::finDeParole)
+        voix.dire(texte, sortie, ::premierSon, ::finDeParole) { marquer(texte, false) }
         if (etat.voix?.ecrit == false) marquer(texte, true)
     }
 
