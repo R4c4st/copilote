@@ -9,8 +9,8 @@ import androidx.compose.ui.test.performTouchInput
 fun TouchInjectionScope.appuiTremblant(ou: Offset = center) {
     down(ou)
     listOf(Offset(1f, 2f), Offset(-2f, 1f), Offset(3f, -2f), Offset(1f, 3f), Offset(-2f, -3f)).forEach {
-        advanceEventTime(20)
-        moveBy(it)
+        // moveBy avance l'horloge de lui-même : « delayMillis » est tout le temps écoulé.
+        moveBy(it, delayMillis = 20)
     }
     advanceEventTime(10)
     up()

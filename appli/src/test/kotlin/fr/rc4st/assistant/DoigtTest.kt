@@ -200,10 +200,7 @@ class DoigtTest {
         fun tirer(dx: Float, ms: Long) {
             texte("Rappeler ma sœur").performTouchInput {
                 down(center)
-                repeat(6) {
-                    advanceEventTime(ms)
-                    moveBy(Offset(dx / 6, 2f))
-                }
+                repeat(6) { moveBy(Offset(dx / 6, 2f), delayMillis = ms) }
                 up()
             }
             regle.waitForIdle()
@@ -296,10 +293,7 @@ class DoigtTest {
     private fun glisser(x: Float, y: Float, dx: Float, dy: Float, pas: Int, ms: Long) {
         regle.onRoot().performTouchInput {
             down(Offset(x, y))
-            repeat(pas) {
-                advanceEventTime(ms)
-                moveBy(Offset(dx / pas, dy / pas))
-            }
+            repeat(pas) { moveBy(Offset(dx / pas, dy / pas), delayMillis = ms) }
             up()
         }
         regle.waitForIdle()
