@@ -1,19 +1,15 @@
 package fr.rc4st.assistant.modeles
 
-import java.net.IDN
-import java.net.URI
-
 /** Une page rapportée par un connecteur : la seule chose qu'elle puisse proposer d'ouvrir. */
 data class Page(val adresse: String, val titre: String = "") {
     /** L'hôte, tel qu'on le montre. */
-    val site: String get() = IDN.toASCII(URI(adresse).host.orEmpty()).removePrefix("www.")
+    val site: String get() = PAGE_SURE.matchEntire(adresse)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.").orEmpty()
 }
 
-/** HTTPS, un hôte en clair, ni identifiants ni port à part. */
-fun pageSure(adresse: String): Boolean = adresse.length <= 1_000 && runCatching {
-    val u = URI(adresse)
-    u.scheme == "https" && !u.host.isNullOrEmpty() && u.rawUserInfo == null && (u.port == -1 || u.port == 443)
-}.getOrDefault(false)
+/** HTTPS, un hôte en lettres simples écrit en clair, ni identifiants ni port à part. */
+private val PAGE_SURE = Regex("(?i)https://([a-z0-9-]+(?:\\.[a-z0-9-]+)+)(?::443)?(?:[/?#][^\\s\\p{Cc}\\\\]*)?")
+
+fun pageSure(adresse: String): Boolean = adresse.length <= 1_000 && PAGE_SURE.matches(adresse)
 
 const val LECTURES_GARDE = 15 * 60_000L
 private const val LECTURES_MAX = 3
