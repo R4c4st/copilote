@@ -77,8 +77,8 @@ fun ReglagesOrganisation(etat: EtatUi, gestes: Gestes) {
                             "Si tu acceptes, les textos et messages des personnes que tu coches, et d'elles seules, " +
                                 "partent chez Anthropic pour en tirer des tâches et des rendez-vous. Un groupe ne part " +
                                 "que s'il est coché. Avant l'envoi, le téléphone masque les codes de colis, les codes " +
-                                "reçus par SMS et les accès de la maison. Un code écrit en toutes lettres n'est pas " +
-                                "reconnu. Chaque lecture coûte un peu, sur ta clé. Tu coupes quand tu veux.",
+                                "reçus par SMS et les accès de la maison. En lettres, un code n'est masqué " +
+                                "qu'à partir de quatre chiffres à la suite. Chaque lecture coûte un peu, sur ta clé. Tu coupes quand tu veux.",
                         )
                         Bouton("J'accepte", genre = Genre.PLEIN) { gestes.reglerOrganisation(r.copy(accepte = true)) }
                     } else {
