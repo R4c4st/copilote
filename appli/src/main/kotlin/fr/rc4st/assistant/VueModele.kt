@@ -22,6 +22,7 @@ import fr.rc4st.assistant.ecoute.reconnaissanceSurAppareil
 import fr.rc4st.assistant.agenda.NULLE_PART
 import fr.rc4st.assistant.horloge.Demande
 import fr.rc4st.assistant.intelligence.Executeur
+import fr.rc4st.assistant.intelligence.partager
 import fr.rc4st.assistant.intelligence.Preparee
 import fr.rc4st.assistant.intelligence.Tri
 import fr.rc4st.assistant.intelligence.trier
@@ -33,7 +34,6 @@ import fr.rc4st.assistant.modeles.DELAI_TOTAL
 import fr.rc4st.assistant.modeles.DELAI_CONSULTATION
 import fr.rc4st.assistant.modeles.Panne
 import fr.rc4st.assistant.modeles.Suivi as SuiviIa
-import fr.rc4st.assistant.modeles.permisApresLecture
 import fr.rc4st.assistant.intelligence.Vitesse
 import fr.rc4st.assistant.modeles.valider
 import fr.rc4st.assistant.voix.Sortie
@@ -499,6 +499,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private var aRestaurer: ByteArray? = null
 
     init {
+        if (ia.aProposer()) changer { it.copy(ecran = Ecran.Nouveautes) }
         viewModelScope.launch {
             // Une panne de lecture est montrée par l'écran.
             runCatching { appli.apresRestauration() }
@@ -961,14 +962,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             enTrainDeNoter = false
             changer { it.copy(occupe = false, cerveau = ia.reglage()) }
             val rate = panne
-            // Après un texte que n'importe qui a pu écrire, rien ne s'écrit au carnet ni ne change sans accord.
-            val carnet = if (libre) emptyList() else actions.filter(::duCarnet)
-            var retenues = emptyList<Action>()
-            if (libre) {
-                val (permises, autres) = actions.partition(::permisApresLecture)
-                actions = permises
-                retenues = autres.filterNot(::duCarnet)
-            }
+            val partage = partager(actions, libre)
+            actions = partage.faire
+            val carnet = partage.carnet
+            val retenues = partage.retenues
             val seuleMaison = actions.singleOrNull() as? Action.Maison
             when {
                 // La phrase n'est jamais perdue : les règles du téléphone prennent le relais.
@@ -993,8 +990,6 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
-    private fun duCarnet(a: Action) = a is Action.Retenir || a is Action.Corriger || a is Action.EffacerNote
 
     private fun premierSon() {
         val t = temps ?: return
@@ -1513,6 +1508,13 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun ouvrirCerveau() {
         changer { it.copy(ecran = Ecran.Cerveau, panneau = null, essaiCle = null, cerveau = ia.reglage()) }
+    }
+
+    fun accepterNouveautes() {
+        ia.accepter()
+        changer {
+            it.copy(cerveau = ia.reglage(), ecran = if (it.ecran == Ecran.Nouveautes) Ecran.Accueil else it.ecran)
+        }
     }
 
     fun ouvrirCePart() = changer { it.copy(ecran = Ecran.CePart, envoi = ia.dernierEnvoi) }

@@ -289,6 +289,8 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun ouvrirCePart() = modele.ouvrirCePart()
 
+    override fun accepterNouveautes() = modele.accepterNouveautes()
+
     override fun interrompre() = modele.interrompre()
 
     override fun confirmerRetenues() = modele.confirmerRetenues(::demanderNotifications)
@@ -502,6 +504,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
             ecran == Ecran.Cerveau -> it.copy(ecran = Ecran.Reglages, essaiCle = null)
             ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
+            ecran == Ecran.Nouveautes -> it.copy(ecran = Ecran.Accueil)
             ecran == Ecran.Connecteurs || ecran == Ecran.Carnet -> it.copy(ecran = Ecran.Reglages)
             ecran == Ecran.Import -> it.copy(ecran = Ecran.Carnet, import = VueImport())
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())

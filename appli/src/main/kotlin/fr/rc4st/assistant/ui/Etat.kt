@@ -55,6 +55,9 @@ sealed interface Ecran {
     /** Faire venir la mémoire de Nestor. */
     data object Import : Ecran
 
+    /** Montré une fois : ce que la 0.9 envoie en plus. */
+    data object Nouveautes : Ecran
+
     /** Les sources des messages et des colis. */
     data object Observation : Ecran
 
@@ -308,6 +311,7 @@ interface Gestes {
     fun basculerCaptures() {}
     fun ouvrirCerveau() {}
     fun ouvrirCePart() {}
+    fun accepterNouveautes() {}
     fun interrompre() {}
     fun confirmerRetenues() {}
     fun ouvrirConnecteurs() {}

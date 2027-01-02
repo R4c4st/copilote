@@ -38,6 +38,26 @@ val ACCORD = "En enregistrant la clé, tu acceptes que ce que tu me dis parte ch
     "Jamais tes messages, colis, codes, jeton ni les noms de ta maison. Chaque demande te coûte, " +
     "dans la limite de 10 $ par mois."
 
+val EN_PLUS = "Cette version envoie en plus chez $EDITEUR : le lieu de tes rendez-vous et ta ville si tu la donnes, " +
+    "le carnet de notes qu'Alma tient, les textes que ses connecteurs lisent (météo, recherche, applis que tu choisis) " +
+    "et nos échanges du jour."
+
+/** Tant qu'on n'a pas dit « D'accord », rien de tout cela ne part. */
+@Composable
+private fun Nouveautes(gestes: Gestes) {
+    Text(EN_PLUS, style = style(17))
+    Discret("Sans ton accord, tout marche comme avant, sans carnet ni connecteurs.")
+    Bouton("D'accord", Modifier.fillMaxWidth(), Genre.PLEIN, gestes::accepterNouveautes)
+}
+
+@Composable
+fun EcranNouveautes(gestes: Gestes) {
+    Page("Ma journée", "Avant de continuer", gestes) {
+        Nouveautes(gestes)
+        Bouton("Pas maintenant", Modifier.fillMaxWidth(), action = gestes::retour)
+    }
+}
+
 fun dollars(micro: Long): String = String.format(Locale.FRANCE, "%.2f $", micro / 1_000_000.0)
 
 private fun secondes(ms: Long) = String.format(Locale.FRANCE, "%.1f s", ms / 1000.0)
@@ -101,6 +121,7 @@ fun ReglagesCerveau(etat: EtatUi, gestes: Gestes) {
                 Bouton("Retirer", Modifier.fillMaxWidth(), action = gestes::retirerCle)
             }
         }
+        if (c.cle != null && !c.accord) Carte { Nouveautes(gestes) }
         etat.essaiCle?.let { Text(it, style = style(17)) }
         Carte {
             Text("Ce mois-ci : ${dollars(c.depense)} sur ${dollars(c.plafond)}", style = style(17))

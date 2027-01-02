@@ -187,6 +187,9 @@ class CapturesTest {
     )
 
     @Test
+    fun nouveautes() = ecran("nouveautes", plein.copy(ecran = Ecran.Nouveautes))
+
+    @Test
     fun relectureDeLImport() = ecran(
         "import-relecture",
         plein.copy(

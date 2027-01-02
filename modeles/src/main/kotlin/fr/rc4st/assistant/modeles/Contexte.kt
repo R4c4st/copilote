@@ -80,10 +80,10 @@ class Memoire(
     }
 
     @Synchronized
-    fun recents(at: Long): List<Echange> {
-        val depuis = minOf(debutDuJour(at), at - duree)
-        tours.removeAll { it.first < depuis }
-        return tours.map { it.second }
+    /** [jour] faux : les dernières minutes seulement. */
+    fun recents(at: Long, jour: Boolean = true): List<Echange> {
+        tours.removeAll { it.first < minOf(debutDuJour(at), at - duree) }
+        return tours.filter { jour || it.first >= at - duree }.map { it.second }
     }
 
     @Synchronized

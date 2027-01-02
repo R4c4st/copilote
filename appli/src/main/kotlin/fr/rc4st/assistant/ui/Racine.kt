@@ -44,6 +44,7 @@ fun Racine(
                     Ecran.Reglages -> Reglages(etat, gestes)
                     Ecran.Cerveau -> ReglagesCerveau(etat, gestes)
                     Ecran.CePart -> CePart(etat, gestes)
+                    Ecran.Nouveautes -> EcranNouveautes(gestes)
                     Ecran.Connecteurs -> ReglagesConnecteurs(etat, gestes)
                     Ecran.Carnet -> EcranCarnet(etat, gestes)
                     Ecran.Import -> EcranImport(etat, gestes)

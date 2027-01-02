@@ -1,6 +1,7 @@
 package fr.rc4st.assistant.intelligence
 
 import fr.rc4st.assistant.modeles.Action
+import fr.rc4st.assistant.modeles.permisApresLecture
 import fr.rc4st.assistant.modeles.Element
 import fr.rc4st.assistant.prise.Cerveau
 import fr.rc4st.assistant.prise.Commande
@@ -37,6 +38,18 @@ data class Bilan(
     /** Le message est sa phrase à elle. */
     val sienne: Boolean = false,
 )
+
+/** Ce qui se fait tout de suite, ce qui attend un oui, et ce qui va au carnet. */
+class Partage(val faire: List<Action>, val retenues: List<Action>, val carnet: List<Action>)
+
+private fun duCarnet(a: Action) = a is Action.Retenir || a is Action.Corriger || a is Action.EffacerNote
+
+/** [lectureLibre] : après un texte que n'importe qui a pu écrire, rien ne s'écrit au carnet ni ne change sans accord. */
+fun partager(actions: List<Action>, lectureLibre: Boolean): Partage {
+    if (!lectureLibre) return Partage(actions, emptyList(), actions.filter(::duCarnet))
+    val (faire, autres) = actions.partition(::permisApresLecture)
+    return Partage(faire, autres.filterNot(::duCarnet), emptyList())
+}
 
 private fun phrase(s: String) = s.trim().trimEnd('.', ' ', ',', ';', ':').let { "$it." }
 

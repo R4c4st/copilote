@@ -70,6 +70,8 @@ data class ReglageCerveau(
     val pire: Long? = null,
     val mesures: Int = 0,
     val vitesse: Vitesse? = null,
+    /** Faux : une clé d'avant, et la personne n'a pas encore accepté ce qui part en plus. */
+    val accord: Boolean = true,
 )
 
 /** Les temps d'une demande dite, en millisecondes : des durées, jamais de contenu. */
@@ -217,18 +219,18 @@ class ConnecteurIntelligence(
         val titresCaches = cachees.map { it.titre.lowercase() }.toSet()
         val rdv = rendezVous(maintenant)
             .filter { !it.titre.startsWith("Répondre à ") && it.titre.lowercase() !in titresCaches }
-            .map { RendezVousVu(masquer(it.titre), it.debut, it.journee, masquer(it.lieu)) }
+            .map { RendezVousVu(masquer(it.titre), it.debut, it.journee, if (accorde) masquer(it.lieu) else "") }
         val c: Contexte = contexte(
             montrees.map { it.copy(titre = masquer(it.titre)) }, rdv, maintenant, fuseau(), attente,
-            consultations?.ville.orEmpty(),
+            if (accorde) consultations?.ville.orEmpty() else "",
         )
-        val carnet = notes?.toutes().orEmpty()
+        val carnet = if (accorde) notes?.toutes().orEmpty() else emptyList()
         val reperes = carnet.mapIndexed { i, n -> "n${i + 1}" to n }
         // Les titres gardés ici sont les vrais : le masque ne vaut que pour l'envoi.
         val vrais = montrees.associateBy { it.id }
-        val outils = if (aUneCle) branche()?.connecteurs?.outils().orEmpty() else emptyList()
+        val outils = if (aUneCle && accorde) branche()?.connecteurs?.outils().orEmpty() else emptyList()
         return Preparee(
-            Requete(CONSIGNE, c.texte, memoire.recents(maintenant), phrase, outils, ecrireCarnet(reperes)),
+            Requete(CONSIGNE, c.texte, memoire.recents(maintenant, accorde), phrase, outils, ecrireCarnet(reperes)),
             c.choses.mapValues { vrais.getValue(it.value.id) },
             reperes.associate { it.first to it.second.id },
         )
@@ -255,6 +257,7 @@ class ConnecteurIntelligence(
      */
     suspend fun tenirCarnet(actions: List<Action>) {
         val carnet = notes ?: return
+        if (!accorde) return
         val ecartes = recues().let { r -> ouvertes().filter { it.id in r || it.titre.startsWith("Répondre à ") } }
             .map { it.titre.lowercase() }
         fun permis(t: String) = masquer(t) == t && ecartes.none { it in t.lowercase() } && !repris(t)
@@ -328,6 +331,7 @@ class ConnecteurIntelligence(
             mediane = tries.getOrNull((tries.size - 1) / 2),
             pire = tries.lastOrNull(),
             mesures = tries.size,
+            accord = !aUneCle || accorde,
             vitesse = vitesses().takeIf { it.isNotEmpty() }?.let { v ->
                 fun mediane(f: (Vitesse) -> Long) = v.map(f).sorted()[(v.size - 1) / 2]
                 Vitesse(mediane { it.envoi }, mediane { it.claude }, mediane { it.connecteurs }, mediane { it.son })
@@ -340,9 +344,28 @@ class ConnecteurIntelligence(
     fun enregistrer(saisie: String): Boolean {
         val cle = lireCle(saisie) ?: return false
         val emballee = Base64.encodeToString(emballeur.emballer(cle.reveler().toByteArray()), Base64.NO_WRAP)
-        preferences.edit().putString("cle", emballee).remove("refusee").remove("avis").remove("coupe").apply()
+        // Le texte d'accord, affiché au-dessus du bouton, dit tout ce qui part.
+        preferences.edit().putString("cle", emballee).putBoolean("accord09", true)
+            .remove("refusee").remove("avis").remove("coupe").apply()
         branche = null
         return true
+    }
+
+    /**
+     * Tant que ce n'est pas accepté, ni lieux, ni carnet, ni connecteurs ne partent : le reste marche comme
+     * avant.
+     */
+    private val accorde get() = preferences.getBoolean("accord09", false)
+
+    /** Vrai une seule fois, pour une clé saisie avant la 0.9. */
+    fun aProposer(): Boolean {
+        if (!aUneCle || accorde || preferences.getBoolean("propose09", false)) return false
+        preferences.edit().putBoolean("propose09", true).apply()
+        return true
+    }
+
+    fun accepter() {
+        preferences.edit().putBoolean("accord09", true).apply()
     }
 
     /** Les dépenses restent comptées. */
