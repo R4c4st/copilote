@@ -44,6 +44,8 @@ fun Racine(
                     Ecran.Reglages -> Reglages(etat, gestes)
                     Ecran.Cerveau -> ReglagesCerveau(etat, gestes)
                     Ecran.CePart -> CePart(etat, gestes)
+                    Ecran.Connecteurs -> ReglagesConnecteurs(etat, gestes)
+                    Ecran.Carnet -> EcranCarnet(etat, gestes)
                     Ecran.Observation -> ReglagesObservation(etat, gestes)
                     Ecran.Maison -> PanneauMaison(etat, gestes)
                     is Ecran.ReglagesMaison -> ReglagesMaison(etat, e, gestes)

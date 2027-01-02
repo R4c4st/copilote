@@ -13,6 +13,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import fr.rc4st.assistant.consultation.WidgetPropose
 import android.database.ContentObserver
 import android.graphics.Color
 import android.media.AudioManager
@@ -73,6 +74,7 @@ fun protege(ecran: Ecran, verrou: Boolean, captures: Boolean): Boolean {
 
 /** Au-delà de ce temps hors de l'écran, on reverrouille. */
 private const val GRACE = 30_000L
+private const val REGLAGE_WIDGET = 4108
 
 class MainActivity : ComponentActivity(), Gestes {
     private val modele: VueModele by viewModels()
@@ -285,6 +287,71 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun ouvrirCePart() = modele.ouvrirCePart()
 
+    override fun interrompre() = modele.interrompre()
+
+    override fun confirmerRetenues() = modele.confirmerRetenues(::demanderNotifications)
+
+    override fun ouvrirConnecteurs() = modele.ouvrirConnecteurs()
+
+    override fun basculerConnecteur(nom: String) = modele.basculerConnecteur(nom)
+
+    override fun changerVille(ville: String) = modele.changerVille(ville)
+
+    override fun proposerApplis() = modele.proposerApplis()
+
+    /** Le widget en cours d'ajout : son numéro, son nom. */
+    private var widgetDemande: Pair<Int, String>? = null
+
+    private val liaison = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val (id, titre) = widgetDemande ?: return@registerForActivityResult
+        if (r.resultCode == Activity.RESULT_OK) reglerWidget(id, titre) else modele.refuserWidget(id, null)
+    }
+
+    override fun choisirWidget(propose: WidgetPropose) {
+        val widgets = appli.consultations.widgets
+        val id = widgets.reserver()
+        val titre = propose.appli
+        widgetDemande = id to titre
+        if (widgets.lier(id, propose.fournisseur)) reglerWidget(id, titre)
+        else liaison.launch(widgets.demande(id, propose.fournisseur))
+    }
+
+    private fun reglerWidget(id: Int, titre: String) {
+        val widgets = appli.consultations.widgets
+        if (!widgets.aRegler(id)) return modele.lireWidget(id, titre)
+        try {
+            widgets.regler(this, id, REGLAGE_WIDGET)
+        } catch (e: Exception) {
+            modele.refuserWidget(id, "Ce widget demande un réglage que je ne peux pas ouvrir.")
+        }
+    }
+
+    // L'écran de réglage d'un widget ne passe que par cet ancien chemin.
+    @Deprecated("Imposé par AppWidgetHost")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REGLAGE_WIDGET) return
+        val (id, titre) = widgetDemande ?: return
+        if (resultCode == Activity.RESULT_OK) modele.lireWidget(id, titre) else modele.refuserWidget(id, null)
+    }
+
+    override fun ajouterAppli(phrase: String) = modele.ajouterAppli(phrase)
+
+    override fun annulerAjout() = modele.annulerAjout()
+
+    override fun retirerAppli(nom: String) = modele.retirerAppli(nom)
+
+    override fun ouvrirCarnet() = modele.ouvrirCarnet()
+
+    override fun corrigerNote(id: String, texte: String) = modele.corrigerNote(id, texte)
+
+    override fun effacerNote(id: String) = modele.effacerNote(id)
+
+    override fun demanderOubliCarnet(ouvert: Boolean) = modele.demanderOubliCarnet(ouvert)
+
+    override fun effacerCarnet() = modele.effacerCarnet()
+
     override fun enregistrerCle(saisie: String) = modele.enregistrerCle(saisie)
 
     override fun essayerCle() = modele.essayerCle()
@@ -335,7 +402,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun validerEcoute() = modele.validerEcoute()
 
-    override fun taire() = modele.taire()
+    override fun taire() = modele.faireTaire()
 
     override fun geste() = modele.geste()
 
@@ -391,6 +458,8 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun retour() {
         if (modele.etat.ecoute != null) return annulerEcoute()
+        val e = modele.etat
+        if (e.ecran == Ecran.Connecteurs && (e.ajout != null || e.proposes != null)) return modele.annulerAjout()
         reculer()
     }
 
@@ -405,6 +474,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
             ecran == Ecran.Cerveau -> it.copy(ecran = Ecran.Reglages, essaiCle = null)
             ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
+            ecran == Ecran.Connecteurs || ecran == Ecran.Carnet -> it.copy(ecran = Ecran.Reglages)
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             ecran == Ecran.Reglages || ecran == Ecran.Maison -> it.copy(ecran = Ecran.LesFlux)
             else -> it.copy(ecran = Ecran.Accueil)

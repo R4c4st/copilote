@@ -32,7 +32,7 @@ class FauxCalendrier : ContentProvider() {
         base.execSQL("CREATE TABLE reminders(_id INTEGER PRIMARY KEY, event_id INTEGER)")
         base.execSQL(
             "CREATE TABLE instances(event_id INTEGER, title TEXT, begin INTEGER, \"end\" INTEGER, allDay INTEGER, " +
-                "selfAttendeeStatus INTEGER, eventStatus INTEGER, calendar_id INTEGER)",
+                "selfAttendeeStatus INTEGER, eventStatus INTEGER, calendar_id INTEGER, eventLocation TEXT)",
         )
         return true
     }
@@ -94,7 +94,7 @@ class FauxCalendrier : ContentProvider() {
 
     fun occurrence(
         entree: String, agenda: String, titre: String, debut: Long, fin: Long,
-        journee: Boolean = false, moi: Int = 0, etat: Int? = null,
+        journee: Boolean = false, moi: Int = 0, etat: Int? = null, lieu: String? = null,
     ) {
         base.insert(
             "instances", null,
@@ -107,6 +107,7 @@ class FauxCalendrier : ContentProvider() {
                 put("allDay", if (journee) 1 else 0)
                 put("selfAttendeeStatus", moi)
                 put("eventStatus", etat)
+                put("eventLocation", lieu)
             },
         )
     }

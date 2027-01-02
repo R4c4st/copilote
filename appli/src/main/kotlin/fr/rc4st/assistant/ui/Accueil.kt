@@ -121,7 +121,7 @@ fun Accueil(
                     val ecoute = e.ecoute
                     when {
                         ecoute != null -> if (!ecoute.analyse) gestes.validerEcoute()
-                        e.occupe -> {}
+                        e.occupe -> gestes.interrompre()
                         e.voix?.enCours == true || e.previent -> gestes.taire()
                         e.panneau != null && !e.panneau.attendUneReponse -> {
                             gestes.taire()

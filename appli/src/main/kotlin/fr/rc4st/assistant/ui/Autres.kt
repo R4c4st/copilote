@@ -52,6 +52,18 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                         else -> "Avec $NOM"
                     },
                 ) { CarteCerveau(etat, gestes) }
+                groupe("connecteurs", "Connecteurs", "Ce qu'Alma peut consulter") {
+                    Carte {
+                        Discret("La météo, la recherche sur internet, et les applis que tu choisis.")
+                        BoutonTexte("Régler les connecteurs", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirConnecteurs)
+                    }
+                }
+                groupe("carnet", "Ce qu'Alma retient", "Ses notes") {
+                    Carte {
+                        Discret("Ce qu'elle note d'elle-même pour plus tard. Tu peux tout lire, corriger et effacer.")
+                        BoutonTexte("Ouvrir le carnet", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirCarnet)
+                    }
+                }
                 groupe(
                     "agenda", "Agenda", if (etat.agenda.actif) "Branché" else "Débranché",
                     etat.agendaRefuse || etat.debranchement,

@@ -73,6 +73,8 @@ class Ecoute(
     private val sansAppareil: () -> Unit = {},
     /** Vrai si cette phrase a déjà une réponse prête. */
     private val comprise: (String) -> Boolean = { false },
+    /** Ce que l'IA dit de cette phrase : vrai, elle semble coupée ; nul tant qu'elle n'a rien dit. */
+    private val coupee: (String) -> Boolean? = { null },
 ) {
     private var reco: Reconnaisseur? = null
     private var tour = 0
@@ -88,6 +90,9 @@ class Ecoute(
 
     var active = false
         private set
+
+    /** Quand le dernier mot est arrivé. */
+    val dernierMotA get() = dernierMot
 
     private val mots get() = joindre(acquis, partiel)
 
@@ -197,10 +202,13 @@ class Ecoute(
         val maintenant = horloge()
         val fin = finAvant
         val silence = maintenant - dernierMot
+        // Quand l'IA a répondu, c'est elle qui dit si la phrase est entière ; sinon, les mots en suspens.
+        val avis = if (mots.isBlank()) null else coupee(mots)
+        val pause = if (avis ?: enSuspens(mots)) SILENCE_INACHEVE else SILENCE_COMPRIS
         when {
             fin != null -> if (maintenant >= fin) conclure()
             // Le reconnaisseur annonce la fin de la parole bien trop tard : ce sont les mots qui comptent.
-            mots.isNotBlank() && silence >= (if (enSuspens(mots)) SILENCE_INACHEVE else SILENCE_COMPRIS) && comprise(mots) -> conclure()
+            mots.isNotBlank() && avis != true && silence >= pause && comprise(mots) -> conclure()
             silence >= SILENCE_MAX || maintenant - debut >= DUREE_MAX || (silence >= SILENCE && !enTrainDeParler) ||
                 (mots.isNotBlank() && silence >= SILENCE_MOTS) -> if (partiel.isBlank()) conclure() else valider()
             aRelancer -> relancer()

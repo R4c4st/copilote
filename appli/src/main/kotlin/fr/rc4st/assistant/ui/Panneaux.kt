@@ -61,6 +61,7 @@ fun ContenuPanneau(etat: EtatUi, panneau: Panneau, gestes: Gestes) {
         is Panneau.Compris -> Compris(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
         is Panneau.Reponse -> Reponse(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
         is Panneau.Oubli -> Oubli(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
+        is Panneau.Confirmer -> Confirmer(panneau, gestes, tu(panneau.tue, panneau.message, etat.voix))
     }
 }
 
@@ -71,7 +72,7 @@ fun tu(tue: Boolean, dit: String?, voix: VueVoix?) = tue || (dit != null && voix
 fun EtatUi.poseEnBas() =
     ecran == Ecran.Accueil && (
         panneau is Panneau.UneChose || panneau is Panneau.Notee || panneau is Panneau.Demande ||
-            panneau is Panneau.Compris || panneau is Panneau.Reponse || panneau is Panneau.Oubli
+            panneau is Panneau.Compris || panneau is Panneau.Reponse || panneau is Panneau.Oubli || panneau is Panneau.Confirmer
         )
 
 /** Elle attend qu'on lui réponde. */
@@ -83,7 +84,7 @@ val Panneau?.pose
     get() = when (this) {
         is Panneau.Notee -> question
         is Panneau.Compris -> question
-        is Panneau.Oubli -> true
+        is Panneau.Oubli, is Panneau.Confirmer -> true
         is Panneau.Demande -> message.endsWith("?")
         is Panneau.Reponse -> message.endsWith("?")
         else -> false
@@ -217,6 +218,16 @@ private fun Oubli(panneau: Panneau.Oubli, gestes: Gestes, tu: Boolean) {
     }
     // Le reste de la même phrase est déjà fait : il s'annule aussi.
     if (panneau.defaire.isNotEmpty()) BoutonTexte("Annuler le reste", action = gestes::defaireCompris)
+}
+
+@Composable
+private fun Confirmer(panneau: Panneau.Confirmer, gestes: Gestes, tu: Boolean) {
+    if (!tu) Text(panneau.message, style = style(19))
+    panneau.lignes.forEach { Text(it, style = style(16)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Bouton("Non", Modifier.weight(1f), action = gestes::fermerPanneau)
+        Bouton("Faire", Modifier.weight(1f), Genre.PLEIN, gestes::confirmerRetenues)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

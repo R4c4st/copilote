@@ -90,12 +90,12 @@ class Voix(
     }
 
     /** [repli] : la voix n'a pas pu commencer, le texte prend sa place. */
-    fun dire(texte: String, sortie: Sortie, repli: () -> Unit = {}) {
+    fun dire(texte: String, sortie: Sortie, repli: () -> Unit = {}, commence: () -> Unit = {}, fin: () -> Unit = {}) {
         taire()
         val phrase = texte.replace(Regex("\\s+"), " ").trim()
         if (phrase.isEmpty()) return
         when (sortie) {
-            Sortie.VOIX -> parler(phrase, repli)
+            Sortie.VOIX -> parler(phrase, repli, commence, fin)
             Sortie.TEXTE -> ecrire(phrase)
             Sortie.LECTEUR -> {
                 val n = phrase.split(' ').size
@@ -123,7 +123,7 @@ class Voix(
         attendre(affichage(phrase, n) + AVANT_LE_PREMIER - PAR_MOT) { montrer(null) }
     }
 
-    private fun parler(phrase: String, repli: () -> Unit) {
+    private fun parler(phrase: String, repli: () -> Unit, commence: () -> Unit, fin: () -> Unit) {
         montrer(VueVoix(phrase, ecrit = false))
         val ici = tour
         var partie = false
@@ -139,6 +139,8 @@ class Voix(
             oublier()
             synthese.taire()
             montrer(null)
+            // Elle est allée au bout : rien d'autre ne l'a fait taire.
+            fin()
         }
         attendre(ATTENTE_DU_DEPART) { if (!partie) renoncer() }
         attendre(DUREE_MAX) { finir() }
@@ -146,7 +148,9 @@ class Voix(
             phrase,
             object : Suivi {
                 override fun commence() {
-                    if (ici == tour) partie = true
+                    if (ici != tour) return
+                    partie = true
+                    commence()
                 }
 
                 override fun mot() {

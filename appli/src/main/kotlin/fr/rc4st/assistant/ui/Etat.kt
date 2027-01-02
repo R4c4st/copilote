@@ -1,12 +1,16 @@
 package fr.rc4st.assistant.ui
 
 import fr.rc4st.assistant.agenda.EtatAgenda
+import fr.rc4st.assistant.carnet.Note
+import fr.rc4st.assistant.consultation.LigneConnecteur
+import fr.rc4st.assistant.consultation.WidgetPropose
 import fr.rc4st.assistant.ecoute.VueEcoute
 import fr.rc4st.assistant.executeurs.AgendaDuTelephone
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.intelligence.Defaire
 import fr.rc4st.assistant.intelligence.ReglageCerveau
 import fr.rc4st.assistant.maison.CompteRendu
+import fr.rc4st.assistant.modeles.Action
 import fr.rc4st.assistant.maison.ReglageMaison
 import fr.rc4st.assistant.maison.VueMaison
 import fr.rc4st.assistant.observation.Attente
@@ -41,6 +45,12 @@ sealed interface Ecran {
 
     /** Le dernier envoi, en clair. */
     data object CePart : Ecran
+
+    /** Ce qu'Alma peut consulter. */
+    data object Connecteurs : Ecran
+
+    /** Ce qu'Alma retient. */
+    data object Carnet : Ecran
 
     /** Les sources des messages et des colis. */
     data object Observation : Ecran
@@ -128,6 +138,15 @@ sealed interface Panneau {
         val micro: Boolean = false,
         /** Ce qu'Alma en dit, et si c'est à voix haute. */
         val dit: String? = null,
+        val tue: Boolean = false,
+    ) : Panneau
+
+    /** Après un texte venu de l'extérieur, [actions] attendent un oui. */
+    data class Confirmer(
+        val message: String,
+        val lignes: List<String>,
+        val actions: List<Action>,
+        val phrase: String,
         val tue: Boolean = false,
     ) : Panneau
 
@@ -226,7 +245,20 @@ data class EtatUi(
     /** Réglage « Autoriser les captures d'écran », le verrou restant. */
     val captures: Boolean = false,
     val estelle: VueEstelle = VueEstelle(),
+    val connecteurs: List<LigneConnecteur> = emptyList(),
+    /** Le lieu habituel, quand la personne le donne. */
+    val ville: String = "",
+    /** Les widgets qu'on peut ajouter, pendant qu'on choisit. */
+    val proposes: List<WidgetPropose>? = null,
+    val ajout: AjoutAppli? = null,
+    val refusAjout: String? = null,
+    val notes: List<Note> = emptyList(),
+    /** On demande de confirmer « Tout effacer ». */
+    val oubliCarnet: Boolean = false,
 )
+
+/** Un widget lu, montré avant d'être ajouté. */
+data class AjoutAppli(val widget: Int, val titre: String, val texte: String)
 
 /** Tout ce que l'écran sait demander. */
 interface Gestes {
@@ -258,6 +290,21 @@ interface Gestes {
     fun basculerCaptures() {}
     fun ouvrirCerveau() {}
     fun ouvrirCePart() {}
+    fun interrompre() {}
+    fun confirmerRetenues() {}
+    fun ouvrirConnecteurs() {}
+    fun basculerConnecteur(nom: String) {}
+    fun changerVille(ville: String) {}
+    fun proposerApplis() {}
+    fun choisirWidget(propose: WidgetPropose) {}
+    fun ajouterAppli(phrase: String) {}
+    fun annulerAjout() {}
+    fun retirerAppli(nom: String) {}
+    fun ouvrirCarnet() {}
+    fun corrigerNote(id: String, texte: String) {}
+    fun effacerNote(id: String) {}
+    fun demanderOubliCarnet(ouvert: Boolean) {}
+    fun effacerCarnet() {}
     fun enregistrerCle(saisie: String) {}
     fun essayerCle() {}
     fun retirerCle() {}

@@ -33,8 +33,9 @@ import java.util.Locale
 
 /** L'accord demandé avant d'enregistrer la clé. */
 val ACCORD = "En enregistrant la clé, tu acceptes que ce que tu me dis parte chez $EDITEUR, qui fait tourner $NOM, " +
-    "avec la date, tes choses en cours, tes rendez-vous de la semaine et nos échanges des dix dernières minutes. " +
-    "Jamais tes messages, colis, codes, adresses, jeton ni les noms de ta maison. Chaque demande te coûte, " +
+    "avec la date, tes choses en cours, tes rendez-vous de la semaine et leur lieu, ta ville si tu la donnes, " +
+    "mon carnet de notes, ce que mes connecteurs rapportent et nos échanges du jour. " +
+    "Jamais tes messages, colis, codes, jeton ni les noms de ta maison. Chaque demande te coûte, " +
     "dans la limite de 10 $ par mois."
 
 fun dollars(micro: Long): String = String.format(Locale.FRANCE, "%.2f $", micro / 1_000_000.0)
@@ -55,7 +56,7 @@ fun CarteCerveau(etat: EtatUi, gestes: Gestes) {
 }
 
 @Composable
-private fun Page(retour: String, titre: String, gestes: Gestes, contenu: @Composable () -> Unit) {
+internal fun Page(retour: String, titre: String, gestes: Gestes, contenu: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Fond()
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -112,6 +113,13 @@ fun ReglagesCerveau(etat: EtatUi, gestes: Gestes) {
                 Text("Temps médian : ${secondes(c.mediane)}", style = style(17))
                 Text("Le plus long : ${secondes(c.pire)}", style = style(17))
                 Discret("De la fin de ta phrase à l'acte prêt, sur les ${c.mesures} dernières demandes.")
+            }
+            c.vitesse?.let {
+                Text("À la voix, au milieu : premier son ${secondes(it.son)}", style = style(17))
+                Discret(
+                    "Après ton dernier mot : envoi ${secondes(it.envoi)}, $NOM ${secondes(it.claude)}, " +
+                        "connecteurs ${secondes(it.connecteurs)}.",
+                )
             }
         }
         Bouton("Ce qui part", Modifier.fillMaxWidth(), action = gestes::ouvrirCePart)

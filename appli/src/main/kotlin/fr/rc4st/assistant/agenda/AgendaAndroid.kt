@@ -125,7 +125,7 @@ class AgendaAndroid(
         }.build()
         val colonnes = arrayOf(
             Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY,
-            Instances.SELF_ATTENDEE_STATUS, Instances.STATUS, Instances.CALENDAR_ID,
+            Instances.SELF_ATTENDEE_STATUS, Instances.STATUS, Instances.CALENDAR_ID, Instances.EVENT_LOCATION,
         )
         return lignes(adresse, colonnes, null, null) { c ->
             if (!choisi(c.getString(7))) {
@@ -136,6 +136,7 @@ class AgendaAndroid(
                     c.getLong(2), c.getLong(3), c.getInt(4) == 1,
                     refusee = c.getInt(5) == Attendees.ATTENDEE_STATUS_DECLINED,
                     annulee = !c.isNull(6) && c.getInt(6) == Events.STATUS_CANCELED,
+                    lieu = c.getString(8).orEmpty(),
                 ) to c.getString(7)
             }
         }.filterNotNull()

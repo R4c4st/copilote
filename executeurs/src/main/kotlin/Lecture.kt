@@ -14,6 +14,8 @@ data class Occurrence(
     val journee: Boolean,
     val refusee: Boolean = false,
     val annulee: Boolean = false,
+    /** Le champ « lieu », jamais la description. */
+    val lieu: String = "",
 )
 
 /** En deçà de cet écart, deux débuts peuvent désigner le même moment. */
@@ -40,7 +42,14 @@ fun memeSujet(notre: String, recu: String): Boolean {
 }
 
 /** Un rendez-vous d'un agenda lu : jamais une chose, on ne le « fait » pas. */
-data class RendezVous(val entree: String, val titre: String, val debut: Long, val fin: Long, val journee: Boolean)
+data class RendezVous(
+    val entree: String,
+    val titre: String,
+    val debut: Long,
+    val fin: Long,
+    val journee: Boolean,
+    val lieu: String = "",
+)
 
 /**
  * Les rendez-vous à montrer entre le début d'aujourd'hui et [jours] plus tard, sans les nôtres :
@@ -66,7 +75,7 @@ fun rendezVous(
         .map {
             val d = if (it.journee) ici(it.debut) else it.debut
             val f = if (it.journee) ici(it.fin) else it.fin
-            RendezVous(it.entree, it.titre, d, f, it.journee)
+            RendezVous(it.entree, it.titre, d, f, it.journee, it.lieu)
         }
         // Un rendez-vous commencé la veille et encore en cours compte ; un rendez-vous d'un instant aussi.
         .filter { it.debut < fin && (it.fin > debut || it.debut >= debut) }

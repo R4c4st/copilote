@@ -34,6 +34,8 @@ data class Bilan(
     /** Les phrases pour la maison, à faire résoudre par sa grammaire. */
     val maison: List<String> = emptyList(),
     val datee: Boolean = false,
+    /** Le message est sa phrase à elle. */
+    val sienne: Boolean = false,
 )
 
 private fun phrase(s: String) = s.trim().trimEnd('.', ' ', ',', ';', ':').let { "$it." }
@@ -59,7 +61,8 @@ class Executeur(
         return cerveau.noter(titre, prevue).also { if (recue) marquer(it) }
     }
 
-    suspend fun executer(actions: List<Action>, dit: String, maintenant: Long, zone: ZoneId): Bilan {
+    /** [rate] : quelque chose n'a pas marché en dehors d'ici ; sa phrase ne se dit alors pas. */
+    suspend fun executer(actions: List<Action>, dit: String, maintenant: Long, zone: ZoneId, rate: () -> Boolean = { false }): Bilan {
         fun quand(ms: Long?, heure: Boolean = true) = ms?.let {
             val q = quandLisible(it, maintenant, zone).replaceFirstChar(Char::lowercaseChar)
             ", " + if (heure) q else q.substringBeforeLast(" à ")
@@ -71,6 +74,7 @@ class Executeur(
         val defaire = mutableListOf<Defaire>()
         val maison = mutableListOf<String>()
         val paroles = mutableListOf<String>()
+        val siennes = mutableListOf<String>()
         var attente: String? = null
         var oubli: Element? = null
         var supposee = false
@@ -129,24 +133,44 @@ class Executeur(
                 is Action.Reveil -> lignes += phrase(reveil(Commande.Reveil(a.quand), dit))
                 is Action.Maison -> maison += a.phrase
                 is Action.Demander -> paroles += a.question
-                is Action.Repondre -> paroles += a.texte
+                is Action.Repondre -> siennes += a.texte
+                // Le carnet s'écrit à part, sans rien dire.
+                is Action.Retenir, is Action.Corriger, is Action.EffacerNote -> {}
             }
         }
-        val question = if (attente != null) "À quelle heure ?" else null
+        val agi = actions.any {
+            it !is Action.Repondre && it !is Action.Demander && it !is Action.Retenir && it !is Action.Corriger &&
+                it !is Action.EffacerNote
+        }
+        // Avec des actes, sa phrase remplace « C'est noté », si tout a réussi.
+        val sienne = siennes.joinToString(" ").takeIf { agi && it.isNotBlank() && oubli == null && !rate() }
+        var question = if (attente != null) "À quelle heure ?" else null
+        if (sienne != null && '?' in sienne) {
+            // Une seule question : la sienne. Si ce n'est pas l'heure qu'elle demande, on n'attend pas d'heure.
+            if ("heure" !in sienne.lowercase()) attente = null
+            question = sienne
+        } else if (!agi) {
+            paroles.addAll(0, siennes)
+        }
         // La question de l'heure est la nôtre : pas deux fois.
-        if (question != null) paroles.removeAll { "heure" in it.lowercase() && it.trim().endsWith("?") }
+        if (question != null && sienne == null) paroles.removeAll { "heure" in it.lowercase() && it.trim().endsWith("?") }
         val notes = if (notees.isEmpty()) emptyList() else listOf("C'est noté.") + notees
-        val message = (
+        var message = sienne ?: (
             notes + lignes + listOfNotNull(
                 "Heure supposée.".takeIf { supposee },
                 question,
                 oubli?.let { "Tu veux que j'oublie « ${it.titre} » ?" },
             ) + paroles
             ).joinToString(" ")
+        // Rien à dire pour le carnet seul : un mot quand même.
+        if (message.isBlank() && maison.isEmpty()) {
+            if (actions.any { it is Action.EffacerNote }) message = "C'est oublié."
+            else if (actions.any { it is Action.Retenir || it is Action.Corriger }) message = "D'accord."
+        }
         val seule = creees.singleOrNull()?.takeIf {
             lignes.isEmpty() && oubli == null && paroles.isEmpty() && maison.isEmpty()
         }
-        return Bilan(message, defaire, seule, attente, question, oubli, maison, datee)
+        return Bilan(message, defaire, seule, attente, question, oubli, maison, datee, sienne != null)
     }
 
     suspend fun defaire(gestes: List<Defaire>) {
