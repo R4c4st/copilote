@@ -163,7 +163,7 @@ class ActesTest {
             val notes = (p["carnet"] as List<*>?).orEmpty().map { it as Map<*, *> }
                 .associate { it["id"] as String to it["id"] as String }
             val ctx = contextes[p["contexte"] ?: "plein"] as Map<*, *>
-            val choses = (ctx["choses"] as List<*>).map { it as Map<*, *> }.associate { c ->
+            val choses = ((p["choses"] ?: ctx["choses"]) as List<*>).map { it as Map<*, *> }.associate { c ->
                 val prevue = (c["date"] as String?)?.let { ms("${it}T${c["heure"]}") }
                 c["id"] as String to Element(c["id"] as String, c["titre"] as String, prevue)
             }

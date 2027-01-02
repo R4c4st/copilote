@@ -1350,6 +1350,65 @@
      ]
     }
    ]
+  },
+  {
+   "domaine": "ajustement d'un départ",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 08:00",
+     "phrase": "en fait je voudrais être là-bas à 10 h 30 pour m'entraîner, et je m'arrête à la boulangerie en chemin, à quelle heure je dois partir ?",
+     "choses": [
+      {
+       "id": "c1",
+       "titre": "Départ golf Pont-Vert",
+       "date": "2027-01-15",
+       "heure": "10:30"
+      }
+     ],
+     "rendez_vous": [
+      {
+       "titre": "Golf avec Noé",
+       "date": "2027-01-15",
+       "heure": "11:30",
+       "lieu": "Golf de Pont-Vert"
+      }
+     ],
+     "actes": [
+      {
+       "type": "modifier",
+       "id": "c1",
+       "heure": "10:10"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "une heure de départ, dite comme une estimation, et le rappel de départ mis à jour"
+    }
+   ]
+  },
+  {
+   "domaine": "ajustement d'une garde",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "Camille rentre finalement demain",
+     "choses": [
+      {
+       "id": "c1",
+       "titre": "Arroser les plantes de Camille",
+       "date": "2027-01-18",
+       "heure": "09:00"
+      }
+     ],
+     "actes": [
+      {
+       "type": "demander"
+      }
+     ],
+     "attendu": "propose en une question de retirer l'arrosage de lundi, devenu inutile"
+    }
+   ]
   }
  ]
 }
