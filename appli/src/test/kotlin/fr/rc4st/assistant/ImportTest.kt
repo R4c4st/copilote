@@ -91,7 +91,7 @@ class ImportTest {
     }
 
     @Test
-    fun `daté d'aujourd'hui après 9 h, un rappel le soir ; une note qui échoue reste`() = runBlocking {
+    fun `daté du jour après 9 h, un rappel le soir, et une note qui échoue reste`() = runBlocking {
         val quand = mutableListOf<Long>()
         val bilan = importeur { titre, moment ->
             if (titre == "Raté.") error("disque") else "id".also { quand += moment }
