@@ -125,10 +125,12 @@ class BoucleTest {
         assertEquals("repondre", r.actes.single().type)
         assertEquals(6_000L, b.delais[0])
         assertEquals(6_000L, b.delais[1])
-        val lent = Atelier(mutableListOf(consulte("horaires"), consulte("horaires"), fin(DIRE)))
-        lent.duree = 5_500
+        // Il ne reste que cinq secondes : l'appel suivant n'en a pas davantage, et ne peut plus consulter.
+        val lent = Atelier(mutableListOf(consulte("horaires"), fin(DIRE)))
+        lent.duree = 7_000
         assertEquals("repondre", actes(lent.demander()).actes.single().type)
-        assertTrue(lent.delais.toString(), lent.delais.last() <= 1_000)
+        assertEquals(5_000L, lent.delais.last())
+        assertEquals(mapOf("type" to "none"), lent.corps.last()["tool_choice"])
     }
 
     @Test
