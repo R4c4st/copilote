@@ -152,7 +152,7 @@ class ConnecteurObservation(
             return@withLock false
         }
         val app = appliSms()
-        val organise = aussi(lus.map(::enMessage))
+        val organise = aussi(lus.map { enMessage(it) })
         val neuf = carnet { lus.count { sms(it, app, horloge()) } > 0 } || organise
         // Le curseur n'avance qu'une fois tout écrit.
         preferences.edit().putLong("sms.curseur", suite).apply()

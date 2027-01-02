@@ -46,7 +46,7 @@ class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
     val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
     /** La maison des tâches : son fichier, chiffré avec la clé des données. */
-    val organisation by lazy {
+    val organisation: ConnecteurOrganisation by lazy {
         val fichier = File(filesDir, "organisation.bin")
         ConnecteurOrganisation(
             Coffret(fichier, {
@@ -66,15 +66,15 @@ class Appli : Application() {
     /** Le cerveau tel qu'Alma s'en sert : ce qui est à faire passe par le connecteur. */
     val organiseur: Cerveau by lazy { CerveauOrganise(cerveau, organisation) }
 
-    val rappels by lazy {
+    val rappels: ServiceRappels by lazy {
         ServiceRappels(this, {
             if (organisation.branchee()) organisation.rappelsColis(it) else observation.rappels(it)
         }) { organiseur }
     }
-    val observation by lazy {
+    val observation: ConnecteurObservation by lazy {
         ConnecteurObservation(this, { cerveau }).also { it.aussi = { lus -> organisation.recevoir(lus) } }
     }
-    val agenda by lazy { ConnecteurAgenda(this, { cerveau }).also { it.organisation = organisation } }
+    val agenda: ConnecteurAgenda by lazy { ConnecteurAgenda(this, { cerveau }).also { it.organisation = organisation } }
 
     /** Fait lire par Claude les messages cochés qui attendent ; sans effet si c'est coupé. */
     suspend fun lireMessages(forcer: Boolean = false): Boolean = try {

@@ -27,11 +27,8 @@ import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.modeles.claude.NOM
 import fr.rc4st.assistant.organisation.Correspondant
 import fr.rc4st.assistant.organisation.PLAFOND_MAX
-import java.util.Locale
 
 private const val PAS = 1_000_000L
-
-private fun dollars(microdollars: Long) = String.format(Locale.FRANCE, "%.2f $", microdollars / 1_000_000.0)
 
 /** Le connecteur « Organisation » : le brancher, et ce que Claude peut lire. */
 @OptIn(ExperimentalLayoutApi::class)
