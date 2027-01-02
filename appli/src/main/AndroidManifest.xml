@@ -14,7 +14,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- Sources facultatives, coupées par défaut : rien de ce qu'elles lisent ne sort du téléphone. -->
+    <!-- Sources facultatives, coupées par défaut. Ce qu'elles lisent ne sort du téléphone que pour les personnes
+         cochées dans Organisation, après accord, codes masqués. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />

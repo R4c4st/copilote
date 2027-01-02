@@ -122,6 +122,21 @@ class CapturesTest {
     private val phrase = "Trois choses réglées aujourd'hui. Le reste peut attendre lundi."
 
     @Test
+    fun accueilPanneauFerme() = ecran("accueil-panneau", panneau())
+
+    @Test
+    fun accueilPanneauFermeGrand() = ecran("accueil-panneau-police13", panneau(), 1.3f)
+
+    @Test
+    fun accueilPanneauOuvert() = ecran("accueil-panneau-ouvert", panneau().copy(tiroirOuvert = true))
+
+    @Test
+    fun accueilPanneauOuvertGrand() = ecran("accueil-panneau-ouvert-police13", panneau().copy(tiroirOuvert = true), 1.3f)
+
+    @Test
+    fun organisation() = ecran("organisation", plein.copy(ecran = Ecran.Organisation))
+
+    @Test
     fun accueilEcoute() = ecran("accueil-ecoute", plein.copy(ecoute = VueEcoute("Rappeler Camille", 4)))
 
     @Test

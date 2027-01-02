@@ -193,10 +193,12 @@ fun consulter(organisation: ConnecteurOrganisation, appel: Appel): Retour = runB
             mapOf("colis" to net(it.nom), "lieu" to net(it.lieu), "avant_le" to (it.limite?.toString() ?: ""))
         }
         "a_verifier" -> organisation.lire(Question.APointer).aVerifier.map { net(it.titre) }
-        "confiees" -> organisation.lire(Question.Confiees()).liste.map {
+        "confiees" -> organisation.lire(Question.Confiees()).liste.filter { !it.recue }.map {
             mapOf("tache" to net(it.titre), "a" to net(it.pour.orEmpty()), "date" to (it.jour?.toString() ?: ""))
         }
-        "nouveautes" -> organisation.signaux.map { net(it.texte) }
+        // Les autres signaux nomment des gens qui ne sont pas forcément cochés : ils restent ici.
+        "nouveautes" -> organisation.signaux
+            .filter { it.genre == Signal.Genre.COLIS || it.genre == Signal.Genre.RESERVATION }.map { net(it.texte) }
         else -> return@runBlocking Retour("Sujet inconnu.", erreur = true)
     }
     Retour(if (faits.isEmpty()) "Rien." else Json.ecrire(faits))

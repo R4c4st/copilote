@@ -35,7 +35,8 @@ import java.util.Locale
 val ACCORD = "En enregistrant la clé, tu acceptes que ce que tu me dis parte chez $EDITEUR, qui fait tourner $NOM, " +
     "avec la date, tes choses en cours, tes rendez-vous de la semaine et leur lieu, ta ville si tu la donnes, " +
     "mon carnet de notes, ce que mes connecteurs rapportent et nos échanges du jour. " +
-    "Jamais tes messages, colis, codes, jeton ni les noms de ta maison. Chaque demande te coûte, " +
+    "Jamais tes codes, ton jeton ni les noms de ta maison. Tes messages restent sur le téléphone, sauf ceux " +
+    "des personnes que tu coches dans Organisation, si tu l'actives. Chaque demande te coûte, " +
     "dans la limite de 10 $ par mois."
 
 val EN_PLUS = "Cette version envoie en plus chez $EDITEUR : le lieu de tes rendez-vous et ta ville si tu la donnes, " +
