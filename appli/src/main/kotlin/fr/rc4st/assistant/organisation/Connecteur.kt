@@ -11,6 +11,9 @@ import fr.rc4st.assistant.modeles.Proposition
 import fr.rc4st.assistant.modeles.Registre
 import fr.rc4st.assistant.modeles.Resultat as ResultatIa
 import fr.rc4st.assistant.modeles.claude.configurationClaude
+import fr.rc4st.assistant.prise.Rappel
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -58,6 +61,19 @@ class ConnecteurOrganisation(
     var signaux: List<Signal> = emptyList()
         private set
 
+    /** Pour qui ne peut pas attendre le disque : ce que coûtent les messages, le plafond choisi, branché ou non. */
+    @Volatile
+    var depenseMessages = 0L
+        private set
+
+    @Volatile
+    var plafond = PLAFOND_DEFAUT
+        private set
+
+    @Volatile
+    var enPlace = true
+        private set
+
     /** Les tâches dont le titre ne part jamais à l'IA. */
     @Volatile
     var recues: Set<String> = emptySet()
@@ -65,6 +81,9 @@ class ConnecteurOrganisation(
 
     private fun garder(d: Dossier) {
         recues = d.etat.taches.values.filter { it.recue }.map { it.id }.toSet()
+        depenseMessages = depense(d.comptes)
+        plafond = d.reglages.plafond
+        enPlace = d.reglages.branche
         dossier = d
     }
 
@@ -225,7 +244,9 @@ class ConnecteurOrganisation(
             val comptes = d.comptes.filterKeys { !it.startsWith("jour ") }.toMutableMap()
             val reste = d.reglages.plafond - depenseAlma
             val demande = demandeLecture(paquet, at, fuseau())
-            val r = if (reste <= 0) Echec(Motif.PLAFOND) else porte.demander(demande, registre(comptes), reste, at)
+            val r = if (reste <= 0) Echec(Motif.PLAFOND) else {
+                withContext(Dispatchers.IO) { porte.demander(demande, registre(comptes), reste, at) }
+            }
             if (r == null) break
             comptes[jour] = (faites + 1).toString()
             seul {
@@ -278,6 +299,20 @@ class ConnecteurOrganisation(
         val d = charge()
         val o = moteur(d)
         BrasAgenda(service).retirerTout(o) { enregistrer(charge0().copy(etat = o.etat)) }
+    }
+
+    /** La veille de la date limite à 10 h ; connu plus tard, aussitôt. */
+    suspend fun rappelsColis(depuis: Long): List<Rappel> {
+        val d = dossier()
+        if (!d.reglages.branche) return emptyList()
+        val format = DateTimeFormatter.ofPattern("d MMMM", Locale.FRANCE)
+        return d.etat.colis.filter { it.ouvert && it.limite != null && (it.statut == Statut.DISPO || it.code.isNotEmpty()) }
+            .mapNotNull { c ->
+                val veille = c.limite!!.minusDays(1).atTime(10, 0).atZone(fuseau()).toInstant().toEpochMilli()
+                val quand = maxOf(veille, c.premier + 2 * 60_000L)
+                if (quand < depuis || quand.jour(fuseau()) > c.limite) null
+                else Rappel("colis:org:${c.id}", "Un colis à retirer avant le ${format.format(c.limite)}", quand)
+            }
     }
 
     // ---- Sauvegarde ----

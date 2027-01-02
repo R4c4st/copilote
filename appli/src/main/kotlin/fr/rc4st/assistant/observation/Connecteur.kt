@@ -10,6 +10,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Telephony
+import android.telecom.TelecomManager
+import fr.rc4st.assistant.organisation.Canal
+import fr.rc4st.assistant.organisation.Message
+import fr.rc4st.assistant.organisation.enMessage
 import android.service.notification.StatusBarNotification
 import fr.rc4st.assistant.branchement.CerveauReel
 import fr.rc4st.assistant.prise.Rappel
@@ -51,6 +55,9 @@ class ConnecteurObservation(
     private val telephone: Telephone = TelephoneAndroid(contexte),
     private val horloge: () -> Long = System::currentTimeMillis,
 ) {
+    /** Le connecteur « Organisation » reçoit ce qui est lu ici. Vrai : il a changé. */
+    var aussi: suspend (List<Message>) -> Boolean = { false }
+
     private val preferences = contexte.getSharedPreferences("observation", Context.MODE_PRIVATE)
     private val tourSms = Mutex()
     private var purgeA = 0L
@@ -92,10 +99,23 @@ class ConnecteurObservation(
     suspend fun notifications(liste: List<StatusBarNotification>): Boolean {
         if (!notifs) return false
         val applis = cochees
-        val retenues = liste.filter { it.packageName in applis && it.packageName != contexte.packageName }
-        if (retenues.isEmpty()) return false
         val depuis = preferences.getLong("notifications.depuis", 0)
         val appliSms = appliSms()
+        // L'appli des appels n'est lue que pour les appels manqués ; les SMS déjà lus à la source ne le sont pas deux fois.
+        val telephonie = appliDAppels()
+        val messages = liste.filter {
+            it.packageName != contexte.packageName && (it.packageName in applis || it.packageName == telephonie) &&
+                !(it.packageName == appliSms && sms && accesSms)
+        }.flatMap { sbn ->
+            val appels = sbn.packageName == telephonie
+            val canal = if (sbn.packageName == appliSms) "sms" else nomAppli(sbn.packageName)
+            lireNotification(sbn, canal, telephone::contact).filter { it.at >= depuis }
+                .mapNotNull { enMessage(it, appels) }
+                .filter { !appels || it.canal == Canal.APPEL_MANQUE }
+        }
+        val organise = aussi(messages)
+        val retenues = liste.filter { it.packageName in applis && it.packageName != contexte.packageName }
+        if (retenues.isEmpty()) return organise
         val brutes = retenues.flatMap { sbn ->
             val canal = if (sbn.packageName == appliSms) "sms" else nomAppli(sbn.packageName)
             val lues = lireNotification(sbn, canal, telephone::contact)
@@ -113,8 +133,11 @@ class ConnecteurObservation(
         // Un SMS envoyé ne s'annonce pas : la notification de l'appli est l'occasion de relire.
         if (retenues.any { it.packageName == appliSms }) neuf = lireSms() || neuf
         // L'effacement n'attend pas que l'application soit ouverte.
-        return purgerSiDu() || neuf
+        return purgerSiDu() || neuf || organise
     }
+
+    private fun appliDAppels() =
+        runCatching { contexte.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
 
     suspend fun lireSms(depuisLeDebut: Boolean = false): Boolean = tourSms.withLock {
         if (!sms || !accesSms) return@withLock false
@@ -129,7 +152,8 @@ class ConnecteurObservation(
             return@withLock false
         }
         val app = appliSms()
-        val neuf = carnet { lus.count { sms(it, app, horloge()) } > 0 }
+        val organise = aussi(lus.map(::enMessage))
+        val neuf = carnet { lus.count { sms(it, app, horloge()) } > 0 } || organise
         // Le curseur n'avance qu'une fois tout écrit.
         preferences.edit().putLong("sms.curseur", suite).apply()
         entendu("sms")

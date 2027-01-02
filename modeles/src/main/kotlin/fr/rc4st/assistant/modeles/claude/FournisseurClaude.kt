@@ -513,16 +513,16 @@ fun fournisseursClaude(cle: Cle, transport: Transport = TransportHttps()): List<
 )
 
 /** Les rôles, les tarifs (micro-dollars par million de jetons, cache d'une heure) et le plafond du mois. */
-fun configurationClaude(fuseau: ZoneId) = Configuration(
+fun configurationClaude(fuseau: ZoneId, plafond: Long = PLAFOND) = Configuration(
     roles = mapOf(
-        Role.RAPIDE to ConfigRole(listOf("rapide"), DELAI_TOTAL, PLAFOND),
-        Role.PROFOND to ConfigRole(listOf("profond"), DELAI_TOTAL, PLAFOND),
+        Role.RAPIDE to ConfigRole(listOf("rapide"), DELAI_TOTAL, plafond),
+        Role.PROFOND to ConfigRole(listOf("profond"), DELAI_TOTAL, plafond),
     ),
     accords = mapOf(
         "rapide" to Accord(EDITEUR, Sensibilite.PRIVE, Tarif(100_000, 10_000, 500_000, 200_000, RECHERCHE)),
         "profond" to Accord(EDITEUR, Sensibilite.PRIVE, Tarif(2_000_000, 100_000, 10_000_000, 4_000_000, RECHERCHE)),
     ),
-    plafondGlobal = PLAFOND,
+    plafondGlobal = plafond,
     reserveRapide = 0,
     fuseau = fuseau,
 )

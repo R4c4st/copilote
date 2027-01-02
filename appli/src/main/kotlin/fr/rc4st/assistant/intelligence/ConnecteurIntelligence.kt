@@ -59,6 +59,10 @@ import fr.rc4st.assistant.modeles.contexte
 import fr.rc4st.assistant.modeles.sansTelephone
 import fr.rc4st.assistant.modeles.titreCourt
 import fr.rc4st.assistant.observation.masquer
+import fr.rc4st.assistant.organisation.ConnecteurOrganisation
+import fr.rc4st.assistant.organisation.OUTIL
+import fr.rc4st.assistant.organisation.PorteIa
+import fr.rc4st.assistant.organisation.consulter
 import fr.rc4st.assistant.prise.Cerveau
 import java.time.Instant
 import java.time.ZoneId
@@ -94,6 +98,7 @@ class Preparee(val requete: Requete, val choses: Map<String, Element>, val notes
 private const val MESURES = 20
 private const val MARGE = 500L
 private const val DELAI_ESSAI = 20_000L
+private const val DELAI_LECTURE = 30_000L
 private const val ESSAI = "Quelle est la dernière actualité publiée par l'Agence spatiale européenne ?"
 
 /**
@@ -114,7 +119,13 @@ class ConnecteurIntelligence(
     private val notes: Notes? = null,
     /** Les messages sont-ils lus par le téléphone ? Un mot dans le contexte, jamais un nom ni un contenu. */
     private val messages: (() -> Boolean)? = null,
+    /** Ce qui attend en dehors des choses, quand il y a un organiseur. */
+    private val organiseur: ConnecteurOrganisation? = null,
 ) {
+    /** Le plafond du mois est commun : ce que coûtent les messages lus y compte. */
+    private fun plafond() = organiseur?.plafond ?: ReglageCerveau().plafond
+
+    private fun ailleurs() = organiseur?.depenseMessages ?: 0L
     private val preferences = contexte.getSharedPreferences("cerveau", Context.MODE_PRIVATE)
     val memoire = Memoire(debutDuJour = {
         Instant.ofEpochMilli(it).atZone(fuseau()).toLocalDate().atStartOfDay(fuseau()).toInstant().toEpochMilli()
@@ -139,7 +150,7 @@ class ConnecteurIntelligence(
         }
     }
 
-    private class Branche(val fournisseurs: List<Fournisseur>, val routeur: Routeur, val connecteurs: Connecteurs?)
+    private class Branche(val fournisseurs: List<Fournisseur>, val routeur: Routeur, val connecteurs: Connecteurs?, val plafond: Long)
 
     private var branche: Branche? = null
 
@@ -172,10 +183,10 @@ class ConnecteurIntelligence(
     }
 
     @Synchronized
-    private fun branche(): Branche? = branche ?: cle()?.let { cle ->
+    private fun branche(): Branche? = branche?.takeIf { it.plafond == plafond() } ?: cle()?.let { cle ->
         val fournisseurs = fournisseursClaude(cle, temoin)
         val routeur = Routeur(
-            fournisseurs, configurationClaude(fuseau()), Masque(emptyList()), chrono = horloge, registre = registre,
+            fournisseurs, configurationClaude(fuseau(), plafond()), Masque(emptyList()), chrono = horloge, registre = registre,
         )
         val connecteurs = consultations?.registre { question, delai, annulation ->
             // Elle s'arrête un peu avant qu'on cesse de l'attendre : sa raison et ce qu'elle a lu arrivent.
@@ -185,7 +196,7 @@ class ConnecteurIntelligence(
                 is Echec -> Retour(raison(r), erreur = true)
             }
         }
-        Branche(fournisseurs, routeur, connecteurs)
+        Branche(fournisseurs, routeur, connecteurs, plafond())
     }.also { branche = it }
 
     private fun raison(e: Echec): String = when {
@@ -226,13 +237,24 @@ class ConnecteurIntelligence(
     private val aUneCle get() = preferences.contains("cle")
     private val refusee get() = preferences.getBoolean("refusee", false)
 
-    private fun depense(): Long =
+    fun depense(): Long =
         fr.rc4st.assistant.modeles.Budget(configurationClaude(fuseau()), {}, registre).depense(horloge())
+
+    /** La lecture des messages cochés : la même clé, ses propres comptes, le modèle rapide, plus de patience. */
+    fun porte() = PorteIa { demande, comptes, reste, at ->
+        val cle = cle()
+        if (cle == null || !accorde || refusee) null else {
+            val base = configurationClaude(fuseau(), reste)
+            val config = base.copy(roles = base.roles + (Role.RAPIDE to base.roles.getValue(Role.RAPIDE).copy(delaiMs = DELAI_LECTURE)))
+            Routeur(fournisseursClaude(cle, temoin), config, Masque(emptyList()), chrono = horloge, registre = comptes)
+                .demander(Role.RAPIDE, demande, at)
+        }
+    }
 
     /** Ce qui empêche de demander, une clé étant saisie ; nul si rien. */
     private fun empechement(): Panne? = when {
         refusee -> Panne.CLE_REFUSEE
-        depense() >= ReglageCerveau().plafond -> Panne.PLAFOND
+        depense() + ailleurs() >= plafond() -> Panne.PLAFOND
         else -> null
     }
 
@@ -286,7 +308,9 @@ class ConnecteurIntelligence(
         val reperes = carnet.mapIndexed { i, n -> "n${i + 1}" to n }
         // Les titres gardés ici sont les vrais : le masque ne vaut que pour l'envoi.
         val vrais = montrees.associateBy { it.id }
-        val outils = if (aUneCle && accorde) branche()?.connecteurs?.outils().orEmpty() else emptyList()
+        val outils = if (aUneCle && accorde) {
+            branche()?.connecteurs?.outils().orEmpty() + listOfNotNull(OUTIL.takeIf { organiseur?.enPlace == true })
+        } else emptyList()
         return Preparee(
             Requete(
                 CONSIGNE, c.texte, memoire.recents(maintenant, accorde), phrase, outils, ecrireCarnet(reperes),
@@ -297,7 +321,11 @@ class ConnecteurIntelligence(
         )
     }
 
-    private fun moyens(): String = listOf(connecteursAbsents(), etatMessages()).filter { it.isNotEmpty() }.joinToString("\n")
+    private fun etatOrganiseur() = if (organiseur?.enPlace == false) {
+        "Organiseur : débranché (Réglages › Organisation). Tu ne peux ni noter ni rappeler : dis-le."
+    } else ""
+
+    private fun moyens(): String = listOf(connecteursAbsents(), etatMessages(), etatOrganiseur()).filter { it.isNotEmpty() }.joinToString("\n")
 
     private fun etatMessages(): String = when (messages?.invoke()) {
         null -> ""
@@ -374,7 +402,8 @@ class ConnecteurIntelligence(
         val mesuree = b.connecteurs?.let { connecteurs ->
             Consultation { appel, delai, coupure ->
                 val debut = horloge()
-                val r = connecteurs.consulter(appel, delai, coupure)
+                val local = organiseur?.takeIf { appel.outil == OUTIL.nom }
+                val r = if (local != null) consulter(local, appel) else connecteurs.consulter(appel, delai, coupure)
                 synchronized(p) { p.dureeConnecteurs = maxOf(p.dureeConnecteurs, horloge() - debut) }
                 val libre = appel.outil in libres
                 if (!r.erreur && libre) synchronized(lusLibres) {
@@ -415,6 +444,7 @@ class ConnecteurIntelligence(
             cle = cle()?.reveler()?.takeLast(4),
             refusee = refusee,
             depense = depense(),
+            plafond = plafond(),
             mediane = tries.getOrNull((tries.size - 1) / 2),
             pire = tries.lastOrNull(),
             mesures = tries.size,

@@ -108,8 +108,14 @@ class EcouteurNotifications : NotificationListenerService() {
 }
 
 private suspend fun Appli.suites() {
+    agenda.synchroniser()
     rappels.replanifier()
     changements.value++
+    if (lireMessages()) {
+        agenda.synchroniser()
+        rappels.replanifier()
+        changements.value++
+    }
 }
 
 class RecepteurSms : BroadcastReceiver() {

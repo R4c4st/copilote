@@ -27,6 +27,10 @@ import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.executeurs.Reponse
 import fr.rc4st.assistant.executeurs.Trace
 import fr.rc4st.assistant.executeurs.rendezVous
+import fr.rc4st.assistant.executeurs.empreinte
+import fr.rc4st.assistant.organisation.AncienneTrace
+import fr.rc4st.assistant.organisation.Bloc
+import fr.rc4st.assistant.organisation.ConnecteurOrganisation
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +115,16 @@ class ConnecteurAgenda(
     private val service = AgendaAndroid(contexte.contentResolver, contexte.packageName, fuseau)
     private val tour = Mutex()
 
+    /**
+     * La maison des tâches. Branchée (toujours dans l'application), elle seule écrit dans l'agenda, par son
+     * bras ; les choses du cerveau ne sont plus recopiées.
+     */
+    var organisation: ConnecteurOrganisation? = null
+
+    /** Ce que l'ancienne recopie avait créé, pour la reprise. Sans verrou : elle peut être demandée de partout. */
+    fun anciennesTraces(): List<AncienneTrace> = registre.lire().filterValues { !it.rattachee && !it.efface }
+        .map { (chose, t) -> AncienneTrace(chose, t.entree, t.supprimee) }
+
     val actif get() = reglages.getBoolean("actif", false)
 
     val autorise get() = PERMISSIONS_AGENDA.all { contexte.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -141,7 +155,7 @@ class ConnecteurAgenda(
         }
         EtatAgenda(
             actif, autorise, presents.firstOrNull { it.id == cible && it.modifiable }, lus,
-            lectureSeule, registre.lire().isNotEmpty(),
+            lectureSeule, organisation?.let { it.dossier().etat.traces.isNotEmpty() } ?: registre.lire().isNotEmpty(),
             presents.map { AgendaVu(it.nom, it.compte, comptes[it.id] ?: 0, it.id in lus) },
             presents.filter { it.id !in connus && it.id !in lus },
             actif && autorise && presents.none { compteOutlook(it.type) } && installee(OUTLOOK),
@@ -200,7 +214,8 @@ class ConnecteurAgenda(
             if (retirer) {
                 if (!autorise) return@seul false
                 val parti = sinon(false) {
-                    cerveau().avecCoeur { agenda(it).retirerTout(horloge()) }
+                    organisation?.retirerDeLAgenda(service)
+                        ?: cerveau().avecCoeur { agenda(it).retirerTout(horloge()) }
                     true
                 }
                 if (!parti) return@seul false
@@ -220,6 +235,17 @@ class ConnecteurAgenda(
     /** Remet l'agenda d'accord. Vrai si une chose ou une question a changé. Sans effet s'il est répété. */
     suspend fun synchroniser(): Boolean = seul {
         val cible = cible
+        organisation?.let { o ->
+            val ecrire = actif && autorise && !lectureSeule
+            val blocs = if (actif && autorise && lus.isNotEmpty()) sinon(emptyList()) {
+                val maintenant = horloge()
+                service.occurrences(maintenant - JOUR, maintenant + 2 * JOUR, lus).filter { !it.journee && !it.annulee && !it.refusee }
+                    .map { Bloc(it.debut, it.fin) }
+            } else emptyList()
+            return@seul sinon(false) {
+                o.synchroniser(service, cible.takeIf { ecrire }, reglages.getLong("depuis", horloge()), blocs)
+            }
+        }
         if (!actif || !autorise || lectureSeule || cible == null) return@seul false
         sinon(false) {
             cerveau().avecCoeur { c ->
@@ -243,6 +269,18 @@ class ConnecteurAgenda(
     /** Lus à la volée, jamais recopiés dans le journal. */
     suspend fun rendezVous(maintenant: Long): List<RendezVous> = seul {
         if (!actif || !autorise || lus.isEmpty()) return@seul emptyList()
+        organisation?.let { o ->
+            val traces = o.dossier().etat.traces.values
+            return@seul sinon(emptyList()) {
+                rendezVous(
+                    service.occurrences(maintenant - 2 * JOUR, maintenant + 9 * JOUR, lus),
+                    (traces.map { it.evenement } + service.marquees().map { it.id }).toSet(),
+                    traces.mapNotNull { t -> t.fiche.debut?.let { empreinte(t.fiche.titre) to it } }.toSet(),
+                    maintenant,
+                    fuseau(),
+                )
+            }
+        }
         sinon(emptyList()) {
             val (rattachees, traces) = registre.lire().let { tout ->
                 tout.values.filter { it.rattachee } to tout.filterValues { !it.rattachee }

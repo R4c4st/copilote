@@ -62,6 +62,9 @@ class Sauvegardes(
     private val iterations: Int = ITERATIONS,
     private val remplacement: Remplacement = Remplacement(dossier),
 ) {
+    /** Ce qui doit entrer dans le journal avant de le copier. */
+    var avant: suspend () -> Unit = {}
+
     /** Sauvegarde et restauration ne se croisent jamais. */
     private val tour = Mutex()
     private val journal = File(dossier, "journal")
@@ -140,6 +143,7 @@ class Sauvegardes(
         val destination = destination ?: return null
         val entete = memoire.getString("entete", null)?.let(::decode) ?: return null
         return try {
+            avant()
             val (cle, octets) = cerveau.figer { cle() to journal.readBytes() }
             if (code(Paquet.empreinte(cle)) != memoire.getString("empreinte", null)) {
                 oublierConfiguration()

@@ -75,7 +75,7 @@ data class Signal(val genre: Genre, val ref: String, val texte: String, val at: 
     enum class Genre { APPEL_MANQUE, A_REPONDRE, COLIS, RESERVATION, PIEGE, DOUBLON }
 }
 
-internal fun Long.jour(zone: ZoneId): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
+fun Long.jour(zone: ZoneId): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
 
 internal fun Long.heure(zone: ZoneId): LocalTime = Instant.ofEpochMilli(this).atZone(zone).toLocalTime()
 

@@ -13,7 +13,16 @@ import fr.rc4st.assistant.branchement.ouvrirCerveau
 import fr.rc4st.assistant.carnet.BrouillonImport
 import fr.rc4st.assistant.carnet.ImportNestor
 import fr.rc4st.assistant.carnet.Notes
+import fr.rc4st.assistant.cle.CleLocale
 import fr.rc4st.assistant.cle.TrousseauAndroid
+import fr.rc4st.assistant.organisation.CerveauOrganise
+import fr.rc4st.assistant.organisation.Coffret
+import fr.rc4st.assistant.organisation.ConnecteurOrganisation
+import fr.rc4st.assistant.organisation.anciennes
+import fr.rc4st.assistant.organisation.copieDuJournal
+import fr.rc4st.assistant.organisation.copierDansLeJournal
+import fr.rc4st.assistant.prise.Cerveau
+import java.time.ZoneId
 import fr.rc4st.assistant.consultation.Consultations
 import fr.rc4st.assistant.horloge.ConnecteurHorloge
 import fr.rc4st.assistant.intelligence.ConnecteurIntelligence
@@ -36,25 +45,64 @@ import kotlinx.coroutines.launch
 class Appli : Application() {
     /** Un seul exemplaire par processus, pour l'écran comme pour les récepteurs. */
     val cerveau: CerveauReel by lazy { ouvrirCerveau(this) }
-    val rappels by lazy { ServiceRappels(this, { observation.rappels(it) }) { cerveau } }
-    val observation by lazy { ConnecteurObservation(this, { cerveau }) }
-    val agenda by lazy { ConnecteurAgenda(this, { cerveau }) }
+    /** La maison des tâches : son fichier, chiffré avec la clé des données. */
+    val organisation by lazy {
+        val fichier = File(filesDir, "organisation.bin")
+        ConnecteurOrganisation(
+            Coffret(fichier, {
+                CleLocale(filesDir, TrousseauAndroid()).obtenir(
+                    donneesPresentes = fichier.exists() || File(filesDir, "journal").length() > 0,
+                )
+            }),
+            secours = { cerveau.avecCoeur(::copieDuJournal) },
+            anciennes = {
+                val recues = getSharedPreferences("reglages", Context.MODE_PRIVATE).getStringSet("recues", emptySet()).orEmpty()
+                cerveau.avecCoeur { anciennes(it, System.currentTimeMillis(), ZoneId.systemDefault(), recues) } to
+                    agenda.anciennesTraces()
+            },
+        )
+    }
+
+    /** Le cerveau tel qu'Alma s'en sert : ce qui est à faire passe par le connecteur. */
+    val organiseur: Cerveau by lazy { CerveauOrganise(cerveau, organisation) }
+
+    val rappels by lazy {
+        ServiceRappels(this, {
+            if (organisation.branchee()) organisation.rappelsColis(it) else observation.rappels(it)
+        }) { organiseur }
+    }
+    val observation by lazy {
+        ConnecteurObservation(this, { cerveau }).also { it.aussi = { lus -> organisation.recevoir(lus) } }
+    }
+    val agenda by lazy { ConnecteurAgenda(this, { cerveau }).also { it.organisation = organisation } }
+
+    /** Fait lire par Claude les messages cochés qui attendent ; sans effet si c'est coupé. */
+    suspend fun lireMessages(forcer: Boolean = false): Boolean = try {
+        organisation.lireParClaude(intelligence.porte(), intelligence.depense(), forcer)
+    } catch (e: Exception) {
+        Log.e("lecture", e.javaClass.simpleName)
+        false
+    }
     val horloge by lazy { ConnecteurHorloge(this, { cerveau }) }
     val maison by lazy { ConnecteurMaison(this, { cerveau }) }
     val intelligence by lazy {
         ConnecteurIntelligence(
-            this, { cerveau }, { agenda.rendezVous(it) },
-            { getSharedPreferences("reglages", Context.MODE_PRIVATE).getStringSet("recues", emptySet()).orEmpty() },
+            this, { organiseur }, { agenda.rendezVous(it) },
+            {
+                getSharedPreferences("reglages", Context.MODE_PRIVATE).getStringSet("recues", emptySet()).orEmpty() +
+                    organisation.recues
+            },
             consultations = consultations,
             notes = notes,
             messages = { observation.branches() },
+            organiseur = organisation,
         )
     }
     val consultations by lazy { Consultations(this) }
     val notes by lazy { Notes({ cerveau }) }
     val importNestor by lazy {
         ImportNestor(
-            notes, { titre, quand -> cerveau.noter(titre, quand) },
+            notes, { titre, quand -> organiseur.noter(titre, quand) },
             getSharedPreferences("nestor", Context.MODE_PRIVATE),
         )
     }
@@ -66,7 +114,12 @@ class Appli : Application() {
             cerveau,
             TrousseauAndroid(),
             { DocumentAndroid(contentResolver, Uri.parse(it)) },
-        )
+        ).also {
+            it.avant = {
+                val copie = organisation.instantane()
+                cerveau.avecCoeur { c -> copierDansLeJournal(c, copie, System.currentTimeMillis()) }
+            }
+        }
     }
 
     private val voixLocale = lazy { EstelleLocale(this) }
@@ -125,6 +178,7 @@ class Appli : Application() {
         val faite = sauvegardes.apresRestauration {
             rappels.toutOublier()
             agenda.oublier()
+            organisation.oublier()
             rappels.replanifier()
         }
         if (faite) planifierSauvegarde(this, false)
