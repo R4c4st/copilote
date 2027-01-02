@@ -1,0 +1,47 @@
+{
+  "nom": "meteo",
+  "titre": "Météo",
+  "description": "Prévisions heure par heure pour un lieu et un jour, d'aujourd'hui à quinze jours : température, ressenti, pluie, rafales et état du ciel.",
+  "parametres": {
+    "type": "object",
+    "properties": {
+      "lieu": {"type": "string", "maxLength": 80, "description": "Le lieu le plus précis que tu connais : nom de commune, ou lieu tel qu'écrit dans l'agenda."},
+      "commune": {"type": "string", "maxLength": 60, "description": "La commune de ce lieu, seulement si tu la connais avec certitude. Sert si le lieu n'est pas trouvé."},
+      "jour": {"type": "string", "format": "date", "description": "Le jour voulu, AAAA-MM-JJ."}
+    },
+    "required": ["lieu", "jour"]
+  },
+  "facon": "adresse",
+  "garde_minutes": 30,
+  "sort": "Le nom d'un lieu et un jour, vers open-meteo.com (gratuit, sans compte, usage non commercial).",
+  "actif": true,
+  "texte_libre": false,
+  "lectures": [
+    {
+      "adresse": "https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name={nom}",
+      "essais": [{"nom": "{lieu}"}, {"nom": "{commune}"}, {"nom": "{lieu|fin}"}],
+      "garder": {"latitude": "results.0.latitude", "longitude": "results.0.longitude", "trouve": "results.0.name", "region": "results.0.admin1?", "pays": "results.0.country?"},
+      "echec": "Lieu introuvable"
+    },
+    {
+      "adresse": "https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&hourly=temperature_2m,apparent_temperature,precipitation,wind_gusts_10m,weather_code&timezone=auto&start_date={jour}&end_date={jour}",
+      "garder": {},
+      "echec": "Pas de prévision"
+    }
+  ],
+  "sortie": {
+    "titre": "{trouve} ({region}, {pays}), le {jour}. Heure par heure : heure, température °C, ressenti °C, pluie mm, rafales km/h, ciel.",
+    "tableau": {"dans": "hourly", "colonnes": ["time|heure", "temperature_2m", "apparent_temperature", "precipitation", "wind_gusts_10m", "weather_code:ciel"]}
+  },
+  "tables": {
+    "ciel": {
+      "0": "dégagé", "1": "plutôt dégagé", "2": "partiellement nuageux", "3": "couvert",
+      "45": "brouillard", "48": "brouillard givrant",
+      "51": "bruine légère", "53": "bruine", "55": "forte bruine", "56": "bruine verglaçante", "57": "forte bruine verglaçante",
+      "61": "pluie faible", "63": "pluie", "65": "forte pluie", "66": "pluie verglaçante", "67": "forte pluie verglaçante",
+      "71": "neige faible", "73": "neige", "75": "forte neige", "77": "neige en grains",
+      "80": "averses faibles", "81": "averses", "82": "averses violentes", "85": "averses de neige", "86": "fortes averses de neige",
+      "95": "orage", "96": "orage avec grêle", "97": "orage violent", "99": "orage avec forte grêle"
+    }
+  }
+}

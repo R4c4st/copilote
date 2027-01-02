@@ -1,0 +1,14 @@
+{
+  "nom": "chercher",
+  "titre": "Recherche sur internet",
+  "description": "Cherche sur internet ce que tu ne sais pas et qu'aucun autre connecteur ne donne : actualité, horaires, résultats, un fait récent. La question part seule : écris-la complète, avec le lieu et la date utiles, sans rien de privé.",
+  "parametres": {
+    "type": "object",
+    "properties": {"question": {"type": "string", "maxLength": 200, "description": "La question à chercher, en une phrase."}},
+    "required": ["question"]
+  },
+  "facon": "recherche",
+  "garde_minutes": 10,
+  "sort": "La question seule, envoyée à Claude qui la cherche sur le web. Ni ton agenda ni tes souvenirs. Environ un centime par recherche, compté dans le plafond du mois.",
+  "actif": true
+}
