@@ -17,6 +17,9 @@ import fr.rc4st.assistant.ui.heureLisible
 import java.time.ZoneId
 
 private const val CANAL = "rappels"
+private const val CANAL_REPONSES = "reponses"
+private const val REPONSE = "recherche"
+private const val REPONSE_ID = 9
 private const val IMMUABLE = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
 const val ACTION_FAIT = "fait"
@@ -100,6 +103,30 @@ class Notifications(private val contexte: Context) : Afficheur {
             gestionnaire.notify(groupe, RESUME, resume.build())
         }
     }
+
+    /** La suite d'une recherche, quand l'application n'est pas à l'écran. Toucher l'ouvre. */
+    fun reponse(texte: String) {
+        gestionnaire.createNotificationChannel(
+            NotificationChannel(CANAL_REPONSES, "Réponses", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        val publique = Notification.Builder(contexte, CANAL_REPONSES)
+            .setSmallIcon(R.drawable.visage).setContentTitle("J'ai une réponse").build()
+        val ouvrir = PendingIntent.getActivity(contexte, 0, Intent(contexte, MainActivity::class.java), IMMUABLE)
+        val n = Notification.Builder(contexte, CANAL_REPONSES)
+            .setSmallIcon(R.drawable.visage)
+            .setContentTitle("J'ai une réponse")
+            .setContentText(texte)
+            .setStyle(Notification.BigTextStyle().bigText(texte))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publique)
+            .setContentIntent(ouvrir)
+            .setAutoCancel(true)
+        gestionnaire.notify(REPONSE, REPONSE_ID, n.build())
+    }
+
+    fun retirerReponse() = gestionnaire.cancel(REPONSE, REPONSE_ID)
 
     fun toutRetirer() = gestionnaire.cancelAll()
 

@@ -51,6 +51,10 @@ class PanneauTest {
             faits += "supprimer $evenement"
         }
 
+        override fun annulerRecherche() {
+            faits += "arrêter"
+        }
+
         override fun activerAppels(oui: Boolean) {
             faits += "appels $oui"
         }
@@ -100,6 +104,13 @@ class PanneauTest {
         montrer { Racine(panneau().copy(ecran = Ecran.Organisation), gestes, anime = false) }
         regle.onNodeWithText("Appels manqués").assertIsOff().performClick()
         assertEquals(listOf("appels true"), faits)
+    }
+
+    @Test
+    fun uneSuiteDeRechercheSArreteDUnToucher() {
+        montrer { Racine(panneau().copy(recherche = true), gestes, anime = false) }
+        regle.onNodeWithText("La recherche continue · arrêter").performClick()
+        assertEquals(listOf("arrêter"), faits)
     }
 
     @Test

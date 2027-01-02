@@ -1,5 +1,14 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.modeles.ANNONCE
+import fr.rc4st.assistant.modeles.DEJA_EN_RECHERCHE
+import fr.rc4st.assistant.modeles.Page
+import fr.rc4st.assistant.modeles.Suite
+import fr.rc4st.assistant.modeles.SuiteEnCours
+import fr.rc4st.assistant.rappels.Notifications
+import fr.rc4st.assistant.recherche.MemoPreferences
+import fr.rc4st.assistant.recherche.planifierRecherche
+import fr.rc4st.assistant.recherche.retirerRecherche
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
@@ -151,6 +160,36 @@ class Appli : Application() {
         val presse = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         if (presse && voixLocale.isInitialized()) estelle.liberer()
+    }
+
+    /** L'écran est là : une réponse s'y montre au lieu de sonner. */
+    @Volatile
+    var visible = false
+
+    /** La suite d'une recherche inachevée, une seule à la fois. */
+    val suite: Suite by lazy {
+        Suite(MemoPreferences(this)) { question, delai, annulation -> intelligence.approfondir(question, delai, annulation) }
+    }
+
+    /** La phrase à ajouter à sa réponse ; nul si aucune suite ne peut partir : elle n'annonce alors rien. */
+    fun continuerRecherche(question: String, page: Page?): String? {
+        if (!intelligence.disponible()) return null
+        if (!suite.demander(question, page)) return DEJA_EN_RECHERCHE
+        if (!planifierRecherche(this)) {
+            suite.annuler()
+            return null
+        }
+        return ANNONCE
+    }
+
+    fun annulerRecherche() {
+        suite.annuler()
+        retirerRecherche(this)
+    }
+
+    fun rechercheFinie(fini: SuiteEnCours) {
+        changements.value++
+        if (!visible) Notifications(this).reponse(fini.reponse.orEmpty())
     }
 
     /** Avance quand les données changent hors de l'écran. */

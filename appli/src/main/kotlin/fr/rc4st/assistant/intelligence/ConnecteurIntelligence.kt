@@ -46,6 +46,7 @@ import fr.rc4st.assistant.modeles.Registre
 import fr.rc4st.assistant.modeles.RendezVousVu
 import fr.rc4st.assistant.modeles.Requete
 import fr.rc4st.assistant.modeles.Retour
+import fr.rc4st.assistant.modeles.Resultat
 import fr.rc4st.assistant.modeles.Routeur
 import fr.rc4st.assistant.modeles.Suivi
 import fr.rc4st.assistant.modeles.claude.NOM
@@ -234,6 +235,13 @@ class ConnecteurIntelligence(
         }
     }
 
+    /** La suite d'une recherche : plus de sites, le plafond commun. Bloquant. */
+    fun approfondir(question: String, delaiMs: Long, annulation: Annulation): Resultat? {
+        if (!aUneCle || !accorde || refusee) return null
+        if (depense() + ailleurs() >= plafond()) return Echec(Motif.PLAFOND)
+        return branche()?.routeur?.chercher(masquer(question), horloge(), delaiMs, annulation, approfondie = true)
+    }
+
     private val aUneCle get() = preferences.contains("cle")
     private val refusee get() = preferences.getBoolean("refusee", false)
 
@@ -415,6 +423,8 @@ class ConnecteurIntelligence(
         }
         val relais = object : Suivi() {
             override fun consulte(supplement: Long) = suivi.consulte(supplement)
+
+            override fun recherche(question: String) = suivi.recherche(question)
 
             override fun dit(phrase: String, icone: String) = suivi.dit(phrase, icone)
 

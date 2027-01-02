@@ -12,6 +12,9 @@ import fr.rc4st.assistant.organisation.tiroir
 import fr.rc4st.assistant.carnet.Relecture
 import fr.rc4st.assistant.intelligence.demandeAOuvrir
 import fr.rc4st.assistant.modeles.PAS_REGARDE
+import fr.rc4st.assistant.modeles.PAS_REUSSI
+import fr.rc4st.assistant.rappels.Notifications
+import fr.rc4st.assistant.recherche.rechercheProgrammee
 import fr.rc4st.assistant.modeles.Page
 import fr.rc4st.assistant.modeles.pageSure
 import kotlinx.coroutines.CompletableDeferred
@@ -164,6 +167,9 @@ private class SuiviRoute : SuiviIa() {
     /** Le temps en plus qu'un connecteur lent peut prendre. */
     @Volatile var supplement = 0L
         private set
+    /** Ce qu'elle cherche sur internet, si elle cherche. */
+    @Volatile var question: String? = null
+        private set
     val longue = CompletableDeferred<Unit>()
     private var premiere: Pair<String, String>? = null
     private var auditeur: ((String, String) -> Unit)? = null
@@ -174,6 +180,10 @@ private class SuiviRoute : SuiviIa() {
             this.supplement = supplement
             longue.complete(Unit)
         }
+    }
+
+    override fun recherche(question: String) {
+        this.question = question
     }
 
     override fun attendreLaFin(): Boolean = finale.await(20, TimeUnit.SECONDS) && !abandonnee
@@ -517,6 +527,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             ) {
                 etat = etat.copy(dort = true)
             }
+            montrerSuite()
             delay(500)
         }
     }
@@ -540,6 +551,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             runCatching { appli.apresRestauration() }
             runCatching { planifierSauvegarde(appli, sauvegardes.configuree) }
             runCatching { appli.agenda.planifier() }
+            // Une suite que plus rien ne porte : elle le dit.
+            if (appli.suite.enAttente() && !rechercheProgrammee(appli)) appli.suite.interrompre()
             appli.changements.collect { rafraichir() }
         }
         viewModelScope.launch {
@@ -606,7 +619,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val lecture = if (etat.ecran == Ecran.Organisation) organisation.vueLecture(ia.depense()) else etat.lecture
         changer {
             it.copy(
-                tiroir = panneau, lecture = lecture,
+                tiroir = panneau, lecture = lecture, recherche = appli.suite.enAttente(),
                 // Les colis ont une seule maison : le panneau, tant que l'organiseur est branché.
                 vue = if (branche) vue.copy(colis = emptyList()) else vue, observation = reglage, alerteSource = alerte, nombreNotes = nombreNotes,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
@@ -618,6 +631,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         }
         signaler()
         lireLesMessages()
+        montrerSuite()
     }
 
     /** Un colis ou une réservation qui vient d'arriver : son visage le montre, sans un mot. */
@@ -1084,6 +1098,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             var libre = false
             var ecartes = false
             var informe = false
+            var inachevee: String? = null
             var page: Page? = null
             // La recherche est longue : elle le dit, une fois, sans rien attendre du réseau.
             val patience = launch {
@@ -1112,6 +1127,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                         is Comprehension.Actes -> {
                             libre = reponse.lectureLibre
                             informe = reponse.consulte
+                            inachevee = reponse.inachevee
                             icone = reponse.actes.firstOrNull { it.type in AVEC_ICONE }?.icone
                             sienne = reponse.actes.firstOrNull { it.type == "repondre" }?.icone
                             actions = valider(
@@ -1142,7 +1158,24 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             val carnet = partage.carnet
             val retenues = partage.retenues
             val seuleMaison = actions.singleOrNull() as? Action.Maison
+            // Une recherche courte ou hors délai continue vraiment, et seulement alors elle le dit.
+            val aSuivre = when (rate) {
+                null -> inachevee
+                Panne.DELAI, Panne.INDISPONIBLE -> route.suivi.question
+                else -> null
+            }
+            val annonce = aSuivre?.let { appli.continuerRecherche(it, page) }
+            if (annonce != null) {
+                changer { it.copy(recherche = true) }
+                if (rate == null) actions = annoncer(actions, annonce)
+            }
             when {
+                // La recherche n'est pas une chose à noter.
+                rate != null && annonce != null -> if (dejaDit == null) {
+                    ia.retenir(texte, annonce)
+                    changer { it.copy(panneau = Panneau.Reponse(annonce)) }
+                    if (auMicro) repondreAVoix(annonce, false)
+                }
                 // La phrase n'est jamais perdue : les règles du téléphone prennent le relais.
                 rate != null -> if (dejaDit == null) {
                     val avis = listOfNotNull(PAS_REGARDE.takeIf { route.suivi.consultation }, ia.avis(rate))
@@ -1170,6 +1203,31 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    private fun annoncer(actions: List<Action>, annonce: String): List<Action> {
+        val i = actions.indexOfFirst { it is Action.Repondre }
+        if (i < 0) return actions + Action.Repondre(annonce)
+        val dit = (actions[i] as Action.Repondre).texte.replace(PAS_REGARDE, "").replace(PAS_REUSSI, "").trim()
+        return actions.mapIndexed { j, a -> if (j == i) Action.Repondre("$dit $annonce".trim()) else a }
+    }
+
+    /** La réponse d'une suite de recherche, dès que l'accueil est libre. */
+    private fun montrerSuite() {
+        if (!surLAccueil || etat.panneau != null || etat.occupe) return
+        val fini = appli.suite.aDire() ?: return
+        val reponse = fini.reponse ?: return
+        appli.suite.dite()
+        Notifications(appli).retirerReponse()
+        ia.retenir(fini.question, reponse)
+        changer { it.copy(panneau = Panneau.Reponse(reponse), page = fini.page, recherche = false) }
+        reagir()
+    }
+
+    fun annulerRecherche() {
+        appli.annulerRecherche()
+        changer { it.copy(recherche = false) }
+        montrer(Bandeau("J'arrête de chercher."))
     }
 
     /** Une phrase courte, visage pensif ; elle ne compte pas dans la vitesse mesurée. */

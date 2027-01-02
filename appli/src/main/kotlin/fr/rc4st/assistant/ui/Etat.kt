@@ -293,6 +293,8 @@ data class EtatUi(
     val filtre: Filtre = Filtre.JOUR,
     /** Les réglages de l'organiseur et ce que coûtent les messages. */
     val lecture: VueLecture = VueLecture(),
+    /** La suite d'une recherche tourne. */
+    val recherche: Boolean = false,
 ) {
     /** Aucun agenda où l'organiseur puisse écrire. */
     val agendaAChoisir get() = !agenda.actif || agenda.lectureSeule || agenda.cible == null
@@ -323,6 +325,7 @@ data class AjoutAppli(val widget: Int, val titre: String, val texte: String)
 
 /** Tout ce que l'écran sait demander. */
 interface Gestes {
+    fun annulerRecherche() {}
     fun activerAppels(oui: Boolean) {}
     fun ouvrirTiroir(oui: Boolean) {}
     fun filtrer(filtre: Filtre) {}

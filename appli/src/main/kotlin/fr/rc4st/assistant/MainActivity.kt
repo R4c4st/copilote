@@ -195,6 +195,7 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun onStart() {
         super.onStart()
+        appli.visible = true
         modele.visible(true)
         if (appli.quitteA != 0L && SystemClock.elapsedRealtime() - appli.quitteA > GRACE) appli.ouvert = false
         etatDuTelephone()
@@ -218,6 +219,7 @@ class MainActivity : ComponentActivity(), Gestes {
         // Jamais d'écoute sans l'écran.
         modele.arreterEcoute(garder = true)
         modele.visible(false)
+        appli.visible = false
         observateur?.let(contentResolver::unregisterContentObserver)
         observateur = null
         if (!isChangingConfigurations) appli.quitteA = SystemClock.elapsedRealtime()
@@ -556,6 +558,8 @@ class MainActivity : ComponentActivity(), Gestes {
             else -> it.copy(ecran = Ecran.Accueil)
         }
     }
+
+    override fun annulerRecherche() = modele.annulerRecherche()
 
     override fun activerAppels(oui: Boolean) = modele.activerAppels(oui)
 

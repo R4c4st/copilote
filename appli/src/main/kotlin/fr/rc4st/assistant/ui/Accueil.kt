@@ -165,6 +165,9 @@ fun Accueil(
                     BoutonTexte("Oui", couleur = LocalTeintes.current.accent) { gestes.repondreNouveau(n.personne, true) }
                 }
             }
+            if (etat.recherche && ecoute == null && !etat.occupe) {
+                BoutonTexte("La recherche continue · arrêter", couleur = LocalTeintes.current.discret, action = gestes::annulerRecherche)
+            }
             etat.page?.takeIf { ecoute == null && !etat.occupe }?.let {
                 BoutonTexte("Voir sur ${it.site}", couleur = LocalTeintes.current.accent, action = gestes::montrerPage)
             }
