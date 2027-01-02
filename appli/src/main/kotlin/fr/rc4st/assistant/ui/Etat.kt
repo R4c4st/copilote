@@ -1,5 +1,11 @@
 package fr.rc4st.assistant.ui
 
+import fr.rc4st.assistant.organisation.AVerifier
+import fr.rc4st.assistant.organisation.Filtre
+import fr.rc4st.assistant.organisation.Geste
+import fr.rc4st.assistant.organisation.Reglages
+import fr.rc4st.assistant.organisation.VueLecture
+import fr.rc4st.assistant.organisation.VueTiroir
 import fr.rc4st.assistant.agenda.EtatAgenda
 import fr.rc4st.assistant.carnet.Note
 import fr.rc4st.assistant.consultation.LigneConnecteur
@@ -61,6 +67,9 @@ sealed interface Ecran {
 
     /** Les sources des messages et des colis. */
     data object Observation : Ecran
+
+    /** Le connecteur « Organisation ». */
+    data object Organisation : Ecran
 
     /** Le panneau de la maison. */
     data object Maison : Ecran
@@ -188,6 +197,8 @@ data class Bandeau(
     val defaire: String? = null,
     val dit: String? = null,
     val tue: Boolean = false,
+    /** « Annuler » défait le dernier geste du panneau. */
+    val organisation: Boolean = false,
 )
 
 data class EtatUi(
@@ -276,7 +287,16 @@ data class EtatUi(
     /** On demande de confirmer « Tout effacer ». */
     val oubliCarnet: Boolean = false,
     val import: VueImport = VueImport(),
-)
+    /** Ce que montre le panneau du bas. */
+    val tiroir: VueTiroir = VueTiroir(),
+    val tiroirOuvert: Boolean = false,
+    val filtre: Filtre = Filtre.JOUR,
+    /** Les réglages de l'organiseur et ce que coûtent les messages. */
+    val lecture: VueLecture = VueLecture(),
+) {
+    /** Aucun agenda où l'organiseur puisse écrire. */
+    val agendaAChoisir get() = !agenda.actif || agenda.lectureSeule || agenda.cible == null
+}
 
 /** Une note proposée à la relecture. */
 data class Proposee(val groupe: String, val texte: String, val date: String = "", val gardee: Boolean = true)
@@ -303,6 +323,15 @@ data class AjoutAppli(val widget: Int, val titre: String, val texte: String)
 
 /** Tout ce que l'écran sait demander. */
 interface Gestes {
+    fun ouvrirTiroir(oui: Boolean) {}
+    fun filtrer(filtre: Filtre) {}
+    fun organiser(geste: Geste, message: String) {}
+    fun supprimerRendezVous(evenement: String) {}
+    fun nePlusLire(proposition: AVerifier) {}
+    fun annulerOrganisation() {}
+    fun ouvrirOrganisation() {}
+    fun reglerOrganisation(reglages: Reglages) {}
+    fun cocherCorrespondant(cle: String, oui: Boolean) {}
     fun retour() {}
     fun ouvrirFlux() {}
     fun ouvrirReglages() {}

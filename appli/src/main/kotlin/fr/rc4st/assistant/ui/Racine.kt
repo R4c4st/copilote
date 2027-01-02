@@ -50,12 +50,14 @@ fun Racine(
                     Ecran.Import -> EcranImport(etat, gestes)
                     Ecran.Observation -> ReglagesObservation(etat, gestes)
                     Ecran.Maison -> PanneauMaison(etat, gestes)
+                    Ecran.Organisation -> ReglagesOrganisation(etat, gestes)
                     is Ecran.ReglagesMaison -> ReglagesMaison(etat, e, gestes)
                     is Ecran.Explication -> PourquoiEcran(etat, e, gestes)
                     is Ecran.Agendas -> ChoixAgendas(e, gestes)
                     // Traités plus haut.
                     is Ecran.Phrase, is Ecran.Resume, is Ecran.Refus -> {}
                 }
+                if (etat.ecran == Ecran.Accueil && etat.tiroirOuvert && etat.tiroir.branche) TiroirOuvert(etat, gestes)
                 if (!etat.poseEnBas()) etat.panneau?.let { Feuille(etat, it, gestes) }
                 // Sur l'accueil, le bandeau prend place au-dessus de la barre du bas.
                 if (etat.ecran != Ecran.Accueil) {
@@ -103,5 +105,6 @@ fun Barre(bandeau: Bandeau, gestes: Gestes, modifier: Modifier = Modifier, voix:
         bandeau.annuler?.let { id ->
             BoutonTexte("Annuler", couleur = t.accent) { gestes.annuler(id) }
         }
+        if (bandeau.organisation) BoutonTexte("Annuler", couleur = t.accent, action = gestes::annulerOrganisation)
     }
 }

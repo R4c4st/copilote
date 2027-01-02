@@ -68,6 +68,12 @@ fun Reglages(etat: EtatUi, gestes: Gestes) {
                     "agenda", "Agenda", if (etat.agenda.actif) "Branché" else "Débranché",
                     etat.agendaRefuse || etat.debranchement || etat.agenda.nouveaux.isNotEmpty(),
                 ) { CarteAgenda(etat, gestes) }
+                groupe("organisation", "Organisation", if (etat.tiroir.branche) "Branchée" else "Débranchée") {
+                    Carte {
+                        Discret("Tâches, colis, agenda, et ce que $NOM peut lire de tes messages.")
+                        BoutonTexte("Régler l'organisation", couleur = LocalTeintes.current.accent, marge = 0.dp, action = gestes::ouvrirOrganisation)
+                    }
+                }
                 groupe("maison", "Maison", if (etat.maison.branchee) "Branchée" else "Pas branchée") {
                     CarteMaison(etat, gestes)
                 }

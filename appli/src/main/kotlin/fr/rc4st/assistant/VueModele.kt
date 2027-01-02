@@ -1,5 +1,14 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.organisation.AVerifier
+import fr.rc4st.assistant.organisation.Annulation as GesteFait
+import fr.rc4st.assistant.organisation.Geste
+import fr.rc4st.assistant.organisation.RdvLu
+import fr.rc4st.assistant.organisation.Reglages
+import fr.rc4st.assistant.organisation.SansOrganiseur
+import fr.rc4st.assistant.organisation.Signal
+import fr.rc4st.assistant.organisation.VueTiroir
+import fr.rc4st.assistant.organisation.tiroir
 import fr.rc4st.assistant.carnet.Relecture
 import fr.rc4st.assistant.intelligence.demandeAOuvrir
 import fr.rc4st.assistant.modeles.PAS_REGARDE
@@ -220,7 +229,11 @@ private val GesteMaison.aUneDuree get() = this is GesteMaison.Regler && minutes 
 
 class VueModele(application: Application) : AndroidViewModel(application) {
     private val appli = application as Appli
-    private val cerveau: Cerveau get() = appli.cerveau
+    private val cerveau: Cerveau get() = appli.organiseur
+    /** Le dernier geste du panneau, pour « Annuler ». */
+    private var aDefaire: GesteFait? = null
+    private var signalVu = 0L
+    private var plafondDit = false
     private val tour = Mutex()
     private val ia get() = appli.intelligence
     /** La chose dont on a demandé l'heure, et quand. */
@@ -558,6 +571,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                     changer { it.copy(erreur = "Le journal est abîmé ou ne correspond pas à la clé.") }
                 } catch (e: ContenuIllisible) {
                     changer { it.copy(erreur = "Une partie du journal ne se déchiffre pas.") }
+                } catch (e: SansOrganiseur) {
+                    montrer(Bandeau("Je n'ai plus d'organiseur. Rebranche-le dans Réglages › Organisation."))
                 } catch (e: CleIllisible) {
                     changer { it.copy(erreur = e.message) }
                 } catch (e: Exception) {
@@ -581,15 +596,127 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         val reglage = observation.reglage(avecApplis = etat.ecran == Ecran.Observation)
         val alerte = observation.alerte(reglage)
         val nombreNotes = if (etat.ecran == Ecran.Reglages) appli.notes.toutes().size else etat.nombreNotes
+        val organisation = appli.organisation
+        val dossier = organisation.dossier()
+        val zone = ZoneId.systemDefault()
+        val branche = dossier.reglages.branche
+        val panneau = if (!branche) VueTiroir(branche = false) else tiroir(
+            dossier.etat, rdv.map { RdvLu(it.entree, it.titre, it.debut, it.fin, it.journee, it.lieu) }, maintenant, zone,
+        )
+        val lecture = if (etat.ecran == Ecran.Organisation) organisation.vueLecture(ia.depense()) else etat.lecture
         changer {
             it.copy(
-                vue = vue, observation = reglage, alerteSource = alerte, nombreNotes = nombreNotes,
+                tiroir = panneau, lecture = lecture,
+                // Les colis ont une seule maison : le panneau, tant que l'organiseur est branché.
+                vue = if (branche) vue.copy(colis = emptyList()) else vue, observation = reglage, alerteSource = alerte, nombreNotes = nombreNotes,
                 agenda = agenda, rdv = rdv, maison = appli.maison.reglage(),
                 cerveau = ia.reglage(),
-                maintenant = maintenant, zone = ZoneId.systemDefault(),
+                maintenant = maintenant, zone = zone,
                 flux = flux, rappels = rappels, sensCoupes = coupes, pret = true, erreur = null,
                 sauvegarde = sauvegardes.info(),
             )
+        }
+        signaler()
+        lireLesMessages()
+    }
+
+    /** Un colis ou une réservation qui vient d'arriver : son visage le montre, sans un mot. */
+    private fun signaler() {
+        val neufs = appli.organisation.signaux.filter { it.at > signalVu }
+        if (neufs.isEmpty() || !surLAccueil) return
+        signalVu = neufs.maxOf { it.at }
+        if (neufs.any { it.genre == Signal.Genre.COLIS || it.genre == Signal.Genre.RESERVATION }) reagir(Humeur.NOTE)
+    }
+
+    /** Hors du tour : un appel à Claude ne doit rien bloquer. */
+    private fun lireLesMessages(forcer: Boolean = false) {
+        viewModelScope.launch {
+            if (appli.lireMessages(forcer)) {
+                appli.rappels.replanifier()
+                rafraichir()
+            }
+            if (!plafondDit && appli.organisation.dossier().reglages.lecture &&
+                appli.organisation.vueLecture(ia.depense()).plafondAtteint
+            ) {
+                plafondDit = true
+                montrer(Bandeau("Plafond du mois atteint : je ne lis plus tes messages avec Claude."))
+            }
+        }
+    }
+
+    // Le panneau et le connecteur « Organisation »
+
+    fun organiser(geste: Geste, message: String) {
+        agir {
+            val r = appli.organisation.ecrire(geste)
+            if (!r.fait) return@agir
+            aDefaire = r.annulation
+            if (geste is Geste.Fait) appli.rappels.retirer(geste.id)
+            if (geste is Geste.Reporter) appli.rappels.retirer(geste.id)
+            if (geste is Geste.ColisRetire) appli.rappels.retirer("colis:org:${geste.id}")
+            apresEcriture()
+            if (geste is Geste.Fait || geste is Geste.ColisRetire) reagir(Humeur.CONTENTE)
+            montrer(Bandeau(message, organisation = r.annulation != null))
+        }
+    }
+
+    fun supprimerRendezVous(evenement: String) {
+        agir {
+            if (!appli.agenda.unique(evenement)) {
+                montrer(Bandeau("Ce rendez-vous se répète ou je ne peux pas le toucher : je le laisse."))
+                return@agir
+            }
+            val r = appli.organisation.ecrire(Geste.SupprimerRendezVous(evenement, confirme = true))
+            aDefaire = r.annulation
+            lire()
+            montrer(Bandeau("Retiré de l'agenda", organisation = r.annulation != null))
+            // L'effacement attend le temps d'un « Annuler ».
+            viewModelScope.launch {
+                delay(6_500)
+                agir { accorderAgenda() }
+            }
+        }
+    }
+
+    fun nePlusLire(proposition: AVerifier) {
+        agir {
+            appli.organisation.avec {
+                it.ecrire(Geste.Trancher(proposition.cle, false), System.currentTimeMillis())
+                it.ignorer(proposition.conversation, true)
+            }
+            lire()
+            montrer(Bandeau("Je ne lirai plus cette conversation."))
+        }
+    }
+
+    fun annulerOrganisation() {
+        val annulation = aDefaire ?: return
+        aDefaire = null
+        changer { it.copy(bandeau = null) }
+        agir {
+            if (!appli.organisation.annuler(annulation)) montrer(Bandeau("C'est déjà parti : je ne peux plus l'annuler."))
+            apresEcriture()
+        }
+    }
+
+    fun ouvrirOrganisation() {
+        changer { it.copy(ecran = Ecran.Organisation, panneau = null, tiroirOuvert = false) }
+        rafraichir()
+    }
+
+    fun reglerOrganisation(reglages: Reglages) {
+        agir {
+            appli.organisation.reglages { reglages }
+            plafondDit = false
+            apresEcriture()
+            if (reglages.lecture) lireLesMessages(forcer = true)
+        }
+    }
+
+    fun cocherCorrespondant(cle: String, oui: Boolean) {
+        agir {
+            appli.organisation.cocher(cle, oui)
+            lire()
         }
     }
 
@@ -1687,7 +1814,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun retirerNestor() = carnet {
         appli.notes.toutEffacer(DE_NESTOR)
         for (id in appli.importNestor.datees) {
-            runCatching { appli.cerveau.oublier(id) }
+            runCatching { appli.organiseur.oublier(id) }
             appli.rappels.retirer(id)
         }
         appli.importNestor.oublier()
@@ -2018,6 +2145,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         changer { it.copy(oubliMessages = false) }
         agir {
             appli.observation.toutOublier()
+            appli.organisation.oublierMessages()
             lire()
             appli.rappels.replanifier()
             montrer(Bandeau("Messages et colis oubliés."))

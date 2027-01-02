@@ -1,5 +1,9 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.organisation.AVerifier
+import fr.rc4st.assistant.organisation.Filtre
+import fr.rc4st.assistant.organisation.Geste
+import fr.rc4st.assistant.organisation.Reglages
 import android.Manifest
 import android.app.Activity
 import android.app.DatePickerDialog
@@ -162,7 +166,7 @@ class MainActivity : ComponentActivity(), Gestes {
             Theme {
                 val etat = modele.etat
                 retourArriere.isEnabled =
-                    !etat.verrouille && (etat.ecoute != null || etat.panneau != null || etat.ecran != Ecran.Accueil)
+                    !etat.verrouille && (etat.ecoute != null || etat.panneau != null || etat.tiroirOuvert || etat.ecran != Ecran.Accueil)
                 // L'heure avance même sans geste.
                 LaunchedEffect(etat.verrouille) {
                     while (!etat.verrouille) {
@@ -535,10 +539,12 @@ class MainActivity : ComponentActivity(), Gestes {
         val ecran = it.ecran
         when {
             it.panneau != null -> it.copy(panneau = null)
+            it.tiroirOuvert && ecran == Ecran.Accueil -> it.copy(tiroirOuvert = false)
             ecran is Ecran.Explication -> it.copy(ecran = ecran.depuis)
             ecran is Ecran.ReglagesMaison && ecran.formulaire && it.maison.branchee ->
                 it.copy(ecran = Ecran.ReglagesMaison(), refusMaison = null)
             ecran is Ecran.ReglagesMaison -> it.copy(ecran = Ecran.Reglages, oubliMaison = false, refusMaison = null)
+            ecran == Ecran.Organisation -> it.copy(ecran = Ecran.Reglages)
             ecran == Ecran.Observation -> it.copy(ecran = Ecran.Reglages, oubliMessages = false)
             ecran == Ecran.Cerveau -> it.copy(ecran = Ecran.Reglages, essaiCle = null)
             ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
@@ -550,6 +556,24 @@ class MainActivity : ComponentActivity(), Gestes {
             else -> it.copy(ecran = Ecran.Accueil)
         }
     }
+
+    override fun ouvrirTiroir(oui: Boolean) = modele.changer { it.copy(tiroirOuvert = oui) }
+
+    override fun filtrer(filtre: Filtre) = modele.changer { it.copy(filtre = filtre) }
+
+    override fun organiser(geste: Geste, message: String) = modele.organiser(geste, message)
+
+    override fun supprimerRendezVous(evenement: String) = modele.supprimerRendezVous(evenement)
+
+    override fun nePlusLire(proposition: AVerifier) = modele.nePlusLire(proposition)
+
+    override fun annulerOrganisation() = modele.annulerOrganisation()
+
+    override fun ouvrirOrganisation() = modele.ouvrirOrganisation()
+
+    override fun reglerOrganisation(reglages: Reglages) = modele.reglerOrganisation(reglages)
+
+    override fun cocherCorrespondant(cle: String, oui: Boolean) = modele.cocherCorrespondant(cle, oui)
 
     override fun ouvrirFlux() = modele.changer { it.copy(ecran = Ecran.LesFlux) }
 

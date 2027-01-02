@@ -173,6 +173,11 @@ class ConnecteurAgenda(
         }
     }
 
+    /** Un rendez-vous qui ne se répète pas : le retirer n'emporte rien d'autre. */
+    suspend fun unique(entree: String): Boolean = seul {
+        autorise && sinon(false) { service.lire(entree)?.recurrente == false }
+    }
+
     /** Le type de compte de l'agenda d'un rendez-vous ; vide si on ne le sait pas. */
     suspend fun typeDuCompte(entree: String): String = seul {
         if (!autorise) return@seul ""

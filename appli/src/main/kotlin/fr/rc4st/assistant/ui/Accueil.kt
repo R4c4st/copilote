@@ -177,6 +177,7 @@ fun Accueil(
                     BarreDuBas("annuler", gestes::annulerEcoute, "c'est noté", gestes::validerEcoute, true)
                 ecoute == null && !carte -> BarreDuBas("écrire", gestes::ecrire, "ma journée", gestes::ouvrirFlux, false)
             }
+            if (ecoute == null && !carte) TiroirFerme(etat, gestes)
         }
     }
 }
