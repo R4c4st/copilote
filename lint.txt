@@ -1,0 +1,159 @@
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/rappels/Android.kt:62: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        e.commit()
+          ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/agenda/ConnecteurAgenda.kt:98: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        e.commit()
+          ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/agenda/ConnecteurAgenda.kt:102: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        preferences.edit().clear().commit()
+                                   ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/agenda/ConnecteurAgenda.kt:151: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            ?: presents.map { it.id }.toSet().also { if (it.isNotEmpty()) reglages.edit().putStringSet("connus", it).commit() }
+                                                                                                                     ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/agenda/ConnecteurAgenda.kt:228: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            reglages.edit().putBoolean("actif", false).commit()
+                                                       ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/agenda/ConnecteurAgenda.kt:310: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            reglages.edit().clear().commit()
+                                    ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:160: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            .remove("sansPieces").commit()
+                                  ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:172: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            if (lues == null) preferences.edit().putBoolean("sansPieces", true).commit()
+                                                                                ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:190: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        preferences.edit().putString("permis", permis.joinToString("\n") { "${it.id}\t${net(it.nom)}\t${net(it.piece)}" }).commit()
+                                                                                                                           ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:205: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        preferences.edit().putBoolean("baisser", oui).commit()
+                                                      ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:211: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        preferences.edit().clear().commit()
+                                   ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/maison/ConnecteurMaison.kt:285: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        preferences.edit().putString("fins", texte).commit()
+                                                    ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/voix/EstelleLocale.kt:96: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            preferences.edit().putInt("voixEssais", essais + 1).commit()
+                                                                ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/recherche/Recherche.kt:37: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        e.commit()
+          ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/sauvegarde/Sauvegardes.kt:98: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        memoire.edit().putBoolean("invitationEcartee", true).commit()
+                                                             ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/sauvegarde/Sauvegardes.kt:124: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+            .commit()
+             ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/sauvegarde/Sauvegardes.kt:129: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        memoire.edit().putString("resultat", Resultat.ACCES_REFUSE.name).commit()
+                                                                         ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/sauvegarde/Sauvegardes.kt:134: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        memoire.edit().clear().putBoolean("invitationEcartee", ecartee).putBoolean("aReconfigurer", true).commit()
+                                                                                                          ~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/sauvegarde/Sauvegardes.kt:203: Warning: Consider using apply() instead; commit writes its data to persistent storage immediately, whereas apply will handle it in the background [ApplySharedPref]
+        memoire.edit().putString("resultat", resultat.name).commit()
+                                                            ~~~~~~~~
+
+   Explanation for issues of type "ApplySharedPref":
+   Consider using apply() instead of commit on shared preferences. Whereas
+   commit blocks and writes its data to persistent storage immediately, apply
+   will handle it in the background.
+
+/home/runner/work/copilote/copilote/appli/build.gradle.kts:14: Warning: Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details. [OldTargetApi]
+        targetSdk = 35
+        ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "OldTargetApi":
+   When your application runs on a version of Android that is more recent than
+   your targetSdkVersion specifies that it has been tested with, various
+   compatibility modes kick in. This ensures that your application continues
+   to work, but it may look out of place. For example, if the targetSdkVersion
+   is less than 14, your app may get an option button in the UI.
+
+   To fix this issue, set the targetSdkVersion to the highest available value.
+   Then test your app to make sure everything works correctly. You may want to
+   consult the compatibility notes to see what changes apply to each version
+   you are adding support for:
+   https://developer.android.com/reference/android/os/Build.VERSION_CODES.html
+   as well as follow this guide:
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.
+   html
+
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.html
+
+/home/runner/work/copilote/copilote/appli/build.gradle.kts:57: Warning: A newer version of androidx.activity:activity-compose than 1.9.3 is available: 1.13.1 [GradleDependency]
+    implementation("androidx.activity:activity-compose:1.9.3")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/copilote/copilote/appli/build.gradle.kts:58: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.8.7 is available: 2.11.1 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/copilote/copilote/appli/build.gradle.kts:59: Warning: A newer version of androidx.lifecycle:lifecycle-viewmodel-ktx than 2.8.7 is available: 2.11.1 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/copilote/copilote/appli/build.gradle.kts:60: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.8.7 is available: 2.11.1 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/ecoute/ReconnaisseurAndroid.kt:48: Warning: Don't use a constant here; expected one of: SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT, SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS, SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS [SwitchIntDef]
+                    12, 13 -> Souci.LANGUE
+                    ~~
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/ecoute/ReconnaisseurAndroid.kt:48: Warning: Don't use a constant here; expected one of: SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT, SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS, SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS [SwitchIntDef]
+                    12, 13 -> Souci.LANGUE
+                        ~~
+
+   Explanation for issues of type "SwitchIntDef":
+   This check warns if a switch statement does not explicitly include all the
+   values declared by the typedef @IntDef declaration.
+
+/home/runner/work/copilote/copilote/appli/src/main/kotlin/fr/rc4st/assistant/voix/Telechargement.kt:72: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+        if (dossier.apply { mkdirs() }.usableSpace < total - etat.value.recu) {
+                                       ~~~~~~~~~~~
+
+   Explanation for issues of type "UsableSpace":
+   When you need to allocate disk space for large files, consider using the
+   new allocateBytes(FileDescriptor, long) API, which will automatically clear
+   cached files belonging to other apps (as needed) to meet your request.
+
+   When deciding if the device has enough disk space to hold your new data,
+   call getAllocatableBytes(UUID) instead of using getUsableSpace(), since the
+   former will consider any cached data that the system is willing to clear on
+   your behalf.
+
+   Note that these methods require API level 26. If your app is running on
+   older devices, you will probably need to use both APIs, conditionally
+   switching on Build.VERSION.SDK_INT. Lint only looks in the same compilation
+   unit to see if you are already using both APIs, so if it warns even though
+   you are already using the new API, consider moving the calls to the same
+   file or suppressing the warning.
+
+/home/runner/work/copilote/copilote/appli/src/debug/res/layout/widget_essai.xml:10: Warning: Hardcoded string "Marées à Pont-Vert", should use @string resource [HardcodedText]
+        android:text="Marées à Pont-Vert" />
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/copilote/copilote/appli/src/debug/res/layout/widget_essai.xml:15: Warning: Hardcoded string "Pleine mer 14 h 12", should use @string resource [HardcodedText]
+        android:text="Pleine mer 14 h 12" />
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "HardcodedText":
+   Hardcoding text attributes directly in layout files is bad for several
+   reasons:
+
+   * When creating configuration variations (for example for landscape or
+   portrait) you have to repeat the actual text (and keep it up to date when
+   making changes)
+
+   * The application cannot be translated to other languages by just adding
+   new translations for existing string resources.
+
+   There are quickfixes to automatically extract this hardcoded string into a
+   resource lookup.
+
+0 errors, 29 warnings

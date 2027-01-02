@@ -1,0 +1,250 @@
+> Task :voix-locale:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :voix-locale:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :voix-locale:processDebugJavaRes
+> Task :voix-locale:processDebugUnitTestJavaRes
+> Task :organisation:compileTestKotlin
+> Task :connecteurs:compileTestKotlin
+> Task :voix-locale:testDebugUnitTest
+> Task :connecteurs:compileTestJava NO-SOURCE
+> Task :connecteurs:testClasses UP-TO-DATE
+> Task :connecteurs:test
+> Task :organisation:compileTestJava NO-SOURCE
+> Task :organisation:testClasses UP-TO-DATE
+> Task :organisation:test
+> Task :observation:jar
+> Task :appli:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :appli:preBuild UP-TO-DATE
+> Task :appli:preDebugBuild UP-TO-DATE
+> Task :appli:generateDebugResValues FROM-CACHE
+> Task :voix-locale:writeDebugAarMetadata
+> Task :appli:mapDebugSourceSetPaths
+> Task :appli:generateDebugResources
+> Task :appli:checkDebugAarMetadata
+> Task :appli:packageDebugResources
+> Task :appli:createDebugCompatibleScreenManifests
+> Task :appli:extractDeepLinksDebug
+> Task :voix-locale:extractDeepLinksDebug FROM-CACHE
+> Task :appli:parseDebugLocalResources
+> Task :voix-locale:processDebugManifest
+> Task :appli:mergeDebugResources
+> Task :voix-locale:compileDebugLibraryResources
+> Task :appli:processDebugMainManifest
+> Task :appli:processDebugManifest
+> Task :appli:javaPreCompileDebug FROM-CACHE
+> Task :appli:preDebugUnitTestBuild UP-TO-DATE
+> Task :appli:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :appli:mergeDebugShaders
+> Task :appli:compileDebugShaders NO-SOURCE
+> Task :appli:generateDebugAssets UP-TO-DATE
+> Task :voix-locale:mergeDebugShaders
+> Task :voix-locale:compileDebugShaders NO-SOURCE
+> Task :appli:processDebugManifestForPackage
+> Task :voix-locale:generateDebugAssets UP-TO-DATE
+> Task :voix-locale:packageDebugAssets
+> Task :appli:mergeDebugAssets
+> Task :voix-locale:mergeDebugJniLibFolders
+> Task :voix-locale:mergeDebugNativeLibs
+> Task :appli:processDebugResources
+> Task :voix-locale:extractDebugAnnotations
+> Task :appli:packageDebugUnitTestForUnitTest
+> Task :appli:generateDebugUnitTestConfig
+> Task :voix-locale:extractDeepLinksForAarDebug
+> Task :voix-locale:mergeDebugGeneratedProguardFiles
+> Task :voix-locale:mergeDebugConsumerProguardFiles
+> Task :voix-locale:prepareDebugArtProfile
+> Task :voix-locale:prepareLintJarForPublish
+> Task :appli:preDebugAndroidTestBuild SKIPPED
+> Task :appli:generateDebugAndroidTestResValues FROM-CACHE
+
+> Task :voix-locale:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libvoixlocale.so.
+
+> Task :voix-locale:createFullJarDebug
+> Task :voix-locale:writeDebugLintModelMetadata
+> Task :voix-locale:copyDebugJniLibsProjectAndLocalJars
+> Task :appli:extractProguardFiles
+> Task :voix-locale:extractProguardFiles
+> Task :voix-locale:mergeDebugJavaResource
+> Task :voix-locale:generateDebugLintModel
+> Task :voix-locale:syncDebugLibJars
+> Task :voix-locale:bundleDebugLocalLintAar
+> Task :voix-locale:preDebugAndroidTestBuild UP-TO-DATE
+> Task :voix-locale:generateDebugAndroidTestResValues FROM-CACHE
+> Task :voix-locale:generateDebugAndroidTestLintModel
+> Task :voix-locale:generateDebugUnitTestLintModel
+> Task :voix-locale:lintAnalyzeDebugAndroidTest
+> Task :appli:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :appli:compressDebugAssets
+> Task :appli:desugarDebugFileDependencies
+> Task :appli:checkDebugDuplicateClasses
+> Task :voix-locale:lintAnalyzeDebugUnitTest
+> Task :appli:compileDebugKotlin
+> Task :voix-locale:lintAnalyzeDebug
+> Task :appli:compileDebugJavaWithJavac NO-SOURCE
+> Task :appli:processDebugJavaRes
+> Task :appli:bundleDebugClassesToCompileJar
+> Task :appli:bundleDebugClassesToRuntimeJar
+> Task :appli:generateDebugLintReportModel
+> Task :appli:mergeExtDexDebug
+> Task :appli:generateDebugAndroidTestLintModel
+
+> Task :appli:compileDebugUnitTestKotlin
+w: file:///home/runner/work/copilote/copilote/appli/src/test/kotlin/fr/rc4st/assistant/MaisonTest.kt:176:74 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/copilote/copilote/appli/src/test/kotlin/fr/rc4st/assistant/SauvegardeTest.kt:606:55 'val networkType: Int' is deprecated. Deprecated in Java.
+
+> Task :appli:generateDebugUnitTestLintModel
+> Task :appli:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :appli:processDebugUnitTestJavaRes
+01-02 19:24:25.682  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e02b6fe0 (UnprojectedRipple) without an animation handle!
+01-02 19:24:26.932  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e0297190 (UnprojectedRipple) without an animation handle!
+01-02 19:24:26.932  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e101a160 (UnprojectedRipple) without an animation handle!
+01-02 19:24:28.210  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e24aae10 (UnprojectedRipple) without an animation handle!
+01-02 19:24:28.211  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e04f6840 (UnprojectedRipple) without an animation handle!
+01-02 19:24:30.693  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e10fb330 (UnprojectedRipple) without an animation handle!
+01-02 19:24:33.678  8754  8800 W HWUI    : Trying to start new animators on 0x7fb2e039cdc0 (UnprojectedRipple) without an animation handle!
+
+> Task :appli:testDebugUnitTest
+
+DoigtTest > uneLigneGlisseeSeCocheOuSeReporte FAILED
+    java.lang.AssertionError at DoigtTest.kt:161
+
+342 tests completed, 1 failed
+
+> Task :appli:testDebugUnitTest FAILED
+> Task :appli:lintAnalyzeDebugAndroidTest
+> Task :appli:dexBuilderDebug
+> Task :appli:mergeDebugGlobalSynthetics
+> Task :voix-locale:bundleLibRuntimeToDirDebug
+> Task :appli:mergeDebugJavaResource
+> Task :appli:mergeLibDexDebug
+> Task :appli:mergeDebugJniLibFolders
+> Task :voix-locale:copyDebugJniLibsProjectOnly
+> Task :appli:mergeProjectDexDebug
+> Task :appli:mergeDebugNativeLibs
+> Task :appli:validateSigningDebug
+> Task :appli:writeDebugAppMetadata
+> Task :appli:writeDebugSigningConfigVersions
+
+> Task :appli:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libvoixlocale.so.
+
+> Task :appli:buildKotlinToolingMetadata
+> Task :appli:preReleaseBuild UP-TO-DATE
+> Task :voix-locale:preReleaseBuild
+> Task :voix-locale:writeReleaseAarMetadata
+> Task :appli:checkReleaseAarMetadata
+> Task :appli:generateReleaseResValues FROM-CACHE
+> Task :voix-locale:generateReleaseResValues FROM-CACHE
+> Task :voix-locale:generateReleaseResources
+> Task :voix-locale:packageReleaseResources
+> Task :appli:mapReleaseSourceSetPaths
+> Task :appli:generateReleaseResources
+> Task :appli:packageDebug
+> Task :appli:createDebugApkListingFileRedirect
+> Task :appli:assembleDebug
+> Task :appli:packageReleaseResources
+> Task :appli:parseReleaseLocalResources
+> Task :appli:createReleaseCompatibleScreenManifests
+> Task :appli:extractDeepLinksRelease FROM-CACHE
+> Task :voix-locale:extractDeepLinksRelease FROM-CACHE
+> Task :voix-locale:processReleaseManifest FROM-CACHE
+> Task :appli:processReleaseMainManifest
+> Task :appli:processReleaseManifest
+> Task :appli:processReleaseManifestForPackage
+> Task :voix-locale:compileReleaseLibraryResources
+> Task :voix-locale:parseReleaseLocalResources FROM-CACHE
+> Task :appli:mergeReleaseResources
+> Task :voix-locale:generateReleaseRFile FROM-CACHE
+> Task :appli:processReleaseResources
+> Task :voix-locale:javaPreCompileRelease FROM-CACHE
+> Task :appli:javaPreCompileRelease FROM-CACHE
+> Task :voix-locale:mergeReleaseJniLibFolders
+> Task :voix-locale:mergeReleaseNativeLibs
+
+> Task :voix-locale:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libvoixlocale.so.
+
+> Task :voix-locale:copyReleaseJniLibsProjectAndLocalJars
+> Task :voix-locale:extractDeepLinksForAarRelease FROM-CACHE
+> Task :voix-locale:mergeReleaseShaders
+> Task :voix-locale:compileReleaseShaders NO-SOURCE
+> Task :voix-locale:generateReleaseAssets UP-TO-DATE
+> Task :voix-locale:packageReleaseAssets
+> Task :voix-locale:prepareReleaseArtProfile
+> Task :voix-locale:writeReleaseLintModelMetadata
+> Task :appli:mergeReleaseJniLibFolders
+> Task :voix-locale:copyReleaseJniLibsProjectOnly
+> Task :appli:mergeReleaseNativeLibs
+
+> Task :appli:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libvoixlocale.so.
+
+> Task :appli:extractReleaseNativeSymbolTables
+> Task :appli:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :appli:checkReleaseDuplicateClasses
+> Task :appli:desugarReleaseFileDependencies
+> Task :appli:mergeReleaseStartupProfile
+> Task :voix-locale:compileReleaseKotlin
+> Task :appli:lintAnalyzeDebug
+> Task :appli:lintAnalyzeDebugUnitTest
+> Task :voix-locale:compileReleaseJavaWithJavac NO-SOURCE
+> Task :voix-locale:bundleLibCompileToJarRelease
+> Task :voix-locale:bundleLibRuntimeToJarRelease
+> Task :voix-locale:processReleaseJavaRes
+> Task :voix-locale:createFullJarRelease
+> Task :voix-locale:generateReleaseLintModel
+> Task :voix-locale:extractReleaseAnnotations
+> Task :voix-locale:mergeReleaseGeneratedProguardFiles
+> Task :voix-locale:mergeReleaseConsumerProguardFiles
+> Task :appli:mergeExtDexRelease
+> Task :voix-locale:mergeReleaseJavaResource
+> Task :voix-locale:syncReleaseLibJars
+> Task :voix-locale:bundleReleaseLocalLintAar
+> Task :voix-locale:generateReleaseLintVitalModel
+> Task :voix-locale:bundleLibRuntimeToDirRelease
+> Task :appli:mergeReleaseArtProfile
+> Task :appli:mergeReleaseShaders
+> Task :appli:compileReleaseShaders NO-SOURCE
+> Task :appli:generateReleaseAssets UP-TO-DATE
+> Task :appli:mergeReleaseAssets
+> Task :appli:compressReleaseAssets
+> Task :appli:extractReleaseVersionControlInfo
+> Task :appli:optimizeReleaseResources
+> Task :appli:collectReleaseDependencies
+> Task :appli:sdkReleaseDependencyData
+> Task :appli:writeReleaseAppMetadata
+> Task :appli:writeReleaseSigningConfigVersions
+> Task :voix-locale:lintVitalAnalyzeRelease
+> Task :appli:compileReleaseKotlin
+> Task :appli:compileReleaseJavaWithJavac NO-SOURCE
+> Task :appli:generateReleaseLintVitalReportModel
+> Task :appli:dexBuilderRelease
+> Task :appli:mergeReleaseGlobalSynthetics
+> Task :appli:processReleaseJavaRes
+> Task :appli:mergeReleaseJavaResource
+> Task :appli:mergeDexRelease
+> Task :appli:compileReleaseArtProfile
+> Task :appli:packageRelease
+> Task :appli:createReleaseApkListingFileRedirect
+
+> Task :appli:lintReportDebug
+Wrote HTML report to file:///home/runner/work/copilote/copilote/appli/build/reports/lint-results-debug.html
+
+> Task :appli:lintDebug
+> Task :appli:lintVitalAnalyzeRelease
+> Task :appli:lintVitalReportRelease
+> Task :appli:lintVitalRelease
+> Task :appli:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/fabrique-1798917687976.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':appli:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/copilote/copilote/appli/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 4m 58s
+213 actionable tasks: 196 executed, 17 from cache

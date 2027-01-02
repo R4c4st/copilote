@@ -1,0 +1,39 @@
+58:w: file:///home/runner/work/copilote/copilote/modeles/src/main/kotlin/fr/rc4st/assistant/modeles/claude/FournisseurClaude.kt:133:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+59-
+60-> Task :cerveau:compileKotlin
+61-> Task :prise:test
+--
+117:w: file:///home/runner/work/copilote/copilote/executeurs/src/main/kotlin/ClientMaison.kt:201:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+118-
+119-> Task :cerveau:verifier
+120-OK ajout idempotent sur connecteur et ref
+--
+266:w: file:///home/runner/work/copilote/copilote/connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/WebHttps.kt:19:17 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+267:w: file:///home/runner/work/copilote/copilote/connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/WebHttps.kt:54:13 'constructor(p0: String!): URL' is deprecated. Deprecated in Java.
+268-
+269-> Task :executeurs:compileVerificationsKotlin
+270-> Task :organisation:compileKotlin
+--
+478:w: file:///home/runner/work/copilote/copilote/appli/src/test/kotlin/fr/rc4st/assistant/MaisonTest.kt:176:74 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+479:w: file:///home/runner/work/copilote/copilote/appli/src/test/kotlin/fr/rc4st/assistant/SauvegardeTest.kt:606:55 'val networkType: Int' is deprecated. Deprecated in Java.
+480-
+481-> Task :appli:generateDebugUnitTestLintModel
+482-> Task :appli:compileDebugUnitTestJavaWithJavac NO-SOURCE
+--
+494:DoigtTest > uneLigneGlisseeSeCocheOuSeReporte FAILED
+495-    java.lang.AssertionError at DoigtTest.kt:161
+496-
+497-342 tests completed, 1 failed
+--
+499:> Task :appli:testDebugUnitTest FAILED
+500-> Task :appli:lintAnalyzeDebugAndroidTest
+501-> Task :appli:dexBuilderDebug
+502-> Task :appli:mergeDebugGlobalSynthetics
+--
+628:* What went wrong:
+629-Execution failed for task ':appli:testDebugUnitTest'.
+630-> There were failing tests. See the report at: file:///home/runner/work/copilote/copilote/appli/build/reports/tests/testDebugUnitTest/index.html
+631-
+--
+635:BUILD FAILED in 4m 58s
+636-213 actionable tasks: 196 executed, 17 from cache

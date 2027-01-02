@@ -1,0 +1,15 @@
+  <system-out><![CDATA[MESURE carnet plein : 400 notes, 49515 octets envoyés, demande prête en 2 ms
+  <system-out><![CDATA[MESURE gros journal : 982 Ko, ouverture 62 ms, flux 40 ms
+  <system-out><![CDATA[MESURE journal 0.1 relu : 1331 octets
+  <system-out><![CDATA[MESURE import de 5000 SMS : 1798 ms, journal 1957 Ko
+MESURE ouverture (flux et messages), trois fois : [72, 82, 93] ms
+MESURE écran à chaud : [10, 6, 6, 7, 7] ms
+MESURE noter : 0 ms
+MESURE effacement des 5000 textes : 1149 ms, journal 1740 Ko
+MESURE ouverture après effacement : 54 ms
+  <system-out><![CDATA[MESURE PBKDF2 600000 itérations : 409 ms (machine de construction, pas un téléphone)
+MESURE coupures restauration : 13 étapes, chacune recoupée pendant la reprise
+MESURE coupures retour : 9 étapes, chacune recoupée pendant la reprise
+MESURE coupures abîmés : 12 étapes, chacune recoupée pendant la reprise
+MESURE octets altérés refusés : 189 positions
+  <system-out><![CDATA[MESURE image 39x85 calcul 153 us, dessin logiciel 23801 us
