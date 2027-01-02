@@ -39,6 +39,51 @@ private val CODE = Regex(
 )
 private val PAS_UN_CODE = Regex("""\d{1,2}h\d{0,2}|\d+(er|e|eme|euros?|km|min|h|m2)""")
 
+/* Ce qui peut garder ses chiffres : dates, heures, montants. Tout le reste de quatre chiffres et plus part masqué. */
+private const val MOIS_ECRITS = "janv(?:ier|\\.)?|fevr(?:ier|\\.)?|mars|avril|mai|juin|juil(?:let|\\.)?|aout|sept(?:embre|\\.)?|octobre|novembre|decembre"
+private val GARDES = listOf(
+    // 15/01, 15/01/2027, 15.01.2027, 2027-01-15, « janvier 2027 »
+    """(?<!\d)(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])(?:/(?:19|20)?\d\d)?(?![\d/])""",
+    """(?<!\d)(?:0?[1-9]|[12]\d|3[01])([.\-])(?:0?[1-9]|1[0-2])\1(?:19|20)\d\d(?!\d)""",
+    """(?<!\d)(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)""",
+    """\b(?:$MOIS_ECRITS) (?:19|20)\d\d(?!\d)""",
+    // 14h, 14 h 30, 09:15
+    """(?<![a-z0-9])(?:[01]?\d|2[0-3]) ?(?:h(?: ?[0-5]\d)?|:[0-5]\d)(?![a-z0-9])""",
+    // 1 250,50 €, 4500 euros
+    """(?<![a-z0-9])(?:\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.]\d{1,2})? ?(?:€|euros?\b|eur\b)""",
+).map(::Regex)
+private val SUITE = Regex("""(?<![a-z0-9])[#*]?\d+(?:[ .\-_/]{0,2}[#*]?\d+)*[#*]?(?![a-z0-9])""")
+/** Des chiffres collés à des lettres : « B4521 », « 12B45 », « 4521abc ». */
+private val MELE = Regex("""(?<![a-z0-9])[#*]?(?=[a-z0-9]*\d[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{3,14}[#*]?(?![a-z0-9])""")
+private val PAS_MELE = Regex("""\d{1,3}(?:er|ere|e|eme|km|kg|cm|mm|min|h|m2|go|mo)""")
+
+private fun masquerSuites(texte: String): String {
+    val net = StringBuilder(plat(texte))
+    for (garde in GARDES) {
+        for (m in garde.findAll(net.toString())) for (i in m.range) net.setCharAt(i, '~')
+    }
+    val vu = net.toString()
+    val trouves = mutableListOf<IntRange>()
+    for (m in SUITE.findAll(vu)) {
+        if (m.value.count(Char::isDigit) < 4) continue
+        var debut = m.range.first
+        var fin = m.range.last
+        // « 45 21 B », « B 45 21 » : la lettre isolée fait partie du code. Majuscule seulement, « a » reste « à ».
+        if (fin + 2 < texte.length && texte[fin + 1] == ' ' && texte[fin + 2] in 'A'..'Z' && texte.getOrNull(fin + 3)?.isLetterOrDigit() != true) fin += 2
+        if (debut >= 2 && texte[debut - 1] == ' ' && texte[debut - 2] in 'A'..'Z' && texte.getOrNull(debut - 3)?.isLetterOrDigit() != true) debut -= 2
+        trouves += debut..fin
+    }
+    for (m in MELE.findAll(vu)) if (!PAS_MELE.matches(m.value)) trouves += m.range
+    // De la fin vers le début ; ce qui se chevauche ne fait qu'un masque.
+    val fondus = mutableListOf<IntRange>()
+    for (r in trouves.sortedBy { it.first }) {
+        val avant = fondus.lastOrNull()
+        if (avant != null && r.first <= avant.last + 1) fondus[fondus.lastIndex] = avant.first..maxOf(avant.last, r.last)
+        else fondus += r
+    }
+    return fondus.asReversed().fold(texte) { s, r -> s.replaceRange(r, "[code]") }
+}
+
 private fun masquer(texte: String, motif: Regex, remplace: String, groupe: Int = 0): String {
     val trouves = motif.findAll(plat(texte)).mapNotNull { it.groups[groupe]?.range }.toList()
     return trouves.asReversed().fold(texte) { s, r -> s.replaceRange(r, remplace) }
@@ -64,7 +109,7 @@ fun nettoyerAvantEnvoi(texte: String, codes: Collection<String> = emptyList()): 
         val trouves = CODE.findAll(plat(s)).filter { !PAS_UN_CODE.matches(it.value) }.map { it.range }.toList()
         s = trouves.asReversed().fold(s) { acc, r -> acc.replaceRange(r, "[code]") }
     }
-    return s
+    return masquerSuites(s)
 }
 
 private fun cle(vararg parts: String) = MessageDigest.getInstance("SHA-256")
@@ -100,7 +145,7 @@ fun quiPeutPartir(
         // Le même message vu par sa notification et par la lecture des SMS.
         val k = cle(id, plat(m.texte).filter(Char::isLetterOrDigit), m.at.jour(zone).toString(), "${m.envoye}")
         if (!vues.add(k)) continue
-        val fil = fils.getOrPut(id) { Fil(id, nom, m.appli, m.groupe, emptyList()) }
+        val fil = fils.getOrPut(id) { Fil(id, nettoyerAvantEnvoi(nom, codes), m.appli, m.groupe, emptyList()) }
         fils[id] = fil.copy(lignes = fil.lignes + Ligne(k, m.at, m.envoye, nettoyerAvantEnvoi(m.texte, codes)))
     }
     return fils.values.map { it.copy(lignes = it.lignes.takeLast(10).map { l -> l.copy(texte = l.texte.take(300)) }) }
@@ -116,7 +161,7 @@ fun mailsAEnvoyer(
             !estPiege("${it.sujet} ${it.texte}")
     }.map {
         val texte = nettoyerAvantEnvoi("${it.sujet}\n${sansCitations(it.texte)}", codes).take(600)
-        Fil("m:" + cle(it.id), nomDe(it.de), "Mail", false, listOf(Ligne(cle("mail", it.id), it.at, false, texte)))
+        Fil("m:" + cle(it.id), nettoyerAvantEnvoi(nomDe(it.de), codes), "Mail", false, listOf(Ligne(cle("mail", it.id), it.at, false, texte)))
     }
 }
 

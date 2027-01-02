@@ -123,3 +123,31 @@ class EnvoiTest {
         assertTrue(o.etat.taches.values.single { it.categorie == Categorie.MESSAGE }.faite)
     }
 }
+
+class NettoyageRenforceTest {
+    private fun n(s: String) = nettoyerAvantEnvoi(s)
+
+    @Test
+    fun aucunCodeSansMotQuiLAnnonce() {
+        for (s in listOf(
+            "fais 4521 en arrivant", "c'est 12B45 puis étoile", "B4521 et monte", "tu tapes 45 21 B", "B 45 21 en bas",
+            "45-21-87 pour entrer", "4521#", "*1234", "c'est 4521.", "rappelle au 06 12 34 56 78", "dossier 1234567890",
+            "2027 pour le bas", "prends 4521, merci", "A45B7",
+        )) {
+            val r = n(s)
+            assertTrue("$s -> $r", "[code]" in r)
+            assertFalse("$s -> $r", Regex("\\d\\d").containsMatchIn(r))
+        }
+    }
+
+    @Test
+    fun datesHeuresEtMontantsRestent() {
+        for (s in listOf(
+            "rendez-vous le 15/01 à 14h30", "le 15/01/2027 à 9 h", "livré le 2027-01-15", "en janvier 2027",
+            "ça fait 1250,50 € en tout", "4500 euros d'acompte", "on est 12 au 2e étage", "à 18:45 devant le 3",
+        )) {
+            assertEquals(s, n(s))
+        }
+        assertEquals("le 15/01 à 14h, fais [code]", n("le 15/01 à 14h, fais 4521"))
+    }
+}
