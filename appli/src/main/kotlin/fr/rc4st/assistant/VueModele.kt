@@ -1375,15 +1375,19 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         changer { it.copy(ecran = Ecran.Connecteurs, panneau = null, proposes = null, ajout = null, refusAjout = null) }
     }
 
-    fun repondreNouveau(personne: String, oui: Boolean) = agir {
-        appli.observation.repondreNouveau(personne, oui)
-        apresEcriture()
+    fun repondreNouveau(personne: String, oui: Boolean) {
+        agir {
+            appli.observation.repondreNouveau(personne, oui)
+            apresEcriture()
+        }
     }
 
-    fun lireAgendaNouveau(oui: Boolean) = agir {
-        appli.agenda.adopter(etat.agenda.nouveaux.map { it.id }.toSet(), oui)
-        lire()
-        appli.rappels.replanifier()
+    fun lireAgendaNouveau(oui: Boolean) {
+        agir {
+            appli.agenda.adopter(etat.agenda.nouveaux.map { it.id }.toSet(), oui)
+            lire()
+            appli.rappels.replanifier()
+        }
     }
 
     fun essayerRecherche() {

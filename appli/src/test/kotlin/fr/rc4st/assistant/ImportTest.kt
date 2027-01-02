@@ -51,7 +51,7 @@ class ImportTest {
     private val preferences get() = contexte.getSharedPreferences("nestor", Context.MODE_PRIVATE)
     private val notes = Notes({ cerveau() }, { heure })
 
-    private fun import(noter: suspend (String, Long) -> String = { titre, quand -> cerveau().noter(titre, quand) }) =
+    private fun importeur(noter: suspend (String, Long) -> String = { titre, quand -> cerveau().noter(titre, quand) }) =
         ImportNestor(notes, noter, preferences, { heure }, { zone })
 
     private fun brouillon() = BrouillonImport(File(dossier.root, "import.brouillon"), Miroir)
@@ -72,7 +72,7 @@ class ImportTest {
         val relu = brouillon().lire()!!
         assertEquals(triees, relu.propositions)
 
-        val bilan = import().garder(relu.propositions)
+        val bilan = importeur().garder(relu.propositions)
         assertEquals(270, bilan.entrees)
         assertTrue(bilan.restent.isEmpty())
         brouillon().effacer()
@@ -81,7 +81,7 @@ class ImportTest {
         cerveau().fermer()
         ouvert = null
         assertEquals(270, notes.toutes().size)
-        assertEquals("270 notes de Nestor sont entrées.", import().bilan)
+        assertEquals("270 notes de Nestor sont entrées.", importeur().bilan)
         val ia = ConnecteurIntelligence(
             contexte, { cerveau() }, { emptyList<RendezVous>() }, { emptySet() }, Miroir,
             horloge = { heure }, fuseau = { zone }, notes = notes,
@@ -93,7 +93,7 @@ class ImportTest {
     @Test
     fun `daté d'aujourd'hui après 9 h, un rappel le soir ; une note qui échoue reste`() = runBlocking {
         val quand = mutableListOf<Long>()
-        val bilan = import { titre, moment ->
+        val bilan = importeur { titre, moment ->
             if (titre == "Raté.") error("disque") else "id".also { quand += moment }
         }.garder(
             listOf(
