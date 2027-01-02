@@ -92,12 +92,22 @@ class NestorTest {
     }
 
     @Test
-    fun `la sauvegarde donne les choses en cours et la fiche, sans les clés`() {
+    fun `la sauvegarde donne les choses en cours et la fiche, sans coordonnées ni clés`() {
         val lu = lireSauvegardeNestor(
-            """{"S":{"items":[{"t":"Appeler Noé"},{"t":"Payé","done":true}]},
-                "CFG":{"quiJeSuis":"J'habite Pont-Vert","claudeKey":"sk-inventee","theme":"sombre"}}""",
+            """{"S":{"items":[{"id":"x1","title":"Appeler Noé","done":false,"due":"2027-03-02","time":"09:00","avec":"Camille","msId":"abc"},
+                {"title":"Payé","done":true}]},
+                "CFG":{"key":"sk-inventee","mkey":"m-inventee","tkey":"t-inventee","profile":"J'habite Pont-Vert",
+                "sp":{"perso":{"team":"Noé, Camille","contacts":"Sacha : sacha@exemple.fr : 06 12 34 56 78 : voisin",
+                "learn":[{"id":"l1","t":"portail à repeindre","ch":"Maison"}]},"pro":{"profile":"J'habite Pont-Vert"}}}}""",
         )
-        assertEquals(listOf("quiJeSuis : J'habite Pont-Vert", "En cours : Appeler Noé"), lu)
+        assertEquals(
+            listOf(
+                "Qui je suis : J'habite Pont-Vert", "Mon équipe : Noé, Camille", "Contact : Sacha (voisin)",
+                "Rangement appris : « portail à repeindre » concerne Maison",
+                "En cours : Appeler Noé (pour le 2027-03-02 09:00) ; avec Camille",
+            ),
+            lu,
+        )
         assertNull(lireSauvegardeNestor("bonjour"))
     }
 }

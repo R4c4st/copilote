@@ -116,22 +116,56 @@ fun lireMemoire(cle: CleMemoire, appel: (String) -> String): List<String> {
     return lus.values.flatten()
 }
 
-private val FAIT = listOf("done", "fait", "fini", "termine", "archive", "supprime")
-private val TITRES = listOf("t", "titre", "title", "txt", "texte", "x", "text", "label")
-private val FICHE = Regex("profil|qui|moi|about|fiche", RegexOption.IGNORE_CASE)
+private val MAIL = Regex("[^\\s:,;<>()]+@[^\\s:,;<>()]+")
+private val TELEPHONE = Regex("\\+?\\d(?:[ .\\-()]{0,2}\\d){7,}")
 
-/** Le fichier de sauvegarde : les choses en cours et la fiche « Qui je suis ». Nul : ce n'en est pas un. */
+private fun sansCoordonnees(s: String) =
+    s.replace(MAIL, "").replace(TELEPHONE, "").replace(Regex("\\s+"), " ").trim().trim(':', ',', ';').trim()
+
+private fun Map<*, *>.texte(nom: String) = (this[nom] as? String)?.trim().orEmpty()
+
+/** La fiche d'un espace : qui il est, son équipe, ses contacts (noms et liens seulement), ses corrections. */
+private fun fiche(f: Map<*, *>): List<String> {
+    val profil = f.texte("profile").lines().map(::sansCoordonnees).filter { it.isNotEmpty() }.map { "Qui je suis : $it" }
+    val equipe = f.texte("team").split(',').map(::sansCoordonnees).filter { it.isNotEmpty() }
+    // Une ligne : « nom : mail : téléphone : rôle ». Les coordonnées ne sortent pas.
+    val contacts = f.texte("contacts").lines().mapNotNull { ligne ->
+        val parts = ligne.split(':').map(::sansCoordonnees)
+        val nom = parts.first()
+        val role = parts.drop(1).filter { it.isNotEmpty() }.joinToString(" ")
+        if (nom.isEmpty()) null else "Contact : $nom" + if (role.isEmpty()) "" else " ($role)"
+    }
+    val corrections = (f["learn"] as? List<*>).orEmpty().mapNotNull { brut ->
+        val o = brut as? Map<*, *> ?: return@mapNotNull null
+        val dit = sansCoordonnees(o.texte("t"))
+        val chantier = sansCoordonnees(o.texte("ch"))
+        if (dit.isEmpty() || chantier.isEmpty()) null else "Rangement appris : « $dit » concerne $chantier"
+    }
+    return profil + listOfNotNull(equipe.takeIf { it.isNotEmpty() }?.let { "Mon équipe : ${it.joinToString()}" }) +
+        contacts + corrections
+}
+
+/**
+ * Le fichier « tempo-DATE.json » : les choses pas encore faites et la fiche. Seuls les champs nommés ici sont
+ * lus : ni clé, ni jeton, ni identifiant. Nul : ce n'en est pas un.
+ */
 fun lireSauvegardeNestor(texte: String): List<String>? = runCatching {
     val racine = Json.lire(texte) as Map<*, *>
     val choses = ((racine["S"] as Map<*, *>)["items"] as List<*>).mapNotNull { brut ->
         val o = brut as? Map<*, *> ?: return@mapNotNull null
-        if (FAIT.any { o[it] == true } || o["statut"] == "fait" || o["status"] == "done") return@mapNotNull null
-        val titre = TITRES.firstNotNullOfOrNull { o[it] as? String }?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        val quand = listOf("date", "due", "echeance", "quand").firstNotNullOfOrNull { o[it] as? String }
-        "En cours : $titre" + quand?.let { " (pour le $it)" }.orEmpty()
+        val titre = sansCoordonnees(o.texte("title"))
+        if (o["done"] == true || titre.isEmpty()) return@mapNotNull null
+        val quand = listOf(o.texte("due"), o.texte("time")).filter { it.isNotEmpty() }.joinToString(" ")
+        val precisions = listOf(
+            o.texte("avec").let { if (it.isEmpty()) "" else "avec ${sansCoordonnees(it)}" },
+            o.texte("ch").let { if (it.isEmpty()) "" else "dossier ${sansCoordonnees(it)}" },
+            sansCoordonnees(o.texte("note")).take(200),
+        ).filter { it.isNotEmpty() }
+        "En cours : $titre" + (if (quand.isEmpty()) "" else " (pour le $quand)") +
+            precisions.joinToString("") { " ; $it" }
     }
-    val fiche = (racine["CFG"] as? Map<*, *>).orEmpty().entries
-        .filter { FICHE.containsMatchIn(it.key.toString()) && !SENSIBLE.containsMatchIn(it.key.toString()) }
-        .flatMap { textes(it.value, it.key.toString()) }
-    fiche + choses
+    val cfg = (racine["CFG"] as? Map<*, *>).orEmpty()
+    val espaces = (cfg["sp"] as? Map<*, *>).orEmpty()
+    val fiches = (listOf(cfg) + listOf("pro", "perso").mapNotNull { espaces[it] as? Map<*, *> }).flatMap(::fiche)
+    fiches.distinct() + choses
 }.getOrNull()

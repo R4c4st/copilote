@@ -1377,7 +1377,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     private suspend fun rassembler(lignes: List<String>) {
         val connus = (ia.ouvertes().map { it.titre } + etat.rdv.map { it.titre }).map(::net).toSet()
         val neuves = lignes.flatMap { it.lines() }.map { it.trim() }.filter {
-            it.isNotEmpty() && masquer(it) == it && net(it.removePrefix("En cours : ").substringBefore(" (pour le ")) !in connus
+            it.isNotEmpty() && masquer(it) == it && net(it.removePrefix("En cours : ").substringBefore(" (pour le ").substringBefore(" ; ")) !in connus
         }
         aImporter += neuves
         val demandes = demandesImport(aImporter.toList(), LocalDate.now().toString())
