@@ -4,7 +4,7 @@ Assistant personnel Android, en français : noter, être rappelé, voir trois fl
 Il écrit dans l'agenda du téléphone, montre les rendez-vous, demande réveils et minuteurs à l'Horloge,
 commande la maison (Home Assistant), et peut lire messages et SMS pour montrer les colis à retirer et les messages
 sans réponse. Avec une clé saisie dans les réglages, une IA comprend les phrases ; sans clé, des règles sur le
-téléphone. Le réseau ne va qu'à la maison, à cette IA et, si on la demande, une fois chercher la voix d'Estelle sur
+téléphone. Le réseau ne va qu'à la maison, à cette IA, aux connecteurs et, si on la demande, une fois chercher la voix d'Estelle sur
 Hugging Face (un téléchargement, aucun texte envoyé) ; rien des messages n'y passe.
 
 ## L'accueil
@@ -107,7 +107,8 @@ Claude est dans `modeles/.../claude/FournisseurClaude.kt`. Pour un autre :
 | `observation` | Colis, messages, personnes, masquage, Kotlin pur. Ses vérifications : `gradle :observation:verifier` |
 | `executeurs` | Ce qui agit (agenda, horloge, maison) et le client réseau de la maison, Kotlin pur. Ses vérifications : `gradle :executeurs:verifier` |
 | `modeles` | L'intelligence : routeur, budget, actes, consigne, client de Claude, Kotlin pur. `gradle :modeles:test :modeles:verifier` |
-| `appli` | Les connecteurs : écrans, rappels, agenda, horloge, maison, clé, verrou |
+| `connecteurs` | Ce qu'Alma peut consulter : fiches JSON, lecture d'une adresse, mémoire de Nestor en lecture, Kotlin pur. `gradle :connecteurs:test` |
+| `appli` | Les branchements : écrans, rappels, agenda, horloge, maison, clé, verrou |
 
 ## Où se branche le cerveau
 
@@ -145,12 +146,24 @@ les SMS (reçus et envoyés, à partir de l'activation), les contacts (facultati
 Installée hors Play Store, l'application peut se voir refuser ces accès (« paramètre restreint ») :
 Infos de l'appli › menu ⋮ › Autoriser les paramètres restreints.
 
+## Connecteurs et carnet
+
+Alma est le cerveau : aucun service n'est codé en dur. Un connecteur est une fiche JSON
+(`appli/src/main/assets/connecteurs/`) : nom, description, paramètres contrôlés, façon de lire (adresse HTTPS d'un hôte
+fixe, recherche sur internet dans un appel à part, ou widget d'une appli choisie par la personne), durée de garde et ce qui
+part du téléphone. La météo (Open-Meteo, gratuit en usage non commercial) n'est qu'une fiche. Ce qu'un connecteur rapporte
+est une donnée, jamais un ordre : après un texte libre, maison, oubli, changement et réveil demandent un oui.
+
+Le carnet (Réglages › « Ce qu'Alma retient ») : des notes qu'elle écrit d'elle-même, dans le journal chiffré, envoyées à
+Claude avec chaque demande (400 notes ou 40 000 caractères au plus). Il peut reprendre, une fois et en lecture seule,
+la mémoire de l'ancien assistant ; rien n'entre sans relecture.
+
 ## Maison
 
 Réglages › « Maison » : l'adresse à la maison, celle du dehors (facultative) et un jeton d'accès longue durée.
 
-- `ClientMaison.kt` est le seul code réseau vers la maison ; les deux autres sont `FournisseurClaude.kt` (l'IA) et
-  `Modele.kt` (le téléchargement de la voix). Un test et la fabrication vérifient qu'il n'y en a pas d'autre. HTTPS seulement, certificats vérifiés
+- `ClientMaison.kt` est le seul code réseau vers la maison ; les autres sont `FournisseurClaude.kt` (l'IA),
+  `WebHttps.kt` (les connecteurs) et `Modele.kt` (le téléchargement de la voix). Un test et la fabrication vérifient qu'il n'y en a pas d'autre. HTTPS seulement, certificats vérifiés
   par le système, aucune redirection suivie, réponses bornées. La maison doit donc avoir un certificat reconnu :
   un certificat auto-signé ou d'une autorité ajoutée à la main est refusé.
 - L'adresse à la maison est essayée 1,5 s, puis celle du dehors. Une commande partie n'est jamais renvoyée : on relit l'état.
@@ -196,6 +209,10 @@ dans la version livrée, x86_64 en plus pour les essais sur émulateur.
 
 ## Limites
 
+- Connecteurs : la météo n'a pas été essayée contre le vrai service, ni la recherche avec une vraie clé, ni les widgets
+  d'applications réelles. Un widget dont le contenu est dessiné en image ne montre aucun texte.
+- Le tri des applis interdites (messages, banques, mots de passe…) se fait sur leur nom : il peut en manquer une.
+- Le refus d'écrire au carnet un texte venu d'un connecteur repère cinq mots repris de suite, pas une reformulation.
 - L'IA n'a été essayée qu'avec un faux transport : ni vraie clé, ni vraie réponse, ni vraie mesure de temps.
 - Une clé rattachée à toute l'organisation demande un en-tête d'espace de travail que l'application n'envoie pas :
   créer la clé dans un espace de travail.
