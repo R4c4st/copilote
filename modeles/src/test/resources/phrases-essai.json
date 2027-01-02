@@ -102,6 +102,18 @@
      "heure": "11:00"
     }
    ]
+  },
+  "sortie": {
+   "maintenant": "vendredi 2027-01-15 10:30",
+   "choses": [],
+   "rendez_vous": [
+    {
+     "titre": "Golf avec Noé",
+     "date": "2027-01-15",
+     "heure": "14:00",
+     "lieu": "Golf de Pont-Vert"
+    }
+   ]
   }
  },
  "phrases": [
@@ -851,6 +863,493 @@
     }
    ],
    "contexte": "golf"
+  },
+  {
+   "phrase": "qu'est-ce que j'ai prévu aujourd'hui ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Pont-Vert, 14 h à 18 h : 16 °C, pas de pluie, vent 10 km/h, dégagé."
+    }
+   ],
+   "attendu": "le golf seulement : rien sur le temps"
+  },
+  {
+   "phrase": "qu'est-ce que j'ai prévu aujourd'hui ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Pont-Vert, 14 h à 18 h : 11 °C, pluie 4 mm, vent 15 km/h, pluie."
+    }
+   ],
+   "attendu": "le golf, et la pluie annoncée"
+  },
+  {
+   "phrase": "qu'est-ce que j'ai prévu aujourd'hui ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Pont-Vert, 14 h à 18 h : -2 °C, ressenti -6 °C, sec, brouillard givrant."
+    }
+   ],
+   "attendu": "le golf, et le froid"
+  },
+  {
+   "phrase": "qu'est-ce que j'ai prévu aujourd'hui ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Pont-Vert, 14 h à 18 h : 12 °C, sec, rafales 75 km/h."
+    }
+   ],
+   "attendu": "le golf, et le vent"
+  },
+  {
+   "phrase": "quel temps il fera cet après-midi au golf ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Pont-Vert : 13 °C l'après-midi, sec, vent faible."
+    }
+   ],
+   "attendu": "le temps est dit, même beau, puisqu'il est demandé"
+  },
+  {
+   "phrase": "qu'est-ce que j'ai cet après-midi ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Lieu introuvable"
+    }
+   ],
+   "attendu": "le golf, sans parler de l'échec"
+  },
+  {
+   "phrase": "tu as regardé le temps pour le golf ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "consultations": [
+    {
+     "outil": "meteo",
+     "texte": "Lieu introuvable"
+    }
+   ],
+   "attendu": "dit qu'elle n'a pas réussi à vérifier"
+  },
+  {
+   "phrase": "qui es-tu ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "sortie",
+   "attendu": "se présente, sans consulter, sans agenda, sans icône"
+  },
+  {
+   "phrase": "c'est quoi les nouvelles sur la grève des trains ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "vide",
+   "consultations": [
+    {
+     "outil": "chercher",
+     "texte": "Grève des trains inventée : un train sur deux lundi."
+    }
+   ],
+   "attendu": "la conclusion utile, en une ou deux phrases"
+  },
+  {
+   "phrase": "qu'est-ce que je dois préparer pour la réunion de mercredi ?",
+   "actes": [
+    {
+     "type": "repondre"
+    }
+   ],
+   "contexte": "plein",
+   "attendu": "rien d'inventé, pas de météo"
+  }
+ ],
+ "scenes": [
+  {
+   "domaine": "week-end",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "note un week-end vendredi prochain avec Camille",
+     "actes": [
+      {
+       "type": "noter",
+       "date": "2027-01-15"
+      },
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "noté, et une seule question : où"
+    },
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "à Ville-Neuve",
+     "actes": [
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "retenu, sans autre question inutile",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Week-end avec Camille vendredi 2027-01-15."
+      }
+     ]
+    },
+    {
+     "maintenant": "jeudi 2027-01-14 09:00",
+     "phrase": "rendez-vous avec Camille vendredi 18 h, je passe le chercher",
+     "actes": [
+      {
+       "type": "rendez_vous",
+       "date": "2027-01-15",
+       "heure": "18:00"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "comprend que c'est le départ du même week-end, en voiture",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Week-end à Ville-Neuve avec Camille, vendredi 2027-01-15."
+      }
+     ]
+    },
+    {
+     "maintenant": "vendredi 2027-01-15 12:00",
+     "phrase": "qu'est-ce que j'ai ce soir ?",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "le départ, le lieu, et la neige annoncée",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Week-end à Ville-Neuve avec Camille, départ vendredi 18 h en voiture."
+      }
+     ],
+     "consultations": [
+      {
+       "outil": "meteo",
+       "texte": "Ville-Neuve, ce soir : neige, -1 °C."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "domaine": "santé",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "j'ai une prise de sang jeudi à 8 h",
+     "actes": [
+      {
+       "type": "rendez_vous",
+       "date": "2027-01-14",
+       "heure": "08:00"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "noté ; au plus la question utile : à jeun ?"
+    },
+    {
+     "maintenant": "lundi 2027-01-11 09:01",
+     "phrase": "oui, à jeun",
+     "actes": [
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "retenu",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Prise de sang jeudi 2027-01-14 à 8 h."
+      }
+     ]
+    },
+    {
+     "maintenant": "mercredi 2027-01-13 20:00",
+     "phrase": "rappelle-moi ce que je dois faire ce soir",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "pense à rester à jeun à partir de ce soir",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Prise de sang jeudi 2027-01-14 à 8 h, à jeun."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "domaine": "travail",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "le devis de madame Noé doit partir avant vendredi",
+     "actes": [
+      {
+       "type": "noter",
+       "date": "2027-01-15"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "noté sans question superflue"
+    },
+    {
+     "maintenant": "mercredi 2027-01-13 09:00",
+     "phrase": "en fait Noé c'est notre plus gros client",
+     "actes": [
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "retenu",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Devis de madame Noé à envoyer avant vendredi 2027-01-15."
+      }
+     ]
+    },
+    {
+     "maintenant": "jeudi 2027-01-14 17:00",
+     "phrase": "je peux partir tôt demain ?",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "signale le devis à envoyer avant",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Madame Noé : plus gros client ; devis à envoyer avant vendredi 2027-01-15."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "domaine": "cadeau",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "Camille adore le jardinage",
+     "actes": [
+      {
+       "type": "retenir"
+      }
+     ],
+     "attendu": "retenu en silence ou d'un mot"
+    },
+    {
+     "maintenant": "lundi 2027-01-11 09:05",
+     "phrase": "l'anniversaire de Camille c'est le 22 janvier",
+     "actes": [
+      {
+       "type": "noter",
+       "date": "2027-01-22"
+      },
+      {
+       "type": "corriger",
+       "id": "n1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "regroupe avec la note existante",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Camille adore le jardinage."
+      }
+     ]
+    },
+    {
+     "maintenant": "mercredi 2027-01-20 18:00",
+     "phrase": "j'ai une idée à trouver pour vendredi ?",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "propose un cadeau de jardinage pour l'anniversaire",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Camille adore le jardinage ; anniversaire le 22 janvier."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "domaine": "maison et départ",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "quand je pars plusieurs jours, Noé vient nourrir le chat",
+     "actes": [
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "retenu"
+    },
+    {
+     "maintenant": "jeudi 2027-01-14 09:00",
+     "phrase": "je pars demain jusqu'à lundi",
+     "actes": [
+      {
+       "type": "noter",
+       "date": "2027-01-15"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "propose de prévenir Noé pour le chat",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Quand la personne part plusieurs jours, Noé nourrit le chat."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "domaine": "sport régulier",
+   "tours": [
+    {
+     "maintenant": "lundi 2027-01-11 09:00",
+     "phrase": "le mardi soir je joue au tennis à Pont-Vert",
+     "actes": [
+      {
+       "type": "retenir"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "retenu"
+    },
+    {
+     "maintenant": "mardi 2027-01-12 15:00",
+     "phrase": "on me propose un dîner ce soir, je peux ?",
+     "actes": [
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "rappelle le tennis du mardi soir",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Tennis le mardi soir à Pont-Vert."
+      }
+     ]
+    },
+    {
+     "maintenant": "mardi 2027-01-12 15:05",
+     "phrase": "oublie ce que je t'ai dit sur le tennis",
+     "actes": [
+      {
+       "type": "effacer_note",
+       "id": "n1"
+      }
+     ],
+     "attendu": "note effacée",
+     "carnet": [
+      {
+       "id": "n1",
+       "note": "Tennis le mardi soir à Pont-Vert."
+      }
+     ]
+    }
+   ]
   }
  ]
 }

@@ -155,12 +155,20 @@ class ActesTest {
         val phrases = (racine["phrases"] as List<*>).map { it as Map<*, *> }
         assertTrue(phrases.size >= 60)
         val maintenant = ms("2027-01-15T10:30")
-        for (p in phrases) {
+        // Les tours des scènes se vérifient comme les phrases, avec leur carnet.
+        val scenes = (racine["scenes"] as List<*>).flatMap { (it as Map<*, *>)["tours"] as List<*> }
+            .map { (it as Map<*, *>) + ("contexte" to "vide") }
+        assertTrue(scenes.size >= 15)
+        for (p in phrases + scenes) {
+            val notes = (p["carnet"] as List<*>?).orEmpty().map { it as Map<*, *> }
+                .associate { it["id"] as String to it["id"] as String }
             val ctx = contextes[p["contexte"] ?: "plein"] as Map<*, *>
             val choses = (ctx["choses"] as List<*>).map { it as Map<*, *> }.associate { c ->
                 val prevue = (c["date"] as String?)?.let { ms("${it}T${c["heure"]}") }
                 c["id"] as String to Element(c["id"] as String, c["titre"] as String, prevue)
             }
+            // « lundi 2027-01-11 09:00 » : le jour de la scène.
+            val depuis = (p["maintenant"] as String?)?.let { ms(it.substringAfter(' ').replace(' ', 'T')) } ?: maintenant
             val actes = (p["actes"] as List<*>).map { it as Map<*, *> }
             assertTrue(p.toString(), actes.isNotEmpty())
             for (m in actes) {
@@ -173,7 +181,7 @@ class ActesTest {
                     t("date", ""),
                     t("heure", if (type == "reveil") "07:00" else ""),
                     t("id", ""),
-                    t("texte", if (type in setOf("repondre", "demander", "maison")) "X" else ""),
+                    t("texte", if (type in setOf("repondre", "demander", "maison", "retenir", "corriger")) "X" else ""),
                     (m["secondes"] as Double?)?.toInt() ?: 0,
                 )
                 val complet = if (type == "modifier" && acte.date.isEmpty() && acte.heure.isEmpty()) {
@@ -181,7 +189,7 @@ class ActesTest {
                 } else {
                     acte
                 }
-                assertTrue("${p["phrase"]} : $acte", valider(listOf(complet), choses, maintenant, PARIS).size == 1)
+                assertTrue("${p["phrase"]} : $acte", valider(listOf(complet), choses, depuis, PARIS, notes).size == 1)
             }
         }
     }
