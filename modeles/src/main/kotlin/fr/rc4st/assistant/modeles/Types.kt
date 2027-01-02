@@ -42,6 +42,8 @@ data class Reponse(
     val suite: Any? = null,
     /** Recherches sur internet facturées. */
     val recherches: Long = 0,
+    /** Les pages que la recherche a lues ou trouvées. */
+    val pages: List<Page> = emptyList(),
 )
 
 /** Ni message ni cause : rien d'un prestataire (clé, contenu) ne peut remonter par une erreur. */
@@ -71,7 +73,7 @@ interface Fournisseur {
     fun essayer() {}
 
     /** Cherche sur internet. La question seule part : ni contexte ni échanges. */
-    fun chercher(question: String, delaiMs: Long, annulation: Annulation): Reponse = throw ErreurFournisseur.Panne()
+    fun chercher(question: String, jour: String, delaiMs: Long, annulation: Annulation): Reponse = throw ErreurFournisseur.Panne()
 }
 
 /** À utiliser par les vrais adaptateurs pour que la clé ne s'affiche jamais. */
@@ -140,6 +142,7 @@ data class Proposition(
     val etat: Etat,
     val appels: List<Appel> = emptyList(),
     val suite: Any? = null,
+    val pages: List<Page> = emptyList(),
 ) : Resultat
 
 /** [issue] : ce qu'a donné le dernier appel parti, s'il y en a eu un. */

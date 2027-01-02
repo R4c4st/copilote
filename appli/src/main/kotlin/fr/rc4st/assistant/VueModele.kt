@@ -1,5 +1,10 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.intelligence.demandeAOuvrir
+import fr.rc4st.assistant.modeles.PAS_REGARDE
+import fr.rc4st.assistant.modeles.Page
+import fr.rc4st.assistant.modeles.pageSure
+import kotlinx.coroutines.CompletableDeferred
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -131,6 +136,10 @@ private val AVEC_ICONE = setOf("noter", "rendez_vous", "rappel", "modifier", "re
 private const val CLE_NESTOR = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64"
 private const val FICHIER_MAX = 2_000_000
 
+/** Après ce silence pendant une recherche, elle dit qu'elle regarde. */
+private const val PATIENCE = 1_500L
+private val JE_REGARDE = listOf("Je regarde.", "Je vais voir.", "Un instant, je cherche.", "Je vérifie.")
+
 /** Combien de fois de suite le micro se rouvre après une question. */
 private const val RELANCES_MAX = 3
 
@@ -140,11 +149,19 @@ private class SuiviRoute : SuiviIa() {
     @Volatile private var abandonnee = false
     @Volatile var consultation = false
         private set
+    /** Le temps en plus qu'un connecteur lent peut prendre. */
+    @Volatile var supplement = 0L
+        private set
+    val longue = CompletableDeferred<Unit>()
     private var premiere: Pair<String, String>? = null
     private var auditeur: ((String, String) -> Unit)? = null
 
-    override fun consulte() {
+    override fun consulte(supplement: Long) {
         consultation = true
+        if (supplement > 0) {
+            this.supplement = supplement
+            longue.complete(Unit)
+        }
     }
 
     override fun attendreLaFin(): Boolean = finale.await(20, TimeUnit.SECONDS) && !abandonnee
@@ -442,6 +459,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     }
 
     private fun dire(texte: String, question: Boolean = false) {
+        patienceEnCours = false
         if (!surLAccueil || etat.panneau is Panneau.Saisie) return
         val sortie = sortie(etat.almaParle, son(appli))
         reste = null
@@ -838,6 +856,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             prete?.abandonner()
             return
         }
+        // « ouvre », juste après qu'elle a proposé une page.
+        if (!donnee && etat.page != null && demandeAOuvrir(texte)) {
+            prete?.abandonner()
+            return montrerPage()
+        }
+        changer { it.copy(page = null) }
         // Un texte venu d'un message se note : il ne règle ni réveil ni maison, et ne part pas.
         if (donnee) return noterChose(texte, donnee = true, auMicro = false, apres = apres)
         val maintenant = System.currentTimeMillis()
@@ -917,6 +941,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         dejaDit = null
         reste = null
         faiteTaire = false
+        patienceEnCours = false
         val mesure = temps?.takeIf { auMicro }
         temps = mesure
         if (mesure != null) mesure.envoi = (route.partie - mesure.finParole).coerceAtLeast(0)
@@ -927,11 +952,22 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             var sienne: String? = null
             var libre = false
             var ecartes = false
+            var informe = false
+            var page: Page? = null
+            // La recherche est longue : elle le dit, une fois, sans rien attendre du réseau.
+            val patience = launch {
+                route.suivi.longue.await()
+                delay(PATIENCE)
+                if (auMicro && !faiteTaire && dejaDit == null && sortie(etat.almaParle, son(appli)) == Sortie.VOIX) patienter()
+            }
             try {
                 var recu = withTimeoutOrNull(DELAI_TOTAL) { route.reponse.await() }
                 // Elle consulte : le temps s'allonge.
                 if (recu == null && route.suivi.consultation) {
                     recu = withTimeoutOrNull(DELAI_CONSULTATION - DELAI_TOTAL + 500) { route.reponse.await() }
+                }
+                if (recu == null && route.suivi.supplement > 0) {
+                    recu = withTimeoutOrNull(route.suivi.supplement) { route.reponse.await() }
                 }
                 if (recu == null) {
                     route.abandonner()
@@ -944,11 +980,17 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                         is Comprehension.Rate -> panne = reponse.panne
                         is Comprehension.Actes -> {
                             libre = reponse.lectureLibre
+                            informe = reponse.consulte
                             icone = reponse.actes.firstOrNull { it.type in AVEC_ICONE }?.icone
                             sienne = reponse.actes.firstOrNull { it.type == "repondre" }?.icone
-                            actions = valider(reponse.actes, p.choses, System.currentTimeMillis(), ZoneId.systemDefault(), p.notes)
-                            ecartes = actions.size < reponse.actes.size
+                            actions = valider(
+                                reponse.actes, p.choses, System.currentTimeMillis(), ZoneId.systemDefault(), p.notes, ia.pages(),
+                            )
+                            // Une page mal désignée n'est qu'un bouton en moins.
+                            ecartes = actions.count { it !is Action.Montrer } < reponse.actes.count { it.type != "montrer" }
                             if (actions.isEmpty()) panne = Panne.ILLISIBLE
+                            page = actions.filterIsInstance<Action.Montrer>().firstOrNull()?.page
+                            actions = actions.filter { it !is Action.Montrer }
                         }
                     }
                 }
@@ -959,9 +1001,10 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 panne = Panne.INDISPONIBLE
             }
             if (panne == null || panne == Panne.DELAI) ia.mesurer(SystemClock.elapsedRealtime() - debut)
+            patience.cancel()
             reflexion = null
             enTrainDeNoter = false
-            changer { it.copy(occupe = false, cerveau = ia.reglage()) }
+            changer { it.copy(occupe = false, patiente = false, page = page, cerveau = ia.reglage()) }
             val rate = panne
             val partage = partager(actions, libre)
             actions = partage.faire
@@ -970,10 +1013,13 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             val seuleMaison = actions.singleOrNull() as? Action.Maison
             when {
                 // La phrase n'est jamais perdue : les règles du téléphone prennent le relais.
-                rate != null -> if (dejaDit == null) regles(texte, auMicro, apres, maison, ia.avis(rate))
+                rate != null -> if (dejaDit == null) {
+                    val avis = listOfNotNull(PAS_REGARDE.takeIf { route.suivi.consultation }, ia.avis(rate))
+                    regles(texte, auMicro, apres, maison, avis.joinToString(" ").ifEmpty { null })
+                }
                 retenues.isNotEmpty() -> confirmer(retenues, actions, texte, auMicro, apres)
                 seuleMaison != null -> maisonDite(seuleMaison.phrase, auMicro, apres)
-                else -> executer(actions, texte, auMicro, apres, icone, sienne, ecartes)
+                else -> executer(actions, texte, auMicro, apres, icone, sienne, ecartes, informe)
             }
             // Le carnet s'écrit après la réponse, sans la retarder.
             if (carnet.isNotEmpty()) agir { ia.tenirCarnet(carnet) }
@@ -983,13 +1029,37 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         // La première phrase se dit dès qu'elle arrive, quand elle répond à voix haute.
         route.suivi.finaliser { phrase, icone ->
             viewModelScope.launch {
-                if (auMicro && !faiteTaire && reflexion?.second === route && sortie(etat.almaParle, son(appli)) == Sortie.VOIX) {
+                // Tant qu'elle dit « Je regarde », la réponse entière attendra son tour.
+                if (auMicro && !faiteTaire && !etat.patiente && reflexion?.second === route &&
+                    sortie(etat.almaParle, son(appli)) == Sortie.VOIX
+                ) {
                     dejaDit = phrase
                     dessinPropose(icone)?.let { reagir(Humeur.PARLE, it) }
                     dire(phrase)
                 }
             }
         }
+    }
+
+    /** Une phrase courte, visage pensif ; elle ne compte pas dans la vitesse mesurée. */
+    private fun patienter() {
+        if (!surLAccueil || etat.panneau is Panneau.Saisie) return
+        changer { it.copy(patiente = true) }
+        patienceEnCours = true
+        reste = null
+        relancer = false
+        val phrase = JE_REGARDE.random()
+        voix.dire(phrase, Sortie.VOIX, {}, ::finDeParole) { marquer(phrase, false) }
+    }
+
+    /** Ouvre la page proposée, dans le navigateur ou l'appli du site : seulement à sa demande. */
+    fun montrerPage() {
+        val page = etat.page?.takeIf { pageSure(it.adresse) } ?: return
+        faireTaire()
+        val intention = Intent(Intent.ACTION_VIEW, Uri.parse(page.adresse))
+            .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { appli.startActivity(intention) }
+            .onFailure { montrer(Bandeau("Je n'arrive pas à ouvrir cette page.")) }
     }
 
     private fun premierSon() {
@@ -1006,7 +1076,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         route.abandonner()
         enTrainDeNoter = false
         faireTaire()
-        changer { it.copy(occupe = false) }
+        changer { it.copy(occupe = false, patiente = false) }
     }
 
     private fun lisible(a: Action) = when (a) {
@@ -1025,7 +1095,11 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         enTrainDeNoter = true
         agir {
             if (permises.isNotEmpty()) appliquer(permises, texte, false, apres)
-            val message = "J'ai lu un texte venu de l'extérieur : je ne fais pas ça sans ton accord."
+            // Sa réponse d'abord : la demande d'accord ne la fait pas taire.
+            val message = (
+                permises.filterIsInstance<Action.Repondre>().map { it.texte } +
+                    "J'ai lu un texte venu de l'extérieur : je ne fais pas ça sans ton accord."
+                ).joinToString(" ")
             changer { it.copy(panneau = Panneau.Confirmer(message, retenues.map(::lisible), retenues, texte)) }
             if (auMicro) dire(message)
         }.invokeOnCompletion { enTrainDeNoter = false }
@@ -1106,11 +1180,12 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         icone: String?,
         sienne: String? = null,
         ecartes: Boolean = false,
+        informe: Boolean = false,
     ) {
         enTrainDeNoter = true
         var fait = false
         agir {
-            appliquer(actions, texte, auMicro, apres, icone, sienne, ecartes)
+            appliquer(actions, texte, auMicro, apres, icone, sienne, ecartes, informe)
             fait = true
         }.invokeOnCompletion {
             enTrainDeNoter = false
@@ -1150,6 +1225,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         if (icone.isBlank()) null else dessin("", propose = icone)
 
     /** Dit la réponse, ou ce qui en reste ; après une question, le micro se rouvrira. */
+    private var patienceEnCours = false
+
     private fun repondreAVoix(message: String, ouvrable: Boolean) {
         if (faiteTaire) return
         val question = ouvrable && message.trimEnd().endsWith('?') && relances < RELANCES_MAX
@@ -1165,12 +1242,19 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 question -> rouvrir()
             }
         } else {
-            dire(message, question)
+            // « Je regarde » se finit avant la réponse.
+            if (patienceEnCours && etat.voix?.enCours == true) {
+                reste = message
+                relancer = question
+            } else {
+                dire(message, question)
+            }
         }
     }
 
     /** Elle a fini de parler d'elle-même. */
     private fun finDeParole() {
+        patienceEnCours = false
         val suite = reste
         reste = null
         if (suite != null) dire(suite, relancer) else if (relancer) rouvrir()
@@ -1187,6 +1271,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     /** La personne la fait taire : ce qui restait à dire est abandonné. */
     fun faireTaire() {
         faiteTaire = true
+        patienceEnCours = false
         dejaDit = null
         reste = null
         relancer = false
@@ -1203,13 +1288,14 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         sienne: String? = null,
         /** Un acte proposé n'a pas été retenu. */
         ecartes: Boolean = false,
+        informe: Boolean = false,
     ) {
         val maintenant = System.currentTimeMillis()
         horlogeRatee = false
         var maisonRatee = false
         // Sa phrase à elle ne se dit que si tout peut réussir.
         val incomprise = actions.filterIsInstance<Action.Maison>().any { comprisePourLaMaison(it.phrase) !is Comprise.Faire }
-        val bilan = executeur.executer(actions, texte, maintenant, ZoneId.systemDefault()) {
+        val bilan = executeur.executer(actions, texte, maintenant, ZoneId.systemDefault(), informe) {
             horlogeRatee || ecartes || incomprise
         }
         val dites = bilan.maison.map { phrase ->
@@ -1254,7 +1340,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         agir {
             cerveau.oublier(p.id)
             appli.rappels.retirer(p.id)
-            ia.memoire.vider()
+            ia.oublierConversation()
             apresEcriture()
         }
     }
@@ -1269,7 +1355,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         attente = null
         agir {
             executeur.defaire(defaire)
-            ia.memoire.vider()
+            ia.oublierConversation()
             apresEcriture()
         }
     }
@@ -1584,7 +1670,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         agir {
             cerveau.oublier(p.id)
             appli.rappels.retirer(p.id)
-            ia.memoire.vider()
+            ia.oublierConversation()
             apresEcriture()
         }
     }
@@ -1691,7 +1777,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         // Après un court silence, on demande déjà ; rien ne s'exécute avant la fin.
         fun certain(mots: String) = trier(
             mots, heureAttendue() != null, permis(), System.currentTimeMillis(), ZoneId.systemDefault(),
-        ) !is Tri.AComprendre
+        ) !is Tri.AComprendre || etat.page != null && demandeAOuvrir(mots)
         val avance = Anticipation<EnRoute>(
             partir = { mots ->
                 if (certain(mots) || !ia.disponible()) null else demander(mots)

@@ -18,9 +18,12 @@ internal fun coutMaximal(t: Tarif, d: Demande): Long {
     return cout(t.copy(entree = maxOf(t.entree, t.cache, t.ecriture)), entree, 0, d.maxJetonsSortie.toLong())
 }
 
-/** Ce qu'une recherche peut lire des pages trouvées : un majorant large. */
-private const val LECTURE_RECHERCHE = 60_000L
-private const val SORTIE_RECHERCHE = 2_000L
+/**
+ * Ce qu'une recherche peut lire : les résultats et jusqu'à trois pages de 12 000 jetons, relus à chaque
+ * étape. Un majorant large.
+ */
+private const val LECTURE_RECHERCHE = 200_000L
+private const val SORTIE_RECHERCHE = 4_500L
 const val RECHERCHES_MAX = 4L
 
 internal fun coutMaximalRecherche(t: Tarif): Long =

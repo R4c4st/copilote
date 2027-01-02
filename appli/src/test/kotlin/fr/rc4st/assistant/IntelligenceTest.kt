@@ -6,6 +6,7 @@ import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.intelligence.ConnecteurIntelligence
 import fr.rc4st.assistant.intelligence.Executeur
 import fr.rc4st.assistant.intelligence.Tri
+import fr.rc4st.assistant.intelligence.demandeAOuvrir
 import fr.rc4st.assistant.intelligence.trier
 import fr.rc4st.assistant.modeles.Action
 import fr.rc4st.assistant.modeles.Annulation
@@ -193,6 +194,37 @@ class IntelligenceTest {
         executeur.defaire(change.defaire)
         executeur.defaire(bilan.defaire)
         assertTrue(ouvertes().isEmpty())
+    }
+
+    @Test
+    fun `sa réponse consultée se dit même quand un autre acte n'a pas été retenu, sans heure inventée`() = runBlocking {
+        val bilan = executeur.executer(
+            listOf(
+                Action.Creer("rendez_vous", "Cinéma avec Camille", a("2027-01-16T09:00"), false),
+                Action.Repondre("Demain, Le Phare à 14 h ou 20 h."),
+            ),
+            "cinéma demain, regarde l'affiche", heure, zone, informe = true,
+        ) { true }
+        assertTrue(bilan.message, bilan.message.startsWith("Demain, Le Phare"))
+        assertFalse("à 9 h" in bilan.message)
+    }
+
+    @Test
+    fun `sans accord, elle sait où l'activer`() = runBlocking {
+        ia.enregistrer(cle)
+        comprendre("bonjour")
+        assertFalse("Réglages › Cerveau" in corps.last())
+        contexte.getSharedPreferences("cerveau", 0).edit().remove("accord09").commit()
+        comprendre("regarde l'affiche")
+        assertTrue("Réglages › Cerveau" in corps.last())
+    }
+
+    @Test
+    fun `ouvre et montre-moi, et rien d'autre`() {
+        for (p in listOf("ouvre", "Montre-moi.", "oui ouvre la page", "vas-y, montre-moi ça s'il te plaît")) {
+            assertTrue(p, demandeAOuvrir(p))
+        }
+        for (p in listOf("ouvre les volets", "montre-moi ma journée", "oui", "non n'ouvre pas")) assertFalse(p, demandeAOuvrir(p))
     }
 
     @Test

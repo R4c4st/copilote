@@ -34,6 +34,8 @@ import fr.rc4st.assistant.modeles.IntelligenceRoutee
 import fr.rc4st.assistant.modeles.Masque
 import fr.rc4st.assistant.modeles.Memoire
 import fr.rc4st.assistant.modeles.Issue
+import fr.rc4st.assistant.modeles.Lectures
+import fr.rc4st.assistant.modeles.Page
 import fr.rc4st.assistant.modeles.Json
 import fr.rc4st.assistant.modeles.Motif
 import fr.rc4st.assistant.modeles.Panne
@@ -108,6 +110,9 @@ class ConnecteurIntelligence(
         Instant.ofEpochMilli(it).atZone(fuseau()).toLocalDate().atStartOfDay(fuseau()).toInstant().toEpochMilli()
     })
 
+    /** Ce que les connecteurs ont rendu dans la conversation en cours. */
+    private val lectures = Lectures(horloge)
+
     /** Les textes libres lus récemment : rien d'eux n'entre au carnet. */
     private val lusLibres = ArrayDeque<String>()
 
@@ -150,7 +155,7 @@ class ConnecteurIntelligence(
         )
         val connecteurs = consultations?.registre { question, delai, annulation ->
             when (val r = routeur.chercher(question, horloge(), delai, annulation)) {
-                is Proposition -> Retour(r.texte)
+                is Proposition -> Retour(r.texte, pages = r.pages)
                 is Echec -> Retour(
                     when {
                         r.issue == Issue.RECHERCHE_FERMEE ->
@@ -230,10 +235,30 @@ class ConnecteurIntelligence(
         val vrais = montrees.associateBy { it.id }
         val outils = if (aUneCle && accorde) branche()?.connecteurs?.outils().orEmpty() else emptyList()
         return Preparee(
-            Requete(CONSIGNE, c.texte, memoire.recents(maintenant, accorde), phrase, outils, ecrireCarnet(reperes)),
+            Requete(
+                CONSIGNE, c.texte, memoire.recents(maintenant, accorde), phrase, outils, ecrireCarnet(reperes),
+                if (accorde) lectures.texte() else "", accorde && lectures.libre(), moyens(),
+            ),
             c.choses.mapValues { vrais.getValue(it.value.id) },
             reperes.associate { it.first to it.second.id },
         )
+    }
+
+    private fun moyens(): String {
+        if (!accorde) {
+            return "Aucun connecteur : elle n'a pas encore donné son accord. Il se donne dans Réglages › Cerveau, « D'accord »."
+        }
+        val coupes = branche()?.connecteurs?.coupes().orEmpty()
+        return if (coupes.isEmpty()) "" else "Connecteurs coupés (Réglages › Connecteurs) : ${coupes.joinToString()}."
+    }
+
+    /** Les pages qu'un acte « montrer » peut désigner. */
+    fun pages(): Map<String, Page> = lectures.pages()
+
+    /** La conversation en cours ne compte plus. */
+    fun oublierConversation() {
+        memoire.vider()
+        lectures.vider()
     }
 
     private fun ecrireCarnet(reperes: List<Pair<String, Note>>): String {
@@ -288,17 +313,18 @@ class ConnecteurIntelligence(
         val mesuree = b.connecteurs?.let { connecteurs ->
             Consultation { appel, delai, coupure ->
                 val debut = horloge()
-                connecteurs.consulter(appel, delai, coupure).also { r ->
-                    synchronized(p) { p.dureeConnecteurs = maxOf(p.dureeConnecteurs, horloge() - debut) }
-                    if (!r.erreur && appel.outil in libres) synchronized(lusLibres) {
-                        lusLibres.addLast(r.texte)
-                        while (lusLibres.size > 6) lusLibres.removeFirst()
-                    }
+                val r = connecteurs.consulter(appel, delai, coupure)
+                synchronized(p) { p.dureeConnecteurs = maxOf(p.dureeConnecteurs, horloge() - debut) }
+                val libre = appel.outil in libres
+                if (!r.erreur && libre) synchronized(lusLibres) {
+                    lusLibres.addLast(r.texte)
+                    while (lusLibres.size > 6) lusLibres.removeFirst()
                 }
+                lectures.ranger(r, libre)
             }
         }
         val relais = object : Suivi() {
-            override fun consulte() = suivi.consulte()
+            override fun consulte(supplement: Long) = suivi.consulte(supplement)
 
             override fun dit(phrase: String, icone: String) = suivi.dit(phrase, icone)
 
@@ -374,7 +400,7 @@ class ConnecteurIntelligence(
         preferences.edit().remove("cle").remove("refusee").remove("avis").remove("coupe").apply()
         branche = null
         dernierEnvoi = null
-        memoire.vider()
+        oublierConversation()
     }
 
     /** Ce qu'on dit après « Essayer ». */

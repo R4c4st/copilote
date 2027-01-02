@@ -1,7 +1,7 @@
 {
   "nom": "chercher",
   "titre": "Recherche sur internet",
-  "description": "Cherche sur internet ce que tu ne sais pas et qu'aucun autre connecteur ne donne : actualité, horaires, résultats, un fait récent. La question part seule : écris-la complète, avec le lieu et la date utiles, sans rien de privé.",
+  "description": "Cherche sur internet et lit les pages : à appeler dès qu'elle demande de regarder, vérifier, trouver ou comparer, et pour tout ce que tu ne sais pas et qu'aucun autre connecteur ne donne (actualité, programmes, horaires, prix, résultats). La question part seule : écris-la complète, avec le lieu et la date utiles, sans rien de privé.",
   "parametres": {
     "type": "object",
     "properties": {"question": {"type": "string", "maxLength": 200, "description": "La question à chercher, en une phrase."}},
@@ -9,6 +9,7 @@
   },
   "facon": "recherche",
   "garde_minutes": 10,
-  "sort": "La question seule, envoyée à Claude qui la cherche sur le web. Ni ton agenda ni tes souvenirs. Environ un centime par recherche, compté dans le plafond du mois.",
+  "delai_secondes": 20,
+  "sort": "La question seule, envoyée à Claude qui la cherche et lit des pages du web. Ni ton agenda ni tes souvenirs. Quelques centimes au plus par recherche, comptés dans le plafond du mois.",
   "actif": true
 }

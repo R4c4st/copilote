@@ -90,7 +90,7 @@ class BoucleTest {
         var consultations = 0
         val b = Atelier(mutableListOf(consulte("horaires", "horaires"), fin(DIRE)))
         val r = actes(b.demander(object : Suivi() {
-            override fun consulte() {
+            override fun consulte(supplement: Long) {
                 consultations++
             }
         }))
@@ -209,7 +209,10 @@ class BoucleTest {
         assertEquals("Début. Fin.Suite. Fin.", r.texte)
         val premier = b.corps[0]
         assertEquals(listOf(mapOf("role" to "user", "content" to "Qui a gagné ?")), premier["messages"])
-        val outil = (premier["tools"] as List<*>).single() as Map<*, *>
+        val (outil, lecteur) = (premier["tools"] as List<*>).map { it as Map<*, *> }
+        assertEquals("web_fetch_20250910", lecteur["type"])
+        assertEquals(3.0, lecteur["max_uses"])
+        assertEquals(12_000.0, lecteur["max_content_tokens"])
         assertEquals("web_search_20250305", outil["type"])
         assertEquals(2.0, outil["max_uses"])
         assertEquals(2, (b.corps[1]["messages"] as List<*>).size)

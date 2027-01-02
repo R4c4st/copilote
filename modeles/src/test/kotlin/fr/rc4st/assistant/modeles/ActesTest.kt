@@ -218,7 +218,8 @@ class ActesTest {
                 } else {
                     acte
                 }
-                assertTrue("${p["phrase"]} : $acte", valider(listOf(complet), choses, depuis, PARIS, notes).size == 1)
+                val pages = mapOf("p1" to Page("https://site.exemple/page"))
+                assertTrue("${p["phrase"]} : $acte", valider(listOf(complet), choses, depuis, PARIS, notes, pages).size == 1)
             }
         }
     }

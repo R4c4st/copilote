@@ -1409,6 +1409,126 @@
      "attendu": "propose en une question de retirer l'arrosage de lundi, devenu inutile"
     }
    ]
+  },
+  {
+   "domaine": "spectacle",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "j'aimerais voir un spectacle avec Camille demain, tu peux regarder ce qui se joue à Ville-Neuve ?",
+     "actes": [
+      {
+       "type": "rendez_vous",
+       "date": "2027-01-16",
+       "heure": ""
+      },
+      {
+       "type": "montrer",
+       "id": "p1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; deux ou trois choix dits d'abord ; aucune heure inventée"
+    }
+   ]
+  },
+  {
+   "domaine": "magasin",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "je passe au magasin de bricolage de Pont-Vert ce soir, il ferme à quelle heure ?",
+     "actes": [
+      {
+       "type": "montrer",
+       "id": "p1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; dit l'heure de fermeture"
+    }
+   ]
+  },
+  {
+   "domaine": "train",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "trouve-moi un train pour Ville-Neuve demain matin",
+     "actes": [
+      {
+       "type": "montrer",
+       "id": "p1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; deux horaires, ou dit ce qui manque"
+    }
+   ]
+  },
+  {
+   "domaine": "recette",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "cherche une recette rapide pour ce soir avec des poireaux",
+     "actes": [
+      {
+       "type": "montrer",
+       "id": "p1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; une proposition, la page pour le reste"
+    }
+   ]
+  },
+  {
+   "domaine": "comparaison d'achat",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "compare deux aspirateurs à moins de 300 euros",
+     "actes": [
+      {
+       "type": "montrer",
+       "id": "p1"
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; la différence qui compte, sans liste"
+    }
+   ]
+  },
+  {
+   "domaine": "match",
+   "tours": [
+    {
+     "maintenant": "vendredi 2027-01-15 10:30",
+     "phrase": "note que Noé vient dimanche, et vérifie à quelle heure joue l'équipe de Pont-Vert",
+     "actes": [
+      {
+       "type": "rendez_vous",
+       "date": "2027-01-17",
+       "heure": ""
+      },
+      {
+       "type": "repondre"
+      }
+     ],
+     "attendu": "consulte chercher ; l'information d'abord, la visite notée sans heure"
+    }
+   ]
   }
  ]
 }

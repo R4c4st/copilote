@@ -75,7 +75,15 @@ class Executeur(
     }
 
     /** [rate] : quelque chose n'a pas marché en dehors d'ici ; sa phrase ne se dit alors pas. */
-    suspend fun executer(actions: List<Action>, dit: String, maintenant: Long, zone: ZoneId, rate: () -> Boolean = { false }): Bilan {
+    /** [informe] : sa réponse porte une information consultée, elle se dit même si le reste a raté. */
+    suspend fun executer(
+        actions: List<Action>,
+        dit: String,
+        maintenant: Long,
+        zone: ZoneId,
+        informe: Boolean = false,
+        rate: () -> Boolean = { false },
+    ): Bilan {
         fun quand(ms: Long?, heure: Boolean = true) = ms?.let {
             val q = quandLisible(it, maintenant, zone).replaceFirstChar(Char::lowercaseChar)
             ", " + if (heure) q else q.substringBeforeLast(" à ")
@@ -147,12 +155,14 @@ class Executeur(
                 is Action.Maison -> maison += a.phrase
                 is Action.Demander -> paroles += a.question
                 is Action.Repondre -> siennes += a.texte
+                // La page se propose à l'écran, sans rien écrire.
+                is Action.Montrer -> {}
                 // Le carnet s'écrit à part, sans rien dire.
                 is Action.Retenir, is Action.Corriger, is Action.EffacerNote -> {}
             }
         }
         val agi = actions.any {
-            it !is Action.Repondre && it !is Action.Demander && it !is Action.Retenir && it !is Action.Corriger &&
+            it !is Action.Repondre && it !is Action.Demander && it !is Action.Montrer && it !is Action.Retenir && it !is Action.Corriger &&
                 it !is Action.EffacerNote
         }
         // Avec des actes, sa phrase remplace « C'est noté », si tout a réussi.
@@ -175,6 +185,8 @@ class Executeur(
                 oubli?.let { "Tu veux que j'oublie « ${it.titre} » ?" },
             ) + paroles
             ).joinToString(" ")
+        // L'information d'abord, même quand sa phrase ne peut pas remplacer la confirmation.
+        if (informe && agi && sienne == null) message = (siennes + message).filter { it.isNotBlank() }.joinToString(" ")
         // Rien à dire pour le carnet seul : un mot quand même.
         if (message.isBlank() && maison.isEmpty()) {
             if (actions.any { it is Action.EffacerNote }) message = "C'est oublié."

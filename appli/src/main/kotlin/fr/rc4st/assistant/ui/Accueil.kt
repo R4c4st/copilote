@@ -53,7 +53,7 @@ fun humeur(etat: EtatUi): Humeur {
     val ecoute = etat.ecoute
     return when {
         ecoute != null -> if (ecoute.analyse) Humeur.PENSE else Humeur.ECOUTE
-        etat.voix?.enCours == true -> Humeur.PARLE
+        etat.voix?.enCours == true && !etat.patiente -> Humeur.PARLE
         etat.occupe -> Humeur.PENSE
         etat.panneau.pose -> Humeur.CURIEUSE
         etat.dort && !etat.previent -> Humeur.DORT
@@ -157,6 +157,9 @@ fun Accueil(
         ) {
             val ecoute = etat.ecoute
             etat.voix?.takeIf { it.ecrit && ecoute == null }?.let { Paroles(it) }
+            etat.page?.takeIf { ecoute == null && !etat.occupe }?.let {
+                BoutonTexte("Voir sur ${it.site}", couleur = LocalTeintes.current.accent, action = gestes::montrerPage)
+            }
             when {
                 ecoute != null -> {}
                 carte -> CarteEnBas(etat, gestes, Modifier.heightIn(max = hauteur * .55f))

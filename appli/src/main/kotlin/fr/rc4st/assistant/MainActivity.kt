@@ -291,6 +291,8 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun accepterNouveautes() = modele.accepterNouveautes()
 
+    override fun montrerPage() = modele.montrerPage()
+
     override fun interrompre() = modele.interrompre()
 
     override fun confirmerRetenues() = modele.confirmerRetenues(::demanderNotifications)

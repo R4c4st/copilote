@@ -25,6 +25,7 @@ import fr.rc4st.assistant.prise.Jugement
 import fr.rc4st.assistant.prise.Pourquoi
 import fr.rc4st.assistant.prise.Rappel
 import fr.rc4st.assistant.prise.SensCoupe
+import fr.rc4st.assistant.modeles.Page
 import fr.rc4st.assistant.rendu.Reaction
 import fr.rc4st.assistant.prise.Supposition
 import fr.rc4st.assistant.sauvegarde.Apercu
@@ -191,6 +192,10 @@ data class EtatUi(
     val zone: ZoneId,
     val ecran: Ecran = Ecran.Accueil,
     val panneau: Panneau? = null,
+    /** La page qu'elle propose d'ouvrir. */
+    val page: Page? = null,
+    /** Elle dit qu'elle regarde : elle réfléchit encore. */
+    val patiente: Boolean = false,
     val flux: Flux = Flux(),
     val rappels: List<Rappel> = emptyList(),
     val pret: Boolean = false,
@@ -313,6 +318,7 @@ interface Gestes {
     fun ouvrirCePart() {}
     fun accepterNouveautes() {}
     fun interrompre() {}
+    fun montrerPage() {}
     fun confirmerRetenues() {}
     fun ouvrirConnecteurs() {}
     fun basculerConnecteur(nom: String) {}

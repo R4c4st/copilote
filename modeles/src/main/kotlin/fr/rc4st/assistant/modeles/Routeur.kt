@@ -1,5 +1,9 @@
 package fr.rc4st.assistant.modeles
 
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 private const val CONSIGNE_RELECTURE =
     "Tu es relecteur. Signale les erreurs, oublis et risques de l'ébauche, sans la réécrire. Garde les pseudonymes tels quels."
 
@@ -114,10 +118,12 @@ class Routeur(
             budget.regulariser(reservation, 0)
             return Echec(Motif.INDISPONIBLE)
         }
+        val jour = Instant.ofEpochMilli(at).atZone(config.fuseau)
+            .format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.FRENCH))
         val debut = chrono()
         var reponse: Reponse? = null
         var issue = try {
-            reponse = parId.getValue(id).chercher(question, delaiMs, annulation)
+            reponse = parId.getValue(id).chercher(question, jour, delaiMs, annulation)
             Issue.REUSSIE
         } catch (e: ErreurFournisseur) {
             issue(e)
@@ -131,7 +137,7 @@ class Routeur(
         circuit.noter(voie, succes(issue), at)
         tracer(Trace(Role.RAPIDE, voie, chrono() - debut, cout, issue, null))
         val texte = reponse?.texte.orEmpty()
-        return if (issue == Issue.REUSSIE && texte.isNotBlank()) Proposition(texte, id, Etat.COMPLETE)
+        return if (issue == Issue.REUSSIE && texte.isNotBlank()) Proposition(texte, id, Etat.COMPLETE, pages = reponse?.pages.orEmpty())
         else Echec(Motif.INDISPONIBLE, issue)
     }
 

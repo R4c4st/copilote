@@ -21,7 +21,7 @@ data class Acte(
 
 val TYPES = listOf(
     "noter", "rendez_vous", "rappel", "modifier", "fait", "reporter", "oublier",
-    "minuteur", "reveil", "maison", "demander", "repondre", "retenir", "corriger", "effacer_note",
+    "minuteur", "reveil", "maison", "demander", "repondre", "retenir", "corriger", "effacer_note", "montrer",
 )
 
 /** Le format des actes, le même pour tous les fournisseurs. */
@@ -129,6 +129,8 @@ sealed interface Action {
     data class Maison(val phrase: String) : Action
     data class Demander(val question: String) : Action
     data class Repondre(val texte: String) : Action
+    /** Proposer d'ouvrir une page qu'un connecteur a rapportée ; rien ne s'ouvre sans un geste. */
+    data class Montrer(val page: Page) : Action
 
     // Son carnet : ce qu'elle note pour plus tard.
     data class Retenir(val texte: String) : Action
@@ -140,7 +142,8 @@ sealed interface Action {
  * Après la lecture d'un texte que n'importe qui a pu écrire, seuls répondre, demander et ajouter passent
  * sans confirmation : rien de ce qui change, efface, sonne ou agit sur la maison.
  */
-fun permisApresLecture(a: Action) = a is Action.Repondre || a is Action.Demander || a is Action.Creer
+fun permisApresLecture(a: Action) =
+    a is Action.Repondre || a is Action.Demander || a is Action.Creer || a is Action.Montrer
 
 const val ACTES_MAX = 8
 const val NOTE_MAX = 300
@@ -165,6 +168,8 @@ fun valider(
     maintenant: Long,
     zone: ZoneId,
     notes: Map<String, String> = emptyMap(),
+    /** Les pages rapportées par les connecteurs, par repère : les seules qu'on puisse montrer. */
+    pages: Map<String, Page> = emptyMap(),
 ): List<Action> = actes.take(ACTES_MAX).mapNotNull {
     when (it.type) {
         "retenir" -> propre(it.texte, NOTE_MAX).takeIf(String::isNotEmpty)?.let(Action::Retenir)
@@ -172,6 +177,7 @@ fun valider(
             propre(it.texte, NOTE_MAX).takeIf(String::isNotEmpty)?.let { t -> Action.Corriger(id, t) }
         }
         "effacer_note" -> notes[it.id]?.let(Action::EffacerNote)
+        "montrer" -> pages[it.id]?.let(Action::Montrer)
         else -> valider(it, choses, maintenant, zone)
     }
 }

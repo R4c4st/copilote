@@ -36,6 +36,8 @@ class Fiche(
     val lectures: List<Lecture> = emptyList(),
     val sortie: Sortie? = null,
     val tables: Map<String, Map<String, String>> = emptyMap(),
+    /** Le temps propre à ce connecteur, s'il est plus long que le temps commun. */
+    val delaiMs: Long = 0,
 ) {
     val schema: String get() = Json.ecrire(parametres)
 }
@@ -81,5 +83,6 @@ fun lireFiche(json: String): Fiche {
         // Dans le doute, ce qui revient est un texte que n'importe qui a pu écrire.
         f["texte_libre"] != false, lectures, sortie,
         (f["tables"] as? Map<*, *>).orEmpty().entries.associate { it.key as String to textes(it.value) },
+        ((f["delai_secondes"] as? Double ?: 0.0).coerceIn(0.0, 20.0) * 1_000).toLong(),
     )
 }
