@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
 private val Haut = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /** Translucide, assez sombre pour rester lisible au soleil. */
-private val Voile = Color(0xEB141414)
+private val Voile = Color(0xF5141414)
 
 /** Les prochaines choses montrées panneau fermé. */
 private const val DEVANT = 3

@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -177,7 +178,8 @@ fun Accueil(
                     BarreDuBas("annuler", gestes::annulerEcoute, "c'est noté", gestes::validerEcoute, true)
                 ecoute == null && !carte -> BarreDuBas("écrire", gestes::ecrire, "ma journée", gestes::ouvrirFlux, false)
             }
-            if (ecoute == null && !carte) TiroirFerme(etat, gestes)
+            // Panneau ouvert : invisible mais à sa place, pour ne rien laisser transparaître ni bouger.
+            if (ecoute == null && !carte) Box(Modifier.alpha(if (etat.tiroirOuvert) 0f else 1f)) { TiroirFerme(etat, gestes) }
         }
     }
 }
