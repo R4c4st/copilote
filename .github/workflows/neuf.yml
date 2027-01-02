@@ -47,14 +47,14 @@ jobs:
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :voix-locale:testDebugUnitTest \
+            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :connecteurs:test :voix-locale:testDebugUnitTest \
             :appli:testDebugUnitTest :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
           stat -c "MESURE apk %s %n" appli/build/outputs/apk/release/*.apk | tee -a journal.log
           unzip -l appli/build/outputs/apk/release/*.apk | grep -E "lib/" | sed 's/^/MESURE /' | tee -a journal.log
           ! unzip -l appli/build/outputs/apk/release/*.apk | grep -qE "lib/x86(_64)?/libvoixlocale" ||
             { echo "error: x86_64 dans la version livrée" | tee -a journal.log; exit 1; }
 
-      - name: Réseau limité à la maison et à l'IA (HTTPS, deux clients, un téléchargement)
+      - name: Réseau limité à la maison, à l'IA et aux connecteurs (HTTPS, un téléchargement)
         id: reseau
         run: |
           set -o pipefail
@@ -89,10 +89,19 @@ jobs:
             */src/main --include=*.kt --include=*.java |
             grep -vx -e 'executeurs/src/main/kotlin/ClientMaison.kt' \
               -e 'modeles/src/main/kotlin/fr/rc4st/assistant/modeles/claude/FournisseurClaude.kt' \
+              -e 'connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/WebHttps.kt' \
+              -e 'connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/Adresse.kt' \
               -e "$voix" || true)
           [ -z "$autres" ] || echec "code réseau hors des clients : $autres"
           hotes=$(grep -rhoE '"https?://[^/"$]+' modeles/src/main | sed 's|.*//||' | sort -u)
           [ "$hotes" = "api.anthropic.com" ] || echec "hôtes inattendus : $hotes"
+          # Les connecteurs : la météo des fiches, et la mémoire de Nestor en lecture. Adresse.kt ne fait qu'encoder.
+          hotes=$(grep -rhoE '"https://[a-z0-9.-]+\.[a-z]+' connecteurs/src/main appli/src/main/assets/connecteurs | sed 's|.*//||' | sort -u | tr '\n' ' ')
+          [ "$hotes" = "api.open-meteo.com geocoding-api.open-meteo.com pvafdjygxnvjwohjjhal.supabase.co " ] ||
+            echec "hôtes inattendus pour les connecteurs : $hotes"
+          ! grep -E 'java\.net\.' connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/Adresse.kt | grep -vq 'URLEncoder' ||
+            echec "Adresse.kt ouvre le réseau"
+          ! grep -rqE '"(ecrire|oublier)"' connecteurs/src/main || echec "la mémoire de Nestor ne se lit qu'en lecture"
           # Il ne demande que huggingface.co, et ne suit un renvoi que vers les domaines de son CDN.
           hotes=$(grep -rhoE --include=*.kt --include=*.java '"https?://[^/"$]+' voix-locale/src/main | sed 's|.*//||' | sort -u)
           [ "$hotes" = "huggingface.co" ] || echec "hôtes inattendus pour la voix : $hotes"
