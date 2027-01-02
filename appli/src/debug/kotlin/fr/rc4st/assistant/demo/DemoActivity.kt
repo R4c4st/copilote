@@ -71,7 +71,7 @@ class DemoActivity : ComponentActivity() {
             LocalDateTime.of(2027, 1, jour, heure, minute).atZone(zone).toInstant().toEpochMilli()
         val colis = Chose("c2", "Récupérer le colis", a(18, 0))
         val base = EtatUi(
-            maintenant = a(10, 30), zone = zone, pret = true, version = "0.8",
+            maintenant = a(10, 30), zone = zone, pret = true, version = "0.8.1",
             flux = Flux(
                 avance = Avance(
                     enRetard = listOf(Chose("c1", "Rendre le livre", a(9, 0, 14))),

@@ -75,30 +75,51 @@ class EcouteTest {
     }
 
     @Test
-    fun unePhraseComprisePasseApresDeuxSecondesEtDemie() {
-        ecoute.commencer()
-        tours.last().resultat("rappeler Paul ce soir")
-        passer(3_000)
-        assertNull(dit)
-        ecoute.annuler()
-
+    fun unePhraseCompriseRepondVite() {
         comprise = true
         ecoute.commencer()
-        tours.last().resultat("rappeler Paul ce soir")
-        passer(2_200)
+        tours.last().partiel("rappeler Paul ce soir")
+        // Le reconnaisseur croit encore entendre parler : on ne l'attend pas.
+        tours.last().parle(true)
+        passer(1_000)
         assertNull(dit)
-        passer(600)
+        passer(200)
+        assertEquals("rappeler Paul ce soir", dit)
+        assertEquals(0, termine)
+    }
+
+    @Test
+    fun uneReponseQuiArriveApresLeSilencePartAussitot() {
+        ecoute.commencer()
+        tours.last().partiel("rappeler Paul ce soir")
+        passer(2_000)
+        assertNull(dit)
+        comprise = true
+        passer(200)
         assertEquals("rappeler Paul ce soir", dit)
     }
 
     @Test
-    fun comprisOuPasOnNeCoupePasQuelquUnQuiParle() {
+    fun unePhraseEnSuspensAttendLaSuite() {
         comprise = true
+        ecoute.commencer()
+        tours.last().partiel("note un week-end avec")
+        passer(2_200)
+        assertNull(dit)
+        tours.last().partiel("note un week-end avec Camille")
+        passer(1_200)
+        assertEquals("note un week-end avec Camille", dit)
+    }
+
+    @Test
+    fun sansReponsePreteQuatreSecondesSuffisent() {
         ecoute.commencer()
         tours.last().partiel("rappeler Paul")
         tours.last().parle(true)
-        passer(5_000)
+        passer(3_800)
         assertNull(dit)
+        passer(1_200)
+        assertEquals("rappeler Paul", dit)
     }
 
     @Test

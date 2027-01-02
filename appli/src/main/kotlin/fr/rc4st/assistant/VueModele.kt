@@ -1222,7 +1222,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
         battement?.cancel()
         battement = viewModelScope.launch {
             while (nouvelle.active) {
-                delay(200)
+                delay(100)
                 nouvelle.battre()
             }
         }

@@ -12,8 +12,8 @@ android {
         applicationId = "fr.rc4st.assistant"
         minSdk = 31
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.8.1"
     }
     buildTypes {
         // Non signée ici : la signature se fait ailleurs.

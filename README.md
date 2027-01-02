@@ -49,8 +49,8 @@ téléphone servent.
 Elle parle après une chose dite au micro, pour une question ou une réponse à une demande dite au micro, et quand une
 chose arrive à l'heure alors que l'accueil est ouvert. Le contenu d'un message reçu n'est jamais lu.
 
-L'écoute (`appli/.../ecoute/`) n'ouvre le micro qu'après un toucher, le ferme dès que l'écran se cache, et attend
-six secondes de silence. Sans reconnaissance sur l'appareil, le service vocal du téléphone est utilisé (dit dans
+L'écoute (`appli/.../ecoute/`) n'ouvre le micro qu'après un toucher, le ferme dès que l'écran se cache, et s'arrête
+dès que la réponse est prête et qu'aucun mot n'arrive plus depuis 1,2 seconde. Sans reconnaissance sur l'appareil, le service vocal du téléphone est utilisé (dit dans
 Réglages › Voix).
 
 `appli/emulateur.sh` lance la version de mise au point (données inventées) sur un émulateur et en tire des captures.
@@ -202,7 +202,7 @@ dans la version livrée, x86_64 en plus pour les essais sur émulateur.
 - Un rendez-vous sans heure est noté à 9 h en attendant la réponse : le rappel sonne à 9 h sans réponse.
 - La marque « née d'un message » n'est pas dans la sauvegarde : après une restauration sur un autre téléphone, le
   titre d'une telle chose peut partir (sauf « Répondre à… »).
-- La fin de l'écoute reste six secondes de silence : toucher le visage va bien plus vite.
+- L'écoute finit dès que la réponse est prête et que plus un mot n'arrive depuis 1,2 seconde (2,5 si la phrase est en suspens).
 
 - La voix, le visage et le sommeil n'ont pas été essayés sur un vrai téléphone : ni la vitesse d'Estelle, ni sa
   mémoire, ni son téléchargement écran éteint.

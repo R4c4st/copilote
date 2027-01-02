@@ -7,15 +7,29 @@ package fr.rc4st.assistant.ecoute
 
 const val SILENCE = 6_000L
 
-/** Quand la phrase est déjà comprise, ce silence suffit : au-delà des pauses de quelqu'un qui réfléchit en parlant. */
-const val SILENCE_COMPRIS = 2_500L
+/** Quand la réponse est déjà prête, ce silence suffit. */
+const val SILENCE_COMPRIS = 1_200L
+
+/** La phrase s'arrête sur un mot qui en appelle un autre : on laisse chercher la suite. */
+const val SILENCE_INACHEVE = 2_500L
+
+/** Des mots entendus, mais pas de réponse prête. */
+const val SILENCE_MOTS = 4_000L
+
+private val EN_SUSPENS = setOf(
+    "à", "a", "au", "aux", "avec", "car", "chez", "dans", "de", "des", "donc", "du", "en", "est", "et", "euh", "je", "l", "la", "le", "les",
+    "ma", "mais", "mes", "mon", "on", "ou", "où", "par", "parce", "pour", "puis", "qu", "quand", "que", "qui", "sa", "sans", "se", "ses", "si",
+    "son", "sur", "ta", "tu", "un", "une", "vers",
+)
+
+fun enSuspens(mots: String) = mots.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).lastOrNull { it.isNotEmpty() } in EN_SUSPENS
 
 /** Un reconnaisseur qui croit entendre sans fin ne retient pas le micro. */
 private const val SILENCE_MAX = 12_000L
 private const val DUREE_MAX = 120_000L
 
 /** Le temps laissé au reconnaisseur pour rendre ses derniers mots. */
-private const val DERNIERS_MOTS = 1_500L
+private const val DERNIERS_MOTS = 800L
 private const val ESSAIS_OCCUPE = 3
 
 enum class Souci { RIEN, OCCUPE, LANGUE, PERMISSION, AUTRE }
@@ -185,9 +199,10 @@ class Ecoute(
         val silence = maintenant - dernierMot
         when {
             fin != null -> if (maintenant >= fin) conclure()
+            // Le reconnaisseur annonce la fin de la parole bien trop tard : ce sont les mots qui comptent.
+            mots.isNotBlank() && silence >= (if (enSuspens(mots)) SILENCE_INACHEVE else SILENCE_COMPRIS) && comprise(mots) -> conclure()
             silence >= SILENCE_MAX || maintenant - debut >= DUREE_MAX || (silence >= SILENCE && !enTrainDeParler) ||
-                (silence >= SILENCE_COMPRIS && !enTrainDeParler && mots.isNotBlank() && comprise(mots)) ->
-                if (partiel.isBlank()) conclure() else valider()
+                (mots.isNotBlank() && silence >= SILENCE_MOTS) -> if (partiel.isBlank()) conclure() else valider()
             aRelancer -> relancer()
         }
         if (active) dire()

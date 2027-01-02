@@ -1,7 +1,7 @@
 package fr.rc4st.assistant.modeles
 
-const val PAUSE_ANTICIPATION = 900L
-const val ANTICIPATIONS_MAX = 2
+const val PAUSE_ANTICIPATION = 500L
+const val ANTICIPATIONS_MAX = 4
 
 /** La même phrase, aux blancs, majuscules et ponctuation près. */
 fun memePhrase(a: String, b: String): Boolean {

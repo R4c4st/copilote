@@ -120,14 +120,14 @@ class ActesTest {
     }
 
     @Test
-    fun `anticiper après 900 ms de silence, deux fois au plus, sans rien garder de périmé`() {
+    fun `anticiper après une demi-seconde de silence, quatre fois au plus, sans rien garder de périmé`() {
         val parties = mutableListOf<String>()
         val coupees = mutableListOf<String>()
         val a = Anticipation<String>({ parties += it; it }, { coupees += it })
         a.entendre("note du", 0)
-        a.entendre("note du", 800)
+        a.entendre("note du", 400)
         assertTrue(parties.isEmpty())
-        a.entendre("note du", 900)
+        a.entendre("note du", 500)
         a.entendre("note du", 2_000)
         assertEquals(listOf("note du"), parties)
         a.entendre("note du pain", 2_100)
@@ -136,7 +136,11 @@ class ActesTest {
         assertEquals("note du pain", a.conclure("Note du pain."))
         a.entendre("et du lait", 4_000)
         a.entendre("et du lait", 6_000)
-        assertEquals(2, parties.size)
+        a.entendre("et du beurre", 6_100)
+        a.entendre("et du beurre", 6_600)
+        a.entendre("et du sel", 7_000)
+        a.entendre("et du sel", 9_000)
+        assertEquals(4, parties.size)
         val b = Anticipation<String>({ it }, { coupees += it })
         b.entendre("x", 0)
         b.entendre("x", 900)
