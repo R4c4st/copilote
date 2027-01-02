@@ -95,6 +95,10 @@ fun ReglagesConnecteurs(etat: EtatUi, gestes: Gestes) {
                             },
                             taille = 13,
                         )
+                        if (c.recherche) {
+                            Bouton("Essayer", Modifier.fillMaxWidth(), action = gestes::essayerRecherche)
+                            etat.essaiRecherche?.let { Text(it, style = style(15)) }
+                        }
                         if (c.widget) BoutonTexte("Retirer", marge = 0.dp) { gestes.retirerAppli(c.nom) }
                     }
                 }

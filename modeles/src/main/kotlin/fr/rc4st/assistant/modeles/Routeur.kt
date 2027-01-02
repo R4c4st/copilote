@@ -133,7 +133,8 @@ class Routeur(
         if (annulation.annulee) issue = Issue.ANNULEE
         val cout = reponse?.let { cout(tarif, it.jetonsEntree, it.jetonsCache, it.jetonsSortie, it.jetonsEcrits) + it.recherches * tarif.recherche }
             ?: if (issue in SANS_FRAIS) 0 else reservation.montant
-        budget.regulariser(reservation, cout)
+        // Coupée, sa dépense n'est pas connue : la réservation reste.
+        budget.regulariser(reservation, if (reponse?.partielle == true) reservation.montant else cout)
         circuit.noter(voie, succes(issue), at)
         tracer(Trace(Role.RAPIDE, voie, chrono() - debut, cout, issue, null))
         val texte = reponse?.texte.orEmpty()

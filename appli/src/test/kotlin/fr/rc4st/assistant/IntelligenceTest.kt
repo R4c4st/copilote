@@ -220,6 +220,17 @@ class IntelligenceTest {
     }
 
     @Test
+    fun `essayer la recherche dit la vraie raison de l'échec`() = runBlocking {
+        assertTrue("clé" in ia.essayerRecherche())
+        ia.enregistrer(cle)
+        horsReseau = true
+        assertTrue(ia.essayerRecherche().endsWith("Pas de réseau."))
+        horsReseau = false
+        code = 401
+        assertTrue(ia.essayerRecherche().endsWith("La clé est refusée."))
+    }
+
+    @Test
     fun `ouvre et montre-moi, et rien d'autre`() {
         for (p in listOf("ouvre", "Montre-moi.", "oui ouvre la page", "vas-y, montre-moi ça s'il te plaît")) {
             assertTrue(p, demandeAOuvrir(p))
@@ -343,6 +354,8 @@ class IntelligenceTest {
         assertFalse(protege(Ecran.Accueil, verrou = false, captures = false))
         assertTrue(protege(Ecran.Accueil, verrou = true, captures = false))
         assertFalse(protege(Ecran.Accueil, verrou = true, captures = true))
+        for (libre in listOf(Ecran.Connecteurs, Ecran.Carnet)) assertFalse(protege(libre, verrou = true, captures = false))
+        assertFalse(protege(Ecran.Cerveau, verrou = false, captures = true, saisieCle = false))
         for (secret in listOf(Ecran.Cerveau, Ecran.ReglagesMaison(true))) {
             assertTrue(protege(secret, verrou = false, captures = true))
         }

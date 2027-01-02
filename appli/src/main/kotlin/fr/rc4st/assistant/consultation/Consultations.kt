@@ -23,6 +23,8 @@ data class LigneConnecteur(
     val actif: Boolean,
     val derniere: Derniere? = null,
     val widget: Boolean = false,
+    /** La recherche sur internet : elle a son bouton « Essayer ». */
+    val recherche: Boolean = false,
 )
 
 private const val SORT_APPLI = "Ce que son widget affiche, envoyé à Claude quand Alma consultera cette appli."
@@ -85,13 +87,15 @@ class Consultations(
         runCatching { Derniere(it[0].toLong(), it[1] == "1", it[2]) }.getOrNull()
     }
 
-    private fun noter(nom: String, d: Derniere) {
+    fun noter(nom: String, d: Derniere) {
         preferences.edit().putString("derniere.$nom", "${d.quand}\n${if (d.reussie) 1 else 0}\n${d.message}").apply()
     }
 
     fun lignes(): List<LigneConnecteur> =
         fiches.filter { it.facon != Facon.APPLICATION }.map {
-            LigneConnecteur(it.nom, it.titre, it.sort, actif(it.nom, it.actif), derniere(it.nom))
+            LigneConnecteur(
+                it.nom, it.titre, it.sort, actif(it.nom, it.actif), derniere(it.nom), recherche = it.facon == Facon.RECHERCHE,
+            )
         } + ajoutees().map {
             LigneConnecteur(it.nom, it.titre, SORT_APPLI, actif(it.nom, true), derniere(it.nom), widget = true)
         }

@@ -10,6 +10,8 @@ import fr.rc4st.assistant.carnet.Notes
 import fr.rc4st.assistant.cle.Emballeur
 import fr.rc4st.assistant.cle.TrousseauAndroid
 import fr.rc4st.assistant.connecteurs.Connecteurs
+import fr.rc4st.assistant.connecteurs.Derniere
+import fr.rc4st.assistant.connecteurs.Facon
 import fr.rc4st.assistant.consultation.Consultations
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.modeles.Action
@@ -47,6 +49,7 @@ import fr.rc4st.assistant.modeles.Retour
 import fr.rc4st.assistant.modeles.Routeur
 import fr.rc4st.assistant.modeles.Suivi
 import fr.rc4st.assistant.modeles.claude.NOM
+import fr.rc4st.assistant.modeles.claude.ReponseHttp
 import fr.rc4st.assistant.modeles.claude.Transport
 import fr.rc4st.assistant.modeles.claude.TransportHttps
 import fr.rc4st.assistant.modeles.claude.configurationClaude
@@ -87,6 +90,9 @@ class Preparee(val requete: Requete, val choses: Map<String, Element>, val notes
 }
 
 private const val MESURES = 20
+private const val MARGE = 500L
+private const val DELAI_ESSAI = 20_000L
+private const val ESSAI = "Quelle est la dernière actualité publiée par l'Agence spatiale européenne ?"
 
 /**
  * Le branchement de l'intelligence : la clé chiffrée, le contexte permis, les dépenses.
@@ -133,9 +139,23 @@ class ConnecteurIntelligence(
 
     private var branche: Branche? = null
 
-    private val temoin = Transport { adresse, entetes, corps, delai, annulation ->
-        if (corps != null) dernierEnvoi = corps
-        transport.envoyer(adresse, entetes, corps, delai, annulation)
+    private val temoin = object : Transport {
+        override fun envoyer(
+            adresse: String, entetes: Map<String, String>, corps: String?, delaiMs: Long, annulation: Annulation,
+        ): ReponseHttp {
+            if (corps != null) dernierEnvoi = corps
+            return transport.envoyer(adresse, entetes, corps, delaiMs, annulation)
+        }
+
+        // Seule la recherche se lit à mesure, pour qu'un résultat partiel serve ; le reste comme avant.
+        override fun suivre(
+            adresse: String, entetes: Map<String, String>, corps: String, delaiMs: Long, annulation: Annulation,
+            surLigne: (String) -> Unit,
+        ): ReponseHttp? {
+            if ("\"web_search\"" !in corps) return null
+            dernierEnvoi = corps
+            return transport.suivre(adresse, entetes, corps, delaiMs, annulation, surLigne)
+        }
     }
 
     private fun cle(): Cle? = try {
@@ -154,21 +174,50 @@ class ConnecteurIntelligence(
             fournisseurs, configurationClaude(fuseau()), Masque(emptyList()), chrono = horloge, registre = registre,
         )
         val connecteurs = consultations?.registre { question, delai, annulation ->
-            when (val r = routeur.chercher(question, horloge(), delai, annulation)) {
+            // Elle s'arrête un peu avant qu'on cesse de l'attendre : sa raison et ce qu'elle a lu arrivent.
+            val limite = (delai - MARGE).coerceAtLeast(1)
+            when (val r = routeur.chercher(question, horloge(), limite, annulation)) {
                 is Proposition -> Retour(r.texte, pages = r.pages)
-                is Echec -> Retour(
-                    when {
-                        r.issue == Issue.RECHERCHE_FERMEE ->
-                            "La recherche sur internet n'est pas activée pour cette clé, dans la console Anthropic."
-                        r.motif == Motif.PLAFOND -> "Le plafond du mois ne permet plus de chercher."
-                        else -> "La recherche n'a rien donné."
-                    },
-                    erreur = true,
-                )
+                is Echec -> Retour(raison(r), erreur = true)
             }
         }
         Branche(fournisseurs, routeur, connecteurs)
     }.also { branche = it }
+
+    private fun raison(e: Echec): String = when {
+        e.motif == Motif.PLAFOND -> "Le plafond du mois ne permet plus de chercher."
+        e.issue == Issue.DELAI -> "Délai dépassé : la recherche a pris trop de temps."
+        e.issue == Issue.INJOIGNABLE -> "Pas de réseau."
+        e.issue == Issue.RECHERCHE_FERMEE ->
+            "La recherche sur internet n'est pas activée pour cette clé, dans la console Anthropic."
+        e.issue == Issue.CLE_INVALIDE -> "La clé est refusée."
+        e.issue == Issue.QUOTA -> "$NOM refuse pour l'instant : quota ou crédit."
+        e.issue == Issue.REFUS -> "$NOM a refusé cette question."
+        e.issue == Issue.REUSSIE -> "La recherche n'a rien trouvé."
+        e.issue == null -> "Plusieurs recherches ont échoué de suite : nouvel essai dans quelques minutes."
+        else -> "$NOM a répondu par une erreur, ou sa réponse était illisible."
+    }
+
+    /** Une question fixe, cherchée pour de vrai : le résultat, la durée, ou la raison de l'échec. */
+    suspend fun essayerRecherche(): String = withContext(Dispatchers.IO) {
+        if (!aUneCle) return@withContext "Il faut d'abord une clé, dans Réglages › Cerveau."
+        if (!accorde) return@withContext "Il faut d'abord ton accord, dans Réglages › Cerveau, « D'accord »."
+        val b = branche() ?: return@withContext "La clé ne se lit plus : ressaisis-la."
+        b.routeur.oublierPannes()
+        val debut = horloge()
+        val r = b.routeur.chercher(ESSAI, debut, DELAI_ESSAI, Annulation())
+        val duree = "${(horloge() - debut + 500) / 1_000} s"
+        val derniere = when (r) {
+            is Proposition -> Derniere(horloge(), true, "Réussie")
+            is Echec -> Derniere(horloge(), false, raison(r))
+        }
+        consultations?.let { c -> c.fiches.firstOrNull { it.facon == Facon.RECHERCHE }?.let { c.noter(it.nom, derniere) } }
+        when (r) {
+            is Proposition -> "Réussi en $duree.\n${r.texte}" +
+                r.pages.joinToString("") { "\nPage lue ou trouvée : ${it.site}" }
+            is Echec -> "Échec après $duree. ${derniere.message}"
+        }
+    }
 
     private val aUneCle get() = preferences.contains("cle")
     private val refusee get() = preferences.getBoolean("refusee", false)

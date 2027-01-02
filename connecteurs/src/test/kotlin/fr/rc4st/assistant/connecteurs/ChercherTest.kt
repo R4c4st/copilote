@@ -157,6 +157,56 @@ class ChercherTest {
         assertEquals("Je n'ai pas réussi à voir l'affiche.", dire(PHRASE).actes.single().texte)
     }
 
+    /** Le flux d'une recherche coupée après la page ouverte, avant que rien ne soit rédigé. */
+    @Test
+    fun `une recherche coupée en route sert ce qu'elle a lu`() {
+        val flux = object : Transport {
+            override fun envoyer(a: String, e: Map<String, String>, c: String?, d: Long, x: Annulation) = error("en flux")
+
+            override fun suivre(
+                adresse: String, entetes: Map<String, String>, corps: String, delaiMs: Long, annulation: Annulation,
+                surLigne: (String) -> Unit,
+            ): ReponseHttp {
+                surLigne("data: " + Json.ecrire(mapOf("type" to "message_start", "message" to mapOf("usage" to mapOf("input_tokens" to 10)))))
+                val page = mapOf(
+                    "type" to "web_fetch_tool_result", "tool_use_id" to "f",
+                    "content" to mapOf(
+                        "type" to "web_fetch_result", "url" to BONNE,
+                        "content" to mapOf("title" to "Programme", "source" to mapOf("type" to "text", "data" to "Le Phare, 14 h.")),
+                    ),
+                )
+                surLigne("data: " + Json.ecrire(mapOf("type" to "content_block_start", "index" to 0, "content_block" to page)))
+                throw java.net.SocketTimeoutException()
+            }
+        }
+        val coupe = Routeur(
+            fournisseursClaude(lireCle("sk-ant-" + "x".repeat(30))!!, flux), configurationClaude(paris),
+            Masque(emptyList()), chrono = { heure },
+        )
+        val r = coupe.chercher("Affiche du Lux", heure, 20_000, Annulation()) as Proposition
+        assertTrue("inachevée" in r.texte && "Le Phare, 14 h." in r.texte)
+        assertEquals(BONNE, r.pages.single().adresse)
+    }
+
+    @Test
+    fun `pages refusées, la recherche repart sans elles`() {
+        var refus = 0
+        val sansPages = Transport { _, _, envoi, _, _ ->
+            if ("web_fetch_20250910" in envoi!!) {
+                refus++
+                ReponseHttp(400, """{"error":{"message":"web_fetch is not enabled"}}""")
+            } else {
+                ReponseHttp(200, message("end_turn", listOf(mapOf("type" to "text", "text" to "Trouvé."))))
+            }
+        }
+        val r = Routeur(
+            fournisseursClaude(lireCle("sk-ant-" + "x".repeat(30))!!, sansPages), configurationClaude(paris),
+            Masque(emptyList()), chrono = { heure },
+        ).chercher("q", heure, 20_000, Annulation()) as Proposition
+        assertEquals("Trouvé.", r.texte)
+        assertEquals(1, refus)
+    }
+
     @Test
     fun `passé vingt secondes en tout, on n'attend plus`() {
         dureeRecherche = 21_000

@@ -44,6 +44,8 @@ data class Reponse(
     val recherches: Long = 0,
     /** Les pages que la recherche a lues ou trouvées. */
     val pages: List<Page> = emptyList(),
+    /** Coupée en route : ses jetons ne sont pas connus. */
+    val partielle: Boolean = false,
 )
 
 /** Ni message ni cause : rien d'un prestataire (clé, contenu) ne peut remonter par une erreur. */

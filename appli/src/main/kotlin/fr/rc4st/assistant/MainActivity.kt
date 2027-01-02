@@ -68,10 +68,11 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Vrai : pas de capture d'écran. Les saisies secrètes le sont toujours. */
-fun protege(ecran: Ecran, verrou: Boolean, captures: Boolean): Boolean {
-    val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire || ecran == Ecran.Cerveau
-    return secret || verrou && !captures
+/** Vrai : pas de capture d'écran. Les saisies secrètes le sont toujours ; Connecteurs et Carnet jamais. */
+fun protege(ecran: Ecran, verrou: Boolean, captures: Boolean, saisieCle: Boolean = true): Boolean {
+    val secret = ecran is Ecran.Phrase || ecran is Ecran.ReglagesMaison && ecran.formulaire ||
+        ecran == Ecran.Cerveau && saisieCle
+    return secret || verrou && !captures && ecran != Ecran.Connecteurs && ecran != Ecran.Carnet
 }
 
 /** Au-delà de ce temps hors de l'écran, on reverrouille. */
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity(), Gestes {
     private var demandeEnCours = false
 
     private val verrouActif get() = preferences.getBoolean("verrou", true)
-    private val captures get() = preferences.getBoolean("captures", false)
+    private val captures get() = preferences.getBoolean("captures", true)
     private val verrouPossible get() = getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     private val dictee = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -231,12 +232,12 @@ class MainActivity : ComponentActivity(), Gestes {
     }
 
     /**
-     * Pas de capture d'écran quand le verrou est actif, sauf si on les autorise. Les écrans où l'on saisit
+     * Les captures sont permises d'origine ; on peut les couper quand le verrou est actif. Les écrans où l'on saisit
      * une clé, un jeton ou une phrase secrète restent toujours protégés.
      */
     private fun securiser() {
         val ecran = modele.etat.ecran
-        if (protege(ecran, verrouActif && verrouPossible, captures)) {
+        if (protege(ecran, verrouActif && verrouPossible, captures, modele.etat.cerveau.cle == null)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -292,6 +293,8 @@ class MainActivity : ComponentActivity(), Gestes {
     override fun accepterNouveautes() = modele.accepterNouveautes()
 
     override fun montrerPage() = modele.montrerPage()
+
+    override fun essayerRecherche() = modele.essayerRecherche()
 
     override fun interrompre() = modele.interrompre()
 

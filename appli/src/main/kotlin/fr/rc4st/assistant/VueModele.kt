@@ -136,6 +136,8 @@ private val AVEC_ICONE = setOf("noter", "rendez_vous", "rappel", "modifier", "re
 private const val CLE_NESTOR = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64"
 private const val FICHIER_MAX = 2_000_000
 
+private const val EN_RECHERCHE = "Je cherche…"
+
 /** Après ce silence pendant une recherche, elle dit qu'elle regarde. */
 private const val PATIENCE = 1_500L
 private val JE_REGARDE = listOf("Je regarde.", "Je vais voir.", "Un instant, je cherche.", "Je vérifie.")
@@ -1369,6 +1371,16 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun ouvrirConnecteurs() {
         montrerConnecteurs()
         changer { it.copy(ecran = Ecran.Connecteurs, panneau = null, proposes = null, ajout = null, refusAjout = null) }
+    }
+
+    fun essayerRecherche() {
+        if (etat.essaiRecherche == EN_RECHERCHE) return
+        changer { it.copy(essaiRecherche = EN_RECHERCHE) }
+        viewModelScope.launch {
+            val resultat = ia.essayerRecherche()
+            montrerConnecteurs()
+            changer { it.copy(essaiRecherche = resultat) }
+        }
     }
 
     fun basculerConnecteur(nom: String) {

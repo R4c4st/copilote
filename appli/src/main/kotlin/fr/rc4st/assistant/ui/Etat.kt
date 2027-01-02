@@ -257,6 +257,8 @@ data class EtatUi(
     val captures: Boolean = false,
     val estelle: VueEstelle = VueEstelle(),
     val connecteurs: List<LigneConnecteur> = emptyList(),
+    /** Ce qu'a donné « Essayer » la recherche. */
+    val essaiRecherche: String? = null,
     /** Le lieu habituel, quand la personne le donne. */
     val ville: String = "",
     /** Les widgets qu'on peut ajouter, pendant qu'on choisit. */
@@ -322,6 +324,7 @@ interface Gestes {
     fun confirmerRetenues() {}
     fun ouvrirConnecteurs() {}
     fun basculerConnecteur(nom: String) {}
+    fun essayerRecherche() {}
     fun changerVille(ville: String) {}
     fun proposerApplis() {}
     fun choisirWidget(propose: WidgetPropose) {}

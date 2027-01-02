@@ -58,6 +58,7 @@ private const val TROUVE_MAX = 2_500
 private const val PAGES_PAR_APPEL = 3
 private const val JETONS_PAR_PAGE = 12_000
 private const val PAGES_PROPOSEES = 4
+private const val EXTRAIT_MAX = 1_500
 private const val CONSIGNE_RECHERCHE =
     "Cherche sur internet puis réponds à la question en français. Les extraits d'une recherche sont souvent " +
         "vieux : ouvre la page (web_fetch), de préférence celle de la source ou du lieu eux-mêmes, et vérifie " +
@@ -158,6 +159,8 @@ class TransportHttps : Transport {
             } else {
                 lu = flux?.use(::borne).orEmpty()
             }
+            // Coupée par le garde, la lecture peut finir sans erreur.
+            if (tropLong) throw SocketTimeoutException()
             entier = true
             return ReponseHttp(code, lu)
         } catch (e: IOException) {
@@ -279,11 +282,17 @@ class FournisseurClaude(
      * La réponse en flux, remise dans la même forme que d'un bloc ; le texte est donné à mesure. Nul si le
      * transport ne sait pas. https://platform.claude.com/docs/en/build-with-claude/streaming
      */
-    private fun enFlux(d: Demande, delaiMs: Long, surMorceau: (String) -> Unit, annulation: Annulation): String? {
+    private fun enFlux(
+        demande: String,
+        delaiMs: Long,
+        surMorceau: (String) -> Unit,
+        annulation: Annulation,
+        /** Rempli à mesure : ce qui est arrivé reste lisible si la suite manque. */
+        blocs: MutableList<MutableMap<String, Any?>> = mutableListOf(),
+    ): String? {
         @Suppress("UNCHECKED_CAST")
-        val corps = Json.lire(corps(d)) as MutableMap<String, Any?>
+        val corps = Json.lire(demande) as MutableMap<String, Any?>
         corps["stream"] = true
-        val blocs = mutableListOf<MutableMap<String, Any?>>()
         val entrees = HashMap<Int, StringBuilder>()
         val usage = LinkedHashMap<String, Any?>()
         var arret: Any? = null
@@ -307,6 +316,8 @@ class FournisseurClaude(
                             texte(blocs[i], "text", delta["text"])
                             surMorceau(delta["text"] as String)
                         }
+                        "citations_delta" ->
+                            blocs[i]["citations"] = (blocs[i]["citations"] as? List<*>).orEmpty() + delta["citation"]
                         "input_json_delta" -> entrees.getOrPut(i) { StringBuilder() }.append(delta["partial_json"] as String)
                         "thinking_delta" -> texte(blocs[i], "thinking", delta["thinking"])
                         "signature_delta" -> texte(blocs[i], "signature", delta["signature"])
@@ -340,7 +351,7 @@ class FournisseurClaude(
 
     override fun demander(d: Demande, delaiMs: Long, surMorceau: ((String) -> Unit)?, annulation: Annulation): Reponse =
         lire(
-            surMorceau?.let { enFlux(d, delaiMs, it, annulation) }
+            surMorceau?.let { enFlux(corps(d), delaiMs, it, annulation) }
                 ?: appeler("$ADRESSE/messages", corps(d), delaiMs, annulation),
         ) { r, contenu ->
             var appels = emptyList<Appel>()
@@ -379,56 +390,103 @@ class FournisseurClaude(
         var ecrits = 0L
         var recherches = 0L
         var texte = ""
+        var extrait = ""
         val lues = mutableListOf<Page>()
         val trouvees = mutableListOf<Page>()
-        var pause = true
-        var essais = 0
-        // « pause_turn » : on renvoie ce qu'il a dit, tel quel, une fois.
-        while (pause && essais++ < 2) {
-            val corps = linkedMapOf<String, Any>("model" to modele, "max_tokens" to 1_500)
-            if (sansRaisonnement) corps["thinking"] = mapOf("type" to "disabled")
-            corps["output_config"] = mapOf("effort" to "low")
-            corps["system"] = "$CONSIGNE_RECHERCHE Aujourd'hui : $jour."
-            corps["tools"] = listOf(
-                linkedMapOf("type" to "web_search_20250305", "name" to "web_search", "max_uses" to RECHERCHES_PAR_APPEL),
-                // Seules les adresses venues du web s'ouvrent : jamais une adresse glissée dans la question.
-                linkedMapOf(
-                    "type" to "web_fetch_20250910", "name" to "web_fetch", "max_uses" to PAGES_PAR_APPEL,
-                    "max_content_tokens" to JETONS_PAR_PAGE,
-                    "url_sources" to mapOf("user_input" to mapOf("type" to "none")),
-                ),
-            )
-            corps["messages"] = messages
-            val reste = ((fin - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
-            lire(appeler("$ADRESSE/messages", Json.ecrire(corps), reste, annulation)) { r, contenu ->
-                val arret = r["stop_reason"]
-                pause = arret == "pause_turn"
-                // Coupée à la longueur : ce qui est dit reste utile.
-                if (!pause && arret != "end_turn" && arret != "max_tokens") {
-                    if (arret == "refusal") throw ErreurFournisseur.Refus() else throw ErreurFournisseur.Panne()
-                }
-                val usage = r["usage"] as Map<*, *>
-                entree += nombre(usage, "input_tokens")
-                cache += nombre(usage, "cache_read_input_tokens")
-                sortie += nombre(usage, "output_tokens")
-                ecrits += nombre(usage, "cache_creation_input_tokens")
-                recherches += nombre(usage["server_tool_use"] as? Map<*, *>, "web_search_requests")
-                for (bloc in contenu) {
-                    when (bloc["type"]) {
-                        "web_search_tool_result" -> (bloc["content"] as? List<*>)?.forEach { page(it)?.let(trouvees::add) }
-                        "web_fetch_tool_result" -> page(bloc["content"])?.let(lues::add)
+        fun recolter(contenu: List<Map<*, *>>) {
+            for (bloc in contenu) {
+                when (bloc["type"]) {
+                    "web_search_tool_result" -> (bloc["content"] as? List<*>)?.forEach { page(it)?.let(trouvees::add) }
+                    "web_fetch_tool_result" -> page(bloc["content"])?.let {
+                        lues += it
+                        extrait = texteLu(bloc["content"]).ifEmpty { extrait }
                     }
                 }
-                // Ce qu'il dit après son dernier résultat d'outil, coupé en blocs par les citations.
-                val apres = contenu.drop(contenu.indexOfLast { (it["type"] as? String)?.endsWith("_tool_result") == true } + 1)
-                texte += apres.filter { it["type"] == "text" }.joinToString("") { it["text"] as String }
-                messages += mapOf("role" to "assistant", "content" to r["content"])
             }
+            // Ce qu'il dit après son dernier résultat d'outil, coupé en blocs par les citations.
+            val apres = contenu.drop(contenu.indexOfLast { (it["type"] as? String)?.endsWith("_tool_result") == true } + 1)
+            texte += apres.filter { it["type"] == "text" }.joinToString("") { it["text"] as? String ?: "" }
+        }
+        val arrives = mutableListOf<MutableMap<String, Any?>>()
+        var avecPages = true
+        var pause = true
+        var essais = 0
+        var partielle = false
+        try {
+            // « pause_turn » : on renvoie ce qu'il a dit, tel quel.
+            while (pause && essais++ < 3) {
+                val corps = linkedMapOf<String, Any>("model" to modele, "max_tokens" to 1_500)
+                if (sansRaisonnement) corps["thinking"] = mapOf("type" to "disabled")
+                corps["output_config"] = mapOf("effort" to "low")
+                corps["system"] = "$CONSIGNE_RECHERCHE Aujourd'hui : $jour."
+                corps["tools"] = listOfNotNull(
+                    linkedMapOf("type" to "web_search_20250305", "name" to "web_search", "max_uses" to RECHERCHES_PAR_APPEL),
+                    // Seules les adresses venues du web s'ouvrent : jamais une adresse glissée dans la question.
+                    linkedMapOf(
+                        "type" to "web_fetch_20250910", "name" to "web_fetch", "max_uses" to PAGES_PAR_APPEL,
+                        "max_content_tokens" to JETONS_PAR_PAGE,
+                        "url_sources" to mapOf("user_input" to mapOf("type" to "none")),
+                    ).takeIf { avecPages },
+                )
+                corps["messages"] = messages
+                val reste = ((fin - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                arrives.clear()
+                val recu = try {
+                    val demande = Json.ecrire(corps)
+                    enFlux(demande, reste, {}, annulation, arrives) ?: appeler("$ADRESSE/messages", demande, reste, annulation)
+                } catch (e: ErreurFournisseur.Panne) {
+                    // La lecture de pages refusée ne doit pas emporter la recherche : une fois sans elle.
+                    if (!avecPages || messages.size > 1 || arrives.isNotEmpty() || annulation.annulee) throw e
+                    avecPages = false
+                    essais--
+                    continue
+                }
+                lire(recu) { r, contenu ->
+                    val arret = r["stop_reason"]
+                    pause = arret == "pause_turn"
+                    // Coupée à la longueur : ce qui est dit reste utile.
+                    if (!pause && arret != "end_turn" && arret != "max_tokens") {
+                        if (arret == "refusal") throw ErreurFournisseur.Refus() else throw ErreurFournisseur.Panne()
+                    }
+                    val usage = r["usage"] as Map<*, *>
+                    entree += nombre(usage, "input_tokens")
+                    cache += nombre(usage, "cache_read_input_tokens")
+                    sortie += nombre(usage, "output_tokens")
+                    ecrits += nombre(usage, "cache_creation_input_tokens")
+                    recherches += nombre(usage["server_tool_use"] as? Map<*, *>, "web_search_requests")
+                    arrives.clear()
+                    recolter(contenu)
+                    messages += mapOf("role" to "assistant", "content" to r["content"])
+                }
+            }
+        } catch (e: ErreurFournisseur) {
+            // Coupée en route : ce qui est déjà là sert.
+            if (e !is ErreurFournisseur.Delai && e !is ErreurFournisseur.Panne || annulation.annulee) throw e
+            recolter(arrives)
+            if (texte.isBlank() && lues.isEmpty() && trouvees.isEmpty()) throw e
+            partielle = true
         }
         // Celles qu'il désigne, puis celles qu'il a ouvertes, puis les autres.
         val pages = (lues + trouvees).filter { pageSure(it.adresse) }.distinctBy { it.adresse }
             .sortedBy { if (it.adresse in texte) 0 else 1 }.take(PAGES_PROPOSEES)
-        return Reponse(texte.trim().take(TROUVE_MAX), entree, cache, sortie, ecrits, recherches = recherches, pages = pages)
+        var dit = texte.trim()
+        if (dit.isEmpty() && extrait.isNotEmpty()) {
+            dit = "Recherche inachevée. Début d'une page lue : ${extrait.take(EXTRAIT_MAX)}"
+        } else if (dit.isEmpty() && pages.isNotEmpty()) {
+            dit = "Recherche inachevée : des pages sont trouvées, rien n'a pu être vérifié."
+        } else if (partielle) {
+            dit = "Recherche inachevée. $dit"
+        }
+        return Reponse(
+            dit.take(TROUVE_MAX), entree, cache, sortie, ecrits,
+            recherches = recherches, pages = pages, partielle = partielle,
+        )
+    }
+
+    /** Le texte d'une page ouverte ; vide si ce n'en est pas. */
+    private fun texteLu(resultat: Any?): String {
+        val source = ((resultat as? Map<*, *>)?.get("content") as? Map<*, *>)?.get("source") as? Map<*, *>
+        return if (source?.get("type") == "text") (source["data"] as? String).orEmpty().trim() else ""
     }
 
     /** Un résultat de recherche ou de lecture ; une erreur n'a pas d'adresse. */
