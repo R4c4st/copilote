@@ -21,43 +21,78 @@ data class Acte(
 
 val TYPES = listOf(
     "noter", "rendez_vous", "rappel", "modifier", "fait", "reporter", "oublier",
-    "minuteur", "reveil", "maison", "demander", "repondre",
+    "minuteur", "reveil", "maison", "demander", "repondre", "retenir", "corriger", "effacer_note",
 )
 
 /** Le format des actes, le même pour tous les fournisseurs. */
 val SCHEMA_ACTES: String = run {
     val texte = mapOf("type" to "string")
+    val vrai = mapOf("type" to "boolean")
     Json.ecrire(
         mapOf(
             "type" to "object",
+            // L'ordre compte : la réponse se dit pendant qu'elle arrive, une fois le reste connu.
             "properties" to mapOf(
+                "complete" to vrai,
+                "doute" to vrai,
                 "actes" to mapOf(
                     "type" to "array",
                     "items" to mapOf(
                         "type" to "object",
                         "properties" to mapOf(
                             "type" to mapOf("type" to "string", "enum" to TYPES),
+                            "icone" to texte,
                             "titre" to texte,
                             "date" to texte,
                             "heure" to texte,
                             "id" to texte,
                             "texte" to texte,
                             "secondes" to mapOf("type" to "integer"),
-                            "icone" to texte,
                         ),
                         "required" to listOf("type"),
                         "additionalProperties" to false,
                     ),
                 ),
-                "doute" to mapOf("type" to "boolean"),
             ),
-            "required" to listOf("actes", "doute"),
+            "required" to listOf("complete", "doute", "actes"),
             "additionalProperties" to false,
         ),
     )
 }
 
-internal class Lu(val actes: List<Acte>, val doute: Boolean)
+/** [complete] faux : la phrase semble coupée. */
+internal class Lu(val actes: List<Acte>, val doute: Boolean, val complete: Boolean = true)
+
+private val DEBUT = Regex(
+    """^\s*\{\s*"complete"\s*:\s*true\s*,\s*"doute"\s*:\s*false\s*,\s*"actes"\s*:\s*\[\s*\{\s*"type"\s*:\s*"repondre"\s*,""" +
+        """\s*(?:"icone"\s*:\s*"([^"\\]{0,40})"\s*,\s*)?"texte"\s*:\s*"""",
+)
+private val FIN_DE_PHRASE = Regex("[.!?…](?=\\s)")
+
+/**
+ * La première phrase d'une réponse encore en train d'arriver, et son icône. Seulement quand la réponse est
+ * le premier acte d'une phrase entière et sûre : rien de ce qui suit ne peut alors la démentir. Nul sinon.
+ */
+fun premierePhrase(recu: String): Pair<String, String>? {
+    val debut = DEBUT.find(recu) ?: return null
+    val s = StringBuilder()
+    var i = debut.range.last + 1
+    var finie = false
+    while (i < recu.length && !finie) {
+        val c = recu[i++]
+        when {
+            c == '"' -> finie = true
+            c != '\\' -> s.append(c)
+            // Un échappement pas encore entier, ou rare : on attend la réponse complète.
+            i < recu.length && recu[i] in "\"\\/" -> s.append(recu[i++])
+            i < recu.length && recu[i] in "nt" -> s.append(' ').also { i++ }
+            else -> break
+        }
+    }
+    val fin = FIN_DE_PHRASE.find(s)?.let { it.range.last + 1 } ?: if (finie) s.length else return null
+    val phrase = s.substring(0, fin).trim()
+    return if (phrase.isEmpty()) null else phrase to debut.groupValues[1]
+}
 
 /** Nul si la réponse n'a pas la forme attendue. */
 internal fun lire(texte: String): Lu? = try {
@@ -72,7 +107,7 @@ internal fun lire(texte: String): Lu? = try {
             (m["icone"] as? String).orEmpty().trim().take(40),
         )
     }
-    Lu(actes, racine["doute"] == true)
+    Lu(actes, racine["doute"] == true, racine["complete"] != false)
 } catch (e: Exception) {
     null
 }
@@ -94,6 +129,11 @@ sealed interface Action {
     data class Maison(val phrase: String) : Action
     data class Demander(val question: String) : Action
     data class Repondre(val texte: String) : Action
+
+    // Son carnet : ce qu'elle note pour plus tard.
+    data class Retenir(val texte: String) : Action
+    data class Corriger(val id: String, val texte: String) : Action
+    data class EffacerNote(val id: String) : Action
 }
 
 /**
@@ -102,7 +142,8 @@ sealed interface Action {
  */
 fun permisApresLecture(a: Action) = a is Action.Repondre || a is Action.Demander || a is Action.Creer
 
-const val ACTES_MAX = 6
+const val ACTES_MAX = 8
+const val NOTE_MAX = 300
 private const val TITRE_MAX = 120
 private const val DIT_MAX = 300
 private const val HEURE_SUPPOSEE = 9
@@ -117,9 +158,23 @@ private fun heure(s: String): LocalTime? =
         runCatching { LocalTime.of(h.toInt(), m.toInt()) }.getOrNull()
     }
 
-/** Garde les actes sûrs. [choses] : les identifiants envoyés au modèle, et eux seuls. */
-fun valider(actes: List<Acte>, choses: Map<String, Element>, maintenant: Long, zone: ZoneId): List<Action> =
-    actes.take(ACTES_MAX).mapNotNull { valider(it, choses, maintenant, zone) }
+/** Garde les actes sûrs. [choses] et [notes] : les identifiants envoyés au modèle, et eux seuls. */
+fun valider(
+    actes: List<Acte>,
+    choses: Map<String, Element>,
+    maintenant: Long,
+    zone: ZoneId,
+    notes: Map<String, String> = emptyMap(),
+): List<Action> = actes.take(ACTES_MAX).mapNotNull {
+    when (it.type) {
+        "retenir" -> propre(it.texte, NOTE_MAX).takeIf(String::isNotEmpty)?.let(Action::Retenir)
+        "corriger" -> notes[it.id]?.let { id ->
+            propre(it.texte, NOTE_MAX).takeIf(String::isNotEmpty)?.let { t -> Action.Corriger(id, t) }
+        }
+        "effacer_note" -> notes[it.id]?.let(Action::EffacerNote)
+        else -> valider(it, choses, maintenant, zone)
+    }
+}
 
 private fun valider(a: Acte, choses: Map<String, Element>, maintenant: Long, zone: ZoneId): Action? {
     val ici = Instant.ofEpochMilli(maintenant).atZone(zone)

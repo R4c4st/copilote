@@ -24,6 +24,8 @@ data class Demande(
     val tours: List<AllerRetour> = emptyList(),
     /** Plus de consultation : il doit répondre maintenant. */
     val sansAppel: Boolean = false,
+    /** Son carnet, envoyé en entier à la suite de la consigne. */
+    val memoire: String = "",
 )
 
 data class Echange(val dit: String, val reponse: String)

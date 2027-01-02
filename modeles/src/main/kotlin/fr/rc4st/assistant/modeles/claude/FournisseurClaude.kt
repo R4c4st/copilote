@@ -69,6 +69,20 @@ fun interface Transport {
     /** [corps] nul : une lecture. */
     @Throws(IOException::class)
     fun envoyer(adresse: String, entetes: Map<String, String>, corps: String?, delaiMs: Long, annulation: Annulation): ReponseHttp
+
+    /**
+     * La même chose, la réponse arrivant ligne à ligne ; le corps rendu est vide quand le code est 200.
+     * Nul : ce transport ne sait pas le faire.
+     */
+    @Throws(IOException::class)
+    fun suivre(
+        adresse: String,
+        entetes: Map<String, String>,
+        corps: String,
+        delaiMs: Long,
+        annulation: Annulation,
+        surLigne: (String) -> Unit,
+    ): ReponseHttp? = null
 }
 
 /** HTTPS, certificats vérifiés par le système, aucune redirection, réponse bornée, connexion réutilisée. */
@@ -79,6 +93,24 @@ class TransportHttps : Transport {
         corps: String?,
         delaiMs: Long,
         annulation: Annulation,
+    ): ReponseHttp = demander(adresse, entetes, corps, delaiMs, annulation, null)
+
+    override fun suivre(
+        adresse: String,
+        entetes: Map<String, String>,
+        corps: String,
+        delaiMs: Long,
+        annulation: Annulation,
+        surLigne: (String) -> Unit,
+    ): ReponseHttp = demander(adresse, entetes, corps, delaiMs, annulation, surLigne)
+
+    private fun demander(
+        adresse: String,
+        entetes: Map<String, String>,
+        corps: String?,
+        delaiMs: Long,
+        annulation: Annulation,
+        surLigne: ((String) -> Unit)?,
     ): ReponseHttp {
         require(adresse.startsWith("$ADRESSE/"))
         val c = URL(adresse).openConnection() as HttpURLConnection
@@ -105,7 +137,20 @@ class TransportHttps : Transport {
             }
             val code = c.responseCode
             val flux = if (code < 400) c.inputStream else c.errorStream
-            val lu = flux?.use(::borne).orEmpty()
+            var lu = ""
+            if (code == 200 && surLigne != null) {
+                var total = 0
+                flux.bufferedReader().use { r ->
+                    while (true) {
+                        val ligne = r.readLine() ?: break
+                        total += ligne.length
+                        if (total > REPONSE_MAX) throw IOException("trop long")
+                        surLigne(ligne)
+                    }
+                }
+            } else {
+                lu = flux?.use(::borne).orEmpty()
+            }
             entier = true
             return ReponseHttp(code, lu)
         } catch (e: IOException) {
@@ -176,16 +221,20 @@ class FournisseurClaude(
             if (d.sansAppel) corps["tool_choice"] = mapOf("type" to "none")
         }
         // La consigne ne change pas d'une demande à l'autre : elle reste en cache une heure, les outils avec.
-        corps["system"] = listOf(
-            mapOf("type" to "text", "text" to d.systeme, "cache_control" to mapOf("type" to "ephemeral", "ttl" to "1h")),
-        )
+        // Le carnet suit dans son propre bloc : quand il change, la consigne reste en cache.
+        corps["system"] = listOf(d.systeme, d.memoire).filter { it.isNotEmpty() }.map {
+            mapOf("type" to "text", "text" to it, "cache_control" to mapOf("type" to "ephemeral", "ttl" to "1h"))
+        }
         corps["messages"] = messages
         return Json.ecrire(corps)
     }
 
-    private fun appeler(adresse: String, corps: String?, delaiMs: Long, annulation: Annulation): String {
+    private fun appeler(adresse: String, corps: String?, delaiMs: Long, annulation: Annulation): String =
+        verifier { transport.envoyer(adresse, entetes(), corps, delaiMs, annulation) }
+
+    private fun verifier(envoi: () -> ReponseHttp): String {
         val r = try {
-            transport.envoyer(adresse, entetes(), corps, delaiMs, annulation)
+            envoi()
         } catch (e: SocketTimeoutException) {
             throw ErreurFournisseur.Delai()
         } catch (e: UnknownHostException) {
@@ -219,8 +268,74 @@ class FournisseurClaude(
 
     private fun nombre(m: Map<*, *>?, cle: String) = (m?.get(cle) as? Double)?.toLong() ?: 0L
 
+    /**
+     * La réponse en flux, remise dans la même forme que d'un bloc ; le texte est donné à mesure. Nul si le
+     * transport ne sait pas. https://platform.claude.com/docs/en/build-with-claude/streaming
+     */
+    private fun enFlux(d: Demande, delaiMs: Long, surMorceau: (String) -> Unit, annulation: Annulation): String? {
+        @Suppress("UNCHECKED_CAST")
+        val corps = Json.lire(corps(d)) as MutableMap<String, Any?>
+        corps["stream"] = true
+        val blocs = mutableListOf<MutableMap<String, Any?>>()
+        val entrees = HashMap<Int, StringBuilder>()
+        val usage = LinkedHashMap<String, Any?>()
+        var arret: Any? = null
+        var fini = false
+        var supporte = true
+        fun texte(b: MutableMap<String, Any?>, cle: String, suite: Any?) {
+            b[cle] = (b[cle] as? String).orEmpty() + (suite as? String).orEmpty()
+        }
+        fun lireLigne(ligne: String) {
+            if (!ligne.startsWith("data:")) return
+            val e = Json.lire(ligne.removePrefix("data:").trim()) as Map<*, *>
+            val i = (e["index"] as? Double)?.toInt() ?: 0
+            @Suppress("UNCHECKED_CAST")
+            when (e["type"]) {
+                "message_start" -> usage.putAll((e["message"] as Map<*, *>)["usage"] as Map<String, Any?>)
+                "content_block_start" -> blocs.add(LinkedHashMap(e["content_block"] as Map<String, Any?>))
+                "content_block_delta" -> {
+                    val delta = e["delta"] as Map<*, *>
+                    when (delta["type"]) {
+                        "text_delta" -> {
+                            texte(blocs[i], "text", delta["text"])
+                            surMorceau(delta["text"] as String)
+                        }
+                        "input_json_delta" -> entrees.getOrPut(i) { StringBuilder() }.append(delta["partial_json"] as String)
+                        "thinking_delta" -> texte(blocs[i], "thinking", delta["thinking"])
+                        "signature_delta" -> texte(blocs[i], "signature", delta["signature"])
+                    }
+                }
+                "content_block_stop" -> entrees[i]?.takeIf { it.isNotEmpty() }?.let { blocs[i]["input"] = Json.lire(it.toString()) }
+                "message_delta" -> {
+                    arret = (e["delta"] as Map<*, *>)["stop_reason"]
+                    (e["usage"] as? Map<String, Any?>)?.let(usage::putAll)
+                }
+                "message_stop" -> fini = true
+                "error" -> throw ErreurFournisseur.Panne()
+            }
+        }
+        var erreur: Exception? = null
+        verifier {
+            transport.suivre("$ADRESSE/messages", entetes(), Json.ecrire(corps), delaiMs, annulation) {
+                // Une exception de lecture ne doit pas se déguiser en panne du réseau.
+                if (erreur == null) try {
+                    lireLigne(it)
+                } catch (e: Exception) {
+                    erreur = e
+                }
+            } ?: ReponseHttp(200, "").also { supporte = false }
+        }
+        if (!supporte) return null
+        erreur?.let { throw it as? ErreurFournisseur ?: it }
+        if (!fini) throw ErreurFournisseur.Panne()
+        return Json.ecrire(mapOf("stop_reason" to arret, "content" to blocs, "usage" to usage))
+    }
+
     override fun demander(d: Demande, delaiMs: Long, surMorceau: ((String) -> Unit)?, annulation: Annulation): Reponse =
-        lire(appeler("$ADRESSE/messages", corps(d), delaiMs, annulation)) { r, contenu ->
+        lire(
+            surMorceau?.let { enFlux(d, delaiMs, it, annulation) }
+                ?: appeler("$ADRESSE/messages", corps(d), delaiMs, annulation),
+        ) { r, contenu ->
             var appels = emptyList<Appel>()
             when (r["stop_reason"]) {
                 "end_turn" -> {}

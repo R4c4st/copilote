@@ -9,7 +9,7 @@ internal fun cout(t: Tarif, entree: Long, cache: Long, sortie: Long, ecrits: Lon
 
 /** Majorant : un jeton couvre au moins un octet, plus l'habillage du message. */
 internal fun coutMaximal(t: Tarif, d: Demande): Long {
-    val tout = d.systeme + d.texte + d.schema + d.echanges.joinToString("") { it.dit + it.reponse } +
+    val tout = d.systeme + d.memoire + d.texte + d.schema + d.echanges.joinToString("") { it.dit + it.reponse } +
         d.outils.joinToString("") { it.nom + it.description + it.schema } +
         d.tours.joinToString("") { t -> Json.ecrire(t.suite) + t.retours.joinToString("") { it.second.texte } }
     // L'habillage des outils, ajouté par le fournisseur, compte aussi.

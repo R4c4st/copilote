@@ -65,8 +65,12 @@ fun contexte(
     return Contexte(Json.ecrire(donnees), reperes)
 }
 
-/** Les échanges des dix dernières minutes, gardés en mémoire seulement. */
-class Memoire(private val duree: Long = 10 * 60_000L, private val max: Int = 8) {
+/** Les échanges du jour (au moins ceux des dix dernières minutes), gardés en mémoire seulement. */
+class Memoire(
+    private val duree: Long = 10 * 60_000L,
+    private val max: Int = 12,
+    private val debutDuJour: (Long) -> Long = { it },
+) {
     private val tours = ArrayDeque<Pair<Long, Echange>>()
 
     @Synchronized
@@ -77,7 +81,8 @@ class Memoire(private val duree: Long = 10 * 60_000L, private val max: Int = 8) 
 
     @Synchronized
     fun recents(at: Long): List<Echange> {
-        tours.removeAll { at - it.first > duree }
+        val depuis = minOf(debutDuJour(at), at - duree)
+        tours.removeAll { it.first < depuis }
         return tours.map { it.second }
     }
 

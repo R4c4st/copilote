@@ -15,6 +15,8 @@ data class Requete(
     val phrase: String,
     /** Ce qu'il peut consulter avant de répondre. */
     val outils: List<Outil> = emptyList(),
+    /** Son carnet, déjà mis en forme ; vide s'il n'y a rien. */
+    val carnet: String = "",
 )
 
 /** Pourquoi il n'y a pas de réponse. */
@@ -22,7 +24,12 @@ enum class Panne { HORS_RESEAU, DELAI, PLAFOND, CLE_REFUSEE, QUOTA, REFUS, INDIS
 
 sealed interface Comprehension {
     /** [lectureLibre] : un texte que n'importe qui a pu écrire a été lu avant de proposer ces actes. */
-    data class Actes(val actes: List<Acte>, val lectureLibre: Boolean = false) : Comprehension
+    data class Actes(
+        val actes: List<Acte>,
+        val lectureLibre: Boolean = false,
+        /** Faux : la phrase semblait coupée. */
+        val complete: Boolean = true,
+    ) : Comprehension
     data class Rate(val panne: Panne) : Comprehension
 }
 
@@ -33,6 +40,9 @@ open class Suivi {
 
     /** Avant une consultation payante : attend que la phrase soit finale. Faux : elle ne le sera jamais. */
     open fun attendreLaFin(): Boolean = true
+
+    /** La première phrase de la réponse, dès qu'elle est entière et que rien ne peut plus la démentir. */
+    open fun dit(phrase: String, icone: String) {}
 }
 
 interface Intelligence {
@@ -78,8 +88,20 @@ class IntelligenceRoutee(
             schema = SCHEMA_ACTES,
             delaiMs = DELAI_TOTAL,
             outils = if (consultation == null) emptyList() else requete.outils,
+            memoire = requete.carnet,
         )
-        var rapide = routeur.demander(Role.RAPIDE, demande, debut, annulation = annulation)
+        var dite = false
+        fun rapide(d: Demande, at: Long): Resultat {
+            val recu = StringBuilder()
+            return routeur.demander(Role.RAPIDE, d, at, { morceau ->
+                recu.append(morceau)
+                if (!dite) premierePhrase(recu.toString())?.let { (phrase, icone) ->
+                    dite = true
+                    suivi.dit(phrase, icone)
+                }
+            }, annulation)
+        }
+        var rapide = rapide(demande, debut)
         var libre = false
         var consulte = false
         while (rapide is Proposition && rapide.appels.isNotEmpty() && demande.outils.isNotEmpty() && !demande.sansAppel) {
@@ -105,7 +127,7 @@ class IntelligenceRoutee(
                 delaiMs = reste.coerceAtLeast(1),
             )
             rapide = if (reste <= 0) Echec(Motif.INDISPONIBLE, Issue.DELAI)
-            else routeur.demander(Role.RAPIDE, demande, horloge(), annulation = annulation)
+            else rapide(demande, horloge())
         }
         if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
         val lu = when (rapide) {
@@ -116,7 +138,7 @@ class IntelligenceRoutee(
         if (lu == null && consulte) return Comprehension.Actes(listOf(Acte("repondre", texte = PAS_REUSSI)), libre)
         if (lu == null) return Comprehension.Rate(Panne.ILLISIBLE)
         val reste = DELAI_TOTAL - (horloge() - debut)
-        if (consulte || !lu.doute || reste < RESTE_UTILE) return Comprehension.Actes(lu.actes, libre)
+        if (consulte || dite || !lu.doute || reste < RESTE_UTILE) return Comprehension.Actes(lu.actes, libre, lu.complete)
         val profond = routeur.demander(
             Role.PROFOND,
             demande.copy(maxJetonsSortie = SORTIE_PROFONDE, delaiMs = reste, sansAppel = true),
@@ -125,7 +147,7 @@ class IntelligenceRoutee(
         if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
         val mieux = (profond as? Proposition)?.takeIf { it.etat == Etat.COMPLETE && it.appels.isEmpty() }?.let { lire(it.texte) }
         // Le second avis manque : le premier vaut mieux que rien.
-        return Comprehension.Actes((mieux ?: lu).actes)
+        return Comprehension.Actes((mieux ?: lu).actes, complete = (mieux ?: lu).complete)
     }
 
     /** Les lectures partent ensemble. Passé le délai, elle fait avec ce qu'elle a. */
