@@ -45,3 +45,37 @@ class WebHttps : Web {
         }
     }
 }
+
+private const val MEMOIRE = "https://pvafdjygxnvjwohjjhal.supabase.co/functions/v1/copilote-memoire"
+private const val PAGE_MAX = 5_000_000
+
+/** La mémoire de Nestor : hôte fixe, [clePublique] déjà publique dans sa page. */
+fun posterMemoire(corps: String, clePublique: String): String {
+    val c = URL(MEMOIRE).openConnection() as HttpURLConnection
+    try {
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 20_000
+        c.readTimeout = 20_000
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.setRequestProperty("content-type", "application/json")
+        c.setRequestProperty("apikey", clePublique)
+        c.setRequestProperty("Authorization", "Bearer $clePublique")
+        c.outputStream.use { it.write(corps.toByteArray()) }
+        // Le serveur explique ses refus dans le corps, quel que soit le code.
+        val flux = if (c.responseCode < 400) c.inputStream else c.errorStream ?: throw IOException("sans réponse")
+        val sortie = ByteArrayOutputStream()
+        flux.use {
+            val tampon = ByteArray(8_192)
+            while (true) {
+                val n = it.read(tampon)
+                if (n < 0) break
+                sortie.write(tampon, 0, n)
+                if (sortie.size() > PAGE_MAX) throw IOException("trop long")
+            }
+        }
+        return sortie.toString("UTF-8")
+    } finally {
+        c.disconnect()
+    }
+}

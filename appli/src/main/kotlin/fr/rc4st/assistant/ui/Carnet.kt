@@ -11,11 +11,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import fr.rc4st.assistant.carnet.DE_NESTOR
 import fr.rc4st.assistant.carnet.Note
 
 @Composable
 fun EcranCarnet(etat: EtatUi, gestes: Gestes) {
     Page("Réglages", "Ce qu'Alma retient", gestes) {
+        Bouton("Faire venir la mémoire de Nestor", Modifier.fillMaxWidth(), action = gestes::ouvrirImport)
+        if (etat.notes.any { it.origine == DE_NESTOR }) {
+            BoutonTexte("Retirer ce qui vient de Nestor", marge = 0.dp, action = gestes::retirerNestor)
+        }
         if (etat.notes.isEmpty()) Discret("Elle n'a encore rien noté.")
         etat.notes.asReversed().forEach { UneNote(it, gestes) }
         if (etat.notes.isNotEmpty()) {

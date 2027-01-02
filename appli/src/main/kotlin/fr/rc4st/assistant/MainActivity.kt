@@ -14,6 +14,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import fr.rc4st.assistant.consultation.WidgetPropose
+import fr.rc4st.assistant.ui.Proposee
+import fr.rc4st.assistant.ui.VueImport
 import android.database.ContentObserver
 import android.graphics.Color
 import android.media.AudioManager
@@ -352,6 +354,32 @@ class MainActivity : ComponentActivity(), Gestes {
 
     override fun effacerCarnet() = modele.effacerCarnet()
 
+    override fun ouvrirImport() = modele.ouvrirImport()
+
+    override fun lireMemoireNestor(phrase: CharArray) = modele.lireMemoireNestor(phrase)
+
+    private val sauvegardeNestor = registerForActivityResult(ActivityResultContracts.OpenDocument()) { adresse ->
+        if (adresse != null) modele.sauvegardeNestor(adresse)
+    }
+
+    private val texteChoisi = registerForActivityResult(ActivityResultContracts.OpenDocument()) { adresse ->
+        if (adresse != null) modele.fichierTexte(adresse)
+    }
+
+    override fun choisirSauvegardeNestor() = sauvegardeNestor.launch(arrayOf("application/json", "application/octet-stream"))
+
+    override fun choisirTexte() = texteChoisi.launch(arrayOf("text/plain"))
+
+    override fun ajouterTexte(texte: String) = modele.ajouterTexte(texte)
+
+    override fun condenser() = modele.condenser()
+
+    override fun retoucher(rang: Int, proposee: Proposee?) = modele.retoucher(rang, proposee)
+
+    override fun garderImport() = modele.garderImport()
+
+    override fun retirerNestor() = modele.retirerNestor()
+
     override fun enregistrerCle(saisie: String) = modele.enregistrerCle(saisie)
 
     override fun essayerCle() = modele.essayerCle()
@@ -475,6 +503,7 @@ class MainActivity : ComponentActivity(), Gestes {
             ecran == Ecran.Cerveau -> it.copy(ecran = Ecran.Reglages, essaiCle = null)
             ecran == Ecran.CePart -> it.copy(ecran = Ecran.Cerveau)
             ecran == Ecran.Connecteurs || ecran == Ecran.Carnet -> it.copy(ecran = Ecran.Reglages)
+            ecran == Ecran.Import -> it.copy(ecran = Ecran.Carnet, import = VueImport())
             ecran !== ecran.origine() -> it.copy(ecran = ecran.origine())
             ecran == Ecran.Reglages || ecran == Ecran.Maison -> it.copy(ecran = Ecran.LesFlux)
             else -> it.copy(ecran = Ecran.Accueil)

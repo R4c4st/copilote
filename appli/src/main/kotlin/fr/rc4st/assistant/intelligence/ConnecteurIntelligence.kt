@@ -13,6 +13,13 @@ import fr.rc4st.assistant.connecteurs.Connecteurs
 import fr.rc4st.assistant.consultation.Consultations
 import fr.rc4st.assistant.executeurs.RendezVous
 import fr.rc4st.assistant.modeles.Action
+import fr.rc4st.assistant.modeles.DELAI_IMPORT
+import fr.rc4st.assistant.modeles.Demande
+import fr.rc4st.assistant.modeles.Etat
+import fr.rc4st.assistant.modeles.NoteProposee
+import fr.rc4st.assistant.modeles.Role
+import fr.rc4st.assistant.modeles.coutImport
+import fr.rc4st.assistant.modeles.lireImport
 import fr.rc4st.assistant.modeles.Annulation
 import fr.rc4st.assistant.modeles.CONSIGNE
 import fr.rc4st.assistant.modeles.Cle
@@ -365,6 +372,31 @@ class ConnecteurIntelligence(
         } catch (e: ErreurFournisseur) {
             "Pas de réponse. Réessaie."
         }
+    }
+
+    // L'import d'une ancienne mémoire.
+
+    fun coutImport(demandes: List<Demande>): Long = coutImport(configurationClaude(fuseau()), demandes)
+
+    /** Les notes proposées, ou le message qui dit pourquoi il n'y en a pas. Rien n'entre au carnet ici. */
+    suspend fun condenser(demandes: List<Demande>): Pair<List<NoteProposee>, String?> = withContext(Dispatchers.IO) {
+        val cle = cle() ?: return@withContext emptyList<NoteProposee>() to "Il faut d'abord une clé, dans Réglages › Cerveau."
+        val config = configurationClaude(fuseau()).let {
+            it.copy(roles = it.roles + (Role.PROFOND to it.roles.getValue(Role.PROFOND).copy(delaiMs = DELAI_IMPORT)))
+        }
+        val routeur = Routeur(fournisseursClaude(cle, temoin), config, Masque(emptyList()), chrono = horloge, registre = registre)
+        val notes = mutableListOf<NoteProposee>()
+        for (d in demandes) {
+            val r = routeur.demander(Role.PROFOND, d, horloge())
+            val lues = (r as? Proposition)?.takeIf { it.etat == Etat.COMPLETE }?.let { lireImport(it.texte) }
+            if (lues == null) {
+                val plafond = (r as? Echec)?.motif == Motif.PLAFOND
+                return@withContext notes to
+                    if (plafond) "Le plafond du mois est atteint." else "Une partie n'a pas pu être condensée."
+            }
+            notes += lues
+        }
+        notes to null
     }
 
     // De la fin de la parole au premier son.

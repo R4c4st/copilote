@@ -52,6 +52,9 @@ sealed interface Ecran {
     /** Ce qu'Alma retient. */
     data object Carnet : Ecran
 
+    /** Faire venir la mémoire de Nestor. */
+    data object Import : Ecran
+
     /** Les sources des messages et des colis. */
     data object Observation : Ecran
 
@@ -255,6 +258,23 @@ data class EtatUi(
     val notes: List<Note> = emptyList(),
     /** On demande de confirmer « Tout effacer ». */
     val oubliCarnet: Boolean = false,
+    val import: VueImport = VueImport(),
+)
+
+/** Une note proposée à la relecture. */
+data class Proposee(val groupe: String, val texte: String, val date: String = "", val gardee: Boolean = true)
+
+/** L'import, des sources à la relecture. Les textes lus ne sont pas dans l'état de l'écran. */
+data class VueImport(
+    /** Le nombre de lignes rassemblées. */
+    val lignes: Int = 0,
+    /** Ce que l'envoi peut coûter au plus, en micro-dollars. */
+    val cout: Long = 0,
+    val travaille: Boolean = false,
+    val message: String? = null,
+    val propositions: List<Proposee> = emptyList(),
+    /** La source 1 est prête à l'emploi. */
+    val memoire: Boolean = false,
 )
 
 /** Un widget lu, montré avant d'être ajouté. */
@@ -305,6 +325,15 @@ interface Gestes {
     fun effacerNote(id: String) {}
     fun demanderOubliCarnet(ouvert: Boolean) {}
     fun effacerCarnet() {}
+    fun ouvrirImport() {}
+    fun lireMemoireNestor(phrase: CharArray) {}
+    fun choisirSauvegardeNestor() {}
+    fun choisirTexte() {}
+    fun ajouterTexte(texte: String) {}
+    fun condenser() {}
+    fun retoucher(rang: Int, proposee: Proposee?) {}
+    fun garderImport() {}
+    fun retirerNestor() {}
     fun enregistrerCle(saisie: String) {}
     fun essayerCle() {}
     fun retirerCle() {}

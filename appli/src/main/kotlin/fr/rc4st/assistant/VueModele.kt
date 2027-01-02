@@ -47,6 +47,18 @@ import fr.rc4st.assistant.observation.Attente
 import fr.rc4st.assistant.observation.ConnecteurObservation
 import fr.rc4st.assistant.observation.masquer
 import fr.rc4st.assistant.ui.AjoutAppli
+import fr.rc4st.assistant.ui.Proposee
+import fr.rc4st.assistant.ui.VueImport
+import fr.rc4st.assistant.carnet.DE_NESTOR
+import fr.rc4st.assistant.connecteurs.MauvaisePhrase
+import fr.rc4st.assistant.connecteurs.deriver
+import fr.rc4st.assistant.connecteurs.lireMemoire
+import fr.rc4st.assistant.connecteurs.lireSauvegardeNestor
+import fr.rc4st.assistant.connecteurs.posterMemoire
+import fr.rc4st.assistant.modeles.GROUPES
+import fr.rc4st.assistant.modeles.demandesImport
+import java.time.LocalDate
+import java.util.Base64
 import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.Comprise
 import fr.rc4st.assistant.prise.GesteMaison
@@ -84,6 +96,7 @@ import fr.rc4st.assistant.ui.EtatUi
 import fr.rc4st.assistant.ui.Panneau
 import fr.rc4st.assistant.ui.instantDe
 import fr.rc4st.assistant.ui.origine
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -113,6 +126,11 @@ private const val ATTENTE_HEURE = 10 * 60_000L
 
 /** Les actes dont la chose peut avoir une icône. */
 private val AVEC_ICONE = setOf("noter", "rendez_vous", "rappel", "modifier", "reporter")
+
+/** Le sel et la clé publique de la mémoire de Nestor ; vides : la source n'est pas proposée. */
+private const val SEL_NESTOR = ""
+private const val CLE_NESTOR = ""
+private const val FICHIER_MAX = 2_000_000
 
 /** Combien de fois de suite le micro se rouvre après une question. */
 private const val RELANCES_MAX = 3
@@ -1342,6 +1360,156 @@ class VueModele(application: Application) : AndroidViewModel(application) {
     fun demanderOubliCarnet(ouvert: Boolean) = changer { it.copy(oubliCarnet = ouvert) }
 
     fun effacerCarnet() = carnet { appli.notes.toutEffacer() }
+
+    // La mémoire de Nestor, en lecture seule
+
+    /** Les lignes rassemblées : jamais gardées ailleurs qu'en mémoire vive. */
+    private val aImporter = LinkedHashSet<String>()
+    private var essaisPhrase = 0
+
+    private fun importer(change: (VueImport) -> VueImport) = changer { it.copy(import = change(it.import)) }
+
+    fun ouvrirImport() {
+        aImporter.clear()
+        changer { it.copy(ecran = Ecran.Import, import = VueImport(memoire = SEL_NESTOR.isNotEmpty())) }
+    }
+
+    /** Les secrets restent, comme ce qui est déjà dans l'agenda ou les choses d'Alma. */
+    private suspend fun rassembler(lignes: List<String>) {
+        val connus = (ia.ouvertes().map { it.titre } + etat.rdv.map { it.titre }).map(::net).toSet()
+        val neuves = lignes.flatMap { it.lines() }.map { it.trim() }.filter {
+            it.isNotEmpty() && masquer(it) == it && net(it.removePrefix("En cours : ").substringBefore(" (pour le ")) !in connus
+        }
+        aImporter += neuves
+        val demandes = demandesImport(aImporter.toList(), LocalDate.now().toString())
+        val cout = ia.coutImport(demandes)
+        importer {
+            it.copy(
+                lignes = aImporter.size, cout = cout, travaille = false,
+                message = if (neuves.isEmpty()) "Rien à reprendre là-dedans." else "${neuves.size} lignes ajoutées.",
+            )
+        }
+    }
+
+    private fun source(lire: suspend () -> List<String>?, refus: String) {
+        if (etat.import.travaille) return
+        importer { it.copy(travaille = true, message = null) }
+        viewModelScope.launch {
+            val lues = try {
+                withContext(Dispatchers.IO) { lire() }
+            } catch (e: MauvaisePhrase) {
+                essaisPhrase++
+                importer { it.copy(travaille = false, message = "Ce n'est pas la bonne phrase.") }
+                return@launch
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("import", e.javaClass.simpleName)
+                null
+            }
+            if (lues == null) importer { it.copy(travaille = false, message = refus) } else rassembler(lues)
+        }
+    }
+
+    fun lireMemoireNestor(phrase: CharArray) {
+        if (essaisPhrase >= 3) {
+            importer { it.copy(message = "Trois essais : attends une minute.") }
+            viewModelScope.launch {
+                delay(60_000)
+                essaisPhrase = 0
+            }
+            return phrase.fill(' ')
+        }
+        source({
+            val cle = try {
+                deriver(phrase, Base64.getDecoder().decode(SEL_NESTOR))
+            } finally {
+                phrase.fill(' ')
+            }
+            lireMemoire(cle) { posterMemoire(it, CLE_NESTOR) }
+        }, "La mémoire ne répond pas. Vérifie le réseau.")
+    }
+
+    private fun lireFichier(adresse: Uri): String = appli.contentResolver.openInputStream(adresse)!!.use {
+        val sortie = ByteArrayOutputStream()
+        val tampon = ByteArray(8_192)
+        while (true) {
+            val n = it.read(tampon)
+            if (n < 0) break
+            sortie.write(tampon, 0, n)
+            require(sortie.size() <= FICHIER_MAX)
+        }
+        sortie.toString("UTF-8")
+    }
+
+    fun sauvegardeNestor(adresse: Uri) =
+        source({ lireSauvegardeNestor(lireFichier(adresse)) }, "Ce n'est pas une sauvegarde de Nestor.")
+
+    fun fichierTexte(adresse: Uri) = source({ lireFichier(adresse).lines() }, "Je n'arrive pas à lire ce fichier.")
+
+    fun ajouterTexte(texte: String) = source({ texte.lines() }, "")
+
+    fun condenser() {
+        if (etat.import.travaille || aImporter.isEmpty()) return
+        importer { it.copy(travaille = true, message = null) }
+        viewModelScope.launch {
+            val (notes, refus) = ia.condenser(demandesImport(aImporter.toList(), LocalDate.now().toString()))
+            importer {
+                it.copy(
+                    travaille = false, message = refus,
+                    propositions = notes.filter { n -> masquer(n.texte) == n.texte }
+                        .sortedBy { n -> GROUPES.indexOf(n.groupe) }.map { n -> Proposee(n.groupe, n.texte, n.date) },
+                )
+            }
+            changer { it.copy(cerveau = ia.reglage()) }
+        }
+    }
+
+    fun retoucher(rang: Int, proposee: Proposee?) = importer {
+        val liste = it.propositions.toMutableList()
+        if (rang in liste.indices) {
+            if (proposee == null) liste.removeAt(rang) else liste[rang] = proposee
+        }
+        it.copy(propositions = liste)
+    }
+
+    private val datees get() = appli.getSharedPreferences("nestor", Context.MODE_PRIVATE)
+
+    /** Rien n'entre avant ce geste. Ce qui porte une date à venir devient un rappel ordinaire. */
+    fun garderImport() {
+        val gardees = etat.import.propositions.filter { it.gardee && it.texte.isNotBlank() }
+        if (etat.import.travaille || gardees.isEmpty()) return
+        importer { it.copy(travaille = true) }
+        agir {
+            val crees = mutableListOf<String>()
+            var refusees = 0
+            for (p in gardees) {
+                val jour = runCatching { LocalDate.parse(p.date) }.getOrNull()?.takeIf { !it.isBefore(LocalDate.now()) }
+                if (jour != null) {
+                    val quand = jour.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    crees += appli.cerveau.noter(p.texte.trim(), quand)
+                } else if (!appli.notes.retenir(masquer(p.texte.trim()), DE_NESTOR)) {
+                    refusees++
+                }
+            }
+            datees.edit().putStringSet("choses", datees.getStringSet("choses", emptySet()).orEmpty() + crees).apply()
+            aImporter.clear()
+            apresEcriture()
+            val notes = appli.notes.toutes()
+            changer { it.copy(ecran = Ecran.Carnet, notes = notes, import = VueImport()) }
+            if (refusees > 0) changer { it.copy(bandeau = Bandeau("$refusees notes laissées : carnet plein ou déjà là.")) }
+        }
+    }
+
+    fun retirerNestor() = carnet {
+        appli.notes.toutEffacer(DE_NESTOR)
+        for (id in datees.getStringSet("choses", emptySet()).orEmpty()) {
+            runCatching { appli.cerveau.oublier(id) }
+            appli.rappels.retirer(id)
+        }
+        datees.edit().clear().apply()
+        apresEcriture()
+    }
 
     // Réglages du cerveau
 
