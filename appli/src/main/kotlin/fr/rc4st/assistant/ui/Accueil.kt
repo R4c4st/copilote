@@ -3,6 +3,8 @@ package fr.rc4st.assistant.ui
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +12,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,27 +32,33 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import fr.rc4st.assistant.rendu.Entree
 import fr.rc4st.assistant.rendu.Humeur
 import fr.rc4st.assistant.rendu.Scene
 import fr.rc4st.assistant.rendu.Visuel
+import fr.rc4st.assistant.rendu.zoneDuVisage
 import fr.rc4st.assistant.voix.VueVoix
+import kotlin.math.roundToInt
 
 /** L'humeur qui va avec cet état de l'écran. Ce qui vient d'arriver passe par [EtatUi.reaction]. */
 fun humeur(etat: EtatUi): Humeur {
@@ -77,6 +88,8 @@ fun Accueil(
     var dernierGeste by remember { mutableLongStateOf(0L) }
     var basPris by remember { mutableIntStateOf(0) }
     val actuel by rememberUpdatedState(etat)
+    val tiroir = remember { EtatTiroir(etat.tiroirOuvert) }
+    val avecTiroir = etat.tiroir.branche && !etat.tiroir.vide && etat.ecoute == null && !etat.poseEnBas()
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -89,9 +102,11 @@ fun Accueil(
                         gestes.geste()
                     }
                 }
-            },
+            }
+            .tirerLeTiroir(etat, gestes, tiroir, avecTiroir),
     ) {
         val hauteur = maxHeight
+        val densite = LocalDensity.current
         val carte = etat.poseEnBas()
         Visuel(
             Entree(
@@ -107,35 +122,49 @@ fun Accueil(
             parole = parole,
             dernierGeste = { dernierGeste },
         )
-        // Toucher le visage, c'est parler ; le reste dépend de ce qu'elle fait.
+        // Un appui bref sur son visage, c'est parler ; ailleurs, la grille ne fait rien. Arrêter ce qui est en
+        // cours (écoute, voix, réponse) reste possible de partout.
         val libelle = when {
             etat.ecoute != null -> "Terminer l'écoute"
             etat.voix?.enCours == true || etat.previent -> "Faire taire Alma"
             etat.panneau != null && !etat.panneau.attendUneReponse -> "Fermer"
             else -> "Parler à Alma"
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                    val e = actuel
-                    val ecoute = e.ecoute
-                    when {
-                        ecoute != null -> if (!ecoute.analyse) gestes.validerEcoute()
-                        e.occupe -> gestes.interrompre()
-                        e.voix?.enCours == true || e.previent -> gestes.taire()
-                        e.panneau != null && !e.panneau.attendUneReponse -> {
-                            gestes.taire()
-                            gestes.fermerPanneau()
-                        }
-                        else -> {
-                            gestes.taire()
-                            gestes.parler()
+        if (libelle == "Parler à Alma" && !etat.occupe) {
+            val zone = with(densite) {
+                zoneDuVisage(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), basPris.toFloat(), density)
+            }
+            val parler = {
+                if (tiroir.p == 0f && !actuel.tiroirOuvert) {
+                    gestes.taire()
+                    gestes.parler()
+                }
+            }
+            Box(
+                with(densite) {
+                    Modifier.offset { IntOffset(zone[0].roundToInt(), zone[1].roundToInt()) }.size(zone[2].toDp(), zone[3].toDp())
+                }.appuiBref(libelle, parler),
+            )
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                        val e = actuel
+                        val ecoute = e.ecoute
+                        when {
+                            ecoute != null -> if (!ecoute.analyse) gestes.validerEcoute()
+                            e.occupe -> gestes.interrompre()
+                            e.voix?.enCours == true || e.previent -> gestes.taire()
+                            else -> {
+                                gestes.taire()
+                                gestes.fermerPanneau()
+                            }
                         }
                     }
-                }
-                .semantics { contentDescription = libelle },
-        )
+                    .semantics { contentDescription = libelle },
+            )
+        }
         // Pendant qu'elle réfléchit puis répond, la ligne du moment se tait.
         if (etat.ecoute == null && etat.panneau == null && etat.voix == null && !etat.occupe) {
             EnHaut(etat, gestes, Modifier.align(Alignment.TopCenter))
@@ -151,9 +180,9 @@ fun Accueil(
                     // Entre les boutons d'une carte, un toucher raté n'ouvre pas le micro.
                     if (carte) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier,
                 )
-                .navigationBarsPadding()
-                .padding(horizontal = 22.dp)
-                .padding(bottom = 12.dp),
+                // Le panneau touche le bas de l'écran et fait sa propre marge.
+                .then(if (avecTiroir) Modifier else Modifier.navigationBarsPadding().padding(bottom = 12.dp))
+                .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val ecoute = etat.ecoute
@@ -174,15 +203,50 @@ fun Accueil(
             when {
                 ecoute != null -> {}
                 carte -> CarteEnBas(etat, gestes, Modifier.heightIn(max = hauteur * .55f))
-                else -> etat.bandeau?.let { Barre(it, gestes, Modifier.padding(bottom = 12.dp), etat.voix) }
+                else -> etat.bandeau?.takeUnless { avecTiroir && etat.tiroirOuvert }?.let { Barre(it, gestes, Modifier.padding(bottom = 12.dp), etat.voix) }
             }
             when {
                 ecoute != null && !ecoute.analyse ->
                     BarreDuBas("annuler", gestes::annulerEcoute, "c'est noté", gestes::validerEcoute, true)
                 ecoute == null && !carte -> BarreDuBas("écrire", gestes::ecrire, "ma journée", gestes::ouvrirFlux, false)
             }
-            // Panneau ouvert : invisible mais à sa place, pour ne rien laisser transparaître ni bouger.
-            if (ecoute == null && !carte) Box(Modifier.alpha(if (etat.tiroirOuvert) 0f else 1f)) { TiroirFerme(etat, gestes) }
+            // La place du panneau fermé, qui est posé par-dessus.
+            if (avecTiroir) {
+                Reglees(etat.tiroir.faites)
+                Spacer(Modifier.height(with(densite) { tiroir.ferme.toDp() }))
+            }
+        }
+        if (avecTiroir) Tiroir(etat, gestes, tiroir, hauteur * .9f, constraints.maxHeight)
+    }
+}
+
+/** Un appui court et immobile : rien si le doigt a bougé, a duré ou a été pris par un autre geste. */
+@Composable
+private fun Modifier.appuiBref(libelle: String, action: () -> Unit): Modifier {
+    val faire by rememberUpdatedState(action)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val appui = awaitFirstDown()
+            val leve = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var fin: PointerInputChange? = null
+                while (fin == null) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == appui.id } ?: break
+                    if (c.isConsumed || (c.position - appui.position).getDistance() > viewConfiguration.touchSlop) break
+                    if (!c.pressed) fin = c
+                }
+                fin
+            }
+            if (leve != null) {
+                leve.consume()
+                faire()
+            }
+        }
+    }.semantics {
+        role = Role.Button
+        contentDescription = libelle
+        onClick {
+            faire()
+            true
         }
     }
 }

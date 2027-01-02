@@ -667,6 +667,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             aDefaire = r.annulation
             if (geste is Geste.Fait) appli.rappels.retirer(geste.id)
             if (geste is Geste.Reporter) appli.rappels.retirer(geste.id)
+            if (geste is Geste.Supprimer) appli.rappels.retirer(geste.id)
+            if (geste is Geste.Confier) appli.rappels.retirer(geste.id)
             if (geste is Geste.ColisRetire) appli.rappels.retirer("colis:org:${geste.id}")
             apresEcriture()
             if (geste is Geste.Fait || geste is Geste.ColisRetire) reagir(Humeur.CONTENTE)

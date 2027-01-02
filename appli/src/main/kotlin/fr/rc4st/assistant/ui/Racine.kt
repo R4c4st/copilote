@@ -57,7 +57,6 @@ fun Racine(
                     // Traités plus haut.
                     is Ecran.Phrase, is Ecran.Resume, is Ecran.Refus -> {}
                 }
-                if (etat.ecran == Ecran.Accueil && etat.tiroirOuvert && etat.tiroir.branche) TiroirOuvert(etat, gestes)
                 if (!etat.poseEnBas()) etat.panneau?.let { Feuille(etat, it, gestes) }
                 // Sur l'accueil, le bandeau prend place au-dessus de la barre du bas.
                 if (etat.ecran != Ecran.Accueil) {

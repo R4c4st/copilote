@@ -15,6 +15,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import fr.rc4st.assistant.carnet.Note
+import fr.rc4st.assistant.ui.Bandeau
+import fr.rc4st.assistant.organisation.VueTiroir
+import fr.rc4st.assistant.organisation.Tache
+import fr.rc4st.assistant.organisation.Moment
+import fr.rc4st.assistant.organisation.LigneTiroir
+import fr.rc4st.assistant.organisation.Geste
+import fr.rc4st.assistant.organisation.Espace
+import androidx.compose.runtime.Composable
 import fr.rc4st.assistant.consultation.LigneConnecteur
 import fr.rc4st.assistant.consultation.Widgets
 import fr.rc4st.assistant.ecoute.VueEcoute
@@ -44,6 +52,9 @@ import kotlinx.coroutines.delay
 
 private const val PHRASE = "Trois choses réglées aujourd'hui. Le reste peut attendre lundi."
 
+private fun chose(id: String, titre: String, detail: String, moment: Moment, urgent: Boolean = false) =
+    LigneTiroir(id, titre, detail, moment, Espace.PERSO, urgent, tache = Tache(id, titre))
+
 /** Un état figé, choisi par l'extra « etat ». Rien n'est lu ni écrit. */
 class DemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,9 +78,34 @@ class DemoActivity : ComponentActivity() {
                         }
                     }
                 }
-                Racine(etat.copy(reaction = reaction), object : Gestes {}, niveau = niveau)
+                if (nom == "panneau") PanneauVivant(etat) else Racine(etat.copy(reaction = reaction), object : Gestes {}, niveau = niveau)
             }
         }
+    }
+
+    /** Le panneau qu'on manie vraiment : l'état suit les gestes, chacun est écrit au journal, où le script le cherche. */
+    @Composable
+    private fun PanneauVivant(depart: EtatUi) {
+        var etat by remember { mutableStateOf(depart) }
+        Racine(
+            etat,
+            object : Gestes {
+                override fun ouvrirTiroir(oui: Boolean) {
+                    etat = etat.copy(tiroirOuvert = oui)
+                    Log.i("essai", "tiroir $oui")
+                }
+
+                override fun organiser(geste: Geste, message: String) {
+                    etat = etat.copy(bandeau = Bandeau(message, organisation = true))
+                    Log.i("essai", "geste $message")
+                }
+
+                override fun parler() {
+                    Log.i("essai", "parler")
+                }
+            },
+            anime = false,
+        )
     }
 
     /** Lie le widget d'essai, le lit sans l'afficher et l'écrit au journal, où le script le cherche. */
@@ -140,6 +176,16 @@ class DemoActivity : ComponentActivity() {
                 ),
             )
             "carnet" -> base.copy(ecran = Ecran.Carnet, notes = listOf(Note("1", "Camille habite Ville-Neuve.", a(9))))
+            "panneau" -> base.copy(
+                tiroir = VueTiroir(
+                    lignes = listOf(
+                        chose("devis", "Envoyer le devis", "16 h 30", Moment.MAINTENANT, true),
+                        chose("sœur", "Rappeler Camille", "appel · 18 h 30", Moment.SOIR),
+                        chose("pain", "Acheter du pain", "", Moment.AUJOURDHUI),
+                        chose("clé", "Rendre la clé", "", Moment.DEMAIN),
+                    ),
+                ),
+            )
             else -> base
         }
     }

@@ -1,5 +1,13 @@
 package fr.rc4st.assistant
 
+import fr.rc4st.assistant.organisation.VueTiroir
+import fr.rc4st.assistant.organisation.Moment
+import fr.rc4st.assistant.organisation.Espace
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -132,6 +140,79 @@ class CapturesTest {
 
     @Test
     fun accueilPanneauOuvertGrand() = ecran("accueil-panneau-ouvert-police13", panneau().copy(tiroirOuvert = true), 1.3f)
+
+    private fun avecPanneau(nom: String, etat: EtatUi, police: Float = 1f, geste: () -> Unit) {
+        regle.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, police)) {
+                Theme { Racine(etat, rien, anime = false) }
+            }
+        }
+        regle.waitForIdle()
+        geste()
+        regle.waitForIdle()
+        regle.onRoot().captureRoboImage("build/captures/$nom.png")
+    }
+
+    private fun charge(n: Int) = panneau().let { e ->
+        e.copy(
+            tiroirOuvert = true,
+            tiroir = e.tiroir.copy(lignes = (1..n).map { ligne("t$it", "Chose numéro $it", "", Moment.AUJOURDHUI, Espace.PERSO) }),
+        )
+    }
+
+    @Test
+    fun panneauMiCourse() = avecPanneau("panneau-mi-course", panneau()) {
+        regle.onRoot().performTouchInput {
+            down(Offset(390f, 1500f))
+            moveBy(Offset(0f, -200f))
+            moveBy(Offset(0f, -250f))
+        }
+    }
+
+    @Test
+    fun panneauPeu() = panneau().let { e ->
+        avecPanneau(
+            "panneau-peu",
+            e.copy(tiroirOuvert = true, tiroir = VueTiroir(lignes = e.tiroir.lignes.subList(1, 3))),
+        ) {}
+    }
+
+    @Test
+    fun panneauBeaucoup() = avecPanneau("panneau-beaucoup", charge(20)) {}
+
+    @Test
+    fun panneauLigneOuverte() = avecPanneau("panneau-ligne-ouverte", panneau().copy(tiroirOuvert = true)) {
+        regle.onNodeWithText("Rappeler ma sœur").performClick()
+    }
+
+    @Test
+    fun panneauLigneOuverteGrand() = avecPanneau("panneau-ligne-ouverte-police13", panneau().copy(tiroirOuvert = true), 1.3f) {
+        regle.onNodeWithText("Rappeler ma sœur").performClick()
+    }
+
+    @Test
+    fun panneauModifier() = avecPanneau("panneau-modifier-police13", panneau().copy(tiroirOuvert = true), 1.3f) {
+        regle.onNodeWithText("Rappeler ma sœur").performClick()
+        regle.onNodeWithText("Modifier").performClick()
+        regle.onNodeWithText("Enregistrer").performScrollTo()
+    }
+
+    @Test
+    fun panneauGlisseeLigne() = avecPanneau("panneau-glissee", panneau().copy(tiroirOuvert = true)) {
+        regle.onNodeWithText("Envoyer le devis").performTouchInput {
+            down(centerLeft)
+            moveBy(Offset(-40f, 0f))
+            moveBy(Offset(-200f, 0f))
+        }
+    }
+
+    @Test
+    fun panneauColisEtReglees() = avecPanneau("panneau-colis-reglees", panneau().copy(tiroirOuvert = true)) {
+        regle.onNodeWithText("Colis Chronopost").performScrollTo().performClick()
+        regle.onNodeWithText("3 réglées aujourd'hui").performScrollTo().performClick()
+        regle.onNodeWithText("Régler l'organisation").performScrollTo()
+    }
 
     @Test
     fun organisation() = ecran("organisation", plein.copy(ecran = Ecran.Organisation))

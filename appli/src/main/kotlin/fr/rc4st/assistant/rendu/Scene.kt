@@ -44,6 +44,18 @@ private const val HAUT = .41f
 private const val ONDE = .022f
 private val NOYAU = floatArrayOf(.02f, .22f, .52f, .22f, .02f)
 
+/**
+ * Là où un appui bref s'adresse à elle : son visage et une marge, en pixels (gauche, haut, largeur, hauteur).
+ * Mêmes calculs que [Scene] : [bas] est la hauteur prise en bas de l'écran.
+ */
+fun zoneDuVisage(l: Float, h: Float, bas: Float, densite: Float): FloatArray {
+    val pas = min(l / COLONNES, h / (COLONNES * 1.5f))
+    val y0 = (h - kotlin.math.ceil(h / pas - 1e-3f) * pas) / 2
+    val cy = y0 + ((floor((h - bas + 22 * densite) / pas) * HAUT).roundToInt() + .5f) * pas
+    val demi = 13 * pas
+    return floatArrayOf(l / 2 - demi, cy - 10 * pas, 2 * demi, 22 * pas)
+}
+
 class Scene(private val hasard: () -> Float = { Random.nextFloat() }) {
     var colonnes = 0
         private set

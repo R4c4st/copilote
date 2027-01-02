@@ -16,8 +16,6 @@ import fr.rc4st.assistant.ui.Ecran
 import fr.rc4st.assistant.ui.Gestes
 import fr.rc4st.assistant.ui.Racine
 import fr.rc4st.assistant.ui.Theme
-import fr.rc4st.assistant.ui.TiroirFerme
-import fr.rc4st.assistant.ui.TiroirOuvert
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -71,7 +69,7 @@ class PanneauTest {
 
     @Test
     fun fermeIlMontreTroisChosesEtJamaisLeCode() {
-        montrer { TiroirFerme(panneau(), gestes) }
+        montrer { Racine(panneau(), gestes, anime = false) }
         regle.onNodeWithText("482913").assertDoesNotExist()
         regle.onNodeWithText("Commander les badges").assertDoesNotExist()
         regle.onNodeWithText("tout voir", substring = true).performClick()
@@ -80,7 +78,7 @@ class PanneauTest {
 
     @Test
     fun ouvertOnGlisseOuOnTouchePourDireFait() {
-        montrer { TiroirOuvert(panneau(), gestes) }
+        montrer { Racine(panneau().copy(tiroirOuvert = true), gestes, anime = false) }
         regle.onNodeWithText("Envoyer le devis").performTouchInput { swipeRight() }
         regle.onNodeWithText("Rappeler ma sœur").performClick()
         regle.onNodeWithText("Fait").performClick()
@@ -92,7 +90,7 @@ class PanneauTest {
     @Test
     fun retirerUnRendezVousDemandeUnOui() {
         val perso = AgendaDuTelephone("1", "Perso", "camille@exemple.test", true)
-        montrer { TiroirOuvert(panneau(perso), gestes) }
+        montrer { Racine(panneau(perso).copy(tiroirOuvert = true), gestes, anime = false) }
         regle.onNodeWithText("Réunion d'agence").performClick()
         regle.onNodeWithText("Retirer de l'agenda").performScrollTo().performClick()
         regle.onNodeWithText("Oui, le retirer de l'agenda").performScrollTo().performClick()

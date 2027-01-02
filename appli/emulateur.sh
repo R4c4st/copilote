@@ -58,6 +58,50 @@ demo economie veille 8
 adb shell settings put global low_power 0
 adb shell cmd battery reset
 
+# Le panneau, avec un doigt qui tremble : « input tap » ne bouge pas et ne voit pas ce défaut.
+doigt() { adb shell input swipe "$1" "$2" $(($1 + 3)) $(($2 + 2)) 110; sleep 2; }
+milieu() { # texte : le centre de ce qui porte exactement ce texte
+  adb shell rm -f /sdcard/vue.xml
+  adb shell uiautomator dump /sdcard/vue.xml >/dev/null 2>&1
+  adb shell cat /sdcard/vue.xml 2>/dev/null | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 |
+    sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' |
+    awk '{ print int(($1+$3)/2), int(($2+$4)/2) }'
+}
+toucher() { xy=$(milieu "$1"); if [ -n "$xy" ]; then doigt $xy; else echec "panneau : « $1 » introuvable"; fi; }
+dit() { adb logcat -d -s essai | grep -c " essai *: $1"; }
+attendu() { [ "$(dit "$1")" -ge 1 ] && echo "MESURE panneau : $2" | tee -a journal.log || echec "panneau : $2, non"; }
+
+demo panneau-ferme panneau 8
+adb logcat -c
+doigt 60 1500
+doigt 1020 1300
+[ "$(dit parler)" = 0 ] && echo "MESURE panneau : la grille ne déclenche rien" | tee -a journal.log || echec "la grille ouvre l'écoute"
+toucher "Parler à Alma"
+attendu parler "son visage ouvre l'écoute"
+# Un glissement lent, photographié en route.
+adb shell input swipe 540 1900 540 1200 5000 &
+sleep 2.5
+capturer panneau-mi-course
+wait
+sleep 2
+adb shell am start -S -W -n "$p/.demo.DemoActivity" --es etat panneau >/dev/null
+sleep 8
+adb logcat -c
+# Un petit coup vif depuis la moitié basse.
+adb shell input swipe 540 1600 555 1350 70
+sleep 3
+attendu "tiroir true" "un coup vif l'ouvre"
+capturer panneau-ouvert
+toucher "Rappeler Camille"
+capturer panneau-ligne
+toucher "Fait"
+attendu "geste Fait" "le bouton Fait répond"
+capturer panneau-annuler
+toucher "Fermer"
+attendu "tiroir false" "Fermer le ferme"
+adb logcat -d > panneau.log
+grep -qE "FATAL EXCEPTION" panneau.log && echec "plantage du panneau : $(grep -A8 'FATAL EXCEPTION' panneau.log | head -14)"
+
 # La vraie application : accueil vide, puis le micro touché.
 adb shell am start -S -W -n "$p/.MainActivity" >/dev/null
 sleep 10
@@ -67,8 +111,7 @@ xy=$(adb shell cat /sdcard/vue.xml | tr '>' '\n' | grep 'content-desc="Parler à
   sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' |
   awk '{ print int(($1+$3)/2), int(($2+$4)/2) }')
 if [ -n "$xy" ]; then
-  adb shell input tap $xy
-  sleep 2
+  doigt $xy
   capturer reel-micro
 else
   echec "le visage n'est pas annoncé sur l'accueil"
@@ -102,7 +145,7 @@ for f in sorted(glob.glob(sys.argv[1] + "/*.png")):
     milieu = image.crop((0, h // 5, w, h * 7 // 10)).resize((180, 300))
     allumes = sum(1 for c in milieu.getdata() if max(c) > 40)
     nom = f.rsplit("/", 1)[1]
-    plein = nom.startswith(("journee", "reglages", "cerveau", "petit-journee", "reel-"))
+    plein = nom.startswith(("journee", "reglages", "cerveau", "petit-journee", "reel-", "panneau-"))
     seuil = 30 if nom.startswith("dort") else 40 if plein else 150
     print(("KO image vide" if allumes < seuil else "image"), nom, allumes)
 PY

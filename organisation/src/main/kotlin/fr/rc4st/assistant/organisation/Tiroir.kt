@@ -24,6 +24,8 @@ data class LigneTiroir(
     val urgent: Boolean = false,
     /** Seulement pour un rendez-vous de l'agenda. */
     val evenement: String? = null,
+    /** La chose derrière la ligne, pour la modifier ; nulle pour un rendez-vous de l'agenda. */
+    val tache: Tache? = null,
 )
 
 data class VueTiroir(
@@ -33,6 +35,8 @@ data class VueTiroir(
     val aVerifier: List<AVerifier> = emptyList(),
     /** Réglées aujourd'hui. */
     val faites: Int = 0,
+    /** Les mêmes, les dernières d'abord, pour pouvoir les remettre. */
+    val reglees: List<Tache> = emptyList(),
 ) {
     val vide get() = lignes.isEmpty() && colis.isEmpty() && aVerifier.isEmpty() && faites == 0
 
@@ -80,7 +84,7 @@ fun tiroir(etat: Etat, rdv: List<RdvLu>, at: Long, zone: ZoneId): VueTiroir {
     val aujourdhui = at.jour(zone)
     val ouvertes = etat.taches.values.filter { !it.faite }.map { t ->
         val m = moment(t, at, zone)
-        t to LigneTiroir(t.id, t.titre, detail(t, m, aujourdhui), m, t.espace, t.urgence >= 3)
+        t to LigneTiroir(t.id, t.titre, detail(t, m, aujourdhui), m, t.espace, t.urgence >= 3, tache = t)
     }
     val effaces = etat.effacements.map { it.evenement }.toSet()
     val autres = rdv.filter { it.fin > at && it.evenement !in effaces }.map { r ->
@@ -92,6 +96,8 @@ fun tiroir(etat: Etat, rdv: List<RdvLu>, at: Long, zone: ZoneId): VueTiroir {
         val m = moment(t, at, zone)
         t to LigneTiroir(t.id, t.titre, detail(t, m, aujourdhui), m, null, evenement = r.evenement)
     }
+    val reglees = etat.taches.values.filter { !it.abandonnee && it.faiteLe?.jour(zone) == aujourdhui }
+        .sortedByDescending { it.faiteLe }
     return VueTiroir(
         lignes = (ouvertes + autres).sortedWith(
             compareBy<Pair<Tache, LigneTiroir>> { it.second.moment }.thenBy { it.first.jour ?: LocalDate.MAX }
@@ -99,6 +105,7 @@ fun tiroir(etat: Etat, rdv: List<RdvLu>, at: Long, zone: ZoneId): VueTiroir {
         ).map { it.second },
         colis = aRetirer(ranger(etat.colis, at, zone)),
         aVerifier = etat.pile,
-        faites = etat.taches.values.count { !it.abandonnee && it.faiteLe?.jour(zone) == aujourdhui },
+        faites = reglees.size,
+        reglees = reglees,
     )
 }
