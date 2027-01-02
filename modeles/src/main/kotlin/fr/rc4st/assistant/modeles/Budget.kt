@@ -9,10 +9,22 @@ internal fun cout(t: Tarif, entree: Long, cache: Long, sortie: Long, ecrits: Lon
 
 /** Majorant : un jeton couvre au moins un octet, plus l'habillage du message. */
 internal fun coutMaximal(t: Tarif, d: Demande): Long {
-    val tout = d.systeme + d.texte + d.schema + d.echanges.joinToString("") { it.dit + it.reponse }
-    val entree = tout.toByteArray().size + 64L * (1 + d.echanges.size)
+    val tout = d.systeme + d.texte + d.schema + d.echanges.joinToString("") { it.dit + it.reponse } +
+        d.outils.joinToString("") { it.nom + it.description + it.schema } +
+        d.tours.joinToString("") { t -> Json.ecrire(t.suite) + t.retours.joinToString("") { it.second.texte } }
+    // L'habillage des outils, ajouté par le fournisseur, compte aussi.
+    val habillage = if (d.outils.isEmpty()) 0L else 800L + 100L * d.outils.size
+    val entree = tout.toByteArray().size + 64L * (1 + d.echanges.size + 2 * d.tours.size) + habillage
     return cout(t.copy(entree = maxOf(t.entree, t.cache, t.ecriture)), entree, 0, d.maxJetonsSortie.toLong())
 }
+
+/** Ce qu'une recherche peut lire des pages trouvées : un majorant large. */
+private const val LECTURE_RECHERCHE = 60_000L
+private const val SORTIE_RECHERCHE = 2_000L
+const val RECHERCHES_MAX = 4L
+
+internal fun coutMaximalRecherche(t: Tarif): Long =
+    cout(t, LECTURE_RECHERCHE, 0, SORTIE_RECHERCHE) + RECHERCHES_MAX * t.recherche
 
 class Budget(
     private val config: Configuration,

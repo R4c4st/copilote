@@ -5,6 +5,25 @@ private const val CONSIGNE_RELECTURE =
 
 private class Annule : RuntimeException()
 
+private val SANS_FRAIS = setOf(Issue.QUOTA, Issue.CLE_INVALIDE, Issue.INJOIGNABLE, Issue.RECHERCHE_FERMEE)
+
+/** Pour le coupe-circuit : nul, cela ne dit rien du fournisseur. */
+private fun succes(issue: Issue) = when (issue) {
+    Issue.ANNULEE, Issue.INJOIGNABLE, Issue.RECHERCHE_FERMEE -> null
+    Issue.REUSSIE, Issue.REFUS -> true
+    else -> false
+}
+
+private fun issue(e: ErreurFournisseur) = when (e) {
+    is ErreurFournisseur.Delai -> Issue.DELAI
+    is ErreurFournisseur.Quota -> Issue.QUOTA
+    is ErreurFournisseur.Refus -> Issue.REFUS
+    is ErreurFournisseur.Panne -> Issue.PANNE
+    is ErreurFournisseur.CleInvalide -> Issue.CLE_INVALIDE
+    is ErreurFournisseur.Injoignable -> Issue.INJOIGNABLE
+    is ErreurFournisseur.RechercheFermee -> Issue.RECHERCHE_FERMEE
+}
+
 class Routeur(
     fournisseurs: List<Fournisseur>,
     private val config: Configuration,
@@ -18,7 +37,10 @@ class Routeur(
     private val circuit = CoupeCircuit(registre)
     private val parId = fournisseurs.associateBy { it.id }
 
-    private class Essai(val issue: Issue, val texte: String = "", val transmis: String = "")
+    private class Essai(
+        val issue: Issue, val texte: String = "", val transmis: String = "",
+        val appels: List<Appel> = emptyList(), val suite: Any? = null,
+    )
 
     /** La clé a changé : les échecs d'avant ne comptent plus. */
     fun oublierPannes() = circuit.oublier()
@@ -59,7 +81,7 @@ class Routeur(
             val essai = appeler(role, id, envoi, reservation, at, session, surMorceau, annulation, precedent)
             derniere = essai.issue
             when {
-                essai.issue == Issue.REUSSIE -> return Proposition(essai.texte, id, Etat.COMPLETE)
+                essai.issue == Issue.REUSSIE -> return Proposition(essai.texte, id, Etat.COMPLETE, essai.appels, essai.suite)
                 essai.issue == Issue.ANNULEE ->
                     return if (essai.transmis.isEmpty()) Echec(Motif.ANNULE) else Proposition(essai.transmis, id, Etat.ANNULEE)
                 essai.transmis.isNotEmpty() -> return Proposition(essai.transmis, id, Etat.INTERROMPUE)
@@ -76,6 +98,41 @@ class Routeur(
             },
             derniere,
         )
+    }
+
+    /**
+     * Une recherche sur internet, comptée dans le budget du rôle, réservée avant de partir. La question seule
+     * part. [Echec] si elle n'a rien donné.
+     */
+    fun chercher(question: String, at: Long, delaiMs: Long, annulation: Annulation = Annulation()): Resultat {
+        val id = autorises(Role.RAPIDE).firstOrNull() ?: return Echec(Motif.AUCUN_AUTORISE)
+        val tarif = config.accords.getValue(id).tarif
+        val reservation = budget.reserver(Role.RAPIDE, coutMaximalRecherche(tarif), at) ?: return Echec(Motif.PLAFOND)
+        // Son propre coupe-circuit : une recherche en panne ne coupe pas la compréhension.
+        val voie = "$id/recherche"
+        if (!circuit.admet(voie, at)) {
+            budget.regulariser(reservation, 0)
+            return Echec(Motif.INDISPONIBLE)
+        }
+        val debut = chrono()
+        var reponse: Reponse? = null
+        var issue = try {
+            reponse = parId.getValue(id).chercher(question, delaiMs, annulation)
+            Issue.REUSSIE
+        } catch (e: ErreurFournisseur) {
+            issue(e)
+        } catch (_: Exception) {
+            Issue.PANNE
+        }
+        if (annulation.annulee) issue = Issue.ANNULEE
+        val cout = reponse?.let { cout(tarif, it.jetonsEntree, it.jetonsCache, it.jetonsSortie, it.jetonsEcrits) + it.recherches * tarif.recherche }
+            ?: if (issue in SANS_FRAIS) 0 else reservation.montant
+        budget.regulariser(reservation, cout)
+        circuit.noter(voie, succes(issue), at)
+        tracer(Trace(Role.RAPIDE, voie, chrono() - debut, cout, issue, null))
+        val texte = reponse?.texte.orEmpty()
+        return if (issue == Issue.REUSSIE && texte.isNotBlank()) Proposition(texte, id, Etat.COMPLETE)
+        else Echec(Motif.INDISPONIBLE, issue)
     }
 
     /** Une seule passe, un seul relecteur d'un autre éditeur ; l'ébauche n'est pas modifiée. */
@@ -131,14 +188,7 @@ class Routeur(
             if (flux != null && surMorceau != null && !annulation.annulee) transmettre(flux.terminer())
             Issue.REUSSIE
         } catch (e: ErreurFournisseur) {
-            when (e) {
-                is ErreurFournisseur.Delai -> Issue.DELAI
-                is ErreurFournisseur.Quota -> Issue.QUOTA
-                is ErreurFournisseur.Refus -> Issue.REFUS
-                is ErreurFournisseur.Panne -> Issue.PANNE
-                is ErreurFournisseur.CleInvalide -> Issue.CLE_INVALIDE
-                is ErreurFournisseur.Injoignable -> Issue.INJOIGNABLE
-            }
+            issue(e)
         } catch (_: Exception) {
             Issue.PANNE
         }
@@ -146,13 +196,15 @@ class Routeur(
 
         // Sans décompte, on ne sait pas ce qui sera facturé : on garde le maximum, sauf rejet à l'entrée.
         val cout = reponse?.let { cout(config.accords.getValue(id).tarif, it.jetonsEntree, it.jetonsCache, it.jetonsSortie, it.jetonsEcrits) }
-            ?: if (issue == Issue.QUOTA || issue == Issue.CLE_INVALIDE || issue == Issue.INJOIGNABLE) 0 else reservation.montant
+            ?: if (issue in SANS_FRAIS) 0 else reservation.montant
         budget.regulariser(reservation, cout)
-        circuit.noter(id, when (issue) { Issue.ANNULEE, Issue.INJOIGNABLE -> null; Issue.REUSSIE, Issue.REFUS -> true; else -> false }, at)
+        circuit.noter(id, succes(issue), at)
         tracer(Trace(role, id, chrono() - debut, cout, issue, repliDe))
         if (issue == Issue.CLE_INVALIDE) signaler(Signal.CleRefusee(id))
 
         val texte = reponse?.texte.orEmpty()
-        return Essai(issue, session?.retablir(texte) ?: texte, transmis.toString())
+        return Essai(
+            issue, session?.retablir(texte) ?: texte, transmis.toString(), reponse?.appels.orEmpty(), reponse?.suite,
+        )
     }
 }

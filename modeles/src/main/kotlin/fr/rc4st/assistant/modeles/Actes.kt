@@ -96,6 +96,12 @@ sealed interface Action {
     data class Repondre(val texte: String) : Action
 }
 
+/**
+ * Après la lecture d'un texte que n'importe qui a pu écrire, seuls répondre, demander et ajouter passent
+ * sans confirmation : rien de ce qui change, efface, sonne ou agit sur la maison.
+ */
+fun permisApresLecture(a: Action) = a is Action.Repondre || a is Action.Demander || a is Action.Creer
+
 const val ACTES_MAX = 6
 private const val TITRE_MAX = 120
 private const val DIT_MAX = 300

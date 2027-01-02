@@ -18,6 +18,12 @@ data class Demande(
     val schema: String = "",
     /** Temps restant pour cet appel, s'il est plus court que celui du rôle. */
     val delaiMs: Long? = null,
+    /** Ce que le modèle peut consulter, toujours dans le même ordre. */
+    val outils: List<Outil> = emptyList(),
+    /** Les allers-retours déjà faits pour cette phrase. */
+    val tours: List<AllerRetour> = emptyList(),
+    /** Plus de consultation : il doit répondre maintenant. */
+    val sansAppel: Boolean = false,
 )
 
 data class Echange(val dit: String, val reponse: String)
@@ -29,6 +35,11 @@ data class Reponse(
     val jetonsCache: Long,
     val jetonsSortie: Long,
     val jetonsEcrits: Long = 0,
+    /** Des consultations demandées : le texte n'est pas encore la réponse. */
+    val appels: List<Appel> = emptyList(),
+    val suite: Any? = null,
+    /** Recherches sur internet facturées. */
+    val recherches: Long = 0,
 )
 
 /** Ni message ni cause : rien d'un prestataire (clé, contenu) ne peut remonter par une erreur. */
@@ -38,6 +49,8 @@ sealed class ErreurFournisseur : Exception() {
     class Refus : ErreurFournisseur()
     class Panne : ErreurFournisseur()
     class CleInvalide : ErreurFournisseur()
+    /** La recherche sur internet n'est pas ouverte pour ce compte. */
+    class RechercheFermee : ErreurFournisseur()
     /** Rien n'est parti : pas de réseau. */
     class Injoignable : ErreurFournisseur()
 }
@@ -54,6 +67,9 @@ interface Fournisseur {
 
     /** Vérifie la clé sans rien dépenser. Lève [ErreurFournisseur]. */
     fun essayer() {}
+
+    /** Cherche sur internet. La question seule part : ni contexte ni échanges. */
+    fun chercher(question: String, delaiMs: Long, annulation: Annulation): Reponse = throw ErreurFournisseur.Panne()
 }
 
 /** À utiliser par les vrais adaptateurs pour que la clé ne s'affiche jamais. */
@@ -63,7 +79,14 @@ class Cle(private val valeur: String) {
 }
 
 /** Micro-unités de monnaie par million de jetons. [ecriture] : mise en cache. */
-data class Tarif(val entree: Long, val cache: Long, val sortie: Long, val ecriture: Long = entree)
+data class Tarif(
+    val entree: Long,
+    val cache: Long,
+    val sortie: Long,
+    val ecriture: Long = entree,
+    /** Pour une recherche sur internet. */
+    val recherche: Long = 0,
+)
 
 /** Ce que l'utilisateur accorde à un fournisseur. [editeur] : la société derrière le modèle. */
 data class Accord(val editeur: String, val sensibiliteMax: Sensibilite, val tarif: Tarif)
@@ -109,7 +132,13 @@ enum class Motif { AUCUN_AUTORISE, SENSIBILITE, PLAFOND, NOM_INCONNU, REFUS_DU_M
 sealed interface Resultat
 
 /** Du texte à examiner, jamais un ordre : rien ici n'écrit en mémoire ni n'agit. */
-data class Proposition(val texte: String, val auteur: String, val etat: Etat) : Resultat
+data class Proposition(
+    val texte: String,
+    val auteur: String,
+    val etat: Etat,
+    val appels: List<Appel> = emptyList(),
+    val suite: Any? = null,
+) : Resultat
 
 /** [issue] : ce qu'a donné le dernier appel parti, s'il y en a eu un. */
 data class Echec(val motif: Motif, val issue: Issue? = null) : Resultat
@@ -121,7 +150,7 @@ sealed interface Relecture {
     }
 }
 
-enum class Issue { REUSSIE, DELAI, QUOTA, REFUS, PANNE, CLE_INVALIDE, ANNULEE, INJOIGNABLE }
+enum class Issue { REUSSIE, DELAI, QUOTA, REFUS, PANNE, CLE_INVALIDE, ANNULEE, INJOIGNABLE, RECHERCHE_FERMEE }
 
 /** Un appel, sans contenu ni clé. [repliDe] : le fournisseur écarté juste avant. */
 data class Trace(

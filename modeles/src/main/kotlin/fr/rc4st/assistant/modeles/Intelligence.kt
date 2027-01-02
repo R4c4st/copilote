@@ -1,5 +1,7 @@
 package fr.rc4st.assistant.modeles
 
+import kotlin.concurrent.thread
+
 /*
  * Ce que le reste de l'application connaît d'une IA, et rien de plus. Aucun fournisseur ici :
  * ni adresse, ni modèle, ni tarif.
@@ -11,18 +13,30 @@ data class Requete(
     val contexte: String,
     val echanges: List<Echange>,
     val phrase: String,
+    /** Ce qu'il peut consulter avant de répondre. */
+    val outils: List<Outil> = emptyList(),
 )
 
 /** Pourquoi il n'y a pas de réponse. */
 enum class Panne { HORS_RESEAU, DELAI, PLAFOND, CLE_REFUSEE, QUOTA, REFUS, INDISPONIBLE, ILLISIBLE, ANNULE }
 
 sealed interface Comprehension {
-    data class Actes(val actes: List<Acte>) : Comprehension
+    /** [lectureLibre] : un texte que n'importe qui a pu écrire a été lu avant de proposer ces actes. */
+    data class Actes(val actes: List<Acte>, val lectureLibre: Boolean = false) : Comprehension
     data class Rate(val panne: Panne) : Comprehension
 }
 
+/** Ce que l'appelant apprend, et retient, pendant qu'elle réfléchit. */
+open class Suivi {
+    /** Elle consulte : le temps accordé s'allonge. */
+    open fun consulte() {}
+
+    /** Avant une consultation payante : attend que la phrase soit finale. Faux : elle ne le sera jamais. */
+    open fun attendreLaFin(): Boolean = true
+}
+
 interface Intelligence {
-    fun comprendre(requete: Requete, annulation: Annulation = Annulation()): Comprehension
+    fun comprendre(requete: Requete, annulation: Annulation = Annulation(), suivi: Suivi = Suivi()): Comprehension
 }
 
 /** La consigne, la même pour tous les fournisseurs : un fichier à part, lisible. */
@@ -32,6 +46,15 @@ val CONSIGNE: String by lazy {
 
 /** Temps total accordé, le second essai compris. */
 const val DELAI_TOTAL = 6_000L
+
+/** Dès qu'elle consulte un connecteur. */
+const val DELAI_CONSULTATION = 12_000L
+const val TOURS_MAX = 3
+
+/** Ce qu'on garde pour rédiger après avoir lu. */
+private const val REDACTION = 3_500L
+private const val LECTURE_MAX = 6_000L
+const val PAS_REUSSI = "Je n'ai pas réussi à répondre à temps."
 
 /** En dessous, on ne demande pas un second avis. */
 private const val RESTE_UTILE = 1_500L
@@ -43,31 +66,88 @@ private const val SORTIE_PROFONDE = 2_000
 class IntelligenceRoutee(
     private val routeur: Routeur,
     private val horloge: () -> Long = System::currentTimeMillis,
+    private val consultation: Consultation? = null,
 ) : Intelligence {
-    override fun comprendre(requete: Requete, annulation: Annulation): Comprehension {
-        val debut = horloge()
-        val demande = Demande(
+    override fun comprendre(requete: Requete, annulation: Annulation, suivi: Suivi): Comprehension {
+        var debut = horloge()
+        var demande = Demande(
             texte = message(requete),
             systeme = requete.consigne,
             maxJetonsSortie = SORTIE_RAPIDE,
             echanges = requete.echanges,
             schema = SCHEMA_ACTES,
             delaiMs = DELAI_TOTAL,
+            outils = if (consultation == null) emptyList() else requete.outils,
         )
-        val rapide = routeur.demander(Role.RAPIDE, demande, debut, annulation = annulation)
+        var rapide = routeur.demander(Role.RAPIDE, demande, debut, annulation = annulation)
+        var libre = false
+        var consulte = false
+        while (rapide is Proposition && rapide.appels.isNotEmpty() && demande.outils.isNotEmpty() && !demande.sansAppel) {
+            consulte = true
+            suivi.consulte()
+            val appels = rapide.appels
+            val outils = demande.outils.associateBy { it.nom }
+            if (appels.any { outils[it.outil]?.payant == true }) {
+                val avant = horloge()
+                if (!suivi.attendreLaFin() || annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
+                // Le temps passé à l'attendre n'est pas le sien.
+                debut += horloge() - avant
+            }
+            val pourLire = (DELAI_CONSULTATION - (horloge() - debut) - REDACTION).coerceIn(0, LECTURE_MAX)
+            val retours = lire(appels, pourLire, annulation)
+            if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
+            libre = libre || appels.zip(retours).any { (a, r) -> !r.erreur && outils[a.outil]?.libre != false }
+            val reste = DELAI_CONSULTATION - (horloge() - debut)
+            val tours = demande.tours + AllerRetour(checkNotNull(rapide.suite), appels.map { it.id }.zip(retours))
+            demande = demande.copy(
+                tours = tours,
+                sansAppel = tours.size >= TOURS_MAX || reste < 2 * REDACTION,
+                delaiMs = reste.coerceAtLeast(1),
+            )
+            rapide = if (reste <= 0) Echec(Motif.INDISPONIBLE, Issue.DELAI)
+            else routeur.demander(Role.RAPIDE, demande, horloge(), annulation = annulation)
+        }
+        if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
         val lu = when (rapide) {
-            is Echec -> return Comprehension.Rate(panne(rapide))
-            is Proposition -> lire(rapide.texte).takeIf { rapide.etat == Etat.COMPLETE }
-        } ?: return Comprehension.Rate(if (annulation.annulee) Panne.ANNULE else Panne.ILLISIBLE)
+            is Echec -> if (consulte && panne(rapide) != Panne.PLAFOND) null else return Comprehension.Rate(panne(rapide))
+            is Proposition -> lire(rapide.texte).takeIf { rapide.etat == Etat.COMPLETE && rapide.appels.isEmpty() }
+        }
+        // Une question n'est pas devenue une chose à noter parce que la réponse a manqué.
+        if (lu == null && consulte) return Comprehension.Actes(listOf(Acte("repondre", texte = PAS_REUSSI)), libre)
+        if (lu == null) return Comprehension.Rate(Panne.ILLISIBLE)
         val reste = DELAI_TOTAL - (horloge() - debut)
-        if (!lu.doute || reste < RESTE_UTILE) return Comprehension.Actes(lu.actes)
+        if (consulte || !lu.doute || reste < RESTE_UTILE) return Comprehension.Actes(lu.actes, libre)
         val profond = routeur.demander(
-            Role.PROFOND, demande.copy(maxJetonsSortie = SORTIE_PROFONDE, delaiMs = reste), horloge(), annulation = annulation,
+            Role.PROFOND,
+            demande.copy(maxJetonsSortie = SORTIE_PROFONDE, delaiMs = reste, sansAppel = true),
+            horloge(), annulation = annulation,
         )
         if (annulation.annulee) return Comprehension.Rate(Panne.ANNULE)
-        val mieux = (profond as? Proposition)?.takeIf { it.etat == Etat.COMPLETE }?.let { lire(it.texte) }
+        val mieux = (profond as? Proposition)?.takeIf { it.etat == Etat.COMPLETE && it.appels.isEmpty() }?.let { lire(it.texte) }
         // Le second avis manque : le premier vaut mieux que rien.
         return Comprehension.Actes((mieux ?: lu).actes)
+    }
+
+    /** Les lectures partent ensemble. Passé le délai, elle fait avec ce qu'elle a. */
+    private fun lire(appels: List<Appel>, delaiMs: Long, annulation: Annulation): List<Retour> {
+        val retours = arrayOfNulls<Retour>(appels.size)
+        val coupures = appels.map { Annulation() }
+        annulation.surAnnulation { coupures.forEach { it.annuler() } }
+        val fils = appels.mapIndexed { i, appel ->
+            thread(isDaemon = true) {
+                retours[i] = try {
+                    consultation!!.consulter(appel, delaiMs, coupures[i])
+                } catch (e: Exception) {
+                    Retour("La consultation a échoué.", erreur = true)
+                }
+            }
+        }
+        val fin = System.nanoTime() + delaiMs * 1_000_000
+        fils.forEach { it.join(((fin - System.nanoTime()) / 1_000_000).coerceAtLeast(1)) }
+        val lus = retours.copyOf()
+        coupures.forEachIndexed { i, c -> if (lus[i] == null) c.annuler() }
+        annulation.surAnnulation(null)
+        return lus.map { it ?: Retour("Pas de réponse à temps.", erreur = true) }
     }
 
     private fun panne(e: Echec): Panne = when (e.issue) {
