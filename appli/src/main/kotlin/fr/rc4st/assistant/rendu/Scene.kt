@@ -206,6 +206,8 @@ class Scene(private val hasard: () -> Float = { Random.nextFloat() }) {
                 Humeur.NOTE -> if (base == Humeur.PARLE) (if (r.dessin == null) 1.2f else 0f) else if (r.dessin == null) 2.4f else 1.4f
                 Humeur.SURPRISE -> 1.2f
                 Humeur.COMPLICE -> 1.7f
+                // Une icône en tête de réponse : après elle, la bouche ne suit que la voix.
+                Humeur.PARLE -> 0f
                 else -> 2.4f
             }
             if (e < duree) return passer(r.humeur, null)
@@ -358,8 +360,9 @@ class Scene(private val hasard: () -> Float = { Random.nextFloat() }) {
         val doux = lis(1f, 2.2f, if (calme) 9f else s)
         for (q in 0..2) {
             val k = (((if (calme) .3 else temps * .22) + q / 3.0) % 1).toFloat()
-            val n = ((if (q == 1) 3 else if (k > .4f) 4 else 3) * z).roundToInt()
-            val x = (cx + (2 + k * 5 + sin(k * 7 + q)) * z).roundToInt()
+            // Ils montent l'un derrière l'autre, assez écartés pour ne jamais se toucher.
+            val n = ((if (k < .5f) 3 else 4) * z).roundToInt()
+            val x = (cx + (k * 10 - 1) * z).roundToInt()
             val y = (cy - (7 + k * 5) * z).roundToInt()
             val l = sin(k * PI.toFloat()) * .6f * doux
             for (i in 0 until n) {
