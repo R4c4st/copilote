@@ -47,6 +47,10 @@ data class Tache(
     val forceAgenda: Boolean = false,
     /** La conversation d'où elle vient (personne ou groupe). */
     val conversation: String? = null,
+    /** Née d'un message ou d'un appel lu par le téléphone seul : son titre ne part jamais à l'IA. */
+    val recue: Boolean = false,
+    /** Lâchée : elle ne compte pas comme faite, mais se reprend. */
+    val abandonnee: Boolean = false,
 ) {
     val faite get() = faiteLe != null
     val confiee get() = !faite && pour != null && pour != "?"

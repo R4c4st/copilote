@@ -44,7 +44,10 @@ data class Faits(
 )
 
 sealed interface Geste {
-    data class Ajouter(val tache: Tache) : Geste
+    /** [fusion] faux : ce qu'il a dicté lui-même n'est jamais fondu dans autre chose. */
+    data class Ajouter(val tache: Tache, val fusion: Boolean = true) : Geste
+    /** Reprendre une chose faite ou lâchée : l'occurrence suivante, pas encore faite, repart avec. */
+    data class Rouvrir(val id: String) : Geste
     data class Modifier(val tache: Tache) : Geste
     data class Fait(val id: String) : Geste
     data class Reporter(val id: String, val report: Report) : Geste
@@ -69,6 +72,8 @@ data class Resultat(
     val annulation: Annulation? = null,
     val aConfirmer: Boolean = false,
     val signaux: List<Signal> = emptyList(),
+    /** La tâche ajoutée, ou celle qui l'a reçue. */
+    val ref: String? = null,
 )
 
 private const val DELAI_EFFACEMENT = 6_000L
@@ -176,7 +181,8 @@ class Organisation(
     fun ecrire(g: Geste, at: Long): Resultat {
         val t = { id: String -> etat.taches[id] }
         return when (g) {
-            is Geste.Ajouter -> ajouter(g.tache, at)
+            is Geste.Ajouter -> ajouter(g.tache, at, g.fusion)
+            is Geste.Rouvrir -> changer { rouvrir(g.id) }
             is Geste.Modifier -> changer { t(g.tache.id)?.let { poser(g.tache) } != null }
             is Geste.Fait -> changer { t(g.id)?.takeUnless { it.faite }?.let { terminer(it, at) } != null }
             is Geste.Reporter -> changer { t(g.id)?.let { poser(reporter(it, g.report, at, zone)) } != null }
@@ -238,13 +244,23 @@ class Organisation(
     }
 
     /** Sûr : fusionné ; probable : gardé, et on le signale. */
-    private fun ajouter(neuve: Tache, at: Long): Resultat {
+    private fun rouvrir(id: String): Boolean {
+        val t = etat.taches[id]?.takeIf { it.faite } ?: return false
+        t.suivante?.let { s -> if (etat.taches[s]?.faite == false) retirer(s) }
+        poser(t.copy(faiteLe = null, faitPar = null, suivante = null, abandonnee = false))
+        return true
+    }
+
+    private fun ajouter(neuve: Tache, at: Long, fusion: Boolean = true): Resultat {
         val signaux = mutableListOf<Signal>()
+        var ref = ""
         val r = changer(signaux) {
             val t = neuve.copy(id = neuve.id.ifEmpty { identifiant(at) }, cree = if (neuve.cree == 0L) at else neuve.cree)
+            ref = t.id
             val proche = etat.taches.values.map { it to ressemblance(it, t) }.filter { it.second != Ressemblance.AUCUNE }
                 .sortedWith(compareByDescending<Pair<Tache, Ressemblance>> { it.second }.thenBy { it.first.cree }).firstOrNull()
-            if (proche?.second == Ressemblance.SURE) {
+            if (fusion && proche?.second == Ressemblance.SURE) {
+                ref = proche.first.id
                 poser(absorber(proche.first, t))
             } else {
                 poser(t)
@@ -254,7 +270,7 @@ class Organisation(
             }
             true
         }
-        return r.copy(signaux = signaux)
+        return r.copy(signaux = signaux, ref = ref)
     }
 
     /** Le souple dépassé glisse tout seul (à appeler de temps en temps). */
@@ -300,7 +316,7 @@ class Organisation(
             poser(
                 Tache(
                     identifiant(at), "Répondre à $nom", Categorie.MESSAGE, connu?.espace ?: Espace.PERSO, m.at,
-                    jour = at.jour(zone), note = note, conversation = m.conversation,
+                    jour = at.jour(zone), note = note, conversation = m.conversation, recue = true,
                 ),
             )
             true
@@ -339,7 +355,7 @@ class Organisation(
                     Tache(
                         identifiant(at), "Rappeler $affiche", Categorie.APPEL,
                         connu?.espace ?: if (weekEnd) Espace.PERSO else Espace.PRO, at, jour = at.jour(zone),
-                        note = "appel manqué à $heure",
+                        note = "appel manqué à $heure", recue = true,
                     ),
                 )
             }
@@ -517,6 +533,22 @@ class Organisation(
     /** « Juste de l'info » ou « pas pour moi » : ce groupe ou cette personne n'est plus lu. */
     fun ignorer(conversation: String, oui: Boolean) {
         etat = etat.copy(ignorees = if (oui) etat.ignorees + conversation else etat.ignorees - conversation)
+    }
+
+    /** Les faites depuis plus d'un mois s'en vont, une fois leur événement retiré. */
+    fun purger(at: Long) {
+        val vieilles = etat.taches.values.filter { it.faiteLe?.let { f -> at - f > 30 * JOUR } == true && it.id !in etat.traces }
+        if (vieilles.isNotEmpty()) etat = etat.copy(taches = etat.taches - vieilles.map { it.id }.toSet())
+        val rangee = ranger(etat.colis, at, zone)
+        if (rangee != etat.colis) etat = etat.copy(colis = rangee)
+    }
+
+    /** Tout ce qui vient des messages s'oublie : colis, propositions, traces de lecture, tâches nées d'eux. */
+    fun oublierMessages() {
+        etat = etat.copy(
+            colis = emptyList(), pile = emptyList(), vus = emptyMap(), partis = emptyMap(), refus = emptyMap(),
+            ignorees = emptySet(), taches = etat.taches.filterValues { !it.recue && it.conversation == null },
+        )
     }
 
     // ---- Agenda ----
