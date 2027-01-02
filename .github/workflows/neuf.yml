@@ -47,7 +47,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --console=plain --continue \
-            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :connecteurs:test :voix-locale:testDebugUnitTest \
+            :cerveau:verifier :observation:verifier :executeurs:verifier :modeles:verifier :prise:test :modeles:test :connecteurs:test :organisation:test :voix-locale:testDebugUnitTest \
             :appli:testDebugUnitTest :appli:lintDebug :appli:assembleDebug :appli:assembleRelease 2>&1 | tee journal.log
           stat -c "MESURE apk %s %n" appli/build/outputs/apk/release/*.apk | tee -a journal.log
           unzip -l appli/build/outputs/apk/release/*.apk | grep -E "lib/" | sed 's/^/MESURE /' | tee -a journal.log
