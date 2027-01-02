@@ -195,6 +195,29 @@ class DoigtTest {
     }
 
     @Test
+    fun uneLigneGlisseeSeCocheOuSeReporte() {
+        ouvert()
+        fun tirer(dx: Float, ms: Long) {
+            texte("Rappeler ma sœur").performTouchInput {
+                down(center)
+                repeat(6) {
+                    advanceEventTime(ms)
+                    moveBy(Offset(dx / 6, 2f))
+                }
+                up()
+            }
+            regle.waitForIdle()
+        }
+        // Un mouvement hésitant ne fait rien ; loin, ou vif, oui.
+        tirer(60f, 60)
+        attendre()
+        tirer(400f, 60)
+        tirer(-400f, 60)
+        tirer(160f, 8)
+        attendre("fait soeur", "reporter soeur DEMAIN_MATIN", "fait soeur")
+    }
+
+    @Test
     fun modifierLeTitreLaDateEtLHeure() {
         ouvert()
         toucher("Rappeler ma sœur")

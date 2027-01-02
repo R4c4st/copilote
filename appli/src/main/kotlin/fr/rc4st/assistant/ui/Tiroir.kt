@@ -304,11 +304,13 @@ fun BoxScope.Tiroir(etat: EtatUi, gestes: Gestes, tiroir: EtatTiroir, hauteurMax
         if (leve) {
             Contenu(
                 etat, gestes, listeEtPanneau(etat, gestes, tiroir, ecran),
-                Modifier.heightIn(max = hauteurMax).onSizeChanged { tiroir.haut = it.height }.graphicsLayer { alpha = tiroir.p },
+                // L'aperçu s'efface avant que la liste paraisse : jamais l'un écrit sur l'autre.
+                Modifier.heightIn(max = hauteurMax).onSizeChanged { tiroir.haut = it.height }
+                    .graphicsLayer { alpha = ((tiroir.p - .2f) / .3f).coerceIn(0f, 1f) },
             )
         }
         if (!entier) {
-            Apercu(etat, gestes, Modifier.onSizeChanged { tiroir.ferme = it.height }.graphicsLayer { alpha = 1 - tiroir.p })
+            Apercu(etat, gestes, Modifier.onSizeChanged { tiroir.ferme = it.height }.graphicsLayer { alpha = (1 - tiroir.p / .2f).coerceIn(0f, 1f) })
         }
     }
 }

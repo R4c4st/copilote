@@ -99,6 +99,12 @@ attendu "geste Fait" "le bouton Fait répond"
 capturer panneau-annuler
 toucher "Fermer"
 attendu "tiroir false" "Fermer le ferme"
+# La ligne à écrire, le clavier levé.
+adb shell input swipe 540 1600 555 1350 70
+sleep 3
+toucher "Ajouter une chose"
+sleep 2
+capturer panneau-clavier
 adb logcat -d > panneau.log
 grep -qE "FATAL EXCEPTION" panneau.log && echec "plantage du panneau : $(grep -A8 'FATAL EXCEPTION' panneau.log | head -14)"
 
