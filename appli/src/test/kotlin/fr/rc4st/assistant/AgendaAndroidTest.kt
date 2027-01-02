@@ -87,7 +87,7 @@ class AgendaAndroidTest {
     @Test
     fun `nulle part, les rendez-vous sont montrés et rien n'est écrit`() = runBlocking {
         cerveau.noter("Visite", visite)
-        faux.base.execSQL("INSERT INTO instances VALUES(99, 'Cours', $visite, ${visite + 3_600_000}, 0, 0, 1, $perso)")
+        faux.base.execSQL("INSERT INTO instances VALUES(99, 'Cours', $visite, ${visite + 3_600_000}, 0, 0, 1, $perso, '')")
         val c = connecteur()
         c.brancher(NULLE_PART, setOf(perso))
         c.synchroniser()
