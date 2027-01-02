@@ -107,6 +107,30 @@ class AgendaAndroid(
         resolveur.insert(Events.CONTENT_URI, valeurs)?.lastPathSegment ?: throw Panne(Genre.PANNE)
     }
 
+    override fun creerJournee(agenda: String, titre: String, jour: Long, chose: String): String = proteger {
+        val valeurs = ContentValues().apply {
+            put(Events.CALENDAR_ID, agenda.toLong())
+            put(Events.TITLE, titre)
+            put(Events.DTSTART, jour)
+            put(Events.DTEND, jour + 86_400_000L)
+            put(Events.ALL_DAY, 1)
+            // Android exige le temps universel pour une journée entière.
+            put(Events.EVENT_TIMEZONE, "UTC")
+            put(Events.HAS_ALARM, 0)
+            put(Events.CUSTOM_APP_PACKAGE, paquet)
+            put(Events.CUSTOM_APP_URI, MARQUE + chose)
+        }
+        resolveur.insert(Events.CONTENT_URI, valeurs)?.lastPathSegment ?: throw Panne(Genre.PANNE)
+    }
+
+    override fun decrire(id: String, titre: String, lieu: String) = proteger {
+        val valeurs = ContentValues().apply {
+            put(Events.TITLE, titre)
+            put(Events.EVENT_LOCATION, lieu)
+        }
+        if (resolveur.update(adresse(id), valeurs, null, null) == 0) throw Panne(Genre.INTROUVABLE)
+    }
+
     private fun adresse(id: String) = ContentUris.withAppendedId(Events.CONTENT_URI, id.toLong())
 
     override fun deplacer(id: String, debut: Long, fin: Long) = proteger {

@@ -39,6 +39,11 @@ interface ServiceAgenda {
     fun creer(agenda: String, titre: String, debut: Long, fin: Long, chose: String): String
     fun deplacer(id: String, debut: Long, fin: Long)
     fun effacer(id: String)
+    /** Titre et lieu d'une entrée à nous. */
+    fun decrire(id: String, titre: String, lieu: String) {}
+    /** Une journée entière, [jour] à minuit en temps universel. */
+    fun creerJournee(agenda: String, titre: String, jour: Long, chose: String): String =
+        creer(agenda, titre, jour, jour + 86_400_000L, chose)
 }
 
 /** L'Horloge du téléphone : elle reçoit des demandes et ne confirme rien. */
