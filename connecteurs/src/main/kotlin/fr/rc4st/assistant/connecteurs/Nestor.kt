@@ -10,13 +10,42 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /*
- * La mémoire de Nestor, en lecture seule : la seule action envoyée au serveur est « liste ».
+ * La mémoire de Nestor, en lecture seule : seules les actions « etat », « ouvrir » et « liste » peuvent partir.
  */
 
 class CleMemoire(val aes: ByteArray, val jeton: String)
 
 /** Le serveur ne connaît pas cette phrase. */
 class MauvaisePhrase : Exception()
+
+/** Le serveur a compté trop d'essais : attendre une heure. */
+class TropDEssais : Exception()
+
+private val PERMISES = setOf("etat", "ouvrir", "liste")
+
+/** La seule porte vers le serveur. [appel] envoie le corps et rend sa réponse. */
+private fun demander(appel: (String) -> String, action: String, champs: Map<String, String> = emptyMap()): Map<*, *> {
+    require(action in PERMISES)
+    val r = Json.lire(appel(Json.ecrire(mapOf("action" to action) + champs))) as Map<*, *>
+    if (r["ok"] != true) {
+        if (r["error"] == "phrase") throw MauvaisePhrase()
+        if (r["error"] == "rate") throw TropDEssais()
+        error("refus")
+    }
+    return r
+}
+
+/** Demande le sel, fabrique la clé et vérifie la phrase auprès du serveur. La phrase est effacée. */
+fun ouvrirMemoire(phrase: CharArray, appel: (String) -> String): CleMemoire {
+    try {
+        val sel = demander(appel, "etat")["sel"] as? String ?: error("pas de mémoire")
+        val cle = deriver(phrase, Base64.getDecoder().decode(sel))
+        demander(appel, "ouvrir", mapOf("jeton" to cle.jeton))
+        return cle
+    } finally {
+        phrase.fill(' ')
+    }
+}
 
 private const val TOURS = 600_000
 private const val PAGES_MAX = 100
@@ -59,19 +88,18 @@ private val SENSIBLE = Regex(
 )
 
 /**
- * Les souvenirs et la fiche profil, une ligne chacun. [appel] envoie le corps et rend la réponse du serveur.
+ * Les souvenirs et la fiche profil, une ligne chacun.
  * Le journal, les conversations, la maison, l'humour, les archives, les refus, le lexique et la veille restent.
  */
 fun lireMemoire(cle: CleMemoire, appel: (String) -> String): List<String> {
     val lus = LinkedHashMap<String, List<String>>()
     var depuis = "1970-01-01T00:00:00Z"
+    // Jusqu'à une page vide : le serveur peut rendre moins de lignes qu'il n'en reste.
     for (page in 1..PAGES_MAX) {
-        val r = Json.lire(appel(Json.ecrire(mapOf("action" to "liste", "jeton" to cle.jeton, "depuis" to depuis)))) as Map<*, *>
-        if (r["ok"] != true) {
-            if (r["error"] == "phrase") throw MauvaisePhrase()
-            error("refus")
-        }
+        val r = demander(appel, "liste", mapOf("jeton" to cle.jeton, "depuis" to depuis))
         val lignes = (r["rows"] as List<*>).map { it as Map<*, *> }
+        if (lignes.isEmpty()) break
+        val avant = depuis
         for (ligne in lignes) {
             val id = ligne["id"] as String
             lus.remove(id)
@@ -83,7 +111,7 @@ fun lireMemoire(cle: CleMemoire, appel: (String) -> String): List<String> {
                 "profil" -> lus[id] = textes(o, "")
             }
         }
-        if (r["plus"] != true || lignes.isEmpty()) break
+        if (depuis == avant) break
     }
     return lus.values.flatten()
 }

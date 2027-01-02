@@ -101,7 +101,7 @@ jobs:
             echec "hôtes inattendus pour les connecteurs : $hotes"
           ! grep -E 'java\.net\.' connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/Adresse.kt | grep -vq 'URLEncoder' ||
             echec "Adresse.kt ouvre le réseau"
-          ! grep -rqE '"(ecrire|oublier)"' connecteurs/src/main || echec "la mémoire de Nestor ne se lit qu'en lecture"
+          ! grep -rqE '"(ecrire|oublier|init)"' connecteurs/src/main || echec "la mémoire de Nestor ne se lit qu'en lecture"
           # Il ne demande que huggingface.co, et ne suit un renvoi que vers les domaines de son CDN.
           hotes=$(grep -rhoE --include=*.kt --include=*.java '"https?://[^/"$]+' voix-locale/src/main | sed 's|.*//||' | sort -u)
           [ "$hotes" = "huggingface.co" ] || echec "hôtes inattendus pour la voix : $hotes"

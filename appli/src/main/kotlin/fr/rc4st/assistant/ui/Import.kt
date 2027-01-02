@@ -29,26 +29,24 @@ fun EcranImport(etat: EtatUi, gestes: Gestes) {
             return@Page
         }
         Discret("En lecture seule : rien de Nestor n'est modifié. Rien n'entre au carnet avant ta relecture.")
-        if (i.memoire) {
-            // Jamais gardée avec l'état de l'écran.
-            var phrase by remember { mutableStateOf("") }
-            Carte {
-                Text("Sa mémoire chiffrée", style = style(17))
-                OutlinedTextField(
-                    value = phrase,
-                    onValueChange = { phrase = it },
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Phrase secrète de Nestor" },
-                    textStyle = style(17),
-                    shape = RoundedCornerShape(20.dp),
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                )
-                Discret("Ta phrase secrète n'est ni gardée ni envoyée.")
-                Bouton("Lire la mémoire", Modifier.fillMaxWidth()) {
-                    gestes.lireMemoireNestor(phrase.toCharArray())
-                    phrase = ""
-                }
+        // Jamais gardée avec l'état de l'écran.
+        var phrase by remember { mutableStateOf("") }
+        Carte {
+            Text("Sa mémoire chiffrée", style = style(17))
+            OutlinedTextField(
+                value = phrase,
+                onValueChange = { phrase = it },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Phrase secrète de Nestor" },
+                textStyle = style(17),
+                shape = RoundedCornerShape(20.dp),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            )
+            Discret("Ta phrase secrète n'est ni gardée ni envoyée.")
+            Bouton("Lire la mémoire", Modifier.fillMaxWidth()) {
+                gestes.lireMemoireNestor(phrase.toCharArray())
+                phrase = ""
             }
         }
         Carte {

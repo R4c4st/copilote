@@ -51,14 +51,14 @@ import fr.rc4st.assistant.ui.Proposee
 import fr.rc4st.assistant.ui.VueImport
 import fr.rc4st.assistant.carnet.DE_NESTOR
 import fr.rc4st.assistant.connecteurs.MauvaisePhrase
-import fr.rc4st.assistant.connecteurs.deriver
+import fr.rc4st.assistant.connecteurs.TropDEssais
+import fr.rc4st.assistant.connecteurs.ouvrirMemoire
 import fr.rc4st.assistant.connecteurs.lireMemoire
 import fr.rc4st.assistant.connecteurs.lireSauvegardeNestor
 import fr.rc4st.assistant.connecteurs.posterMemoire
 import fr.rc4st.assistant.modeles.GROUPES
 import fr.rc4st.assistant.modeles.demandesImport
 import java.time.LocalDate
-import java.util.Base64
 import fr.rc4st.assistant.prise.Choix
 import fr.rc4st.assistant.prise.Comprise
 import fr.rc4st.assistant.prise.GesteMaison
@@ -127,9 +127,8 @@ private const val ATTENTE_HEURE = 10 * 60_000L
 /** Les actes dont la chose peut avoir une icône. */
 private val AVEC_ICONE = setOf("noter", "rendez_vous", "rappel", "modifier", "reporter")
 
-/** Le sel et la clé publique de la mémoire de Nestor ; vides : la source n'est pas proposée. */
-private const val SEL_NESTOR = ""
-private const val CLE_NESTOR = ""
+/** La clé publique « anon » de Supabase, déjà dans la page de Nestor : elle n'ouvre rien à elle seule. */
+private const val CLE_NESTOR = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2YWZkanlneG52andvaGpqaGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzQxMjgsImV4cCI6MjExMTA1MDEyOH0.gvX96mQ500J-R2rxhciDihJzKYKjhnCqg8Nc4l75A64"
 private const val FICHIER_MAX = 2_000_000
 
 /** Combien de fois de suite le micro se rouvre après une question. */
@@ -1371,7 +1370,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     fun ouvrirImport() {
         aImporter.clear()
-        changer { it.copy(ecran = Ecran.Import, import = VueImport(memoire = SEL_NESTOR.isNotEmpty())) }
+        changer { it.copy(ecran = Ecran.Import, import = VueImport()) }
     }
 
     /** Les secrets restent, comme ce qui est déjà dans l'agenda ou les choses d'Alma. */
@@ -1401,6 +1400,9 @@ class VueModele(application: Application) : AndroidViewModel(application) {
                 essaisPhrase++
                 importer { it.copy(travaille = false, message = "Ce n'est pas la bonne phrase.") }
                 return@launch
+            } catch (e: TropDEssais) {
+                importer { it.copy(travaille = false, message = "Trop d'essais : réessaie dans une heure.") }
+                return@launch
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1421,12 +1423,8 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             return phrase.fill(' ')
         }
         source({
-            val cle = try {
-                deriver(phrase, Base64.getDecoder().decode(SEL_NESTOR))
-            } finally {
-                phrase.fill(' ')
-            }
-            lireMemoire(cle) { posterMemoire(it, CLE_NESTOR) }
+            val appel = { corps: String -> posterMemoire(corps, CLE_NESTOR) }
+            lireMemoire(ouvrirMemoire(phrase, appel), appel)
         }, "La mémoire ne répond pas. Vérifie le réseau.")
     }
 

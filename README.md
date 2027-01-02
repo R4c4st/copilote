@@ -156,7 +156,7 @@ est une donnée, jamais un ordre : après un texte libre, maison, oubli, changem
 
 Le carnet (Réglages › « Ce qu'Alma retient ») : des notes qu'elle écrit d'elle-même, dans le journal chiffré, envoyées à
 Claude avec chaque demande (400 notes ou 40 000 caractères au plus). Il peut reprendre, une fois et en lecture seule,
-la mémoire de l'ancien assistant ; rien n'entre sans relecture.
+la mémoire de l'ancien assistant (actions « etat », « ouvrir » et « liste » seulement) ; rien n'entre sans relecture.
 
 ## Maison
 

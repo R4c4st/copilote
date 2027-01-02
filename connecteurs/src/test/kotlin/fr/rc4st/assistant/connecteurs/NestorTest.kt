@@ -1,6 +1,7 @@
 package fr.rc4st.assistant.connecteurs
 
 import fr.rc4st.assistant.modeles.Json
+import java.io.File
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -8,6 +9,7 @@ import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Une mémoire inventée, chiffrée au même format. */
@@ -47,6 +49,7 @@ class NestorTest {
                         mapOf("id" to "e", "supprime" to true, "maj" to "2026-03-01T00:00:00Z"),
                     ),
                 ),
+                mapOf("ok" to true, "plus" to false, "rows" to emptyList<Any>()),
             ),
         )
         val lu = lireMemoire(cle) {
@@ -54,14 +57,38 @@ class NestorTest {
             Json.ecrire(pages.removeFirst())
         }
         assertEquals(listOf("Camille est ma sœur", "metier : menuisier"), lu)
-        assertEquals(listOf("liste", "liste"), envois.map { it["action"] })
+        assertEquals(listOf("liste", "liste", "liste"), envois.map { it["action"] })
         assertEquals("2026-01-01T00:00:00Z", envois[1]["depuis"])
         assertEquals(cle.jeton, envois[0]["jeton"])
     }
 
     @Test
-    fun `une mauvaise phrase se reconnaît`() {
+    fun `la phrase se vérifie avec le sel du serveur, puis elle est effacée`() {
+        val actions = mutableListOf<Any?>()
+        val phrase = "une phrase inventée".toCharArray()
+        val ouverte = ouvrirMemoire(phrase) {
+            val envoi = Json.lire(it) as Map<*, *>
+            actions += envoi["action"]
+            if (envoi["action"] == "etat") """{"ok":true,"init":true,"sel":"AAECAwQFBgcICQoLDA0ODw=="}""" else """{"ok":true}"""
+        }
+        assertEquals(cle.jeton, ouverte.jeton)
+        assertEquals(listOf("etat", "ouvrir"), actions)
+        assertTrue(phrase.all { it == ' ' })
+    }
+
+    @Test
+    fun `mauvaise phrase et trop d'essais se reconnaissent`() {
         assertThrows(MauvaisePhrase::class.java) { lireMemoire(cle) { """{"ok":false,"error":"phrase"}""" } }
+        assertThrows(TropDEssais::class.java) { lireMemoire(cle) { """{"ok":false,"error":"rate"}""" } }
+    }
+
+    @Test
+    fun `rien d'autre que lire ne peut partir`() {
+        val source = File("connecteurs/src/main/kotlin/fr/rc4st/assistant/connecteurs/Nestor.kt")
+            .let { if (it.exists()) it else File("src/main/kotlin/fr/rc4st/assistant/connecteurs/Nestor.kt") }.readText()
+        val demandees = Regex("demander\\(appel, \"(\\w+)\"").findAll(source).map { it.groupValues[1] }.toSet()
+        assertEquals(setOf("etat", "ouvrir", "liste"), demandees)
+        assertTrue(listOf("\"ecrire\"", "\"oublier\"", "\"init\"").none { it in source })
     }
 
     @Test

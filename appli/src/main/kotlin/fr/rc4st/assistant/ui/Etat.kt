@@ -273,8 +273,6 @@ data class VueImport(
     val travaille: Boolean = false,
     val message: String? = null,
     val propositions: List<Proposee> = emptyList(),
-    /** La source 1 est prête à l'emploi. */
-    val memoire: Boolean = false,
 )
 
 /** Un widget lu, montré avant d'être ajouté. */
