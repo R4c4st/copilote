@@ -5,6 +5,7 @@ import fr.rc4st.assistant.ecoute.Ecoute
 import fr.rc4st.assistant.ecoute.Reconnaisseur
 import fr.rc4st.assistant.ecoute.Souci
 import fr.rc4st.assistant.ecoute.VueEcoute
+import fr.rc4st.assistant.modeles.Anticipation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -192,5 +193,76 @@ class EcouteTest {
         tours.last().erreur(Souci.PERMISSION)
         assertEquals(Souci.PERMISSION, souci)
         assertFalse(ecoute.active)
+    }
+
+    /**
+     * L'écoute et la demande anticipée ensemble, comme dans l'application, avec un Claude qui répond en 1,5 s.
+     * Rend le temps entre le dernier mot et la fin de l'écoute, et les textes demandés.
+     */
+    private fun chronologie(partiels: List<Pair<Long, String>>, final: String): Pair<Long, List<String>> {
+        var t = 0L
+        var tour: Auditeur? = null
+        var finie: Long? = null
+        val demandes = mutableListOf<String>()
+        val avance = Anticipation<Long>({ demandes += it; t }, {})
+        fun prete(mots: String) = avance.pour(mots)?.let { t - it >= 1_500 } == true
+        val e = Ecoute(
+            fabrique = {
+                object : Reconnaisseur {
+                    override fun ecouter(auditeur: Auditeur) {
+                        tour = auditeur
+                    }
+
+                    override fun terminer() {}
+
+                    override fun fermer() {}
+                }
+            },
+            horloge = { t },
+            surAppareil = true,
+            change = { v -> if (v != null && !v.analyse) avance.entendre(v.mots, t) },
+            niveau = {},
+            fini = { texte ->
+                assertTrue("une demande doit être en route", avance.conclure(texte) != null)
+                finie = t
+            },
+            echec = {},
+            comprise = ::prete,
+            coupee = { mots -> if (prete(mots)) false else null },
+            attendue = { mots -> avance.pour(mots) != null },
+        )
+        e.commencer()
+        val dernier = partiels.last().first
+        while (finie == null && t < dernier + 10_000) {
+            partiels.firstOrNull { it.first == t }?.let { tour!!.partiel(it.second) }
+            // Android rend son texte final 1,9 s après la parole, un peu différent du partiel.
+            if (t == dernier + 1_900) tour!!.resultat(final)
+            e.battre()
+            t += 100
+        }
+        return finie!! - dernier to demandes
+    }
+
+    @Test
+    fun phraseCourteMoinsDeDeuxSecondesEtDemie() {
+        val (delai, demandes) = chronologie(
+            listOf(100L to "rendez-vous", 700L to "rendez-vous golf", 1_300L to "rendez-vous golf à 11h30"),
+            "Rendez-vous golf à 11 h 30.",
+        )
+        assertTrue("$delai ms", delai < 2_500)
+        // Une par pause ; le texte final d'Android, un peu différent, n'en relance aucune.
+        assertEquals(3, demandes.size)
+        assertEquals("rendez-vous golf à 11h30", demandes.last())
+    }
+
+    @Test
+    fun phraseLongueAvecPausesDeuxSecondesEtDemieAuPlus() {
+        val mots = "demain je pars tôt puis je passe chercher Camille et ensuite le golf".split(' ')
+        // Des pauses de 0,8 s : les quatre demandes vives sont prises avant la fin.
+        val partiels = (1..6).map { i -> (100L + (i - 1) * 800L) to mots.take(i * 2).joinToString(" ") }
+        val (delai, demandes) = chronologie(partiels, partiels.last().second + ".")
+        assertTrue("$delai ms", delai <= 2_500)
+        assertEquals(5, demandes.size)
+        assertEquals(partiels.last().second, demandes.last())
     }
 }

@@ -10,6 +10,9 @@ const val SILENCE = 6_000L
 /** Quand la réponse est déjà prête, ce silence suffit. */
 const val SILENCE_COMPRIS = 1_200L
 
+/** Tant qu'une réponse est en route, le reconnaisseur n'est pas relancé (il sonne) : pas plus longtemps que ça. */
+const val SILENCE_RETENUE = 2_500L
+
 /** La phrase s'arrête sur un mot qui en appelle un autre : on laisse chercher la suite. */
 const val SILENCE_INACHEVE = 2_500L
 
@@ -75,6 +78,8 @@ class Ecoute(
     private val comprise: (String) -> Boolean = { false },
     /** Ce que l'IA dit de cette phrase : vrai, elle semble coupée ; nul tant qu'elle n'a rien dit. */
     private val coupee: (String) -> Boolean? = { null },
+    /** Vrai si une réponse est en route pour ces mots et que rien ne les dit coupés. */
+    private val attendue: (String) -> Boolean = { false },
 ) {
     private var reco: Reconnaisseur? = null
     private var tour = 0
@@ -193,7 +198,9 @@ class Ecoute(
     }
 
     private fun suite() {
-        if (finAvant != null || horloge() - dernierMot >= SILENCE) conclure() else relancer()
+        if (finAvant != null || horloge() - dernierMot >= SILENCE) conclure()
+        else if (attendue(mots)) aRelancer = true
+        else relancer()
     }
 
     /** À appeler plusieurs fois par seconde tant que l'écoute dure. */
@@ -211,7 +218,7 @@ class Ecoute(
             mots.isNotBlank() && avis != true && silence >= pause && comprise(mots) -> conclure()
             silence >= SILENCE_MAX || maintenant - debut >= DUREE_MAX || (silence >= SILENCE && !enTrainDeParler) ||
                 (mots.isNotBlank() && silence >= SILENCE_MOTS) -> if (partiel.isBlank()) conclure() else valider()
-            aRelancer -> relancer()
+            aRelancer && (silence >= SILENCE_RETENUE || !attendue(mots)) -> relancer()
         }
         if (active) dire()
     }

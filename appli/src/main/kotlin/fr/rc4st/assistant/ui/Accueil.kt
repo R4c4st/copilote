@@ -135,7 +135,8 @@ fun Accueil(
                 }
                 .semantics { contentDescription = libelle },
         )
-        if (etat.ecoute == null && etat.panneau == null && etat.voix == null) {
+        // Pendant qu'elle réfléchit puis répond, la ligne du moment se tait.
+        if (etat.ecoute == null && etat.panneau == null && etat.voix == null && !etat.occupe) {
             EnHaut(etat, gestes, Modifier.align(Alignment.TopCenter))
         }
         Column(

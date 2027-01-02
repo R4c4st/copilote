@@ -34,6 +34,17 @@ internal fun Champ(valeur: String, nom: String, une: Boolean = true, change: (St
 private fun consulte(l: Long, etat: EtatUi) = quandLisible(l, etat.maintenant, etat.zone).replaceFirstChar(Char::lowercaseChar)
 
 @Composable
+internal fun MaVille(etat: EtatUi, gestes: Gestes) {
+    var ville by remember { mutableStateOf(etat.ville) }
+    Text("Ma ville", style = style(17))
+    Discret("Facultatif : le lieu à prendre quand rien d'autre ne le dit. Alma ne lit pas ta position.")
+    Champ(ville, "Ma ville") {
+        ville = it
+        gestes.changerVille(it)
+    }
+}
+
+@Composable
 fun ReglagesConnecteurs(etat: EtatUi, gestes: Gestes) {
     Page("Réglages", "Connecteurs", gestes) {
         val ajout = etat.ajout
@@ -87,15 +98,7 @@ fun ReglagesConnecteurs(etat: EtatUi, gestes: Gestes) {
                         if (c.widget) BoutonTexte("Retirer", marge = 0.dp) { gestes.retirerAppli(c.nom) }
                     }
                 }
-                Carte {
-                    var ville by remember { mutableStateOf(etat.ville) }
-                    Text("Ma ville", style = style(17))
-                    Discret("Facultatif : le lieu à prendre quand rien d'autre ne le dit. Alma ne lit pas ta position.")
-                    Champ(ville, "Ma ville") {
-                        ville = it
-                        gestes.changerVille(it)
-                    }
-                }
+                Carte { MaVille(etat, gestes) }
                 etat.refusAjout?.let { Text(it, style = style(15)) }
                 Bouton("Ajouter une appli", Modifier.fillMaxWidth(), action = gestes::proposerApplis)
             }

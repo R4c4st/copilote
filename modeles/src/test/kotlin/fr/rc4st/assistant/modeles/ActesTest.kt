@@ -120,7 +120,7 @@ class ActesTest {
     }
 
     @Test
-    fun `anticiper après une demi-seconde de silence, quatre fois au plus, sans rien garder de périmé`() {
+    fun `anticiper après une demi-seconde de silence, quatre vives puis plus patientes, sans rien garder de périmé`() {
         val parties = mutableListOf<String>()
         val coupees = mutableListOf<String>()
         val a = Anticipation<String>({ parties += it; it }, { coupees += it })
@@ -139,13 +139,42 @@ class ActesTest {
         a.entendre("et du beurre", 6_100)
         a.entendre("et du beurre", 6_600)
         a.entendre("et du sel", 7_000)
-        a.entendre("et du sel", 9_000)
+        // Les quatre demandes vives sont prises : il faut une seconde de silence, plus une demie.
+        a.entendre("et du sel", 7_600)
         assertEquals(4, parties.size)
+        a.entendre("et du sel", 8_000)
+        assertEquals(5, parties.size)
+        for (i in 1..20) {
+            a.entendre("mot $i", 10_000L * i)
+            a.entendre("mot $i", 10_000L * i + 1_000)
+        }
+        assertEquals(ANTICIPATIONS_MAX, parties.size)
         val b = Anticipation<String>({ it }, { coupees += it })
         b.entendre("x", 0)
         b.entendre("x", 900)
         assertNull(b.conclure("x y"))
         assertEquals("x", coupees.last())
+    }
+
+    @Test
+    fun `le texte final qui ne change rien garde la demande`() {
+        for ((a, b) in listOf(
+            "rendez-vous demain à 11h30" to "Rendez-vous demain à 11 h 30.",
+            "qu'est ce que j'ai prevu" to "Qu'est-ce que j'ai prévu ?",
+            "rappelle-moi le pain" to "rappelle-moi pain",
+            "euh note golf à 11 heures" to "Note le golf à 11 h",
+            "je ne viens pas" to "je viens pas",
+        )) assertTrue("$a / $b", memeSens(a, b))
+        for ((a, b) in listOf(
+            "rendez-vous à 11 h 30" to "rendez-vous à 11 h 13",
+            "rendez-vous à 11 h" to "rendez-vous à 11 h 30",
+            "note golf mardi" to "note golf jeudi",
+            "je viens demain" to "je viens pas demain",
+            "rappelle Camille" to "rappelle Noé",
+            "pars avant midi" to "pars après midi",
+            "achète du pain" to "achète du lait",
+            "12 balles" to "2 balles",
+        )) assertTrue("$a / $b", !memeSens(a, b))
     }
 
     @Test

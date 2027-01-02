@@ -51,8 +51,9 @@ private fun Nouveautes(gestes: Gestes) {
 }
 
 @Composable
-fun EcranNouveautes(gestes: Gestes) {
+fun EcranNouveautes(etat: EtatUi, gestes: Gestes) {
     Page("Ma journée", "Avant de continuer", gestes) {
+        Carte { MaVille(etat, gestes) }
         Nouveautes(gestes)
         Bouton("Pas maintenant", Modifier.fillMaxWidth(), action = gestes::retour)
     }
@@ -122,6 +123,7 @@ fun ReglagesCerveau(etat: EtatUi, gestes: Gestes) {
             }
         }
         if (c.cle != null && !c.accord) Carte { Nouveautes(gestes) }
+        if (c.cle != null) Carte { MaVille(etat, gestes) }
         etat.essaiCle?.let { Text(it, style = style(17)) }
         Carte {
             Text("Ce mois-ci : ${dollars(c.depense)} sur ${dollars(c.plafond)}", style = style(17))

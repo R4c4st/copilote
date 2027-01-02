@@ -76,6 +76,19 @@ class CarnetTest {
     }
 
     @Test
+    fun `ma ville part avec la demande, une fois acceptée`() = runBlocking {
+        val consultations = Consultations(contexte)
+        consultations.ville = "Pont-Vert"
+        val ia = ConnecteurIntelligence(
+            contexte, { cerveau }, { emptyList<RendezVous>() }, { emptySet() }, Retourne,
+            horloge = { heure }, fuseau = { zone }, consultations = consultations,
+        )
+        assertFalse("Pont-Vert" in ia.preparer("quel temps ?").requete.contexte)
+        ia.accepter()
+        assertTrue("\"lieu_habituel\":\"Pont-Vert\"" in ia.preparer("quel temps ?").requete.contexte)
+    }
+
+    @Test
     fun `après un texte libre, rien ne s'oublie ni ne se note au carnet sans accord`() = runBlocking {
         val id = cerveau.noter("Rendre le livre", null)
         val actions = listOf(

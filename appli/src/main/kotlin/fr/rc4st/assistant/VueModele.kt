@@ -500,6 +500,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
 
     init {
         if (ia.aProposer()) changer { it.copy(ecran = Ecran.Nouveautes) }
+        changer { it.copy(ville = appli.consultations.ville) }
         viewModelScope.launch {
             // Une panne de lecture est montrée par l'écran.
             runCatching { appli.apresRestauration() }
@@ -1730,6 +1731,7 @@ class VueModele(application: Application) : AndroidViewModel(application) {
             sansAppareil = { changer { it.copy(voixSurAppareil = false) } },
             comprise = { mots -> avance.pour(mots)?.comprise() ?: certain(mots) },
             coupee = { mots -> avance.pour(mots)?.coupee() },
+            attendue = { mots -> avance.pour(mots)?.let { it.coupee() != true } == true },
         )
         ecoute = nouvelle
         nouvelle.commencer()
